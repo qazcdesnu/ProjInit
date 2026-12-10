@@ -142,6 +142,8 @@
 - 제목 형식(`<작업 ID>[, <작업 ID>…][(진행 중)]: <요약>`), 72자를 넘는 제목, 마침표로 끝나는 요약, 제목 다음 줄이 비어 있지 않음, 제목 안의 중복 ID, 로드맵·이슈에 없는 ID를 보고한다.
 - PR 제목에 `(진행 중)`이 있으면 문제다.
 - 브랜치 이름은 `<작업 ID 소문자>-<설명>`(설명은 영문 소문자·숫자를 `-`로 이음)이어야 하고, 그 작업 ID가 로드맵·이슈에 있어야 한다.
+- [PR 단위](PullRequestRule.md#6-pr-단위)(설정의 `workflow.pr_unit`)가 `milestone`이면 태스크 브랜치 대신 마일스톤 브랜치 `<마일스톤 ID 소문자>-<설명>`을 쓰고, 그 마일스톤이 로드맵에 있어야 한다. 이슈 브랜치는 두 단위 모두에서 쓴다. `task`에서는 마일스톤 브랜치가, `milestone`에서는 태스크 브랜치가 문제다.
+- 마일스톤 브랜치의 PR 제목은 `<마일스톤 ID>: <요약>`이어야 하고, 그 ID가 브랜치의 마일스톤과 같아야 한다. 길이와 마침표 검사는 다른 제목과 같다.
 
 ## 11. 설정
 
@@ -166,10 +168,14 @@ private = "private"      # 로컬 자료 폴더 (git에서 뺀다)
 commands = []            # check가 검사기 다음에 실행할 프로젝트 명령 (테스트 등)
 commit_baseline = ""     # 커밋 이력 검사의 기준 커밋. 비우면 모든 커밋을 검사한다
 
+[workflow]
+pr_unit = "task"         # PR 단위: task(작업마다) 또는 milestone(마일스톤마다). PR 규칙 6절
+
 [template]
 repository = "git@github.com:me/my-project.git"   # 공통 문서의 빈 자리 repository에 들어갈 값
 ```
 
+- `workflow.pr_unit`은 `task`나 `milestone`이어야 한다. 다른 값은 설정 오류다.
 - `[template]` 표의 값은 공통 규칙 문서의 빈 자리(`{{이름}}`)를 채운다. 키는 자유롭게 쓰되 값은 문자열이어야 한다.
 - 실행 명령 `<projinit>`은 `projinit.command`다. 비어 있으면 `uvx --from <source>@v<version> projinit`이다.
 - 인덱스는 문서 디렉터리의 `index.md`이고, 작업 관리 문서(`Roadmap.md`, `Issue.md`, `Ongoing.md`, `Done.md`, `Done-M<n>.md`)도 문서 디렉터리에 있다. 이 이름들은 공통 규칙이 정하므로 설정하지 않는다.
