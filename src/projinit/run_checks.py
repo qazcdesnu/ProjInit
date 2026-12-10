@@ -81,6 +81,15 @@ def summarize(results: list[CheckResult]) -> str:
     return "\n\n".join(sections)
 
 
+def autonomous_run_reminder(project: Project) -> str | None:
+    """Say what the agent must still do in its autonomous run, or None when it may stop.
+
+    @doc: docs/design/Checkers.md#9-일괄-실행과-자동-실행
+    @stub: M10-T4
+    """
+    raise NotImplementedError
+
+
 def stop_hook_response(results: list[CheckResult], stop_hook_active: bool, agent: str = "claude") -> HookResponse:
     """Block the first attempt to stop on failure; let a repeated attempt through with a warning.
 

@@ -26,6 +26,8 @@ DONE_DOC = "Done.md"
 DONE_ARCHIVE_GLOB = "Done-M*.md"
 # @doc: docs/design/Checkers.md#6-작업-관리-검사기
 REVIEW_DOC = "ReviewQueue.md"
+# @doc: docs/design/Checkers.md#6-작업-관리-검사기
+RUN_LOG_DOC = "AutonomousRunLog.md"
 
 _ID = r"M\d+-T\d+|[IH]\d+"
 _ID_RE = re.compile(rf"(?:{_ID})")
@@ -179,6 +181,48 @@ def check_review_preservation(project: Project, path: Path, reviews: list[Review
         for item in parse_reviews(path, shown.stdout)[0]
         if item.id not in current
     ]
+
+
+@dataclass(frozen=True)
+class AutonomousRun:
+    """The current run of the autonomous run log: its range and state.
+
+    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @stub: M10-T4
+    """
+
+    path: Path
+    line: int
+    start: str
+    end: str
+    fields: dict[str, str] = field(default_factory=dict)
+
+
+def parse_run_log(path: Path) -> tuple[AutonomousRun | None, list[Problem]]:
+    """Read the current run of the autonomous run log, or None when there is no run.
+
+    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @stub: M10-T4
+    """
+    raise NotImplementedError
+
+
+def run_tasks(run: AutonomousRun, tasks: list[WorkItem]) -> list[WorkItem] | None:
+    """Return the roadmap tasks in the range of a run, or None when the range does not resolve.
+
+    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @stub: M10-T4
+    """
+    raise NotImplementedError
+
+
+def check_run(run: AutonomousRun, tasks: list[WorkItem]) -> list[Problem]:
+    """Report a current run with a wrong range, date, state or a missing stop reason.
+
+    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @stub: M10-T4
+    """
+    raise NotImplementedError
 
 
 def _read_lines(path: Path, text: str | None = None) -> list[tuple[int, str]]:
