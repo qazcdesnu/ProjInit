@@ -70,6 +70,47 @@ class CommitRulesTest(ScenarioCase):
         code, output = self.projinit("commits", "--subject", "I2: 나중 기능", "--branch", "i2-later")
         self.assertEqual(code, 0, output)
 
+    def test_pull_requests_by_milestone(self) -> None:
+        self.replace("projinit.toml", 'pr_unit = "task"', 'pr_unit = "milestone"')
+        cases = [
+            ("M0-T2: x", "m0-t2-x", "태스크 브랜치 대신 마일스톤 브랜치를 씀"),
+            ("M0-T1: x", "m0-first", "마일스톤 브랜치의 PR 제목 형식 오류"),
+            ("M1: x", "m0-first", "PR 제목의 마일스톤(M1)이 브랜치의 마일스톤(M0)과 다름"),
+            ("M3: x", "m3-later", "로드맵에 없는 마일스톤의 브랜치: M3"),
+        ]
+        for subject, branch, needle in cases:
+            with self.subTest(subject=subject, branch=branch):
+                code, output = self.projinit("commits", "--subject", subject, "--branch", branch)
+                self.assertNotEqual(code, 0, output)
+                self.assertIn(needle, output)
+        for subject, branch in (("M0: 첫 마일스톤", "m0-first"), ("I2: 나중 기능", "i2-later")):
+            code, output = self.projinit("commits", "--subject", subject, "--branch", branch)
+            self.assertEqual(code, 0, output)
+
+    def test_workflow_command_changes_the_settings(self) -> None:
+        self.git("checkout", "-q", "-b", "m0-t2-next")
+        code, output = self.projinit("workflow", "--pr-unit", "milestone")
+        self.assertEqual(code, 1, output)
+        self.assertIn("태스크 브랜치 대신 마일스톤 브랜치를 씀: m0-t2-next", output)
+        self.git("checkout", "-q", "-b", "m0-base")
+        code, output = self.projinit("workflow", "--pr-unit", "milestone", "--questions", "batch")
+        self.assertEqual(code, 0, output)
+        self.assertEqual(output, "pr_unit = milestone (task, milestone)\nquestions = batch (now, batch)\n")
+        self.assert_clean()
+        code, output = self.projinit("commits", "--subject", "M0: 첫 마일스톤", "--branch", "m0-base")
+        self.assertEqual(code, 0, output)
+
+    def test_milestone_branch_under_task_unit(self) -> None:
+        code, output = self.projinit("commits", "--subject", "M0: x", "--branch", "m0-first")
+        self.assertNotEqual(code, 0, output)
+        self.assertIn("PR 단위가 task이면 마일스톤 브랜치를 쓰지 않음", output)
+
+    def test_unknown_pr_unit(self) -> None:
+        self.replace("projinit.toml", 'pr_unit = "task"', 'pr_unit = "sprint"')
+        code, output = self.projinit("commits", "--subject", "I2: x", "--branch", "i2-x")
+        self.assertNotEqual(code, 0, output)
+        self.assertIn("모르는 PR 단위: sprint", output)
+
     def test_pull_request_of_a_task_that_has_not_started(self) -> None:
         self.append("docs/Issue.md", "- [ ] I3 셋째\n  - 등록일: 2026-11-01\n")
         code, output = self.projinit("commits", "--subject", "I3: x", "--branch", "i3-x")
