@@ -107,6 +107,15 @@ def check_branch(name: str, statuses: dict[str, str]) -> list[str]:
     return []
 
 
+def check_pr_title(subject: str, branch: str | None, statuses: dict[str, str], pr_unit: str) -> list[str]:
+    """Return the convention violations of a pull request title, given its branch and the PR unit.
+
+    @doc: docs/design/Checkers.md#10-커밋-메시지-검사기
+    @stub: M10-T2
+    """
+    raise NotImplementedError
+
+
 def commit_messages(root: Path, revision_range: str) -> list[tuple[str, str]]:
     """Return (short hash, message) of the non-merge commits in a revision range.
 
