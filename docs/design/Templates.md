@@ -89,7 +89,7 @@ ProjInit 자신도 같은 경계를 따른다. 이 저장소의 `docs/Architectu
 
 - [TEMPLATE_DIR](../../src/projinit/template.py#TEMPLATE_DIR): 템플릿 디렉터리.
 - [COMMON_FILES](../../src/projinit/template.py#COMMON_FILES): 에이전트와 무관한 공통 파일의 상대 경로. `CLAUDE.md`, 1절의 공통 규칙 문서 여덟 개, git hook 두 개, CI와 PR 템플릿이다.
-- [AGENT_FILES](../../src/projinit/template.py#AGENT_FILES): 에이전트 이름 → 그 에이전트를 켰을 때만 만드는 공통 파일([에이전트 지원 설계](Agents.md#4-에이전트별-공통-파일)). `claude`는 `.claude/settings.json`, `.claude/commands/start.md`, `codex`는 `AGENTS.md`, `.codex/hooks.json`, `.agents/skills/start/SKILL.md`, `.agents/skills/start/agents/openai.yaml`이다.
+- [AGENT_FILES](../../src/projinit/template.py#AGENT_FILES): 에이전트 이름 → 그 에이전트를 켰을 때만 만드는 공통 파일([에이전트 지원 설계](Agents.md#4-에이전트별-공통-파일)). `claude`는 `.claude/settings.json`, `.claude/commands/start.md`, `.claude/commands/workflow.md`, `codex`는 `AGENTS.md`, `.codex/hooks.json`, `.agents/skills/start/SKILL.md`, `.agents/skills/start/agents/openai.yaml`, `.agents/skills/workflow/SKILL.md`이다.
 - [common_files](../../src/projinit/template.py#common_files): `Config`를 받아 그 프로젝트의 공통 파일 목록을 돌려준다. `COMMON_FILES` 뒤에, 설정의 `AGENTS`([검사기 설계의 설정](Checkers.md#11-설정)) 순서로 설정의 `agents`에 있는 에이전트의 파일을 붙인다. 이 저장소의 같은 파일은 템플릿을 채운 결과와 같아야 한다.
 - [INITIAL_FILES](../../src/projinit/template.py#INITIAL_FILES): 처음에만 만드는 파일의 상대 경로. 인덱스, 작업 관리 문서 네 개, 설정 파일이다.
 - [TemplateError](../../src/projinit/template.py#TemplateError): 값이 없는 빈 자리가 있을 때의 오류.

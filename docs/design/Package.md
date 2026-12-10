@@ -46,6 +46,7 @@ src/projinit/
 | `projinit check` | 모든 검사를 한 번에 실행한다. `--hook stop`, `--hook pre-commit`을 받는다. | Stop hook, pre-commit hook, 작업자의 직접 확인 |
 | `projinit commit-msg <파일>` | 커밋 메시지를 검사한다. | commit-msg hook |
 | `projinit init` | 폴더를 초기화한다. M2에서 만든다. | 사용자 |
+| `projinit workflow` | 작업 방식 설정(PR 단위, 질문 시점)을 보거나 바꾼다([긴 자율 작업 설계](LongRun.md#71-cli)). M10-T7에서 만든다. | `/workflow`, `$workflow` |
 
 검사 하나만 돌리는 명령은 따로 만들지 않는다. 필요하면 `python -m projinit.check_docs`처럼 모듈을 직접 실행한다.
 
