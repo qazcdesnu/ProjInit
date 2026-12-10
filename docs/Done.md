@@ -2,6 +2,45 @@
 
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](Roadmap.md)과 [이슈](Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md). 전체 문서 목록은 [문서 인덱스](index.md)에서 확인한다.
 
+## M10-T3 검토 대기 목록과 미룬 결정의 기록 형식, 검사기
+
+- 시작일: 2026-12-10
+- 완료일: 2026-12-10
+- 근거 문서: [긴 자율 작업 설계](design/LongRun.md#4-모아서-검토-i29)
+- 참고 자료: 없음
+- 관련 이슈: I29
+
+### 계획
+- 작업 관리 규칙에 결정을 미루는 기준과 검토 대기 목록(`docs/ReviewQueue.md`)의 형식을 적는다. 인덱스 템플릿에 선택 링크로 넣고, PR 규칙과 PR 템플릿의 확인 필요에 미검토 항목을 적게 한다.
+- 작업 관리 검사기에 검토 대기 목록 읽기와 검사(형식, 번호, 필드, 작업 ID, 멈춘 작업의 시작, 항목 보존, `R<n>` 참조)를 더한다. 검사기 설계를 먼저 쓰고 목업을 만든 뒤 구현한다.
+- 단위 테스트와 시나리오 테스트를 더한다.
+
+### 진행 기록
+- 2026-12-10: 사용자가 PR 단위를 바꿀 때마다 `projinit.toml`을 손으로 고치게 두지 말고 명령으로 만들라고 했다. 작업 방식 설정(PR 단위, 자율 범위 기본값)을 함께 바꾸는 `/workflow`·`$workflow` 명령과 설정 변경 CLI를 제안했고, 사용자가 받아들였다. I31로 등록하고 M10-T7을 더했다. M10-T4 다음, M10-T6 전에 한다.
+- 2026-12-10: 작업 관리 규칙 템플릿에 4.10 결정 미루기와 6.8 검토 대기 목록을, 인덱스 템플릿에 검토 대기 목록 선택 링크를, PR 규칙과 PR 템플릿의 확인 필요에 미검토 항목을 적었다. 새 형식 절을 6.7로 넣었더니 보관 기록의 `TaskRule.md#67-커밋-메시지` 링크가 깨져, 커밋 메시지 절을 6.7에 두고 검토 대기 목록을 6.8로 옮겼다.
+- 2026-12-10: 작업 관리 검사기에 `REVIEW_DOC`, `ReviewItem`, `parse_reviews`, `check_reviews`, `check_review_preservation`을 목업으로 커밋한 뒤 구현하고, `check_references`가 `R<n>` 참조도 보게 했다. 시나리오 테스트 8개를 더했다.
+
+### 결정 사항
+- 결정을 미루는 것은 자율 실행 중이거나 사용자가 나중에 보겠다고 했을 때만이다. 그 밖에는 지금처럼 바로 묻는다.
+- 검토 대기 목록은 처음부터 만들지 않고, 미룬 결정이 처음 생길 때 만든다. 인덱스와 작업 관리 규칙은 선택 링크로 가리킨다.
+- 이미 쓰는 절 번호를 바꾸지 않는다. 완료 기록의 링크가 그 번호의 앵커를 가리키기 때문이다.
+
+### 변경 파일
+- `src/projinit/check_tasks.py`
+- `src/projinit/templates/docs/TaskRule.md`, `src/projinit/templates/docs/index.md`, `src/projinit/templates/docs/PullRequestRule.md`, `src/projinit/templates/.github/pull_request_template.md`
+- `docs/TaskRule.md`, `docs/index.md`, `docs/PullRequestRule.md`, `.github/pull_request_template.md`(공통 파일 다시 만듦)
+- `docs/design/Checkers.md`
+- `tests/scenario/test_task_rules.py`
+- `docs/Roadmap.md`, `docs/Issue.md`, `docs/Ongoing.md`, `docs/Done.md`
+
+### 결과
+- 자율 실행 중이거나 사용자가 나중에 보겠다고 하면, 에이전트가 미룰 수 있는 결정을 잠정적으로 정하고 `docs/ReviewQueue.md`에 남긴 뒤 계속한다. 미룰 수 없는 결정은 `멈춤` 항목으로 남기고 그 작업만 멈춘다.
+- 작업 관리 검사기가 검토 대기 목록의 형식, 번호, 필드, 작업 ID, 멈춘 작업을 검토 전에 시작한 것, 항목 삭제, `R<n>` 참조를 검사한다.
+
+### 검증
+- `uv run projinit check`: 모든 검사와 테스트 통과.
+
+
 ## M10-T2 PR 단위 설정과 마일스톤 브랜치·PR 제목 규칙, 검사기
 
 - 시작일: 2026-12-10
