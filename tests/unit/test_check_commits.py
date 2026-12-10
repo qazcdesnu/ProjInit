@@ -9,7 +9,7 @@ import unittest
 from contextlib import redirect_stdout
 
 from tests.support import RepoTestCase
-from projinit.check_commits import check_branch, check_message, main
+from projinit.check_commits import check_branch, check_message, check_pr_title, main
 
 _STATUSES = {"M0-T6": "x", "M0-T8": "~", "I1": "x", "H2": "~", "I9": " "}
 
@@ -56,6 +56,32 @@ class CheckMessageTest(unittest.TestCase):
         self.assertTrue(check_branch("feature/x", _STATUSES)[0].startswith("브랜치 이름 형식 오류"))
         self.assertTrue(check_branch("M0-T6-upper", _STATUSES)[0].startswith("브랜치 이름 형식 오류"))
         self.assertEqual(check_branch("i7-gone", _STATUSES), ["로드맵·이슈에 없는 작업 ID의 브랜치: I7"])
+
+    def test_branch_names_by_pr_unit(self) -> None:
+        self.assertEqual(check_branch("m0-checkout", _STATUSES, "milestone"), [])
+        self.assertEqual(check_branch("i1-x2", _STATUSES, "milestone"), [])
+        self.assertEqual(check_branch("m0-checkout", _STATUSES), ["PR 단위가 task이면 마일스톤 브랜치를 쓰지 않음: m0-checkout"])
+        self.assertEqual(
+            check_branch("m0-t6-commit-rule", _STATUSES, "milestone"),
+            ["PR 단위가 milestone이면 태스크 브랜치 대신 마일스톤 브랜치를 씀: m0-t6-commit-rule"],
+        )
+        self.assertEqual(check_branch("m4-later", _STATUSES, "milestone"), ["로드맵에 없는 마일스톤의 브랜치: M4"])
+        self.assertTrue(check_branch("feature/x", _STATUSES, "milestone")[0].startswith("브랜치 이름 형식 오류"))
+
+    def test_pull_request_titles_by_pr_unit(self) -> None:
+        self.assertEqual(check_pr_title("M0: 결제 흐름", "m0-checkout", _STATUSES, "milestone"), [])
+        self.assertEqual(check_pr_title("I1: 이슈", "i1-x", _STATUSES, "milestone"), [])
+        self.assertEqual(check_pr_title("M0-T6: 태스크", "m0-t6-x", _STATUSES, "task"), [])
+        self.assertIn(
+            "마일스톤 브랜치의 PR 제목 형식 오류: 'M0: <요약>'이어야 함",
+            check_pr_title("M0-T6: 태스크", "m0-checkout", _STATUSES, "milestone"),
+        )
+        self.assertEqual(
+            check_pr_title("M1: 다른 것", "m0-checkout", _STATUSES, "milestone"),
+            ["PR 제목의 마일스톤(M1)이 브랜치의 마일스톤(M0)과 다름"],
+        )
+        self.assertEqual(check_pr_title("M0: 끝.", "m0-checkout", _STATUSES, "milestone"), ["요약은 마침표로 끝내지 않음"])
+        self.assertTrue(check_pr_title("M0: 결제", "m0-checkout", _STATUSES, "task")[0].startswith("제목 형식 오류"))
 
 
 class CheckCommitsCommandTest(RepoTestCase):

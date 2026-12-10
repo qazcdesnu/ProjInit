@@ -72,9 +72,13 @@ private = "private"                 # 로컬 자료 폴더 (git에서 뺀다)
 
 [check]
 commands = ["cargo test"]           # 검사 뒤에 이어서 실행할 프로젝트 명령 (테스트 등)
+
+[workflow]
+pr_unit = "task"                    # PR 단위: task, milestone (docs/design/LongRun.md)
+questions = "now"                   # 질문 시점: now, batch
 ```
 
-- 파일이 없거나 키가 빠지면 기본값을 쓴다. 기본값은 위 예시의 `paths` 값과 빈 `check.commands`다.
+- 파일이 없거나 키가 빠지면 기본값을 쓴다. 기본값은 위 예시의 `paths` 값, 빈 `check.commands`, `workflow.pr_unit`의 `task`, `workflow.questions`의 `now`다.
 - 작업 관리 문서(`Roadmap.md` 등)와 보관 문서의 이름, 인덱스 이름(`index.md`)은 공통 규칙이 정하는 것이므로 설정하지 않고 `paths.docs` 아래에 고정한다.
 - `check.commands`는 셸 명령으로 루트에서 차례로 실행하며, 일괄 실행의 검사 하나로 취급한다. 이것으로 개발 언어에 맞는 테스트를 돌린다.
 - 설정은 `config.py`의 `Config`(파일의 값)와 `Project`(루트 경로와 `Config`, 그리고 거기서 나오는 문서 디렉터리·진입 문서·인덱스·코드 루트 경로)로 다룬다. 지금 경로 상수(`REPO_ROOT`, `INDEX_DOC`, `ENTRY_DOC`, `DOCS_DIR`, `CODE_ROOTS`)를 쓰던 함수는 루트 대신 `Project`를 받는다.
