@@ -50,6 +50,8 @@ _LINK_TARGET_RE = re.compile(r"(?<!!)(\[[^\]]*\])\([^)\s]+(?:\s+\"[^\"]*\")?\)")
 _REVIEW_RE = re.compile(r"^- \[([ x])\] R(\d+) \S")
 _REVIEW_REF_RE = re.compile(r"(?<![0-9A-Za-z-])(R\d+)(?![0-9A-Za-z-])")
 _REVIEW_RESULT_RE = re.compile(rf"^(\d{{4}}-\d{{2}}-\d{{2}}) (승인|변경, ({_ID}))$")
+_RUN_RANGE_RE = re.compile(r"^(M\d+-T\d+) ~ (M\d+-T\d+|M\d+)$")
+RUN_STATES = ("진행", "멈춤")
 _STATUS_LABELS = {" ": "[ ]", "~": "[~]", "x": "[x]"}
 
 
@@ -188,7 +190,6 @@ class AutonomousRun:
     """The current run of the autonomous run log: its range and state.
 
     @doc: docs/design/Checkers.md#6-작업-관리-검사기
-    @stub: M10-T4
     """
 
     path: Path
@@ -202,27 +203,81 @@ def parse_run_log(path: Path) -> tuple[AutonomousRun | None, list[Problem]]:
     """Read the current run of the autonomous run log, or None when there is no run.
 
     @doc: docs/design/Checkers.md#6-작업-관리-검사기
-    @stub: M10-T4
     """
-    raise NotImplementedError
+    heading = None
+    body: list[str] = []
+    fields: dict[str, str] = {}
+    for number, line in _read_lines(path):
+        if line.startswith("## "):
+            if heading is not None:
+                break
+            if line.strip() == "## 지금 실행":
+                heading = number
+            continue
+        if heading is None or not line.strip():
+            continue
+        body.append(line.strip())
+        match = _DETAIL_RE.match(" " + line)
+        if match and line.startswith("- "):
+            fields[match.group(1).strip()] = match.group(2).strip()
+    if heading is None:
+        return None, [Problem(path, 1, "'## 지금 실행' 절 없음")]
+    if body == ["없음"]:
+        return None, []
+    match = _RUN_RANGE_RE.match(fields.get("범위", ""))
+    start, end = (match.group(1), match.group(2)) if match else ("", "")
+    return AutonomousRun(path, heading, start, end, fields), []
 
 
 def run_tasks(run: AutonomousRun, tasks: list[WorkItem]) -> list[WorkItem] | None:
     """Return the roadmap tasks in the range of a run, or None when the range does not resolve.
 
     @doc: docs/design/Checkers.md#6-작업-관리-검사기
-    @stub: M10-T4
     """
-    raise NotImplementedError
+    ids = [task.id for task in tasks]
+    if run.start not in ids:
+        return None
+    if "-T" in run.end:
+        if run.end not in ids:
+            return None
+        last = ids.index(run.end)
+    else:
+        members = [index for index, task_id in enumerate(ids) if task_id.startswith(f"{run.end}-T")]
+        if not members:
+            return None
+        last = members[-1]
+    first = ids.index(run.start)
+    return tasks[first : last + 1] if first <= last else None
 
 
 def check_run(run: AutonomousRun, tasks: list[WorkItem]) -> list[Problem]:
     """Report a current run with a wrong range, date, state or a missing stop reason.
 
     @doc: docs/design/Checkers.md#6-작업-관리-검사기
-    @stub: M10-T4
     """
-    raise NotImplementedError
+    problems = []
+
+    def report(text: str) -> None:
+        problems.append(Problem(run.path, run.line, f"지금 실행: {text}"))
+
+    span = run.fields.get("범위")
+    if not span:
+        report("범위 필드 없음")
+    elif not run.start:
+        report(f"범위 형식 오류: '<시작 태스크 ID> ~ <끝 태스크 ID 또는 마일스톤 ID>'이어야 함: {span}")
+    elif run_tasks(run, tasks) is None:
+        report(f"범위가 로드맵에 없거나 시작이 끝보다 뒤임: {span}")
+    started = run.fields.get("시작일")
+    if not started:
+        report("시작일 필드 없음")
+    elif _parse_date(started) is None:
+        report(f"시작일 형식 오류: {started}")
+    state = run.fields.get("상태")
+    if state not in RUN_STATES:
+        report(f"상태는 {', '.join(RUN_STATES)} 중 하나여야 함: {state or '없음'}")
+    elif state == "멈춤" and not run.fields.get("멈춘 이유"):
+        report("상태가 멈춤이면 멈춘 이유 필드가 있어야 함")
+    return problems
 
 
 def _read_lines(path: Path, text: str | None = None) -> list[tuple[int, str]]:
@@ -652,6 +707,10 @@ def main(argv: list[str] | None = None) -> int:
             reviews, review_problems = parse_reviews(review_path)
             review_problems += check_reviews(reviews, {item.id: item.status for item in items})
             review_problems += check_review_preservation(project, review_path, reviews)
+        run_log_path = project.docs_dir / RUN_LOG_DOC
+        if run_log_path.is_file():
+            run, run_problems = parse_run_log(run_log_path)
+            review_problems += run_problems + (check_run(run, tasks) if run else [])
         problems += (
             issue_problems
             + ongoing_problems
@@ -662,7 +721,7 @@ def main(argv: list[str] | None = None) -> int:
             + check_preservation(project, ongoing_path, done_path, ongoing, all_done)
             + review_problems
             + check_references(
-                paths + ([review_path] if review_path.is_file() else []) + list(archives),
+                paths + [path for path in (review_path, run_log_path) if path.is_file()] + list(archives),
                 {item.id for item in items},
                 {item.id for item in reviews},
             )
