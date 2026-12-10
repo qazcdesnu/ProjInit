@@ -24,6 +24,8 @@ ONGOING_DOC = "Ongoing.md"
 DONE_DOC = "Done.md"
 # @doc: docs/design/Checkers.md#6-작업-관리-검사기
 DONE_ARCHIVE_GLOB = "Done-M*.md"
+# @doc: docs/design/Checkers.md#6-작업-관리-검사기
+REVIEW_DOC = "ReviewQueue.md"
 
 _ID = r"M\d+-T\d+|[IH]\d+"
 _ID_RE = re.compile(rf"(?:{_ID})")
@@ -75,6 +77,48 @@ class Record:
     fields: dict[str, str] = field(default_factory=dict)
     sections: set[str] = field(default_factory=set)
     lines: list[tuple[str, str]] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class ReviewItem:
+    """One item of the review queue: a decision left for the user to review.
+
+    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @stub: M10-T3
+    """
+
+    id: str
+    status: str
+    path: Path
+    line: int
+    fields: dict[str, str] = field(default_factory=dict)
+
+
+def parse_reviews(path: Path, text: str | None = None) -> tuple[list[ReviewItem], list[Problem]]:
+    """Read review queue items with their fields and report format and numbering problems.
+
+    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @stub: M10-T3
+    """
+    raise NotImplementedError
+
+
+def check_reviews(reviews: list[ReviewItem], statuses: dict[str, str]) -> list[Problem]:
+    """Report review items with missing or wrong fields, unknown work, or stopped work that started.
+
+    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @stub: M10-T3
+    """
+    raise NotImplementedError
+
+
+def check_review_preservation(project: Project, path: Path, reviews: list[ReviewItem]) -> list[Problem]:
+    """Report review items of the last commit that are gone from the review queue.
+
+    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @stub: M10-T3
+    """
+    raise NotImplementedError
 
 
 def _read_lines(path: Path, text: str | None = None) -> list[tuple[int, str]]:
