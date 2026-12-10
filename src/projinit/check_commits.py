@@ -22,6 +22,8 @@ _ID = r"M\d+-T\d+|[IH]\d+"
 _IN_PROGRESS = "(진행 중)"
 _SUBJECT_RE = re.compile(rf"^((?:{_ID})(?:, (?:{_ID}))*)(\(진행 중\))?: (\S.*)$")
 _BRANCH_RE = re.compile(r"^(m\d+-t\d+|[ih]\d+)((?:-[a-z0-9]+)+)$")
+_MILESTONE_BRANCH_RE = re.compile(r"^(m\d+)((?:-[a-z0-9]+)+)$")
+_MILESTONE_TITLE_RE = re.compile(r"^(M\d+): (\S.*)$")
 _FORMAT = "<작업 ID>[, <작업 ID>…][(진행 중)]: <요약>"
 # Field and record separators that cannot appear in commit messages.
 _FIELD_SEP, _RECORD_SEP = "\x1f", "\x1e"
@@ -93,15 +95,33 @@ def check_message(
     return problems
 
 
-def check_branch(name: str, statuses: dict[str, str]) -> list[str]:
-    """Return the convention violations of a work branch name.
+def _milestone_of_branch(name: str) -> str | None:
+    """Return the milestone ID of a milestone branch name, or None for any other name."""
+    if _BRANCH_RE.match(name):
+        return None
+    match = _MILESTONE_BRANCH_RE.match(name)
+    return match.group(1).upper() if match else None
+
+
+def check_branch(name: str, statuses: dict[str, str], pr_unit: str = "task") -> list[str]:
+    """Return the convention violations of a work branch name under the PR unit.
 
     @doc: docs/design/Checkers.md#10-커밋-메시지-검사기
     """
+    milestone = _milestone_of_branch(name)
+    if milestone is not None:
+        if pr_unit != "milestone":
+            return [f"PR 단위가 {pr_unit}이면 마일스톤 브랜치를 쓰지 않음: {name}"]
+        if not any(work_id.startswith(f"{milestone}-T") for work_id in statuses):
+            return [f"로드맵에 없는 마일스톤의 브랜치: {milestone}"]
+        return []
     match = _BRANCH_RE.match(name)
     if not match:
-        return [f"브랜치 이름 형식 오류: '<작업 ID 소문자>-<설명>'이어야 함: {name}"]
+        expected = "<마일스톤 ID 소문자>-<설명>' 또는 '<이슈 ID 소문자>-<설명>" if pr_unit == "milestone" else "<작업 ID 소문자>-<설명>"
+        return [f"브랜치 이름 형식 오류: '{expected}'이어야 함: {name}"]
     work_id = match.group(1).upper()
+    if pr_unit == "milestone" and work_id.startswith("M"):
+        return [f"PR 단위가 milestone이면 태스크 브랜치 대신 마일스톤 브랜치를 씀: {name}"]
     if work_id not in statuses:
         return [f"로드맵·이슈에 없는 작업 ID의 브랜치: {work_id}"]
     return []
@@ -111,9 +131,23 @@ def check_pr_title(subject: str, branch: str | None, statuses: dict[str, str], p
     """Return the convention violations of a pull request title, given its branch and the PR unit.
 
     @doc: docs/design/Checkers.md#10-커밋-메시지-검사기
-    @stub: M10-T2
     """
-    raise NotImplementedError
+    milestone = _milestone_of_branch(branch) if branch is not None and pr_unit == "milestone" else None
+    if milestone is None:
+        return check_message(subject, statuses, True, is_pr_title=True)
+    subject = subject.strip()
+    problems = []
+    if len(subject) > SUBJECT_MAX_LENGTH:
+        problems.append(f"제목 줄이 {SUBJECT_MAX_LENGTH}자를 넘음 ({len(subject)}자)")
+    match = _MILESTONE_TITLE_RE.match(subject)
+    if not match:
+        problems.append(f"마일스톤 브랜치의 PR 제목 형식 오류: '{milestone}: <요약>'이어야 함")
+        return problems
+    if match.group(1) != milestone:
+        problems.append(f"PR 제목의 마일스톤({match.group(1)})이 브랜치의 마일스톤({milestone})과 다름")
+    if match.group(2).endswith("."):
+        problems.append("요약은 마침표로 끝내지 않음")
+    return problems
 
 
 def commit_messages(root: Path, revision_range: str) -> list[tuple[str, str]]:
@@ -157,9 +191,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.subject is not None or args.branch is not None:
         texts = []
         if args.subject is not None:
-            texts += [f"PR 제목: {text}" for text in check_message(args.subject, statuses, True, is_pr_title=True)]
+            pr_title = check_pr_title(args.subject, args.branch, statuses, project.config.pr_unit)
+            texts += [f"PR 제목: {text}" for text in pr_title]
         if args.branch is not None:
-            texts += check_branch(args.branch, statuses)
+            texts += check_branch(args.branch, statuses, project.config.pr_unit)
         problems = [Problem(Path("PR"), 1, text) for text in texts]
         checked = 1
     elif args.message_file is not None:
