@@ -70,6 +70,7 @@ class InitTest(RepoTestCase):
                 ".agents/skills/start/SKILL.md",
                 ".agents/skills/start/agents/openai.yaml",
                 ".agents/skills/workflow/SKILL.md",
+                ".agents/skills/review/SKILL.md",
             ],
         )
 

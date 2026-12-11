@@ -105,7 +105,7 @@ def autonomous_run_reminder(project: Project) -> str | None:
             "사용자에게 묻지 말고 다음 태스크를 이어 가세요. 정말 멈춰야 하면 자율 실행 기록의 상태를 "
             "'멈춤'으로 바꾸고 멈춘 이유를 적은 뒤 사용자에게 보고하세요."
         )
-    batch = " 모아 둔 검토 대기 항목을 하나씩 물으세요." if project.config.questions == "batch" else ""
+    batch = " 모아 둔 검토 대기 항목을 작업 관리 규칙의 4.13 모아서 검토대로 하나씩 물으세요." if project.config.questions == "batch" else ""
     return (
         f"자율 실행 범위({span})의 태스크를 모두 마쳤습니다. 지금 실행을 지난 실행의 한 줄로 옮기고, "
         f"PR 규칙대로 PR을 연 뒤 사용자에게 보고하세요.{batch}"

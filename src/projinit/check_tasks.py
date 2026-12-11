@@ -49,7 +49,7 @@ _TASK_ID_RE = re.compile(r"M(\d+)-T\d+")
 _LINK_TARGET_RE = re.compile(r"(?<!!)(\[[^\]]*\])\([^)\s]+(?:\s+\"[^\"]*\")?\)")
 _REVIEW_RE = re.compile(r"^- \[([ x])\] R(\d+) \S")
 _REVIEW_REF_RE = re.compile(r"(?<![0-9A-Za-z-])(R\d+)(?![0-9A-Za-z-])")
-_REVIEW_RESULT_RE = re.compile(rf"^(\d{{4}}-\d{{2}}-\d{{2}}) (승인|변경, ({_ID}))$")
+_REVIEW_RESULT_RE = re.compile(rf"^(\d{{4}}-\d{{2}}-\d{{2}}) (승인|결정|변경, ({_ID}))$")
 _RUN_RANGE_RE = re.compile(r"^(M\d+-T\d+) ~ (M\d+-T\d+|M\d+)$")
 RUN_STATES = ("진행", "멈춤")
 _STATUS_LABELS = {" ": "[ ]", "~": "[~]", "x": "[x]"}
@@ -149,15 +149,20 @@ def check_reviews(reviews: list[ReviewItem], statuses: dict[str, str]) -> list[P
         if has_decision == has_stop:
             report("잠정 결정과 멈춤 중 하나만 있어야 함")
         result = item.fields.get("검토")
+        decided = item.fields.get("결정")
         if item.status == "x":
             match = _REVIEW_RESULT_RE.match(result or "")
             if not match or _parse_date(match.group(1)) is None:
-                report("검토됨([x])이면 '검토: <날짜> 승인' 또는 '검토: <날짜> 변경, <이슈 ID>'가 있어야 함")
+                report("검토됨([x])이면 '검토: <날짜> 승인', '검토: <날짜> 변경, <이슈 ID>', '검토: <날짜> 결정' 중 하나가 있어야 함")
+            elif has_stop and not has_decision and (match.group(2) != "결정" or not decided):
+                report("멈춤 항목의 검토는 '검토: <날짜> 결정'과 고른 안을 적은 결정 필드여야 함")
+            elif has_decision and not has_stop and match.group(2) == "결정":
+                report("잠정 결정 항목의 검토는 승인이나 변경이어야 함")
             elif match.group(3) and match.group(3) not in statuses:
                 report(f"로드맵·이슈에 없는 작업: {match.group(3)}")
         else:
-            if result is not None:
-                report("검토 대기([ ])인데 검토 필드가 있음")
+            if result is not None or decided is not None:
+                report("검토 대기([ ])인데 검토나 결정 필드가 있음")
             if has_stop and not has_decision and statuses.get(work) in ("~", "x"):
                 report(f"멈춘 결정을 검토하기 전에 작업 {work}을(를) 시작함")
     return problems

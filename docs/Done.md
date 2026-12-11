@@ -2,6 +2,50 @@
 
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](Roadmap.md)과 [이슈](Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md). 전체 문서 목록은 [문서 인덱스](index.md)에서 확인한다.
 
+## M10-T5 모아서 검토하는 명령과 검토 결과를 반영하는 절차
+
+- 시작일: 2026-12-11
+- 완료일: 2026-12-11
+- 근거 문서: [긴 자율 작업 설계](design/LongRun.md#44-모아서-검토하는-절차)
+- 참고 자료: 없음
+- 관련 이슈: I29
+
+### 계획
+- 작업 관리 규칙 템플릿에 4.13 모아서 검토를 더하고, 6.8 검토 대기 목록에 멈춤 항목의 검토 결과(`결정`)를 더한다.
+- `/review` 명령과 `$review` skill 템플릿을 만들고 공통 파일에 넣는다.
+- 작업 관리 검사기의 `check_reviews`가 `결정` 결과를 검사하게 한다.
+- PR 규칙 6절에 마일스톤 도중에 먼저 병합하고 싶을 때의 방법(남은 태스크를 다음 마일스톤으로 옮김)을 적는다.
+- 단위·시나리오·템플릿 테스트를 더한다.
+
+### 진행 기록
+- 2026-12-11: 사용자가 M10을 끝까지 진행하라고 했다. 범위 M10-T5 ~ M10을 자율 실행 기록에 적고 시작했다. 이 저장소는 작업 트리의 코드로 hook을 돌리므로 버전을 올리지 않고 M10-T4의 Stop hook 범위 강제를 그대로 쓴다.
+- 2026-12-11: `milestone`에서 마일스톤 도중 `task`로 바꾸는 검사는 만들지 않기로 했다. 사용자가 강제로 멈추는 것은 자율 실행 기록의 멈춤으로 처리되고, 먼저 병합하고 싶으면 남은 태스크를 다음 마일스톤으로 옮기면 되기 때문이다. 그 방법을 PR 규칙에 한 줄 적는다.
+- 2026-12-11: 작업 관리 규칙 템플릿에 4.13 모아서 검토를 더하고 6.8에 멈춤 항목의 `결정` 결과를 더했다. `/review` 명령과 `$review` skill 템플릿을 만들어 공통 파일에 넣고, PR 규칙 6절에 마일스톤 도중 먼저 병합하는 방법을 적었다.
+- 2026-12-11: `check_reviews`가 멈춤 항목은 `결정` 결과와 `결정` 필드를, 잠정 결정 항목은 승인·변경을 요구하게 했다. 새 함수가 없어 목업 단계 없이 고쳤다. Stop hook의 범위 끝 안내가 4.13을 가리키게 했다. 시나리오 테스트 2개와 템플릿 테스트 1개를 더했다.
+
+### 결정 사항
+- 없음
+- 멈춤 항목에는 잠정 결정이 없으므로 승인·변경 대신 사용자가 고른 안을 `결정` 필드에 적고 결과를 `결정`으로 한다.
+- 검토는 멈춤 항목부터 보인다. 그 결정을 기다리는 작업이 있기 때문이다.
+- `$review` skill은 암묵 호출을 막지 않는다. 사용자가 말로 검토하자고 해도 쓰여야 한다.
+
+### 변경 파일
+- `src/projinit/check_tasks.py`, `src/projinit/run_checks.py`, `src/projinit/template.py`
+- `src/projinit/templates/.claude/commands/review.md`, `src/projinit/templates/.agents/skills/review/SKILL.md`
+- `src/projinit/templates/docs/TaskRule.md`, `src/projinit/templates/docs/PullRequestRule.md`
+- `.claude/commands/review.md`, `docs/TaskRule.md`, `docs/PullRequestRule.md`(공통 파일 다시 만듦)
+- `docs/design/LongRun.md`, `docs/design/Agents.md`, `docs/design/Templates.md`, `docs/design/Checkers.md`
+- `tests/unit/test_init.py`, `tests/unit/test_template.py`, `tests/scenario/test_task_rules.py`
+- `docs/AutonomousRunLog.md`, `docs/index.md`, `docs/Roadmap.md`, `docs/Issue.md`, `docs/Ongoing.md`, `docs/Done.md`
+
+### 결과
+- `/review`(Codex는 `$review`)가 검토 대기 항목을 멈춤 항목부터 하나씩 보이고, 결과를 승인·변경·결정으로 적은 뒤 커밋한다. 변경은 이슈로 등록한다.
+- 작업 관리 검사기가 멈춤 항목과 잠정 결정 항목의 검토 결과 형식을 구분해 검사한다.
+
+### 검증
+- `uv run projinit check`: 모든 검사와 테스트 통과.
+
+
 ## I32 마일스톤 중간에 PR 단위를 milestone으로 바꾸기
 
 - 시작일: 2026-12-11
