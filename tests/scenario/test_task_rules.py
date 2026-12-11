@@ -98,5 +98,118 @@ class TaskRulesTest(ScenarioCase):
         self.assert_caught("check_tasks", "I2: '계획' 절 없음")
 
 
+_QUEUE = """# 검토 대기 목록
+
+사용자 검토를 미룬 결정이다. 전체 문서 목록은 [문서 인덱스](index.md)에서 확인한다.
+
+- [ ] R1 오류 문구
+  - 작업: I2
+  - 등록일: 2026-11-02
+  - 잠정 결정: 짧게
+- [ ] R2 결제 대행사
+  - 작업: M0-T2
+  - 등록일: 2026-11-02
+  - 멈춤: 외부 서비스와 비용
+"""
+
+
+class ReviewQueueRulesTest(ScenarioCase):
+    """@doc: docs/design/Checkers.md#51-시나리오-테스트"""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("docs/ReviewQueue.md", _QUEUE)
+
+    def test_valid_queue_passes(self) -> None:
+        self.append("docs/Ongoing.md", "- 잠정 결정은 R1에 남겼다.\n")
+        self.assert_clean()
+
+    def test_stopped_decision_whose_work_started(self) -> None:
+        self.replace("docs/Roadmap.md", "- [ ] M0-T2 다음 작업", "- [~] M0-T2 다음 작업")
+        self.append("docs/Ongoing.md", "\n## M0-T2 다음 작업\n\n- 시작일: 2026-11-02\n\n### 계획\n- x\n")
+        self.assert_caught("check_tasks", "R2: 멈춘 결정을 검토하기 전에 작업 M0-T2을(를) 시작함")
+
+    def test_reviewed_item_without_result(self) -> None:
+        self.replace("docs/ReviewQueue.md", "- [ ] R1 오류 문구", "- [x] R1 오류 문구")
+        self.assert_caught("check_tasks", "R1: 검토됨([x])이면")
+
+    def test_reviewed_item_changed_to_an_issue(self) -> None:
+        self.replace("docs/ReviewQueue.md", "- [ ] R1 오류 문구", "- [x] R1 오류 문구")
+        self.replace("docs/ReviewQueue.md", "  - 잠정 결정: 짧게\n", "  - 잠정 결정: 짧게\n  - 검토: 2026-11-03 변경, I2\n")
+        self.assert_clean()
+
+    def test_item_with_both_decision_and_stop(self) -> None:
+        self.replace("docs/ReviewQueue.md", "  - 잠정 결정: 짧게\n", "  - 잠정 결정: 짧게\n  - 멈춤: 모르겠다\n")
+        self.assert_caught("check_tasks", "R1: 잠정 결정과 멈춤 중 하나만 있어야 함")
+
+    def test_item_of_unknown_work(self) -> None:
+        self.replace("docs/ReviewQueue.md", "  - 작업: I2\n", "  - 작업: I9\n")
+        self.assert_caught("check_tasks", "R1: 로드맵·이슈에 없는 작업: I9")
+
+    def test_number_gap_and_unknown_reference(self) -> None:
+        self.append("docs/ReviewQueue.md", "- [ ] R4 건너뜀\n  - 작업: I2\n  - 등록일: 2026-11-02\n  - 잠정 결정: x\n")
+        self.append("docs/Ongoing.md", "- R7을 따랐다.\n")
+        self.assert_caught("check_tasks", "검토 항목 번호 차례 오류: R3이어야 함")
+        self.assert_caught("check_tasks", "알 수 없는 검토 항목 참조: R7")
+
+    def test_removed_item_is_caught(self) -> None:
+        self.commit("I2(진행 중): 검토 대기", "--no-verify")
+        self.replace("docs/ReviewQueue.md", _QUEUE[_QUEUE.index("- [ ] R2"):], "")
+        self.assert_caught("check_tasks", "마지막 커밋에 있던 검토 항목이 사라짐: R2")
+
+
+_RUN_LOG = """# 자율 실행 기록
+
+전체 문서 목록은 [문서 인덱스](index.md)에서 확인한다.
+
+## 지금 실행
+
+- 범위: M0-T2 ~ M0
+- 시작일: 2026-11-02
+- 상태: 진행
+
+## 지난 실행
+
+- 2026-11-01 ~ 2026-11-01, M0-T1 ~ M0-T1: 마침
+"""
+
+
+class AutonomousRunRulesTest(ScenarioCase):
+    """@doc: docs/design/Checkers.md#51-시나리오-테스트"""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("docs/AutonomousRunLog.md", _RUN_LOG)
+
+    def test_valid_log_passes(self) -> None:
+        self.assert_clean()
+
+    def test_stop_hook_keeps_the_run_going(self) -> None:
+        code, output = self.projinit("check", "--hook", "stop", stdin="{}")
+        self.assertEqual(code, 2, output)
+        self.assertIn("끝나지 않은 태스크가 남았습니다: M0-T2", output)
+        code, _ = self.projinit("check", "--hook", "stop", stdin='{"stop_hook_active": true}')
+        self.assertEqual(code, 0)
+
+    def test_stopped_run_needs_a_reason(self) -> None:
+        self.replace("docs/AutonomousRunLog.md", "- 상태: 진행", "- 상태: 멈춤")
+        self.assert_caught("check_tasks", "지금 실행: 상태가 멈춤이면 멈춘 이유 필드가 있어야 함")
+        self.replace("docs/AutonomousRunLog.md", "- 상태: 멈춤", "- 상태: 멈춤\n- 멈춘 이유: 결제 대행사 결정")
+        self.assert_clean()
+        code, output = self.projinit("check", "--hook", "stop", stdin="{}")
+        self.assertEqual(code, 0, output)
+
+    def test_range_outside_the_roadmap(self) -> None:
+        self.replace("docs/AutonomousRunLog.md", "- 범위: M0-T2 ~ M0", "- 범위: M0-T2 ~ M5")
+        self.assert_caught("check_tasks", "범위가 로드맵에 없거나 시작이 끝보다 뒤임: M0-T2 ~ M5")
+
+    def test_missing_current_run_section(self) -> None:
+        self.replace("docs/AutonomousRunLog.md", "## 지금 실행", "## 실행")
+        self.assert_caught("check_tasks", "'## 지금 실행' 절 없음")
+
+    def test_unknown_id_in_past_runs(self) -> None:
+        self.replace("docs/AutonomousRunLog.md", "M0-T1 ~ M0-T1: 마침", "M0-T1 ~ M0-T9: 마침")
+        self.assert_caught("check_tasks", "알 수 없는 작업 ID 참조: M0-T9")
+
 if __name__ == "__main__":
     unittest.main()

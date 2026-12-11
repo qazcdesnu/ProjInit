@@ -29,12 +29,13 @@ COMMON_FILES = (
 )
 # @doc: docs/design/Templates.md#8-구현
 AGENT_FILES = {
-    "claude": (".claude/settings.json", ".claude/commands/start.md"),
+    "claude": (".claude/settings.json", ".claude/commands/start.md", ".claude/commands/workflow.md"),
     "codex": (
         "AGENTS.md",
         ".codex/hooks.json",
         ".agents/skills/start/SKILL.md",
         ".agents/skills/start/agents/openai.yaml",
+        ".agents/skills/workflow/SKILL.md",
     ),
 }
 
