@@ -2,7 +2,7 @@
 
 ProjInit은 **Claude Code 프로젝트 초기화 CLI**다. 빈 폴더에 문서와 코드 두 축의 규칙 체계를 깔아 주고, 그 폴더에서 Claude Code를 열어 `/start`를 입력하면 Claude가 만들 프로젝트를 물어보며 첫 작업을 시작한다. 어떤 프로젝트에서든 같은 방식으로 일하는 것이 목적이다.
 
-> 상태: 최신 릴리스는 `v0.3.0`이다. 진행 상황은 [로드맵](docs/Roadmap.md)에 있다.
+> 상태: 최신 릴리스는 `v0.4.0`이다. 진행 상황은 [로드맵](docs/Roadmap.md)에 있다.
 
 ## 무엇을 해 주나
 
@@ -11,7 +11,7 @@ ProjInit은 **Claude Code 프로젝트 초기화 CLI**다. 빈 폴더에 문서�
 - **문서 우선**: 문서를 먼저 쓰고 그 지시에 따라 코드를 쓴다. 진입 문서 `CLAUDE.md`에서 모든 규칙 문서로 이어진다.
 - **문서 ↔ 코드 포인터**: 문서는 코드의 심볼을, 코드는 근거 문서를 가리킨다. 개발 언어와 무관하다(Python, JavaScript, TypeScript, Rust, C, C++, Go, Java).
 - **작업 ID와 기록**: 모든 작업이 로드맵·이슈의 ID로 시작하고 끝나며, 진행 중·완료 기록이 남는다.
-- **커밋과 PR 규칙**: 커밋 제목은 작업 ID로 시작하고, 작업마다 브랜치를 만들어 PR로 합친다.
+- **커밋과 PR 규칙**: 커밋 제목은 작업 ID로 시작하고, 작업마다 브랜치를 만들어 PR로 합친다. 긴 작업을 맡길 때는 `/workflow`(Codex는 `$workflow`)로 PR 단위를 `milestone`으로, 질문 시점을 `batch`로 바꿔 마일스톤 끝까지 혼자 진행하고 질문은 끝에서 모아 받을 수 있다.
 - **자료 폴더**: 개발 중 참고하는 자료는 `reference/`에, ProjInit 없이 작업하던 기존 프로젝트는 `legacy/`에, 저장소에 올리면 안 되는 자료는 `private/`에 둔다. 세션을 시작할 때마다 참고 자료를 Claude에게 알려 주고, 기존 프로젝트는 넣은 뒤 고치지 못하게, 로컬 자료는 커밋되지 않게 검사한다.
 - **자동 검사**: Claude가 턴을 끝낼 때(Stop hook), 커밋할 때(pre-commit, commit-msg), PR을 열 때(GitHub Actions) 규칙을 검사한다. 사람이 검사를 기억할 필요가 없다.
 
@@ -27,7 +27,7 @@ ProjInit은 **Claude Code 프로젝트 초기화 CLI**다. 빈 폴더에 문서�
 ### 새 프로젝트 시작하기
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.3.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.4.0 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -45,7 +45,7 @@ Claude Code가 열리면 `/start`를 입력한다. Claude가 어떤 걸 만들�
 ```sh
 mkdir -p ~/my-project/reference
 cp ~/Downloads/payment-api.pdf ~/notes/research.md ~/my-project/reference/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.3.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.4.0 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -83,10 +83,21 @@ ProjInit 없이 작업하던 프로젝트가 있으면, 새 폴더의 `legacy/<�
 ```sh
 mkdir -p ~/my-project/legacy
 rsync -a --exclude .git --exclude node_modules ~/old-project/ ~/my-project/legacy/old-project/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.3.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.4.0 projinit init --root ~/my-project
 ```
 
 `/start`를 입력하면 Claude가 기존 프로젝트를 먼저 읽고, 이해한 내용에서 출발해 제품 비전과 첫 로드맵을 함께 쓴다. 기존 프로젝트는 그 뒤로 아카이브가 되어 고치지 않는다. 참고 자료와 함께 넣어도 되며, 그러면 둘 다 먼저 읽는다. 규칙은 [자료 폴더 규칙](docs/MaterialRule.md)에 있다.
+
+### 긴 작업 맡기기
+
+작업 하나씩 확인하는 대신 마일스톤 하나를 통째로 맡길 수 있다.
+
+1. `/workflow`(Codex는 `$workflow`)로 PR 단위를 `milestone`, 질문 시점을 `batch`로 바꾼다. 지금 값과 뜻을 보여 주고 무엇을 바꿀지 묻는다.
+2. "M2를 끝까지 진행해 줘"처럼 맡긴다. 범위를 말하지 않으면 PR 단위의 끝(작업 하나 또는 마일스톤)까지다. 작업 하나보다 긴 범위는 `docs/AutonomousRunLog.md`에 적히고, 범위 안에 남은 작업이 있으면 Stop hook이 Claude를 멈추지 않게 한다.
+3. 진행 중 생긴 결정 가운데 이름·문구·기본값처럼 나중에 바꾸기 쉬운 것은 권장안으로 정하고 `docs/ReviewQueue.md`에 남긴 채 계속한다. 외부 서비스·비용·지우기·보안처럼 미루면 안 되는 결정은 그 작업만 멈춘다.
+4. 범위가 끝나면 Claude가 남긴 결정을 하나씩 묻는다. 나중에 직접 보려면 `/review`(Codex는 `$review`)를 입력한다. 다른 안을 고르면 고치는 일이 이슈로 등록된다. 검토하지 않은 결정이 있어도 PR은 병합할 수 있다.
+
+규칙은 작업 관리 규칙의 [결정 미루기](docs/TaskRule.md#410-결정-미루기), [자율 실행](docs/TaskRule.md#411-자율-실행), [모아서 검토](docs/TaskRule.md#413-모아서-검토)와 PR 규칙의 [PR 단위](docs/PullRequestRule.md#6-pr-단위)에 있다.
 
 ### 이미 초기화한 프로젝트를 새 버전으로
 
@@ -108,18 +119,21 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v<새 버전> projinit upgr
 | 설정 | `projinit.toml` |
 | 자동 검사 장치 | `.claude/settings.json`(Stop hook, 세션 시작 안내 hook), `.githooks/pre-commit`, `.githooks/commit-msg`, `.github/workflows/verify.yml`, `.github/pull_request_template.md` |
 | 첫 작업 명령 | `.claude/commands/start.md` (`/start`) |
+| 작업 방식 명령 | `.claude/commands/workflow.md` (`/workflow`) |
+| 검토 명령 | `.claude/commands/review.md` (`/review`) |
 
 제품 비전, 시스템 구조, 상세 설계 같은 프로젝트 고유 문서는 만들지 않는다. `/start`로 시작하는 첫 작업에서 사용자와 함께 쓴다. 자세한 구성은 [템플릿 구성 설계](docs/design/Templates.md)에 있다.
 
 ### 명령
 
-사람이 직접 쓰는 명령은 `init`과 `upgrade`다. 나머지는 hook과 CI가 부른다.
+사람이 직접 쓰는 명령은 `init`, `upgrade`, `workflow`다. 나머지는 hook과 CI가 부른다.
 
 | 명령 | 하는 일 |
 | --- | --- |
 | `projinit init [--root <폴더>] [--repository <주소>] [--agent claude\|codex]…` | 폴더를 초기화한다. `--agent`로 쓸 코딩 에이전트를 고른다(기본 `claude`). 만들 파일이 하나라도 이미 있으면 아무것도 쓰지 않는다. |
 | `projinit upgrade` | 이미 초기화한 프로젝트를 실행한 ProjInit 버전으로 갱신한다. |
 | `projinit init --refresh-common` | 공통 규칙 문서와 자동 검사 장치를 지금 설정 값으로 다시 만든다. |
+| `projinit workflow [--pr-unit task\|milestone] [--questions now\|batch]` | 작업 방식 설정을 보거나 바꾼다. `/workflow`가 이 명령을 쓴다. |
 | `projinit check` | 모든 검사와 프로젝트 테스트를 한 번에 실행한다. 작업을 마치기 전에 직접 실행해도 된다. |
 | `projinit context` | 세션 시작 안내(참고 자료 목록)를 출력한다(SessionStart hook용). |
 | `projinit commit-msg`, `commits`, `pr-order` | 커밋 메시지, PR 제목·브랜치, PR 순서를 검사한다(hook과 CI용). |

@@ -79,6 +79,24 @@ class AgentsTest(RepoTestCase):
         self.write("projinit.toml", '[projinit]\nagents = ["codex"]\n[paths]\nentry = "AGENTS.md"\n')
         self.assertEqual(load_project(self.root).entry_docs, (self.root / "AGENTS.md",))
 
+    def test_pr_unit(self) -> None:
+        self.assertEqual(load_config(self.root).pr_unit, "task")
+        self.write("projinit.toml", '[workflow]\npr_unit = "milestone"\n')
+        self.assertEqual(load_config(self.root).pr_unit, "milestone")
+        self.write("projinit.toml", '[workflow]\npr_unit = "sprint"\n')
+        with self.assertRaises(ConfigError) as raised:
+            load_config(self.root)
+        self.assertIn("모르는 PR 단위: sprint", str(raised.exception))
+
+    def test_question_mode(self) -> None:
+        self.assertEqual(load_config(self.root).questions, "now")
+        self.write("projinit.toml", '[workflow]\nquestions = "batch"\n')
+        self.assertEqual(load_config(self.root).questions, "batch")
+        self.write("projinit.toml", '[workflow]\nquestions = "later"\n')
+        with self.assertRaises(ConfigError) as raised:
+            load_config(self.root)
+        self.assertIn("모르는 질문 시점: later", str(raised.exception))
+
     def test_unknown_agent_is_a_config_error(self) -> None:
         self.write("projinit.toml", '[projinit]\nagents = ["claude", "cursor"]\n')
         with self.assertRaises(ConfigError) as raised:

@@ -10,6 +10,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from projinit.check_tasks import ROADMAP_DOC, RUN_LOG_DOC, parse_roadmap, parse_run_log, run_tasks
 from projinit.config import AGENTS, ConfigError, Project, load_project, report_config_error
 
 # @doc: docs/design/Checkers.md#9-일괄-실행과-자동-실행
@@ -81,13 +82,47 @@ def summarize(results: list[CheckResult]) -> str:
     return "\n\n".join(sections)
 
 
-def stop_hook_response(results: list[CheckResult], stop_hook_active: bool, agent: str = "claude") -> HookResponse:
-    """Block the first attempt to stop on failure; let a repeated attempt through with a warning.
+def autonomous_run_reminder(project: Project) -> str | None:
+    """Say what the agent must still do in its autonomous run, or None when it may stop.
+
+    @doc: docs/design/Checkers.md#9-일괄-실행과-자동-실행
+    """
+    log = project.docs_dir / RUN_LOG_DOC
+    roadmap = project.docs_dir / ROADMAP_DOC
+    if not log.is_file() or not roadmap.is_file():
+        return None
+    run, _ = parse_run_log(log)
+    if run is None or run.fields.get("상태") != "진행":
+        return None
+    tasks = run_tasks(run, parse_roadmap(roadmap)[0])
+    if tasks is None:
+        return None
+    span = run.fields["범위"]
+    left = [task.id for task in tasks if task.status != "x"]
+    if left:
+        return (
+            f"자율 실행 범위({span}) 안에 끝나지 않은 태스크가 남았습니다: {', '.join(left)}. "
+            "사용자에게 묻지 말고 다음 태스크를 이어 가세요. 정말 멈춰야 하면 자율 실행 기록의 상태를 "
+            "'멈춤'으로 바꾸고 멈춘 이유를 적은 뒤 사용자에게 보고하세요."
+        )
+    batch = " 모아 둔 검토 대기 항목을 작업 관리 규칙의 4.13 모아서 검토대로 하나씩 물으세요." if project.config.questions == "batch" else ""
+    return (
+        f"자율 실행 범위({span})의 태스크를 모두 마쳤습니다. 지금 실행을 지난 실행의 한 줄로 옮기고, "
+        f"PR 규칙대로 PR을 연 뒤 사용자에게 보고하세요.{batch}"
+    )
+
+
+def stop_hook_response(
+    results: list[CheckResult], stop_hook_active: bool, agent: str = "claude", reminder: str | None = None
+) -> HookResponse:
+    """Block the first attempt to stop on failure or with an autonomous run left; let a repeated attempt through.
 
     @doc: docs/design/Checkers.md#9-일괄-실행과-자동-실행
     """
     failed = [result.name for result in results if result.returncode != 0]
     if not failed:
+        if reminder and not stop_hook_active:
+            return HookResponse(2, stderr=reminder)
         # Codex reads stdout as JSON when a Stop hook exits with 0.
         return HookResponse(0, stdout="{}" if agent == "codex" else "")
     if stop_hook_active:
@@ -125,7 +160,9 @@ def main(argv: list[str] | None = None) -> int:
         return report_config_error(error)
     if args.hook == "stop":
         stop_hook_active = _read_stop_hook_active()
-        response = stop_hook_response(run_all(project), stop_hook_active, args.agent)
+        response = stop_hook_response(
+            run_all(project), stop_hook_active, args.agent, autonomous_run_reminder(project)
+        )
         if response.stdout:
             print(response.stdout)
         if response.stderr:
