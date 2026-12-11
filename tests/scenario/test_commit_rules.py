@@ -73,7 +73,8 @@ class CommitRulesTest(ScenarioCase):
     def test_pull_requests_by_milestone(self) -> None:
         self.replace("projinit.toml", 'pr_unit = "task"', 'pr_unit = "milestone"')
         cases = [
-            ("M0-T2: x", "m0-t2-x", "태스크 브랜치 대신 마일스톤 브랜치를 씀"),
+            ("M0-T1: x", "m0-t1-x", "태스크 브랜치 대신 마일스톤 브랜치를 씀"),
+            ("M0-T2: x", "m0-t2-x", "마일스톤 브랜치의 PR 제목 형식 오류: 'M0: <요약>'이어야 함"),
             ("M0-T1: x", "m0-first", "마일스톤 브랜치의 PR 제목 형식 오류"),
             ("M1: x", "m0-first", "PR 제목의 마일스톤(M1)이 브랜치의 마일스톤(M0)과 다름"),
             ("M3: x", "m3-later", "로드맵에 없는 마일스톤의 브랜치: M3"),
@@ -83,22 +84,30 @@ class CommitRulesTest(ScenarioCase):
                 code, output = self.projinit("commits", "--subject", subject, "--branch", branch)
                 self.assertNotEqual(code, 0, output)
                 self.assertIn(needle, output)
-        for subject, branch in (("M0: 첫 마일스톤", "m0-first"), ("I2: 나중 기능", "i2-later")):
+        for subject, branch in (("M0: 첫 마일스톤", "m0-first"), ("I2: 나중 기능", "i2-later"), ("M0: 이어 쓰기", "m0-t2-x")):
             code, output = self.projinit("commits", "--subject", subject, "--branch", branch)
             self.assertEqual(code, 0, output)
 
     def test_workflow_command_changes_the_settings(self) -> None:
-        self.git("checkout", "-q", "-b", "m0-t2-next")
+        self.git("checkout", "-q", "-b", "m0-t1-again")
         code, output = self.projinit("workflow", "--pr-unit", "milestone")
         self.assertEqual(code, 1, output)
-        self.assertIn("태스크 브랜치 대신 마일스톤 브랜치를 씀: m0-t2-next", output)
+        self.assertIn("태스크 브랜치 대신 마일스톤 브랜치를 씀: m0-t1-again", output)
         self.git("checkout", "-q", "-b", "m0-base")
         code, output = self.projinit("workflow", "--pr-unit", "milestone", "--questions", "batch")
         self.assertEqual(code, 0, output)
         self.assertEqual(output, "pr_unit = milestone (task, milestone)\nquestions = batch (now, batch)\n")
         self.assert_clean()
-        code, output = self.projinit("commits", "--subject", "M0: 첫 마일스톤", "--branch", "m0-base")
+
+    def test_switching_to_milestone_in_the_middle_of_a_milestone(self) -> None:
+        self.git("checkout", "-q", "-b", "m0-t2-next")
+        code, output = self.projinit("workflow", "--pr-unit", "milestone")
         self.assertEqual(code, 0, output)
+        self.assert_clean()
+        code, output = self.projinit("commits", "--subject", "M0: 나머지 태스크까지", "--branch", "m0-t2-next")
+        self.assertEqual(code, 0, output)
+        code, output = self.projinit("commits", "--subject", "M0-T2: 다음 작업", "--branch", "m0-t2-next")
+        self.assertNotEqual(code, 0, output)
 
     def test_milestone_branch_under_task_unit(self) -> None:
         code, output = self.projinit("commits", "--subject", "M0: x", "--branch", "m0-first")
