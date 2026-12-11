@@ -64,7 +64,14 @@ class InitTest(RepoTestCase):
         changed = refresh_common(load_project(self.root))
         self.assertEqual(
             changed,
-            ["AGENTS.md", ".codex/hooks.json", ".agents/skills/start/SKILL.md", ".agents/skills/start/agents/openai.yaml"],
+            [
+                "AGENTS.md",
+                ".codex/hooks.json",
+                ".agents/skills/start/SKILL.md",
+                ".agents/skills/start/agents/openai.yaml",
+                ".agents/skills/workflow/SKILL.md",
+                ".agents/skills/review/SKILL.md",
+            ],
         )
 
     def test_initializing_keeps_an_existing_gitignore(self) -> None:
