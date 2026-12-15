@@ -84,7 +84,7 @@ class ReportTest(RepoTestCase):
 
     def run_hook(self, event: dict) -> tuple[int, str]:
         error = io.StringIO()
-        payload = {"agent_id": "w1", "agent_type": "api", "cwd": str(self.root), **event}
+        payload = {"agent_id": "w1", "agent_type": "worker-1", "cwd": str(self.root), **event}
         with mock.patch.object(sys, "stdin", io.StringIO(json.dumps(payload))), redirect_stderr(error):
             code = team_report_main([])
         return code, error.getvalue()
@@ -94,7 +94,7 @@ class ReportTest(RepoTestCase):
         self.assertEqual(running_agents(self.project), ["w1"])
         code, error = self.run_hook({"hook_event_name": "SubagentStop", "last_assistant_message": "끝"})
         self.assertEqual(code, 2)
-        self.assertIn("team-report: api의 마지막 응답을 고쳐 다시 끝낸다.\n- 마지막 응답을", error)
+        self.assertIn("team-report: api(worker-1)의 마지막 응답을 고쳐 다시 끝낸다.\n- 마지막 응답을", error)
         self.assertEqual(running_agents(self.project), ["w1"])
         self.assertEqual(self.run_hook({"hook_event_name": "SubagentStop", "last_assistant_message": REPORT})[0], 0)
         self.assertEqual(running_agents(self.project), [])
@@ -102,6 +102,9 @@ class ReportTest(RepoTestCase):
         self.assertEqual(self.run_hook({"hook_event_name": "SubagentStop", "agent_id": "e1", "agent_type": "evaluator", "last_assistant_message": "끝", "stop_hook_active": True})[0], 0)
         self.assertEqual(running_agents(self.project), [])
         self.assertEqual(self.run_hook({"hook_event_name": "SubagentStart", "agent_type": "Explore"}), (0, ""))
+        self.assertEqual(running_agents(self.project), [])
+        self.run_hook({"hook_event_name": "SubagentStart", "agent_id": "w2", "agent_type": "worker-2"})
+        self.assertEqual(self.run_hook({"hook_event_name": "SubagentStop", "agent_id": "w2", "agent_type": "worker-2", "last_assistant_message": "막힘"}), (0, ""))
         self.assertEqual(running_agents(self.project), [])
 
     def test_stale_markers_and_lead_stop(self) -> None:

@@ -33,7 +33,7 @@ class TeamSettingsTest(RepoTestCase):
         )
         self.assertEqual(
             config.team,
-            TeamConfig(True, (), (), "haiku", (Role("api", "API", ("src/api/**",), ("docs/**",), ""),)),
+            TeamConfig(True, (), (), "haiku", 4, (Role("api", "API", ("src/api/**",), ("docs/**",), "", "worker-1"),)),
         )
         self.assertEqual(load_config(self.root.parent / "missing").team, TeamConfig())
 
@@ -45,6 +45,12 @@ class TeamSettingsTest(RepoTestCase):
             '[team.roles.evaluator]\npaths = ["a"]\n': "evaluator는 평가자의 고정 이름이라 역할 이름으로 쓸 수 없음",
             "[team.roles.api]\npaths = []\n": "역할 api의 paths가 비었음",
             '[team.roles.api]\npaths = ["a"]\nsize = "1"\n': "모르는 키: team.roles.api.size",
+            '[team.roles.worker-3]\npaths = ["a"]\n': "worker-3은 작업자 칸의 이름이라 역할 이름으로 쓸 수 없음",
+            "[team]\nslots = 0\n": "team.slots는 1 이상의 정수여야 함",
+            '[team]\nslots = "2"\n': "team.slots는 1 이상의 정수여야 함",
+            '[team]\nslots = 2\n\n[team.roles.api]\npaths = ["a"]\nslot = "worker-3"\n': "역할 api의 slot worker-3은 작업자 칸(worker-1 ~ worker-2)이 아님",
+            '[team.roles.api]\npaths = ["a"]\nslot = "worker-1"\n\n[team.roles.web]\npaths = ["b"]\nslot = "worker-1"\n': "작업자 칸 worker-1을 두 역할이 씀",
+            '[team]\nslots = 1\n\n[team.roles.api]\npaths = ["a"]\n\n[team.roles.web]\npaths = ["b"]\n': "역할 2개가 작업자 칸 1개보다 많음. team.slots를 늘린다",
         }
         for text, message in cases.items():
             with self.subTest(text=text), self.assertRaises(ConfigError) as caught:
@@ -66,6 +72,10 @@ class TeamSettingsTest(RepoTestCase):
         project = load_project(self.root)
         self.assertIn("knowledge/episodic/**", lead_paths(project))
         self.assertIn("knowledge/episodic/Board.md", shared_read(project))
+        self.assertIn("projinit.toml", lead_paths(project))
+        self.config_with('[team.roles.api]\npaths = ["a"]\n\n[team.roles.web]\npaths = ["b"]\nslot = "worker-1"\n')
+        roles = load_project(self.root).config.team.roles
+        self.assertEqual([(role.name, role.slot) for role in roles], [("api", "worker-2"), ("web", "worker-1")])
         self.config_with('[team]\nlead_paths = ["docs/**"]\n')
         self.assertEqual(lead_paths(load_project(self.root)), ("docs/**",))
 
@@ -79,11 +89,12 @@ class TeamSettingsTest(RepoTestCase):
 
     def test_replace_team_section_keeps_other_tables(self) -> None:
         text = BASE.replace("[template]", "# 팀\n[team]\nenabled = true\n\n[team.roles.old]\npaths = [\"x\"]\n\n[template]")
-        team = TeamConfig(True, roles=(Role("api", "API \"v1\"", ("src/**",)),))
+        team = TeamConfig(True, roles=(Role("api", "API \"v1\"", ("src/**",), slot="worker-1"),))
         result = replace_team_section(text, team)
         self.assertNotIn("old", result)
         self.assertTrue(result.startswith('[projinit]\nagents = ["claude"]\n\n# 팀\n\n[team]\nenabled = true\n'))
-        self.assertIn('[team.roles.api]\ndescription = "API \\"v1\\""\npaths = ["src/**"]\nread = []\nmodel = ""\n\n[template]\n', result)
+        self.assertIn('[team.roles.api]\ndescription = "API \\"v1\\""\npaths = ["src/**"]\nread = []\nmodel = ""\nslot = "worker-1"\n\n[template]\n', result)
+        self.assertIn("\nslots = 4\n", result)
         self.write("projinit.toml", result)
         self.assertEqual(load_config(self.root).team, team)
         self.assertTrue(replace_team_section("", TeamConfig()).startswith("[team]\nenabled = false\n"))
@@ -98,9 +109,22 @@ class TeamSettingsTest(RepoTestCase):
         self.write("projinit.toml", BASE)
         code, output = self.run_team("role", "add", "api", "--paths", "src/api/**", "tests/api/**", "--description", "API")
         self.assertEqual(code, 0)
-        self.assertIn("role api: paths src/api/**, tests/api/** (API)", output)
-        code, output = self.run_team("role", "add", "api", "--read", "docs/**")
-        self.assertIn("role api: paths src/api/**, tests/api/**; read docs/** (API)", output)
+        self.assertIn("role api (worker-1): paths src/api/**, tests/api/** (API)", output)
+        code, output = self.run_team("role", "add", "api", "--read", "docs/**", "--model", "haiku")
+        self.assertIn("role api (worker-1): paths src/api/**, tests/api/**; read docs/**; model haiku (API)", output)
+        self.assertIn("작업자 칸: worker-1, worker-2, worker-3, worker-4", output)
+        code, output = self.run_team("role", "add", "web", "--paths", "web/**", "--slot", "worker-3")
+        self.assertIn("role web (worker-3): paths web/**", output)
+        self.assertIn("role ops (worker-2)", self.run_team("role", "add", "ops", "--paths", "ops/**")[1])
+        self.assertEqual(self.run_team("set", "--slots", "3")[0], 0)
+        code, output = self.run_team("role", "add", "more", "--paths", "x/**")
+        self.assertEqual(code, 1)
+        self.assertIn("빈 작업자 칸 없음", output)
+        code, output = self.run_team("set", "--slots", "2")
+        self.assertEqual(code, 1)
+        self.assertIn("설정 오류: 역할 web의 slot worker-3은 작업자 칸", output)
+        for name in ("web", "ops"):
+            self.run_team("role", "remove", name)
         self.assertEqual(self.run_team("role", "add", "web")[0], 1)
         before = (self.root / "projinit.toml").read_text()
         code, output = self.run_team("role", "add", "evaluator", "--paths", "x")
@@ -142,14 +166,14 @@ class TeamSwitchTest(RepoTestCase):
         self.assertTrue(guard_command.startswith('cd "$CLAUDE_PROJECT_DIR" && '))
         self.assertTrue(guard_command.endswith(' team-guard "$CLAUDE_PROJECT_DIR"'))
         self.assertEqual([group["hooks"][0]["command"].split()[-2] for group in hooks["SubagentStart"]], ["team-board", "team-report"])
-        for relative in (".claude/skills/team-assign/SKILL.md", ".claude/skills/team-review/SKILL.md", ".claude/agents/api.md", ".claude/agents/evaluator.md"):
+        for relative in (".claude/skills/team-assign/SKILL.md", ".claude/skills/team-review/SKILL.md", ".claude/agents/worker-1.md", ".claude/agents/evaluator.md"):
             self.assertTrue((self.root / relative).is_file(), relative)
         project = load_project(self.root)
         self.assertEqual(check_common_files(project) + check_skills(project) + check_team_agents(project), [])
         with redirect_stdout(io.StringIO()):
             self.assertEqual(main(["--root", str(self.root), "off"]), 0)
         self.assertEqual(settings.read_text(), before)
-        for relative in (".claude/skills/team-assign/SKILL.md", ".claude/agents/api.md", ".claude/agents/evaluator.md"):
+        for relative in (".claude/skills/team-assign/SKILL.md", ".claude/agents/worker-1.md", ".claude/agents/evaluator.md"):
             self.assertFalse((self.root / relative).exists(), relative)
         self.assertTrue((self.root / ".claude/skills/team-setup/SKILL.md").is_file())
         self.assertEqual(load_config(self.root).team.roles[0].name, "api")
@@ -167,3 +191,47 @@ class TeamSwitchTest(RepoTestCase):
         with redirect_stdout(io.StringIO()) as printed:
             self.assertEqual(init_main(["--root", str(other), "--agent", "codex", "--team"]), 1)
         self.assertIn("팀은 Claude Code에서만 쓴다", printed.getvalue())
+
+
+class TeamSpecSyncTest(RepoTestCase):
+    """@doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화"""
+
+    def run_board_hook(self, event: dict) -> str:
+        import json as json_module
+        import sys
+        from unittest import mock
+
+        from projinit.board import team_board_main
+
+        output = io.StringIO()
+        with mock.patch.object(sys, "stdin", io.StringIO(json_module.dumps({"cwd": str(self.root), **event}))), redirect_stdout(output):
+            self.assertEqual(team_board_main([]), 0)
+        return json_module.loads(output.getvalue())["hookSpecificOutput"]["additionalContext"] if output.getvalue() else ""
+
+    def test_lead_edit_of_team_spec_rewrites_claude_files(self) -> None:
+        from projinit.check_template import check_team_agents
+        from projinit.init import init_project
+
+        init_project(self.root, "git@github.com:me/demo.git")
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        with redirect_stdout(io.StringIO()):
+            main(["--root", str(self.root), "on"])
+        config = self.root / "projinit.toml"
+        edit = {"hook_event_name": "PostToolUse", "tool_name": "Edit", "tool_input": {"file_path": str(config)}}
+        config.write_text(config.read_text().replace("slots = 4", "slots = 2"))
+        context = self.run_board_hook(edit)
+        self.assertIn("팀 스펙에 맞춰 다시 만들었다: .claude/agents/worker-3.md, .claude/agents/worker-4.md", context)
+        self.assertFalse((self.root / ".claude/agents/worker-3.md").exists())
+        self.assertEqual(check_team_agents(load_project(self.root)), [])
+        self.assertEqual(self.run_board_hook({**edit, "tool_input": {"file_path": str(self.root / "README.md")}}), "")
+        self.assertEqual(self.run_board_hook(edit), "")
+        config.write_text(config.read_text().replace("[template]", '[team.roles.notes]\npaths = ["notes/**"]\n\n[template]'))
+        self.assertIn("projinit.toml", self.run_board_hook(edit))
+        self.assertIn('slot = "worker-1"', config.read_text())
+        self.assertEqual(self.run_board_hook(edit), "")
+        config.write_text(config.read_text().replace("slots = 2", "slots = 0"))
+        self.assertIn("설정 오류: team.slots는 1 이상의 정수여야 함. 팀 스펙을 고친다", self.run_board_hook(edit))
+        self.assertTrue((self.root / ".claude/agents/worker-2.md").is_file())
+        config.write_text(config.read_text().replace("slots = 0", "slots = 2").replace("enabled = true", "enabled = false"))
+        self.assertIn(".claude/settings.json", self.run_board_hook(edit))
+        self.assertFalse((self.root / ".claude/agents/worker-1.md").exists())

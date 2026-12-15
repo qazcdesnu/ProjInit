@@ -9,7 +9,7 @@ import re
 import sys
 from pathlib import Path
 
-from projinit.config import ConfigError, Project, load_project
+from projinit.config import ConfigError, Project, load_project, role_of, slot_names
 from projinit.team import EVALUATOR, lead_paths, matches, shared_read
 
 _READ_TOOLS = ("Read", "Grep", "Glob")
@@ -24,6 +24,7 @@ def guard(project: Project, event: dict) -> str | None:
     """Return why a tool call must be blocked, or None to allow it.
 
     @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
+    @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
     """
     team = project.config.team
     if not team.enabled:
@@ -34,7 +35,7 @@ def guard(project: Project, event: dict) -> str | None:
     has_agent = "agent_id" in event or "agent_type" in event
     if has_agent and not agent_type:
         return None
-    roles = {role.name: role for role in team.roles}
+    is_slot = agent_type in slot_names(team)
     if not has_agent:
         if tool in _WRITE_TOOLS:
             relative = _relative(project, tool_input)
@@ -42,7 +43,7 @@ def guard(project: Project, event: dict) -> str | None:
                 return f"리드는 리드 쓰기 범위({', '.join(lead_paths(project))})만 쓴다: {relative}. 이 일은 역할에 맡긴다(team-assign)."
         return None
     if tool == "Bash":
-        if agent_type in roles or agent_type == EVALUATOR:
+        if is_slot or agent_type == EVALUATOR:
             found = _GIT_WRITE_RE.search(tool_input.get("command") or "")
             if found:
                 return f"{agent_type}는 git {found.group(1)}을 하지 않는다. 커밋과 브랜치는 리드가 한다."
@@ -57,17 +58,24 @@ def guard(project: Project, event: dict) -> str | None:
         if relative is None or project.in_private(project.root / relative):
             return f"평가자는 프로젝트 안에서 private/ 밖만 읽는다: {target}"
         return None
-    role = roles.get(agent_type)
+    if not is_slot:
+        return f"작업자 칸이 아닌 서브에이전트({agent_type})는 쓰지 않는다." if tool in _WRITE_TOOLS else None
+    role = role_of(team, agent_type)
     if role is None:
-        return f"역할이 아닌 서브에이전트({agent_type})는 쓰지 않는다." if tool in _WRITE_TOOLS else None
+        if tool in _WRITE_TOOLS:
+            return f"작업자 칸 {agent_type}에 배정된 역할이 없어 쓰지 않는다. 막힘으로 보고한다."
+        if relative is None or relative == "." or not _readable(relative, shared_read(project)):
+            return f"작업자 칸 {agent_type}에 배정된 역할이 없어 공통 읽기만 읽는다: {target}"
+        return None
+    who = f"{role.name}({agent_type})"
     if tool in _WRITE_TOOLS:
         if relative is None or not matches(relative, role.paths):
-            return f"{role.name}는 자기 범위({', '.join(role.paths)})만 쓴다: {target}. 범위 밖이 필요하면 막힘으로 보고한다."
+            return f"{who}는 자기 범위({', '.join(role.paths)})만 쓴다: {target}. 범위 밖이 필요하면 막힘으로 보고한다."
         return None
     readable = shared_read(project) + role.paths + role.read
     if relative is None or relative == "." or not _readable(relative, readable):
         return (
-            f"{role.name}는 공통 읽기와 자기 범위({', '.join(role.paths + role.read)})만 읽는다: {target}. "
+            f"{who}는 공통 읽기와 자기 범위({', '.join(role.paths + role.read)})만 읽는다: {target}. "
             "Grep·Glob은 path로 범위를 정한다. 다른 범위의 내용이 필요하면 막힘으로 보고한다."
         )
     return None

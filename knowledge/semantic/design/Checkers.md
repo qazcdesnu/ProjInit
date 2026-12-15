@@ -467,8 +467,8 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 
 [src/projinit/team.py](../../../src/projinit/team.py)는 [팀 운영 설계 3절](Team.md#3-팀-설정)의 `[team]` 설정과 `team` 명령([검증 도구의 설정](../../procedural/VerificationTools.md#11-설정))을 구현한다. 설정을 읽는 일은 [config.py](../../../src/projinit/config.py)가 한다.
 
-- [Role](../../../src/projinit/config.py#Role): 역할 하나. 이름, 설명, 쓰는 곳(`paths`), 더 읽는 곳(`read`), 모델.
-- [TeamConfig](../../../src/projinit/config.py#TeamConfig): `[team]` 표. 켜짐 여부, `lead_paths`, `shared_read`, `evaluator_model`, 역할 목록. `Config.team`이 이것이고 기본값은 꺼진 빈 팀이다.
+- [Role](../../../src/projinit/config.py#Role): 역할 하나. 이름, 설명, 쓰는 곳(`paths`), 더 읽는 곳(`read`), 모델, 작업자 칸(`slot`, 24절).
+- [TeamConfig](../../../src/projinit/config.py#TeamConfig): `[team]` 표. 켜짐 여부, `lead_paths`, `shared_read`, `evaluator_model`, 작업자 칸 수(`slots`), 역할 목록. `Config.team`이 이것이고 기본값은 꺼진 빈 팀이다.
 - [load_config](../../../src/projinit/config.py#load_config)는 `team` 표를 따로 읽는다. `enabled`는 참·거짓, 나머지 키는 문자열이나 문자열 목록이고, `roles`의 하위 표가 역할이다. [검증 도구](../../procedural/VerificationTools.md#11-설정)의 팀 설정 오류를 `ConfigError`로 낸다.
 - [EVALUATOR](../../../src/projinit/team.py#EVALUATOR): 평가자의 고정 이름 `evaluator`.
 - [DEFAULT_LEAD_PATHS](../../../src/projinit/team.py#DEFAULT_LEAD_PATHS), [DEFAULT_SHARED_READ](../../../src/projinit/team.py#DEFAULT_SHARED_READ): `lead_paths`, `shared_read`가 비었을 때의 glob. 지식 저장소 경로는 설정의 `paths.knowledge`로 채운다.
@@ -477,7 +477,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [unowned_files](../../../src/projinit/team.py#unowned_files): git이 추적하는 파일 가운데 리드의 쓰기 범위에도, 어느 역할의 `paths`에도 맞지 않는 파일을 돌려준다. projinit이 만드는 공통 파일, 역할 정의, 설정 파일, `.gitignore`는 명령으로 바꾸므로 뺀다.
 - [render_team_section](../../../src/projinit/team.py#render_team_section): `TeamConfig`를 `[team]` 표와 역할 표의 TOML 줄로 만든다. 빈 값의 키도 적어 고칠 곳이 보이게 한다.
 - [replace_team_section](../../../src/projinit/team.py#replace_team_section): 설정 글에서 `[team]`과 `[team.…]` 표를 지우고 새 줄을 `[template]` 앞(없으면 끝)에 넣는다. 다른 표와 주석은 그대로 둔다.
-- [main](../../../src/projinit/team.py#main): `team`, `team role add`, `team role remove`, `team set`을 받는다. 바꾸면 설정을 다시 쓰고 다시 읽어 확인하며, 오류면 되돌리고 설정 오류를 출력한다. 끝에 지금 설정을 출력한다.
+- [main](../../../src/projinit/team.py#main): `team`, `team role add`, `team role remove`, `team set`을 받는다. 칸을 주지 않은 새 역할에는 빈 칸을 주고, 빈 칸이 없으면 거부한다. 바꾸면 설정을 다시 쓰고 다시 읽어 확인하며, 오류면 되돌리고 설정 오류를 출력한다. 끝에 지금 설정을 출력한다.
 
 [tests/unit/test_team.py](../../../tests/unit/test_team.py)가 설정 읽기와 오류, glob 맞추기, 속하지 않는 파일, 표 다시 쓰기, 명령을 확인한다.
 
@@ -489,7 +489,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [Assignment](../../../src/projinit/board.py#Assignment): 맡긴 일 하나. 작업 ID, 역할, 줄, 필드.
 - [parse_board](../../../src/projinit/board.py#parse_board): 파일을 읽어 맡긴 일 목록과 형식 문제를 돌려준다. 첫 줄 `# blackboard`, 두 절이 차례로 있는지, 절이 비었으면 `없음` 한 줄인지, 맡긴 일 제목이 `### <ID> → <역할>`인지, 네 필드가 있는지 본다. 코드 블록 안은 보지 않는다.
 - [check_board](../../../src/projinit/board.py#check_board): 맡긴 일의 작업 ID가 알려진 ID인지, 역할이 설정의 역할인지, 같은 작업 ID와 역할이 두 번 나오지 않는지 본다. [check_tasks.main](../../../src/projinit/check_tasks.py#main)이 blackboard가 있으면 부른다.
-- [board_context](../../../src/projinit/board.py#board_context): hook 입력과 `Project`를 받아, 그 에이전트에게 넣을 blackboard 글(또는 None)을 돌려주고 본 해시를 적는다. 팀이 꺼짐, 빈 `agent_type`, 역할·평가자가 아님, blackboard 없음, 이미 본 내용이면 None이다. SubagentStart면 늘 넣는다.
+- [board_context](../../../src/projinit/board.py#board_context): hook 입력과 `Project`를 받아, 그 에이전트에게 넣을 blackboard 글(또는 None)을 돌려주고 본 해시를 적는다. 팀이 꺼짐, 빈 `agent_type`, 작업자 칸·평가자가 아님, blackboard 없음, 이미 본 내용이면 None이다. SubagentStart면 늘 넣고, 작업자 칸이면 배정된 역할도 넣는다(24절).
 - [team_state_dir](../../../src/projinit/board.py#team_state_dir): 팀 hook이 상태를 두는 git 폴더 안의 `projinit/team/`을 돌려준다.
 - [team_board_main](../../../src/projinit/board.py#team_board_main): stdin의 JSON을 읽어(프로젝트 루트는 인자, 없으면 입력의 `cwd`) `board_context`의 글을 `hookSpecificOutput.additionalContext`로 출력한다. 오류가 나도 종료 코드 0이다. 에이전트를 막지 않기 위해서다.
 
@@ -499,7 +499,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 
 역할 정의 파일은 [src/projinit/template.py](../../../src/projinit/template.py)가 설정에서 만들고, 범위 강제 hook은 [src/projinit/guard.py](../../../src/projinit/guard.py)가 구현한다([팀 운영 설계 4절](Team.md#4-범위-강제)).
 
-- [team_agent_files](../../../src/projinit/template.py#team_agent_files): `Project`를 받아 팀이 켜져 있으면 `.claude/agents/evaluator.md`와 역할마다 `.claude/agents/<역할>.md`의 내용을 돌려준다. frontmatter(`name`, `description`, `tools`, 모델이 있으면 `model`) 뒤에 템플릿 `team/worker.md`나 `team/evaluator.md`를 역할 값(`role`, `paths`, `reads`)으로 채운 본문을 붙인다. 작업자 도구는 Read, Grep, Glob, Edit, Write, Bash, Skill이고 평가자는 Edit·Write가 없다.
+- [team_agent_files](../../../src/projinit/template.py#team_agent_files): `Project`를 받아 팀이 켜져 있으면 `.claude/agents/evaluator.md`와 작업자 칸마다 `.claude/agents/worker-<k>.md`의 내용을 돌려준다(24절). frontmatter(`name`, `description`, `tools`, 평가자 모델이 있으면 `model`) 뒤에 템플릿 `team/worker.md`(칸 이름 `slot`, 공통 읽기 `reads`로 채운다)나 `team/evaluator.md`의 본문을 붙인다. 작업자 도구는 Read, Grep, Glob, Edit, Write, Bash, Skill이고 평가자는 Edit·Write가 없다.
 - [AGENT_MARK](../../../src/projinit/template.py#AGENT_MARK): projinit이 만든 역할 정의의 본문 첫 줄. 이 표시가 있는 파일만 다시 만들고 지운다. 사용자가 직접 쓴 서브에이전트는 건드리지 않는다.
 - [write_team_agents](../../../src/projinit/init.py#write_team_agents): 역할 정의를 쓰고, 표시가 있는데 지금 설정에 없는 역할 정의를 지운 뒤 바뀐 경로를 돌려준다. [refresh_common](../../../src/projinit/init.py#refresh_common)과, 역할을 바꾼 뒤의 [team.main](../../../src/projinit/team.py#main)이 부른다.
 - [check_team_agents](../../../src/projinit/check_template.py#check_team_agents): 역할 정의가 없거나 설정에서 만든 내용과 다르거나, 표시가 있는데 설정에 없는 역할이면 문제다. 템플릿 일치 검사기의 `main`이 부른다.
@@ -542,6 +542,6 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [role_of](../../../src/projinit/config.py#role_of): 팀 설정과 `agent_type`을 받아 그 칸에 배정된 역할(없으면 None)을 돌려준다. [guard](../../../src/projinit/guard.py#guard), [board_context](../../../src/projinit/board.py#board_context), [team_report_main](../../../src/projinit/report.py#team_report_main)이 칸을 역할로 바꿀 때 쓴다.
 - [team_agent_files](../../../src/projinit/template.py#team_agent_files)는 역할마다가 아니라 평가자와 칸마다 역할 정의를 만든다. 칸의 본문(`team/worker.md`)은 역할에 매이지 않는다.
 - [board_context](../../../src/projinit/board.py#board_context)는 칸이 시작할 때 배정된 역할과 쓰는 곳·읽는 곳을 blackboard 앞에 넣는다. 배정된 역할이 없으면 일하지 말고 막힘으로 보고하라고 넣는다.
-- [sync_team_spec](../../../src/projinit/board.py#sync_team_spec): PostToolUse 입력이 편집 도구로 `projinit.toml`을 고친 것이면 [refresh_common](../../../src/projinit/init.py#refresh_common)으로 공통 파일과 역할 정의를 다시 만든다. [team_board_main](../../../src/projinit/board.py#team_board_main)이 부른다.
+- [sync_team_spec](../../../src/projinit/board.py#sync_team_spec): PostToolUse 입력이 편집 도구로 `projinit.toml`을 고친 것이면 [refresh_common](../../../src/projinit/init.py#refresh_common)으로 공통 파일과 역할 정의를 다시 만든다. 칸을 적지 않은 역할이 있으면 배정된 칸을 `[team]` 표에 적어 고정한다. 나중에 역할을 앞에 끼워 넣어도 일하는 작업자의 칸이 바뀌지 않게 하기 위해서다. [team_board_main](../../../src/projinit/board.py#team_board_main)이 부른다.
 
 [tests/unit/test_team.py](../../../tests/unit/test_team.py)가 칸 설정과 오류, 칸 배정, 스펙 동기화를 확인한다.

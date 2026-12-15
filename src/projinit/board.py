@@ -8,10 +8,11 @@ import json
 import re
 import subprocess
 import sys
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from projinit.config import ConfigError, Project, load_project
+from projinit.config import CONFIG_FILE, ConfigError, Project, load_project, role_of, slot_names
 from projinit.doclib import Problem
 
 # @doc: knowledge/semantic/design/Checkers.md#20-blackboard
@@ -117,31 +118,56 @@ def check_board(path: Path, assignments: list[Assignment], known: set[str], role
     return problems
 
 
+_SPEC_EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+
+
 def board_context(project: Project, event: dict) -> str | None:
     """Return the blackboard text to hand to the agent of a hook event, or None.
 
     @doc: knowledge/semantic/design/Checkers.md#20-blackboard
+    @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
     """
     team = project.config.team
     agent_type = event.get("agent_type") or ""
     agent_id = event.get("agent_id") or ""
     if not team.enabled or not agent_type or not agent_id:
         return None
-    if agent_type != _EVALUATOR and agent_type not in {role.name for role in team.roles}:
+    is_slot = agent_type in slot_names(team)
+    if agent_type != _EVALUATOR and not is_slot:
         return None
+    starting = event.get("hook_event_name") == "SubagentStart"
+    header = _slot_header(project, agent_type) if is_slot and starting else ""
     path = project.doc_path(BOARD_DOC)
     if not path.is_file():
-        return None
+        return header or None
     text = path.read_text(encoding="utf-8")
     digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
     seen = team_state_dir(project) / "seen" / re.sub(r"[^A-Za-z0-9_.-]", "_", agent_id)
-    starting = event.get("hook_event_name") == "SubagentStart"
     if not starting and seen.is_file() and seen.read_text(encoding="utf-8").strip() == digest:
         return None
     seen.parent.mkdir(parents=True, exist_ok=True)
     seen.write_text(digest + "\n", encoding="utf-8")
     relative = path.relative_to(project.root).as_posix()
-    return f"리드의 blackboard({relative})가 {'지금 이렇다' if starting else '바뀌었다'}. 리드의 공식 지시다. 자기 역할({agent_type})의 맡긴 일을 따른다.\n\n{text}"
+    role = role_of(team, agent_type)
+    who = role.name if role else agent_type
+    body = f"리드의 blackboard({relative})가 {'지금 이렇다' if starting else '바뀌었다'}. 리드의 공식 지시다. 자기 역할({who})의 맡긴 일을 따른다.\n\n{text}"
+    return f"{header}\n\n{body}" if header else body
+
+
+def _slot_header(project: Project, slot: str) -> str:
+    from projinit.team import shared_read
+
+    role = role_of(project.config.team, slot)
+    if role is None:
+        return f"이 작업자 칸({slot})에는 팀 스펙에서 배정된 역할이 없다. 일하지 말고 막힘으로 보고한다."
+    reads = ", ".join(shared_read(project) + role.read)
+    lines = [
+        f"이 작업자 칸({slot})의 역할은 {role.name}다." + (f" {role.description}" if role.description else ""),
+        f"- 쓰는 곳: {', '.join(role.paths)}",
+        f"- 읽는 곳: 쓰는 곳과 {reads}",
+        f"- blackboard에서 `### <작업 ID> → {role.name}` 절이 이 칸의 일이다.",
+    ]
+    return "\n".join(lines)
 
 
 def team_state_dir(project: Project) -> Path:
@@ -162,22 +188,58 @@ def sync_team_spec(project: Project, event: dict) -> list[str]:
     """Rewrite the common files when an edit tool changed the team spec; return the changed paths.
 
     @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
-    @stub: I43
     """
-    raise NotImplementedError
+    if event.get("tool_name") not in _SPEC_EDIT_TOOLS:
+        return []
+    tool_input = event.get("tool_input") or {}
+    raw = tool_input.get("file_path") or tool_input.get("notebook_path")
+    if not isinstance(raw, str) or not raw:
+        return []
+    target = Path(raw) if Path(raw).is_absolute() else project.root / raw
+    config = project.root / CONFIG_FILE
+    if target.resolve() != config.resolve():
+        return []
+    from projinit.init import refresh_common
+    from projinit.team import replace_team_section
+
+    changed = []
+    raw_roles = tomllib.loads(config.read_text(encoding="utf-8")).get("team", {}).get("roles", {})
+    if any(isinstance(fields, dict) and not fields.get("slot") for fields in raw_roles.values()):
+        text = config.read_text(encoding="utf-8")
+        config.write_text(replace_team_section(text, project.config.team), encoding="utf-8")
+        changed.append(CONFIG_FILE)
+    return changed + refresh_common(project)
 
 
 def team_board_main(argv: list[str] | None = None) -> int:
     """Run the team-board hook on the JSON from stdin; always return 0.
 
     @doc: knowledge/semantic/design/Checkers.md#20-blackboard
+    @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
     """
+    from projinit.template import TemplateError
+
     try:
         event = json.loads(sys.stdin.read() or "{}")
         root = Path(argv[0] if argv else event.get("cwd") or ".")
-        text = board_context(load_project(root), event)
-    except (ConfigError, OSError, ValueError):
+    except ValueError:
         return 0
+    notes: list[str] = []
+    try:
+        project = load_project(root)
+        changed = sync_team_spec(project, event)
+        if changed:
+            project = load_project(root)
+            notes.append(f"팀 스펙에 맞춰 다시 만들었다: {', '.join(changed)}")
+        board = board_context(project, event)
+        if board:
+            notes.append(board)
+    except ConfigError as error:
+        if event.get("tool_name") in _SPEC_EDIT_TOOLS:
+            notes.append(f"{CONFIG_FILE}:{error.line}: 설정 오류: {error}. 팀 스펙을 고친다. 고칠 때까지 .claude/는 그대로다.")
+    except (OSError, TemplateError):
+        return 0
+    text = "\n\n".join(notes)
     if text:
         output = {"hookSpecificOutput": {"hookEventName": event.get("hook_event_name", "PostToolUse"), "additionalContext": text}}
         print(json.dumps(output, ensure_ascii=False))

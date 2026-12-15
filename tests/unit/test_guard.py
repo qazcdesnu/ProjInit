@@ -16,7 +16,7 @@ from projinit.config import load_project
 from projinit.guard import guard, team_guard_main
 from projinit.init import init_project, write_team_agents
 
-TEAM = '\n[team]\nenabled = true\nevaluator_model = "haiku"\n\n[team.roles.api]\ndescription = "API"\npaths = ["src/api/**"]\nread = ["docs/**"]\n'
+TEAM = '\n[team]\nenabled = true\nevaluator_model = "haiku"\nslots = 2\n\n[team.roles.api]\ndescription = "API"\npaths = ["src/api/**"]\nread = ["docs/**"]\n'
 
 
 class GuardTest(RepoTestCase):
@@ -38,19 +38,21 @@ class GuardTest(RepoTestCase):
     def test_writes_and_checks_role_definitions(self) -> None:
         self.write(".claude/agents/mine.md", "---\nname: mine\ndescription: 내 것\n---\n")
         self.write(".claude/agents/old.md", "---\nname: old\n---\n\n<!-- projinit이 projinit.toml의 [team]에서 만든다. 손으로 고치지 않고 projinit team으로 바꾼다. -->\n")
-        self.assertEqual(len(check_team_agents(self.project)), 3)
+        self.assertEqual(len(check_team_agents(self.project)), 4)
         changed = write_team_agents(self.project)
-        self.assertEqual(changed, [".claude/agents/evaluator.md", ".claude/agents/api.md", ".claude/agents/old.md"])
+        self.assertEqual(changed, [".claude/agents/evaluator.md", ".claude/agents/worker-1.md", ".claude/agents/worker-2.md", ".claude/agents/old.md"])
         self.assertEqual(check_team_agents(self.project), [])
         self.assertTrue((self.root / ".claude/agents/mine.md").is_file())
-        api = (self.root / ".claude/agents/api.md").read_text()
-        self.assertTrue(api.startswith('---\nname: api\ndescription: "API 리드가 blackboard로 맡긴 일을 이 역할의 범위 안에서 한다."\ntools: Read, Grep, Glob, Edit, Write, Bash, Skill\n---\n\n<!--'))
-        self.assertIn("- 쓰는 곳: `src/api/**`\n", api)
-        self.assertIn("`knowledge/procedural/**`", api)
-        self.assertIn(", `docs/**`\n", api)
+        self.assertFalse((self.root / ".claude/agents/api.md").exists())
+        worker = (self.root / ".claude/agents/worker-1.md").read_text()
+        self.assertTrue(worker.startswith("---\nname: worker-1\ndescription: \"리드·작업자 팀의 작업자 칸."))
+        self.assertIn("tools: Read, Grep, Glob, Edit, Write, Bash, Skill\n---\n\n<!--", worker)
+        self.assertNotIn("model:", worker)
+        self.assertIn("작업자 칸 `worker-1`", worker)
+        self.assertIn("`knowledge/procedural/**`", worker)
         evaluator = (self.root / ".claude/agents/evaluator.md").read_text()
         self.assertIn("tools: Read, Grep, Glob, Bash, Skill\nmodel: haiku\n", evaluator)
-        (self.root / ".claude/agents/api.md").write_text(api + "고침\n")
+        (self.root / ".claude/agents/worker-1.md").write_text(worker + "고침\n")
         self.assertEqual([p.message for p in check_team_agents(self.project)], ["설정에서 만든 역할 정의와 다름 (init --refresh-common으로 다시 만든다)"])
 
     def test_lead_writes_only_lead_paths(self) -> None:
@@ -61,19 +63,30 @@ class GuardTest(RepoTestCase):
         self.assertIsNone(self.check("Bash", None, command="git commit -m x"))
 
     def test_worker_scope(self) -> None:
-        self.assertIsNone(self.check("Edit", "api", file_path=str(self.root / "src/api/a.py")))
-        self.assertIsNone(self.check("Write", "api", file_path="src/api/new/b.py"))
-        self.assertIn("api는 자기 범위", self.check("Write", "api", file_path=str(self.root / "src/web/a.py")))
-        self.assertIn("api는 자기 범위", self.check("Write", "api", file_path="/tmp/x.py"))
+        self.assertIsNone(self.check("Edit", "worker-1", file_path=str(self.root / "src/api/a.py")))
+        self.assertIsNone(self.check("Write", "worker-1", file_path="src/api/new/b.py"))
+        self.assertIn("api(worker-1)는 자기 범위", self.check("Write", "worker-1", file_path=str(self.root / "src/web/a.py")))
+        self.assertIn("api(worker-1)는 자기 범위", self.check("Write", "worker-1", file_path="/tmp/x.py"))
         for path in ("knowledge/procedural/TaskRule.md", "knowledge/episodic/Board.md", "docs/a.md", "src/api/a.py", "CLAUDE.md"):
-            self.assertIsNone(self.check("Read", "api", file_path=str(self.root / path)), path)
-        self.assertIn("공통 읽기와 자기 범위", self.check("Read", "api", file_path=str(self.root / "knowledge/episodic/Ongoing.md")))
-        self.assertIsNone(self.check("Grep", "api", pattern="x", path=str(self.root / "src/api")))
-        self.assertIn("path로 범위를 정한다", self.check("Grep", "api", pattern="x"))
-        self.assertIsNotNone(self.check("Glob", "api", pattern="*.py", path=str(self.root / "src")))
-        self.assertIn("git commit", self.check("Bash", "api", command="cd x && git -C . commit -m y"))
-        self.assertIsNone(self.check("Bash", "api", command="git status && git diff"))
-        self.assertIsNone(self.check("Bash", "api", command="python -m unittest"))
+            self.assertIsNone(self.check("Read", "worker-1", file_path=str(self.root / path)), path)
+        self.assertIn("공통 읽기와 자기 범위", self.check("Read", "worker-1", file_path=str(self.root / "knowledge/episodic/Ongoing.md")))
+        self.assertIsNone(self.check("Grep", "worker-1", pattern="x", path=str(self.root / "src/api")))
+        self.assertIn("path로 범위를 정한다", self.check("Grep", "worker-1", pattern="x"))
+        self.assertIsNotNone(self.check("Glob", "worker-1", pattern="*.py", path=str(self.root / "src")))
+        self.assertIn("git commit", self.check("Bash", "worker-1", command="cd x && git -C . commit -m y"))
+        self.assertIsNone(self.check("Bash", "worker-1", command="git status && git diff"))
+        self.assertIsNone(self.check("Bash", "worker-1", command="python -m unittest"))
+
+    def test_slot_without_role_and_role_changes(self) -> None:
+        self.assertIn("배정된 역할이 없어 쓰지 않는다", self.check("Write", "worker-2", file_path=str(self.root / "src/api/a.py")))
+        self.assertIsNone(self.check("Read", "worker-2", file_path=str(self.root / "knowledge/procedural/TaskRule.md")))
+        self.assertIn("공통 읽기만", self.check("Read", "worker-2", file_path=str(self.root / "src/api/a.py")))
+        self.assertIn("git commit", self.check("Bash", "worker-2", command="git commit -m x"))
+        config = self.root / "projinit.toml"
+        config.write_text(config.read_text().replace('read = ["docs/**"]\n', 'read = ["docs/**"]\n\n[team.roles.web]\npaths = ["src/web/**"]\n'))
+        self.project = load_project(self.root)
+        self.assertIsNone(self.check("Write", "worker-2", file_path=str(self.root / "src/web/a.py")))
+        self.assertIn("web(worker-2)는 자기 범위", self.check("Write", "worker-2", file_path=str(self.root / "src/api/a.py")))
 
     def test_evaluator_and_other_agents(self) -> None:
         self.assertIsNone(self.check("Read", "evaluator", file_path=str(self.root / "src/web/a.py")))
@@ -81,16 +94,16 @@ class GuardTest(RepoTestCase):
         self.assertIn("평가자는 프로젝트 안에서 private/ 밖", self.check("Read", "evaluator", file_path=str(self.root / "private/a.md")))
         self.assertIn("평가자는 아무것도 쓰지 않는다", self.check("Edit", "evaluator", file_path=str(self.root / "src/a.py")))
         self.assertIn("git push", self.check("Bash", "evaluator", command="git push"))
-        self.assertIn("역할이 아닌 서브에이전트(Explore)", self.check("Write", "Explore", file_path=str(self.root / "a.md")))
+        self.assertIn("작업자 칸이 아닌 서브에이전트(Explore)", self.check("Write", "Explore", file_path=str(self.root / "a.md")))
         self.assertIsNone(self.check("Read", "Explore", file_path=str(self.root / "src/web/a.py")))
         self.assertIsNone(self.check("Write", "", file_path=str(self.root / "src/web/a.py")))
 
     def test_off_team_and_command(self) -> None:
-        event = {"tool_name": "Write", "tool_input": {"file_path": str(self.root / "src/web/a.py")}, "agent_id": "x", "agent_type": "api", "cwd": str(self.root)}
+        event = {"tool_name": "Write", "tool_input": {"file_path": str(self.root / "src/web/a.py")}, "agent_id": "x", "agent_type": "worker-1", "cwd": str(self.root)}
         error = io.StringIO()
         with mock.patch.object(sys, "stdin", io.StringIO(json.dumps(event))), redirect_stderr(error):
             self.assertEqual(team_guard_main([]), 2)
-        self.assertIn("team-guard: api는 자기 범위", error.getvalue())
+        self.assertIn("team-guard: api(worker-1)는 자기 범위", error.getvalue())
         with mock.patch.object(sys, "stdin", io.StringIO("{")):
             self.assertEqual(team_guard_main([]), 0)
         config = self.root / "projinit.toml"

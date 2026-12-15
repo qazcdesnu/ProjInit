@@ -10,12 +10,18 @@ import subprocess
 from dataclasses import replace
 from pathlib import Path
 
-from projinit.config import CONFIG_FILE, ConfigError, Project, Role, TeamConfig, load_project, report_config_error
+from projinit.config import CONFIG_FILE, ConfigError, Project, Role, TeamConfig, load_project, report_config_error, slot_names
 
 # @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
 EVALUATOR = "evaluator"
 # @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
-DEFAULT_LEAD_PATHS = ("{knowledge}/prospective/**", "{knowledge}/episodic/**", "{knowledge}/semantic/Facts.md", "{knowledge}/index.md")
+DEFAULT_LEAD_PATHS = (
+    "{knowledge}/prospective/**",
+    "{knowledge}/episodic/**",
+    "{knowledge}/semantic/Facts.md",
+    "{knowledge}/index.md",
+    "projinit.toml",
+)
 # @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
 DEFAULT_SHARED_READ = (
     "{entry}",
@@ -107,6 +113,7 @@ def render_team_section(team: TeamConfig) -> list[str]:
         f"lead_paths = {_toml_list(team.lead_paths)}",
         f"shared_read = {_toml_list(team.shared_read)}",
         f"evaluator_model = {json.dumps(team.evaluator_model, ensure_ascii=False)}",
+        f"slots = {team.slots}",
     ]
     for role in team.roles:
         lines += [
@@ -116,6 +123,7 @@ def render_team_section(team: TeamConfig) -> list[str]:
             f"paths = {_toml_list(role.paths)}",
             f"read = {_toml_list(role.read)}",
             f"model = {json.dumps(role.model, ensure_ascii=False)}",
+            f"slot = {json.dumps(role.slot, ensure_ascii=False)}",
         ]
     return lines
 
@@ -173,16 +181,18 @@ def main(argv: list[str] | None = None) -> int:
 
     @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
     @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
+    @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
     """
     parser = argparse.ArgumentParser(prog="projinit team", description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))
     commands = parser.add_subparsers(dest="command")
     commands.add_parser("on", help="팀을 켜고 공통 파일을 다시 만든다")
     commands.add_parser("off", help="팀을 끄고 공통 파일을 다시 만든다")
-    settings = commands.add_parser("set", help="리드 쓰기 범위, 공통 읽기, 평가자 모델을 바꾼다")
+    settings = commands.add_parser("set", help="리드 쓰기 범위, 공통 읽기, 평가자 모델, 작업자 칸 수를 바꾼다")
     settings.add_argument("--lead-paths", nargs="*")
     settings.add_argument("--shared-read", nargs="*")
     settings.add_argument("--evaluator-model")
+    settings.add_argument("--slots", type=int)
     role = commands.add_parser("role", help="역할을 더하거나 바꾸거나 지운다")
     role_commands = role.add_subparsers(dest="role_command", required=True)
     add = role_commands.add_parser("add", help="역할을 더하거나 바꾼다")
@@ -191,6 +201,7 @@ def main(argv: list[str] | None = None) -> int:
     add.add_argument("--description")
     add.add_argument("--read", nargs="*")
     add.add_argument("--model")
+    add.add_argument("--slot", help="이 역할을 맡을 작업자 칸(worker-<k>). 새 역할에 주지 않으면 빈 칸을 받는다")
     remove = role_commands.add_parser("remove", help="역할을 지운다")
     remove.add_argument("name")
     args = parser.parse_args(argv)
@@ -215,6 +226,7 @@ def main(argv: list[str] | None = None) -> int:
                 ("lead_paths", args.lead_paths),
                 ("shared_read", args.shared_read),
                 ("evaluator_model", args.evaluator_model),
+                ("slots", args.slots),
             )
             if value is not None
         }
@@ -238,10 +250,23 @@ def main(argv: list[str] | None = None) -> int:
             if current is None and not args.paths:
                 print(f"team: 새 역할 {args.name}에는 --paths가 있어야 한다")
                 return 1
+            if current is None and not args.slot:
+                used = {role.slot for role in roles.values()}
+                free = [name for name in slot_names(team) if name not in used]
+                if not free:
+                    print(f"team: 빈 작업자 칸 없음. team set --slots로 칸을 늘리거나 역할을 지운다")
+                    return 1
+                args.slot = free[0]
             current = current or Role(args.name)
             changes = {
                 key: tuple(value) if isinstance(value, list) else value
-                for key, value in (("paths", args.paths), ("description", args.description), ("read", args.read), ("model", args.model))
+                for key, value in (
+                    ("paths", args.paths),
+                    ("description", args.description),
+                    ("read", args.read),
+                    ("model", args.model),
+                    ("slot", args.slot),
+                )
                 if value is not None
             }
             roles[args.name] = replace(current, **changes)
@@ -278,7 +303,9 @@ def _show(project: Project) -> None:
     print(f"lead_paths = {', '.join(lead_paths(project))}")
     print(f"shared_read = {', '.join(shared_read(project))}")
     print(f"{EVALUATOR}: 모델 {team.evaluator_model or '리드와 같음'}")
+    print(f"작업자 칸: {', '.join(slot_names(team))}")
     for role in team.roles:
         extra = f"; read {', '.join(role.read)}" if role.read else ""
-        print(f"role {role.name}: paths {', '.join(role.paths)}{extra}" + (f" ({role.description})" if role.description else ""))
+        model = f"; model {role.model}" if role.model else ""
+        print(f"role {role.name} ({role.slot}): paths {', '.join(role.paths)}{extra}{model}" + (f" ({role.description})" if role.description else ""))
     print(f"어느 역할에도 속하지 않는 추적 파일: {len(unowned_files(project))}개")

@@ -15,7 +15,7 @@ from projinit.doclib import Problem, iter_prose_lines
 EVENTS_GLOB = "Events-M*.md"
 
 # @doc: knowledge/semantic/design/Checkers.md#61-사건-기록-검사
-EVENT_KINDS = ("사용자 요청", "사용자 결정", "맡김", "보고", "수락", "반려", "사용자에게 올림")
+EVENT_KINDS = ("사용자 요청", "사용자 결정", "맡김", "보고", "수락", "반려", "사용자에게 올림", "사용자에게 알림")
 
 # @doc: knowledge/semantic/design/Checkers.md#61-사건-기록-검사
 REJECT_CRITERIA = ("보고 충돌", "지나치게 구체적", "지나치게 넓음", "결정 충돌", "근거 없음")

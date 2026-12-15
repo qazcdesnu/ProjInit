@@ -234,7 +234,7 @@ gh pr list --state open --json number,headRefName,headRefOid > open-prs.json
 
 - **템플릿 일치**: 공통 파일(에이전트와 무관한 파일과, 설정의 `agents`로 켠 에이전트의 파일)마다, 실행 중인 검사기의 템플릿을 설정 값으로 채운 결과와 내용이 같아야 한다. 공통 파일을 손으로 고쳤거나, 설정의 버전만 올린 경우에 걸린다. 공통 규칙을 바꾸려면 ProjInit의 템플릿을 고치고 `<projinit> init --refresh-common`으로 다시 만든다. 빈 자리에 넣을 값이 설정에 없으면 그것을 문제로 보고한다.
 - **skill 형식**: [절차 skill](TaskRule.md#416-절차-skill)마다 frontmatter의 `name`이 폴더 이름과 같고 `description`이 있어야 한다. 두 에이전트를 모두 쓰면 Claude Code skill마다 같은 이름의 Codex skill이 있고 frontmatter 뒤 본문이 같아야 한다. 팀 skill은 Claude Code에만 있어 짝을 보지 않는다.
-- **팀 역할 정의**: 팀을 켜면 평가자와 설정의 역할마다 `.claude/agents/<이름>.md`가 설정에서 만든 내용과 같아야 한다. projinit이 만든 역할 정의(본문 첫 줄의 표시)가 설정에 없는 역할이면 문제다. 역할을 바꾸면 `<projinit> team`이 다시 만든다.
+- **팀 역할 정의**: 팀을 켜면 평가자와 작업자 칸마다(`.claude/agents/evaluator.md`, `worker-1.md` ~ `worker-<slots>.md`) 설정에서 만든 내용과 같아야 한다. projinit이 만든 역할 정의(본문 첫 줄의 표시)가 지금 설정에 없는 것이면 문제다. 팀 스펙을 바꾸면 `<projinit> team`이나 리드의 편집 뒤 hook이 다시 만든다.
 - **버전 일치**: 실행 중인 검사기의 버전이 설정의 `version`과 같아야 한다. 설정에 실행 명령(`projinit.command`)이 지정되어 있으면 버전을 고정하지 않는 것으로 보고 건너뛴다.
 
 ## 15. 자료 폴더 검사기
