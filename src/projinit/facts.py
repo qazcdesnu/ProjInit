@@ -1,0 +1,145 @@
+"""The facts list: facts, decisions and preferences that hold now, kept as S<n> items.
+
+@doc: knowledge/semantic/design/Checkers.md#62-사실결정-목록-검사
+"""
+
+import re
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+
+from projinit.doclib import Problem, iter_prose_lines, strip_inline_code
+
+# @doc: knowledge/semantic/design/Checkers.md#62-사실결정-목록-검사
+FACTS_DOC = "Facts.md"
+
+# @doc: knowledge/semantic/design/Checkers.md#62-사실결정-목록-검사
+FACT_KINDS = ("결정", "사실", "선호")
+
+_FACT_RE = re.compile(r"^- S(\d+) ([^:]+): \S")
+_DETAIL_RE = re.compile(r"^\s+- ([^:]+):\s*(.*)$")
+_REF_RE = re.compile(r"(?<![0-9A-Za-z-])(M\d+-T\d+|[IHERS]\d+)(?![0-9A-Za-z-])")
+_REPLACED_RE = re.compile(r"^대체됨, (S\d+)$")
+_LINK_TARGET_RE = re.compile(r"(?<!!)(\[[^\]]*\])\([^)\s]+(?:\s+\"[^\"]*\")?\)")
+_STATE = "상태"
+_VALID = "유효"
+
+
+@dataclass
+class Fact:
+    """One item of the facts list.
+
+    @doc: knowledge/semantic/design/Checkers.md#62-사실결정-목록-검사
+    """
+
+    number: int
+    kind: str
+    path: Path
+    line: int
+    fields: dict[str, str] = field(default_factory=dict)
+    lines: list[str] = field(default_factory=list)
+
+    @property
+    def id(self) -> str:
+        return f"S{self.number}"
+
+
+def parse_facts(path: Path, text: str | None = None) -> tuple[list[Fact], list[Problem]]:
+    """Read the items of the facts list and report malformed lines and numbering.
+
+    @doc: knowledge/semantic/design/Checkers.md#62-사실결정-목록-검사
+    """
+    facts: list[Fact] = []
+    problems = []
+    source = path.read_text(encoding="utf-8") if text is None else text
+    for number, line in iter_prose_lines(source):
+        line = line.rstrip()
+        if line.startswith("- "):
+            match = _FACT_RE.match(line)
+            if not match:
+                problems.append(Problem(path, number, "사실·결정 항목 줄 형식 오류: '- S<n> <종류>: <내용>'이어야 함"))
+                continue
+            fact = Fact(int(match.group(1)), match.group(2).strip(), path, number, lines=[line])
+            if fact.number != len(facts) + 1:
+                problems.append(Problem(path, number, f"사실·결정 항목 번호 차례 오류: S{len(facts) + 1}이어야 함"))
+            facts.append(fact)
+            continue
+        detail = _DETAIL_RE.match(line)
+        if detail and facts:
+            facts[-1].fields[detail.group(1).strip()] = detail.group(2).strip()
+            facts[-1].lines.append(line)
+    return facts, problems
+
+
+def check_facts(facts: list[Fact], known: set[str]) -> list[Problem]:
+    """Report bad kinds, fields, grounds and replacements of the items.
+
+    @doc: knowledge/semantic/design/Checkers.md#62-사실결정-목록-검사
+    """
+    numbers = {fact.number for fact in facts}
+    problems = []
+    for fact in facts:
+
+        def report(message: str, fact: Fact = fact) -> None:
+            problems.append(Problem(fact.path, fact.line, f"{fact.id}: {message}"))
+
+        if fact.kind not in FACT_KINDS:
+            report(f"모르는 종류: {fact.kind} ({', '.join(FACT_KINDS)} 중 하나)")
+        for name in ("등록일", "근거", _STATE):
+            if not fact.fields.get(name):
+                report(f"'{name}' 필드 없음")
+        registered = fact.fields.get("등록일")
+        if registered:
+            try:
+                date.fromisoformat(registered)
+            except ValueError:
+                report(f"날짜 형식 오류: {registered}")
+        ground = fact.fields.get("근거")
+        if ground:
+            ids = _REF_RE.findall(strip_inline_code(ground))
+            unknown = [ref for ref in ids if ref not in known]
+            if unknown:
+                report(f"근거에 없는 ID: {', '.join(unknown)}")
+            elif not ids:
+                report("근거에 작업·사건·검토 항목 ID가 없음")
+            if fact.kind == "선호" and not any(ref.startswith("E") for ref in ids):
+                report("선호의 근거에 사건 ID(E<n>)가 없음")
+        state = fact.fields.get(_STATE)
+        if state and state != _VALID:
+            replaced = _REPLACED_RE.match(state)
+            if not replaced:
+                report(f"상태 형식 오류: '{_VALID}'나 '대체됨, S<m>'이어야 함")
+            elif int(replaced.group(1)[1:]) not in numbers or int(replaced.group(1)[1:]) <= fact.number:
+                report(f"대체한 항목 {replaced.group(1)}이(가) 없거나 이 항목보다 앞임")
+    return problems
+
+
+def check_fact_preservation(facts: list[Fact], path: Path, head_text: str) -> list[Problem]:
+    """Report items of the last commit that are gone, changed, or changed state the wrong way.
+
+    @doc: knowledge/semantic/design/Checkers.md#62-사실결정-목록-검사
+    """
+    current = {fact.id: fact for fact in facts}
+    problems = []
+    for old in parse_facts(path, head_text)[0]:
+        now = current.get(old.id)
+        if now is None:
+            problems.append(Problem(path, 1, f"{old.id}: 마지막 커밋에 있던 항목이 사라짐"))
+            continue
+        kept = {_without_link_targets(line) for line in now.lines if not _is_state(line)}
+        missing = [line for line in old.lines if not _is_state(line) and _without_link_targets(line) not in kept]
+        if missing:
+            problems.append(Problem(path, now.line, f"{old.id}: 상태가 아닌 줄이 바뀌거나 지워짐 {len(missing)}개, 예: {missing[0].strip()}"))
+        before, after = old.fields.get(_STATE), now.fields.get(_STATE)
+        if before != after and not (before == _VALID and after and _REPLACED_RE.match(after)):
+            problems.append(Problem(path, now.line, f"{old.id}: 상태는 '{_VALID}'에서 '대체됨, S<m>'으로만 바뀔 수 있음({before} → {after})"))
+    return problems
+
+
+def _is_state(line: str) -> bool:
+    detail = _DETAIL_RE.match(line)
+    return bool(detail) and detail.group(1).strip() == _STATE
+
+
+def _without_link_targets(line: str) -> str:
+    return _LINK_TARGET_RE.sub(r"\1", line)

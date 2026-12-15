@@ -274,3 +274,41 @@ class EventRulesTest(ScenarioCase):
         self.assert_caught("check_tasks", "I2: 사용자 결정에 사건 ID(E<n>)가 없음")
         self.replace("knowledge/episodic/Ongoing.md", "(사용자 결정).", "(사용자 결정, E1).")
         self.assert_clean()
+
+
+_FACTS = """# 사실·결정 목록
+
+전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
+
+- S1 결정: 오타는 경량 이슈로 고친다
+  - 등록일: 2026-11-01
+  - 근거: I1
+  - 상태: 유효
+"""
+
+
+class FactRulesTest(ScenarioCase):
+    """@doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트"""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("knowledge/semantic/Facts.md", _FACTS)
+        self.append("knowledge/index.md", "\n- [사실·결정 목록](semantic/Facts.md)\n")
+
+    def test_valid_list_passes(self) -> None:
+        self.assert_clean()
+
+    def test_unknown_ground(self) -> None:
+        self.replace("knowledge/semantic/Facts.md", "  - 근거: I1\n", "  - 근거: I9\n")
+        self.assert_caught("check_tasks", "S1: 근거에 없는 ID: I9")
+
+    def test_replacing_an_item(self) -> None:
+        self.commit("I2(진행 중): 사실", "--no-verify")
+        self.replace("knowledge/semantic/Facts.md", "  - 상태: 유효\n", "  - 상태: 대체됨, S2\n")
+        self.append("knowledge/semantic/Facts.md", "- S2 결정: 오타도 일반 작업으로 고친다\n  - 등록일: 2026-11-02\n  - 근거: I2\n  - 상태: 유효\n")
+        self.assert_clean()
+
+    def test_changed_item_is_caught(self) -> None:
+        self.commit("I2(진행 중): 사실", "--no-verify")
+        self.replace("knowledge/semantic/Facts.md", "경량 이슈로", "일반 작업으로")
+        self.assert_caught("check_tasks", "S1: 상태가 아닌 줄이 바뀌거나 지워짐 1개")
