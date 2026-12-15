@@ -2,6 +2,45 @@
 
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
+## M9-T3 blackboard
+
+- 시작일: 2026-12-15
+- 완료일: 2026-12-15
+- 근거 문서: [팀 운영 설계](../semantic/design/Team.md#5-blackboard)
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 팀 규칙에 blackboard 절을, 검증 도구에 blackboard 검사와 팀 hook 절을 쓰고, 검사기 설계에 20절을 더한다.
+- `board.py`(형식 검사, `team-board` hook)를 만들고 작업 관리 검사기에 잇는다.
+- 리드의 `team-assign` skill을 팀을 켠 프로젝트의 공통 파일로 더한다.
+
+### 진행 기록
+- 2026-12-15: M9-T2를 마치고 이어 시작했다. 규칙과 설계, skill을 썼다.
+- 2026-12-15: `board.py`를 구현하고 작업 관리 검사기에 이었다. 맡긴 일 안의 코드 블록 줄을 제목으로 읽는 것을 테스트가 잡아 고쳤다. 팀을 켜고 Codex도 쓰는 프로젝트에서 Claude Code에만 있는 `team-assign`이 Codex 짝 없음으로 잡히므로, skill 짝 검사에서 팀 skill을 뺐다.
+- 2026-12-15: hook 연결(`.claude/settings.json`의 팀 hook)은 팀을 켜고 끄는 생성기와 함께 M9-T6에서 한다. 이 작업은 hook이 부르는 명령까지다.
+- 2026-12-15: 완료 절차의 `facts` 절차: 결정은 모두 팀 규칙과 설계에 있어 사실·결정 목록에 올릴 것이 없었다.
+
+### 결정 사항
+- hook이 기억하는 상태(본 해시, 일하는 작업자)는 `.projinit/`가 아니라 git 폴더 안(`.git/projinit/team/`)에 둔다. `.gitignore` 없이도 커밋되지 않는다(리드 판단).
+- 팀 skill은 팀을 켠 프로젝트에만 공통 파일로 만든다. 팀 규칙 문서와 달리 꺼진 프로젝트에는 쓸모가 없다(리드 판단).
+- blackboard 형식 검사는 작업 관리 검사기에서 한다. 맡긴 일의 작업 ID가 로드맵·이슈의 ID여야 하기 때문이다(리드 판단).
+- hook 명령은 어떤 오류에도 종료 코드 0으로 끝난다. 알림이 실패해 작업자가 멈추는 것보다 알림이 빠지는 것이 낫다(리드 판단).
+
+### 변경 파일
+- `src/projinit/templates/knowledge/procedural/TeamRule.md`(3절), `src/projinit/templates/knowledge/procedural/VerificationTools.md`(6, 18절), `src/projinit/templates/knowledge/index.md`, `src/projinit/templates/.claude/skills/team-assign/SKILL.md`(새로 만듦), `src/projinit/template.py`, 공통 파일(`init --refresh-common`)
+- `src/projinit/board.py`(새로 만듦), `src/projinit/check_tasks.py`, `src/projinit/check_template.py`, `src/projinit/config.py`, `src/projinit/cli.py`, `tests/unit/test_board.py`(새로 만듦), `tests/unit/test_check_template.py`
+- `knowledge/semantic/design/Checkers.md`(14, 20절), `knowledge/semantic/design/Team.md`(5, 7절), `knowledge/semantic/design/Templates.md`, `knowledge/index.md`
+- `knowledge/prospective/Roadmap.md`, `knowledge/episodic/Ongoing.md`, `knowledge/episodic/Done.md`
+
+### 결과
+- blackboard(`knowledge/episodic/Board.md`)의 형식과 맡긴 일의 작업 ID·역할을 작업 관리 검사기가 검사한다.
+- `projinit team-board`가 hook 입력을 받아 일하는 작업자와 평가자에게 시작할 때와 바뀔 때 blackboard 전문을 넣는다.
+- 팀을 켠 프로젝트에 리드의 `team-assign` skill이 들어간다.
+
+### 검증
+- `uv run projinit check`: 모든 검사와 테스트 통과.
+
 ## M9-T2 팀 설정과 팀 규칙
 
 - 시작일: 2026-12-15

@@ -10,7 +10,7 @@ from pathlib import Path
 from projinit.config import CONFIG_FILE, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem
 from projinit.init import package_version
-from projinit.template import TemplateError, common_files, render, render_values
+from projinit.template import TEAM_FILES, TemplateError, common_files, render, render_values
 
 _SKILL_DIRS = {"claude": ".claude/skills", "codex": ".agents/skills"}
 
@@ -75,7 +75,10 @@ def check_skills(project: Project) -> list[Problem]:
                 problems.append(Problem(path, 1, "frontmatter에 description 없음"))
             bodies[agent][directory.name] = (path, body)
     if all(agent in project.config.agents for agent in _SKILL_DIRS):
+        team_skills = {Path(relative).parent.name for relative in TEAM_FILES}
         for name, (path, body) in bodies["claude"].items():
+            if name in team_skills:
+                continue
             twin = bodies["codex"].get(name)
             if twin is None:
                 problems.append(Problem(path, 1, f"같은 이름의 Codex skill 없음: {_SKILL_DIRS['codex']}/{name}/SKILL.md"))

@@ -11,6 +11,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 
+from projinit.board import BOARD_DOC, check_board, parse_board
 from projinit.config import ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem, iter_prose_lines, strip_inline_code
 from projinit.events import (
@@ -811,6 +812,12 @@ def main(argv: list[str] | None = None) -> int:
             + check_event_preservation(event_files, head_event_texts)
             + check_decision_events(ongoing + all_done, head_all, event_ids)
         )
+        board_path = project.doc_path(BOARD_DOC)
+        if board_path.is_file():
+            assignments, board_problems = parse_board(board_path)
+            event_problems += board_problems + check_board(
+                board_path, assignments, {item.id for item in items}, {role.name for role in project.config.team.roles}
+            )
         problems += (
             event_problems
             + issue_problems
