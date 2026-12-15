@@ -334,15 +334,17 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 [src/projinit/config.py](../../src/projinit/config.py)는 프로젝트 루트의 설정 파일을 읽는다. 설정 파일의 형식과 각 키의 뜻은 [패키지 구성 설계](Package.md#4-프로젝트-설정-파일)에 있다.
 
 - [CONFIG_FILE](../../src/projinit/config.py#CONFIG_FILE): `projinit.toml`.
-- [INDEX_NAME](../../src/projinit/config.py#INDEX_NAME): `index.md`. 문서 디렉터리 안의 인덱스 이름이다.
+- [INDEX_NAME](../../src/projinit/config.py#INDEX_NAME): `index.md`. 지식 저장소 바로 아래의 인덱스 이름이다.
+- [KNOWLEDGE_KINDS](../../src/projinit/config.py#KNOWLEDGE_KINDS): 지식 저장소의 메모리 종류 폴더 `procedural`, `semantic`, `episodic`, `prospective`([장기 메모리 설계](Memory.md#3-폴더-구조)).
+- [DOC_KINDS](../../src/projinit/config.py#DOC_KINDS): 공통 규칙이 이름을 정한 문서 → 메모리 종류. 규칙 문서는 `procedural`, 제품 비전·시스템 구조·자료 목록은 `semantic`, 진행 중·완료·자율 실행 기록은 `episodic`, 로드맵·이슈·검토 대기 목록은 `prospective`다. 완료 보관 문서(`Done-M<n>.md`)는 `episodic`, 상세 설계 폴더 `design`과 여기에 없는 이름은 `semantic`이다.
 - [AGENTS](../../src/projinit/config.py#AGENTS): 지원하는 에이전트 이름 `claude`, `codex`. 이 순서가 공통 파일의 순서다.
 - [CODEX_ENTRY](../../src/projinit/config.py#CODEX_ENTRY): Codex 진입 문서 `AGENTS.md`. 저장소 루트에 있다.
 - [PR_UNITS](../../src/projinit/config.py#PR_UNITS): PR 단위 `task`, `milestone`.
 - [QUESTION_MODES](../../src/projinit/config.py#QUESTION_MODES): 질문 시점 `now`, `batch`.
-- [Config](../../src/projinit/config.py#Config): 설정 값. `version`, `source`, `command`, `agents`(기본 `claude` 하나), `docs`(기본 `docs`), `entry`(기본 `CLAUDE.md`), `code_roots`(기본 `src`, `tests`), `reference`(기본 `reference`), `legacy`(기본 `legacy`), `private`(기본 `private`), `check_commands`(기본 없음), `commit_baseline`(기본 빈 문자열), `pr_unit`(`workflow.pr_unit`, 기본 `task`), `questions`(`workflow.questions`, 기본 `now`), `template`(`[template]` 표의 (키, 값) 목록, 기본 없음)을 가진다. [Config.template_values](../../src/projinit/config.py#Config.template_values)는 그것을 사전으로 돌려준다.
-- [Project](../../src/projinit/config.py#Project): 검사할 프로젝트. 루트 절대 경로와 `Config`를 가지며, [Project.docs_dir](../../src/projinit/config.py#Project.docs_dir), [Project.entry_doc](../../src/projinit/config.py#Project.entry_doc), [Project.index_doc](../../src/projinit/config.py#Project.index_doc), [Project.code_roots](../../src/projinit/config.py#Project.code_roots), [Project.reference_dir](../../src/projinit/config.py#Project.reference_dir), [Project.legacy_dir](../../src/projinit/config.py#Project.legacy_dir), [Project.private_dir](../../src/projinit/config.py#Project.private_dir)로 경로를 돌려준다. `Project.entry_docs`는 진입 문서 경로 목록이다. `paths.entry`의 문서와, `codex`를 켰으면 `CODEX_ENTRY`다(둘이 같은 파일이면 하나). [Project.in_materials](../../src/projinit/config.py#Project.in_materials)는 경로가 세 자료 폴더 중 하나의 안에 있는지, [Project.in_private](../../src/projinit/config.py#Project.in_private)는 로컬 자료 폴더 자신이거나 그 안에 있는지 돌려준다.
+- [Config](../../src/projinit/config.py#Config): 설정 값. `version`, `source`, `command`, `agents`(기본 `claude` 하나), `knowledge`(기본 `knowledge`), `entry`(기본 `CLAUDE.md`), `code_roots`(기본 `src`, `tests`), `reference`(기본 `reference`), `legacy`(기본 `legacy`), `private`(기본 `private`), `check_commands`(기본 없음), `commit_baseline`(기본 빈 문자열), `pr_unit`(`workflow.pr_unit`, 기본 `task`), `questions`(`workflow.questions`, 기본 `now`), `template`(`[template]` 표의 (키, 값) 목록, 기본 없음)을 가진다. [Config.template_values](../../src/projinit/config.py#Config.template_values)는 그것을 사전으로 돌려준다.
+- [Project](../../src/projinit/config.py#Project): 검사할 프로젝트. 루트 절대 경로와 `Config`를 가지며, [Project.knowledge_dir](../../src/projinit/config.py#Project.knowledge_dir), [Project.entry_doc](../../src/projinit/config.py#Project.entry_doc), [Project.index_doc](../../src/projinit/config.py#Project.index_doc), [Project.code_roots](../../src/projinit/config.py#Project.code_roots), [Project.reference_dir](../../src/projinit/config.py#Project.reference_dir), [Project.legacy_dir](../../src/projinit/config.py#Project.legacy_dir), [Project.private_dir](../../src/projinit/config.py#Project.private_dir)로 경로를 돌려준다. [Project.doc_path](../../src/projinit/config.py#Project.doc_path)는 문서 이름을 받아 `DOC_KINDS`가 정한 종류 폴더 안의 경로를 돌려준다. `Project.entry_docs`는 진입 문서 경로 목록이다. `paths.entry`의 문서와, `codex`를 켰으면 `CODEX_ENTRY`다(둘이 같은 파일이면 하나). [Project.in_materials](../../src/projinit/config.py#Project.in_materials)는 경로가 세 자료 폴더 중 하나의 안에 있는지, [Project.in_private](../../src/projinit/config.py#Project.in_private)는 로컬 자료 폴더 자신이거나 그 안에 있는지 돌려준다.
 - [ConfigError](../../src/projinit/config.py#ConfigError): 설정 오류. 메시지와 줄 번호(모르면 1)를 가진다.
-- [load_config](../../src/projinit/config.py#load_config): 루트의 설정 파일을 읽어 `Config`를 돌려준다. 파일이 없으면 기본값이다. TOML 형식 오류, 모르는 표나 키, 형이 틀린 값(문자열이어야 하는 곳에 다른 값, 문자열 목록이어야 하는 곳에 다른 값), `AGENTS`에 없는 에이전트 이름, `PR_UNITS`에 없는 PR 단위, `QUESTION_MODES`에 없는 질문 시점은 `ConfigError`다.
+- [load_config](../../src/projinit/config.py#load_config): 루트의 설정 파일을 읽어 `Config`를 돌려준다. 파일이 없으면 기본값이다. TOML 형식 오류, 모르는 표나 키, 형이 틀린 값(문자열이어야 하는 곳에 다른 값, 문자열 목록이어야 하는 곳에 다른 값), `AGENTS`에 없는 에이전트 이름, 옛 키 `paths.docs`(`upgrade`로 `paths.knowledge`로 바꾸라는 메시지), `PR_UNITS`에 없는 PR 단위, `QUESTION_MODES`에 없는 질문 시점은 `ConfigError`다.
 - [load_project](../../src/projinit/config.py#load_project): 루트를 받아 `Project`를 돌려준다. 루트는 절대 경로로 바꾼다.
 - [report_config_error](../../src/projinit/config.py#report_config_error): 각 검사기의 `main`이 쓴다. `ConfigError`를 `<설정 파일>:<줄>: 설정 오류: <메시지>`로 출력하고 종료 코드 1을 돌려준다.
 
@@ -399,3 +401,15 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 
 테스트는 [tests/unit/test_session_context.py](../../tests/unit/test_session_context.py)다. 자료가 없을 때 빈 출력, 목록 문서가 없을 때, 목록 항목과 목록에 없는 자료, 개수 제한, 로컬 자료 안내, 설정 오류에도 종료 코드 0을 검사한다.
 
+## 17. 지식 저장소 이관
+
+[src/projinit/migrate.py](../../src/projinit/migrate.py)는 `docs/` 구조의 프로젝트를 `knowledge/` 구조로 옮긴다([장기 메모리 설계](Memory.md#4-옮기기-m11-t2)). `upgrade`와 이 저장소의 이관이 쓴다.
+
+- [OLD_DOCS](../../src/projinit/migrate.py#OLD_DOCS): 옛 문서 디렉터리 이름 `docs`.
+- [new_doc_path](../../src/projinit/migrate.py#new_doc_path): 옛 문서 디렉터리 기준 상대 경로(`TaskRule.md`, `design/Package.md`)를 받아 지식 저장소 기준 상대 경로(`procedural/TaskRule.md`, `semantic/design/Package.md`)를 돌려준다. 인덱스는 그대로 `index.md`다. 종류는 [DOC_KINDS](../../src/projinit/config.py#DOC_KINDS)를 따른다.
+- [rewrite_links](../../src/projinit/migrate.py#rewrite_links): 마크다운 문서 내용, 옛 파일 위치, 새 파일 위치, 경로 대응 함수를 받아 상대 링크를 새 위치 기준으로 다시 계산한 내용을 돌려준다. 링크 대상을 옛 위치에서 풀고, 옛 문서 디렉터리 안이면 대응 함수로 새 경로로 바꾼 뒤, 새 위치에서의 상대 경로로 쓴다. 앵커와 링크 제목은 그대로 둔다. 외부 링크, 앵커만 있는 링크, 펜스 코드 블록과 인라인 코드 안은 고치지 않는다.
+- [rewrite_pointers](../../src/projinit/migrate.py#rewrite_pointers): 코드 파일 내용을 받아 `@doc:` 포인터의 경로 중 옛 문서 디렉터리 아래 경로를 새 경로로 바꾼다. 앵커는 그대로 둔다.
+- [plan_moves](../../src/projinit/migrate.py#plan_moves): 프로젝트 루트를 받아 옛 문서 디렉터리의 모든 `.md` 파일에 대해 (옛 경로, 새 경로) 목록을 돌려준다.
+- [migrate](../../src/projinit/migrate.py#migrate): 루트와 방식(`move` 또는 `copy`)을 받아 이관한다. 문서를 새 위치에 쓰며 링크를 고치고, 진입 문서·README의 링크와 코드 루트의 `@doc:` 포인터를 고친다. `move`면 옛 파일을 지운다. 설정 파일의 `paths.docs` 키를 `paths.knowledge`로 바꾼다. 바뀐 파일 목록을 돌려준다.
+
+기록 보존 검사([6절](#6-작업-관리-검사기))는 `HEAD`에 지금 경로의 문서가 없으면 옛 문서 디렉터리의 같은 이름 문서와 비교한다. 그래서 이관하는 커밋도 검사된다.

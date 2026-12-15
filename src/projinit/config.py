@@ -13,6 +13,28 @@ CONFIG_FILE = "projinit.toml"
 # @doc: docs/design/Checkers.md#11-설정
 INDEX_NAME = "index.md"
 # @doc: docs/design/Checkers.md#11-설정
+KNOWLEDGE_KINDS = ("procedural", "semantic", "episodic", "prospective")
+# @doc: docs/design/Checkers.md#11-설정
+DOC_KINDS = {
+    "DocumentationRule.md": "procedural",
+    "CodeRule.md": "procedural",
+    "Traceability.md": "procedural",
+    "TaskRule.md": "procedural",
+    "CommitRule.md": "procedural",
+    "PullRequestRule.md": "procedural",
+    "MaterialRule.md": "procedural",
+    "VerificationTools.md": "procedural",
+    "ProductVision.md": "semantic",
+    "Architecture.md": "semantic",
+    "Reference.md": "semantic",
+    "Ongoing.md": "episodic",
+    "Done.md": "episodic",
+    "AutonomousRunLog.md": "episodic",
+    "Roadmap.md": "prospective",
+    "Issue.md": "prospective",
+    "ReviewQueue.md": "prospective",
+}
+# @doc: docs/design/Checkers.md#11-설정
 AGENTS = ("claude", "codex")
 # @doc: docs/design/Checkers.md#11-설정
 CODEX_ENTRY = "AGENTS.md"
@@ -82,6 +104,23 @@ class Project:
     @property
     def docs_dir(self) -> Path:
         return self.root / self.config.docs
+
+    @property
+    def knowledge_dir(self) -> Path:
+        """The knowledge store folder.
+
+        @doc: docs/design/Checkers.md#11-설정
+        @stub: M11-T2
+        """
+        raise NotImplementedError
+
+    def doc_path(self, name: str) -> Path:
+        """Return the path of a document by name, inside the folder of its memory kind.
+
+        @doc: docs/design/Checkers.md#11-설정
+        @stub: M11-T2
+        """
+        raise NotImplementedError
 
     @property
     def entry_doc(self) -> Path:
