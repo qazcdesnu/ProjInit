@@ -112,3 +112,17 @@ def render(relative: str, values: dict[str, str]) -> str:
     if missing:
         raise TemplateError(f"{relative}: 값이 없는 빈 자리: {', '.join(missing)}")
     return _PLACEHOLDER_RE.sub(lambda match: values[match.group(1)], text)
+
+
+# @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
+AGENT_MARK = "<!-- projinit이 projinit.toml의 [team]에서 만든다. 손으로 고치지 않고 projinit team으로 바꾼다. -->"
+
+
+def team_agent_files(project) -> dict[str, str]:
+    """Return the role definition files of the team, by relative path.
+
+    @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
+    @stub: M9-T4
+    """
+    raise NotImplementedError
+

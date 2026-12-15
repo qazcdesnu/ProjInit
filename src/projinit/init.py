@@ -120,6 +120,7 @@ def refresh_common(project: Project) -> list[str]:
     """Rewrite the common files from the templates and return the ones that changed.
 
     @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
+    @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
     """
     values = render_values(project.config)
     rendered = {relative: render(relative, values) for relative in common_files(project.config)}

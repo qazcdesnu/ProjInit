@@ -36,6 +36,15 @@ def check_common_files(project: Project) -> list[Problem]:
     return problems
 
 
+def check_team_agents(project: Project) -> list[Problem]:
+    """Report role definitions that are missing, differ from the settings, or belong to no configured role.
+
+    @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
+    @stub: M9-T4
+    """
+    raise NotImplementedError
+
+
 def check_version(project: Project, running: str) -> list[Problem]:
     """Report a configured version that differs from the running checker's version.
 

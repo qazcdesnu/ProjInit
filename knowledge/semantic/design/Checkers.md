@@ -494,3 +494,16 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [team_board_main](../../../src/projinit/board.py#team_board_main): stdin의 JSON을 읽어(프로젝트 루트는 인자, 없으면 입력의 `cwd`) `board_context`의 글을 `hookSpecificOutput.additionalContext`로 출력한다. 오류가 나도 종료 코드 0이다. 에이전트를 막지 않기 위해서다.
 
 [tests/unit/test_board.py](../../../tests/unit/test_board.py)가 형식, ID·역할 검사, hook 출력과 본 해시를 확인한다.
+
+## 21. 역할 정의와 범위 강제
+
+역할 정의 파일은 [src/projinit/template.py](../../../src/projinit/template.py)가 설정에서 만들고, 범위 강제 hook은 [src/projinit/guard.py](../../../src/projinit/guard.py)가 구현한다([팀 운영 설계 4절](Team.md#4-범위-강제)).
+
+- [team_agent_files](../../../src/projinit/template.py#team_agent_files): `Project`를 받아 팀이 켜져 있으면 `.claude/agents/evaluator.md`와 역할마다 `.claude/agents/<역할>.md`의 내용을 돌려준다. frontmatter(`name`, `description`, `tools`, 모델이 있으면 `model`) 뒤에 템플릿 `team/worker.md`나 `team/evaluator.md`를 역할 값(`role`, `paths`, `reads`)으로 채운 본문을 붙인다. 작업자 도구는 Read, Grep, Glob, Edit, Write, Bash, Skill이고 평가자는 Edit·Write가 없다.
+- [AGENT_MARK](../../../src/projinit/template.py#AGENT_MARK): projinit이 만든 역할 정의의 본문 첫 줄. 이 표시가 있는 파일만 다시 만들고 지운다. 사용자가 직접 쓴 서브에이전트는 건드리지 않는다.
+- [refresh_common](../../../src/projinit/init.py#refresh_common)은 역할 정의도 쓰고, 표시가 있는데 지금 설정에 없는 역할 정의를 지운다. [team.main](../../../src/projinit/team.py#main)은 역할을 바꾼 뒤 이것을 부른다.
+- [check_team_agents](../../../src/projinit/check_template.py#check_team_agents): 역할 정의가 없거나 설정에서 만든 내용과 다르거나, 표시가 있는데 설정에 없는 역할이면 문제다. 템플릿 일치 검사기의 `main`이 부른다.
+- [guard](../../../src/projinit/guard.py#guard): `Project`와 PreToolUse 입력을 받아, 막을 때 이유를, 아니면 None을 돌려준다. [검증 도구의 팀 hook](../../procedural/VerificationTools.md#18-팀-hook)의 `team-guard` 규칙대로다. 도구 입력의 `file_path`, `notebook_path`, `path`를 루트 기준 상대 경로로 바꿔 [matches](../../../src/projinit/team.py#matches)로 본다. 루트 밖 경로는 작업자와 평가자에게 막는다.
+- [team_guard_main](../../../src/projinit/guard.py#team_guard_main): stdin의 JSON을 읽어 `guard`가 이유를 돌려주면 stderr에 쓰고 종료 코드 2로 끝난다. 입력을 읽지 못하거나 설정 오류면 0이다.
+
+[tests/unit/test_guard.py](../../../tests/unit/test_guard.py)가 역할 정의 생성·지우기·검사와 범위 강제 규칙을 확인한다.

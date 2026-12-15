@@ -156,6 +156,7 @@ def main(argv: list[str] | None = None) -> int:
     """Show the team settings or change the roles; return the exit code.
 
     @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
+    @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
     """
     parser = argparse.ArgumentParser(prog="projinit team", description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))
