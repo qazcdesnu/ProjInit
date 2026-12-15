@@ -65,7 +65,7 @@
 - [x] M9-T1 실제 에이전트 팀과 서브에이전트로 hook과 팀원 식별을 확인
 - [x] M9-T2 팀 설정(`projinit.toml`의 역할과 범위)과 `projinit team` 명령, 팀 규칙 문서(리드·작업자 역할, 결정 통제, 보고 형식), 팀 설정 검사
 - [x] M9-T3 blackboard(`knowledge/episodic/Board.md`, 고치고 지울 수 있는 팀 작업 기억) 형식과 검사, 바뀐 blackboard 알림 hook, `team-assign` skill
-- [~] M9-T4 설정에서 만드는 역할 정의(작업자를 검토하는 평가자 포함)와 일치 검사, 리드·작업자 읽기·쓰기 범위 강제 hook
+- [x] M9-T4 설정에서 만드는 역할 정의(작업자를 검토하는 평가자 포함)와 일치 검사, 리드·작업자 읽기·쓰기 범위 강제 hook
 - [ ] M9-T5 작업자 보고·평가 검사 hook, 평가자 검토 절차와 `team-review` skill(I35), 리드만 하는 커밋, 검사 시점(작업자가 일하는 중의 리드 Stop, 작업자 종료 검사)
 - [ ] M9-T6 `init --team`과 `team on/off`, refresh-common·upgrade, 역할과 범위를 정하는 대화(`team-setup` skill), Codex와의 관계
 - [ ] M9-T7 실제 리드·작업자 팀으로 처음부터 끝까지 확인하고 릴리스

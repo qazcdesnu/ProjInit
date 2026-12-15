@@ -11,7 +11,17 @@ from importlib.metadata import version
 from pathlib import Path
 
 from projinit.config import AGENTS, Config, ConfigError, Project, load_project, report_config_error
-from projinit.template import EXECUTABLE_FILES, INITIAL_FILES, TemplateError, common_files, render, render_values
+from projinit.template import (
+    AGENT_MARK,
+    AGENTS_DIR,
+    EXECUTABLE_FILES,
+    INITIAL_FILES,
+    TemplateError,
+    common_files,
+    render,
+    render_values,
+    team_agent_files,
+)
 
 # @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
 DEFAULT_SOURCE = "git+https://github.com/qazcdesnu/ProjInit"
@@ -134,8 +144,31 @@ def refresh_common(project: Project) -> list[str]:
             continue
         _write(path, text, executable)
         changed.append(relative)
+    changed += write_team_agents(project)
     if ensure_ignored(project):
         changed.append(GITIGNORE)
+    return changed
+
+
+def write_team_agents(project: Project) -> list[str]:
+    """Write the role definitions of the team, remove the generated ones of roles no longer configured, and return the changed paths.
+
+    @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
+    """
+    changed = []
+    agents = team_agent_files(project)
+    for relative, text in agents.items():
+        path = project.root / relative
+        if path.is_file() and path.read_text(encoding="utf-8") == text:
+            continue
+        _write(path, text, False)
+        changed.append(relative)
+    agents_dir = project.root / AGENTS_DIR
+    for path in sorted(agents_dir.glob("*.md")) if agents_dir.is_dir() else []:
+        relative = path.relative_to(project.root).as_posix()
+        if relative not in agents and AGENT_MARK in path.read_text(encoding="utf-8"):
+            path.unlink()
+            changed.append(relative)
     return changed
 
 

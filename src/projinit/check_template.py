@@ -10,7 +10,7 @@ from pathlib import Path
 from projinit.config import CONFIG_FILE, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem
 from projinit.init import package_version
-from projinit.template import TEAM_FILES, TemplateError, common_files, render, render_values
+from projinit.template import AGENT_MARK, AGENTS_DIR, TEAM_FILES, TemplateError, common_files, render, render_values, team_agent_files
 
 _SKILL_DIRS = {"claude": ".claude/skills", "codex": ".agents/skills"}
 
@@ -40,9 +40,20 @@ def check_team_agents(project: Project) -> list[Problem]:
     """Report role definitions that are missing, differ from the settings, or belong to no configured role.
 
     @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
-    @stub: M9-T4
     """
-    raise NotImplementedError
+    problems = []
+    expected = team_agent_files(project)
+    for relative, text in expected.items():
+        path = project.root / relative
+        if not path.is_file():
+            problems.append(Problem(path, 1, "역할 정의 없음 (projinit team이나 init --refresh-common으로 만든다)"))
+        elif path.read_text(encoding="utf-8") != text:
+            problems.append(Problem(path, 1, "설정에서 만든 역할 정의와 다름 (init --refresh-common으로 다시 만든다)"))
+    agents_dir = project.root / AGENTS_DIR
+    for path in sorted(agents_dir.glob("*.md")) if agents_dir.is_dir() else []:
+        if path.relative_to(project.root).as_posix() not in expected and AGENT_MARK in path.read_text(encoding="utf-8"):
+            problems.append(Problem(path, 1, "설정에 없는 역할의 역할 정의 (init --refresh-common이 지운다)"))
+    return problems
 
 
 def check_version(project: Project, running: str) -> list[Problem]:
@@ -123,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
     except ConfigError as error:
         return report_config_error(error)
     running = package_version()
-    problems = check_common_files(project) + check_skills(project) + check_version(project, running)
+    problems = check_common_files(project) + check_skills(project) + check_team_agents(project) + check_version(project, running)
     for problem in problems:
         print(problem.format(root))
     if problems:

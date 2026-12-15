@@ -201,6 +201,10 @@ def main(argv: list[str] | None = None) -> int:
         if code:
             return code
         project = load_project(root)
+        from projinit.init import write_team_agents
+
+        for relative in write_team_agents(project):
+            print(f"다시 씀: {relative}")
     _show(project)
     return 0
 

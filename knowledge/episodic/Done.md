@@ -2,6 +2,42 @@
 
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
+## M9-T4 역할 정의와 범위 강제
+
+- 시작일: 2026-12-15
+- 완료일: 2026-12-15
+- 근거 문서: [팀 운영 설계](../semantic/design/Team.md#4-범위-강제)
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 작업자·평가자 역할 정의 템플릿을 쓰고, 설정에서 `.claude/agents/<이름>.md`를 만들고 검사하게 한다.
+- `team-guard` hook 명령(`guard.py`)으로 리드·작업자·평가자의 읽기·쓰기·git 쓰기를 강제한다.
+- 검증 도구와 검사기 설계(21절)에 적는다.
+
+### 진행 기록
+- 2026-12-15: M9-T3을 마치고 이어 시작했다. 역할 정의 템플릿과 규칙, 설계를 썼다.
+- 2026-12-15: 역할 정의 생성(`team_agent_files`, `write_team_agents`)과 검사(`check_team_agents`), `team-guard`(`guard.py`)를 구현했다. 역할을 바꾸는 `team` 명령이 처음에 공통 파일 전체를 다시 쓰려 해 초기화하지 않은 폴더에서 실패했으므로, 역할 정의만 쓰는 `write_team_agents`로 나눴다. 작업자의 Grep·Glob이 자기 범위를 품은 상위 폴더(`src`)를 찾는 것은 다른 역할의 파일을 읽게 되므로 막고, 자기 범위 안의 폴더만 허용했다.
+- 2026-12-15: 완료 절차의 `facts` 절차: 결정은 모두 설계와 규칙에 있어 사실·결정 목록에 올릴 것이 없었다.
+
+### 결정 사항
+- 역할 정의 본문에는 절대 경로 대신 "세션의 작업 폴더(`projinit.toml`이 있는 폴더)"를 프로젝트 루트로 적는다. 생성 결과가 컴퓨터마다 같아야 템플릿 일치 검사가 CI에서도 통과한다. M9-T1에서 절대 경로로 고친 문제가 이 문구로도 막히는지는 M9-T7에서 확인한다(리드 판단).
+- projinit이 만든 역할 정의는 본문 첫 줄의 표시로 가린다. 표시가 없는 서브에이전트는 사용자 것이라 건드리지 않는다(리드 판단).
+- 리드의 Bash와 읽기는 막지 않는다. 리드는 커밋과 검사를 하고 모든 범위를 읽어야 한다(리드 판단).
+
+### 변경 파일
+- `src/projinit/templates/team/worker.md`, `src/projinit/templates/team/evaluator.md`(새로 만듦), `src/projinit/templates/knowledge/procedural/VerificationTools.md`(14, 18절), 공통 파일(`init --refresh-common`)
+- `src/projinit/template.py`, `src/projinit/init.py`, `src/projinit/team.py`, `src/projinit/check_template.py`, `src/projinit/guard.py`(새로 만듦), `src/projinit/cli.py`, `tests/unit/test_guard.py`(새로 만듦)
+- `knowledge/semantic/design/Checkers.md`(21절)
+- `knowledge/prospective/Roadmap.md`, `knowledge/episodic/Ongoing.md`, `knowledge/episodic/Done.md`
+
+### 결과
+- 팀을 켜면 평가자와 역할마다 `.claude/agents/<이름>.md`가 설정에서 만들어지고, 템플릿 일치 검사기가 설정과 같은지 본다. 설정에서 빠진 역할의 역할 정의는 다시 만들 때 지워진다.
+- `projinit team-guard`가 리드의 쓰기, 작업자의 읽기·쓰기, 평가자의 쓰기, 작업자·평가자의 git 쓰기 명령을 범위대로 막는다.
+
+### 검증
+- `uv run projinit check`: 모든 검사와 테스트 통과.
+
 ## M9-T3 blackboard
 
 - 시작일: 2026-12-15

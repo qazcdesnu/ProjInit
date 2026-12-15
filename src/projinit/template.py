@@ -3,11 +3,13 @@
 @doc: knowledge/semantic/design/Templates.md#8-구현
 """
 
+import json
 import re
 from pathlib import Path
 
 from projinit.check_hooks import projinit_command
-from projinit.config import AGENTS, Config
+from projinit.config import AGENTS, Config, Project
+from projinit.team import EVALUATOR, shared_read
 
 # @doc: knowledge/semantic/design/Templates.md#8-구현
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
@@ -118,11 +120,45 @@ def render(relative: str, values: dict[str, str]) -> str:
 AGENT_MARK = "<!-- projinit이 projinit.toml의 [team]에서 만든다. 손으로 고치지 않고 projinit team으로 바꾼다. -->"
 
 
-def team_agent_files(project) -> dict[str, str]:
+# @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
+AGENTS_DIR = ".claude/agents"
+
+_WORKER_TOOLS = "Read, Grep, Glob, Edit, Write, Bash, Skill"
+_EVALUATOR_TOOLS = "Read, Grep, Glob, Bash, Skill"
+
+
+def team_agent_files(project: Project) -> dict[str, str]:
     """Return the role definition files of the team, by relative path.
 
     @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
-    @stub: M9-T4
     """
-    raise NotImplementedError
+    team = project.config.team
+    if not team.enabled:
+        return {}
+    shared = ", ".join(f"`{glob}`" for glob in shared_read(project))
+    files = {
+        f"{AGENTS_DIR}/{EVALUATOR}.md": _agent(
+            EVALUATOR,
+            "리드·작업자 팀의 평가자. 리드가 맡긴 작업자의 보고를 반려 기준으로 검토해 수락 권고나 반려 권고를 낸다.",
+            _EVALUATOR_TOOLS,
+            team.evaluator_model,
+            render("team/evaluator.md", {}),
+        )
+    }
+    for role in team.roles:
+        paths = ", ".join(f"`{glob}`" for glob in role.paths)
+        reads = ", ".join([shared] + [f"`{glob}`" for glob in role.read])
+        body = render("team/worker.md", {"role": role.name, "paths": paths, "reads": reads})
+        summary = f"{role.description} " if role.description else ""
+        files[f"{AGENTS_DIR}/{role.name}.md"] = _agent(
+            role.name, f"{summary}리드가 blackboard로 맡긴 일을 이 역할의 범위 안에서 한다.", _WORKER_TOOLS, role.model, body
+        )
+    return files
+
+
+def _agent(name: str, description: str, tools: str, model: str, body: str) -> str:
+    lines = ["---", f"name: {name}", f"description: {json.dumps(description, ensure_ascii=False)}", f"tools: {tools}"]
+    if model:
+        lines.append(f"model: {model}")
+    return "\n".join(lines + ["---", ""]) + "\n" + body
 
