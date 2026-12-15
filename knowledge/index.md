@@ -49,7 +49,7 @@ ProjInit이 무엇을 만드는지 이해할 때 읽는다. 제품 기능에 관
 | [자료 폴더 설계](semantic/design/Materials.md) | 참고 자료 `reference/`와 기존 프로젝트 `legacy/`의 이름, 목록 문서, 아카이브 불변을 정한 이유와 작업 범위 | M6-T1 |
 | [검사기 설계](semantic/design/Checkers.md) | 검사기(`projinit` 패키지)의 모듈·함수·상수와 테스트 구성. 이 저장소에만 있다. | M1-T4 |
 | [긴 자율 작업 설계](semantic/design/LongRun.md) | PR 단위(태스크·마일스톤), 자율 진행 범위와 자율 실행 기록, 미룰 수 있는 결정, 검토 대기 문서와 모아서 검토 | M10-T1~T6 |
-| [팀 운영 설계](semantic/design/Team.md) | 리드·작업자 팀의 역할과 설정, 범위 강제, blackboard, 보고와 검토, 검사·커밋, 켜고 끄기 | M9-T2~T7 |
+| [팀 운영 설계](semantic/design/Team.md) | 리드·작업자 팀의 역할과 설정, 범위 강제, blackboard, 보고와 검토, 검사·커밋, 켜고 끄기, 팀과 혼자 비교 | M9-T2~T7, I42 |
 | [장기 메모리 설계](semantic/design/Memory.md) | procedural·semantic·episodic·prospective 메모리, 지식 저장소 `knowledge/`로 옮기기, 문서 정본과 로컬 검색 색인, 팀 검토와의 연결 | M11-T1~T7 |
 
 ### 문서 작업
