@@ -20,3 +20,4 @@ repository = "git@github-qazcdesnu:qazcdesnu/ProjInit.git"
 
 [workflow]
 pr_unit = "milestone"
+questions = "batch"
