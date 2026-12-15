@@ -450,3 +450,15 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 [tests/unit/test_migrate.py](../../../tests/unit/test_migrate.py)가 경로 대응, 링크·포인터 고치기, 복사·이동 이관, 사용자 지정 옛 디렉터리 이름, `upgrade`의 이관을 확인한다([PathTest](../../../tests/unit/test_migrate.py#PathTest), [MigrateTest](../../../tests/unit/test_migrate.py#MigrateTest), [UpgradeMigrationTest](../../../tests/unit/test_migrate.py#UpgradeMigrationTest)).
 
 기록 보존 검사([6절](#6-작업-관리-검사기))는 `HEAD`에 지금 경로의 문서가 없으면 옛 문서 디렉터리의 같은 이름 문서와 비교한다. 그래서 이관하는 커밋도 검사된다.
+
+## 18. 기억 검색
+
+[src/projinit/memory.py](../../../src/projinit/memory.py)는 [검증 도구의 기억 검색](../../procedural/VerificationTools.md#17-기억-검색) `memory search`를 구현한다. 구성과 단위는 [장기 메모리 설계 5절](Memory.md#5-검색-색인-m11-t6)이다. 의존성은 표준 라이브러리 `sqlite3`뿐이다.
+
+- [SearchUnit](../../../src/projinit/memory.py#SearchUnit): 검색 단위 하나. 종류(`semantic`, `episodic`), ID, 파일, 시작 줄, 날짜(없으면 빈 문자열), 본문, 대체됨 여부를 가진다.
+- [collect_units](../../../src/projinit/memory.py#collect_units): `Project`를 받아 [장기 메모리 설계 5.2](Memory.md#52-검색-단위와-구분)의 단위를 모은다. 사실 항목은 [parse_facts](../../../src/projinit/facts.py#parse_facts), 사건은 [parse_events](../../../src/projinit/events.py#parse_events), 기록은 [parse_records](../../../src/projinit/check_tasks.py#parse_records)의 결과와 같은 줄 범위를 쓰며, 기록은 `###` 절마다 나눈다. 그 밖의 문서는 `##` 제목마다 나누고, 첫 `##` 앞의 머리말도 한 단위다. 코드 블록 안의 제목은 제목으로 보지 않는다.
+- [search](../../../src/projinit/memory.py#search): 단위 목록, 검색어, 종류, 개수, 대체된 항목 포함 여부를 받아 결과를 돌려준다. 메모리 SQLite에 FTS5 표(`unicode61` 분할)를 만들고 단위를 넣는다. 검색어를 낱말로 나눠 낱말마다 큰따옴표로 감싸고 `*`를 붙여 OR로 잇는다. BM25 순서로 정렬하고, 맞은 부분은 FTS5 `snippet`으로 한 줄을 만든다. 낱말이 없으면 빈 목록이다.
+- [format_hit](../../../src/projinit/memory.py#format_hit): 결과 하나를 `<파일>:<줄> <ID> [<종류>] <날짜>` 줄과 들여쓴 맞은 부분 줄로 만든다.
+- [main](../../../src/projinit/memory.py#main): `memory search <검색어> [--kind] [--limit] [--all] [--root]`를 받아 결과를 출력한다. 결과가 없으면 검색어를 바꿔 보라는 한 줄을 출력한다. 종료 코드는 설정 오류만 1이고 그 밖에는 0이다.
+
+[tests/unit/test_memory.py](../../../tests/unit/test_memory.py)가 단위 나누기, 앞부분 일치, 종류 거르기, 대체된 항목 숨기기, 순위, 출력 형식을 확인한다.

@@ -7,7 +7,7 @@ import argparse
 import sys
 from collections.abc import Callable
 
-from projinit import check_commits, check_pr_order, init, run_checks, session_context, upgrade, workflow
+from projinit import check_commits, check_pr_order, init, memory, run_checks, session_context, upgrade, workflow
 
 _SUBCOMMANDS: dict[str, Callable[[list[str] | None], int]] = {
     "check": run_checks.main,
@@ -18,6 +18,7 @@ _SUBCOMMANDS: dict[str, Callable[[list[str] | None], int]] = {
     "upgrade": upgrade.main,
     "context": session_context.main,
     "workflow": workflow.main,
+    "memory": memory.main,
 }
 
 
