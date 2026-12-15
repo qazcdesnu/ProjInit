@@ -27,7 +27,11 @@
 - 규칙 문서(무엇을 지키는지)와 skill(그 일을 어떤 단계로 하는지)이다.
 - 규칙 문서는 `knowledge/procedural/`에 둔다. skill의 위치는 에이전트 도구가 정한다. Claude Code는 `.claude/skills/<이름>/SKILL.md`, Codex는 `.agents/skills/<이름>/SKILL.md`다. `knowledge/procedural/`의 인덱스가 skill을 링크해 한곳에서 찾게 한다.
 - Claude Code skill이 정본이고, Codex skill은 나중에 그것을 참고해 만든다.
-- skill 목록, 형식, 검사(이름·설명, 가리키는 문서가 있는지)는 M11-T5에서 정한다. 작업자 보고 절차와 리드 검토 절차(I35)가 첫 대상이다.
+- skill 형식: frontmatter에 `name`(폴더 이름과 같음)과 `description`(무엇을 하고 언제 쓰는지). 본문은 단계와 따르는 규칙 절이다. 규칙은 규칙 문서에만 두고 skill은 그 절을 가리킨다. 그래서 규칙이 바뀌어도 skill의 단계만 맞추면 된다(M11-T5).
+- 두 에이전트를 쓰면 Claude Code skill과 Codex skill의 본문이 같아야 한다. 부르는 법(`/이름`, `$이름`)이 다른 설명만 다를 수 있다. 템플릿 일치 검사기가 형식과 짝을 검사한다.
+- 목록은 [작업 관리 규칙 4.16](../../procedural/TaskRule.md#416-절차-skill)의 표다. 공통 규칙 문서라 프로젝트마다 같다. 따로 skill 인덱스 문서를 두지 않는다.
+- 첫 skill은 사실·결정 목록 정리(`facts`)와 사건 기록(`events`)이다. 사용자가 사실·결정을 쓰는 과정을 정해 두고 필요할 때 그대로 작업하게 하자고 했다(M11-T5). 작업자 보고와 리드 검토 절차(I35)는 보고 형식과 팀 구조를 M9-T8에서 정한 뒤 M9에서 skill로 만든다.
+- 기존 `/start`·`/workflow`·`/review`는 사용자가 부르는 Claude Code 명령으로 그대로 둔다. 에이전트가 스스로 부를 일이 없기 때문이다.
 
 ### 2.2 semantic
 

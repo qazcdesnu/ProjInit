@@ -29,7 +29,14 @@ COMMON_FILES = (
 )
 # @doc: knowledge/semantic/design/Templates.md#8-구현
 AGENT_FILES = {
-    "claude": (".claude/settings.json", ".claude/commands/start.md", ".claude/commands/workflow.md", ".claude/commands/review.md"),
+    "claude": (
+        ".claude/settings.json",
+        ".claude/commands/start.md",
+        ".claude/commands/workflow.md",
+        ".claude/commands/review.md",
+        ".claude/skills/facts/SKILL.md",
+        ".claude/skills/events/SKILL.md",
+    ),
     "codex": (
         "AGENTS.md",
         ".codex/hooks.json",
@@ -37,6 +44,8 @@ AGENT_FILES = {
         ".agents/skills/start/agents/openai.yaml",
         ".agents/skills/workflow/SKILL.md",
         ".agents/skills/review/SKILL.md",
+        ".agents/skills/facts/SKILL.md",
+        ".agents/skills/events/SKILL.md",
     ),
 }
 

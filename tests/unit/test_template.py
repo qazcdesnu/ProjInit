@@ -65,6 +65,16 @@ class AgentFilesTest(unittest.TestCase):
         self.assertIn("name: review\n", skill[1])
         self.assertEqual(skill[2], command)
 
+    def test_procedure_skills_match_between_agents(self) -> None:
+        for name in ("facts", "events"):
+            claude = render(f".claude/skills/{name}/SKILL.md", _VALUES).split("---\n", 2)
+            codex = render(f".agents/skills/{name}/SKILL.md", _VALUES).split("---\n", 2)
+            self.assertIn(f"name: {name}\n", claude[1])
+            self.assertIn(f"/{name}로", claude[1])
+            self.assertIn(f"${name}로", codex[1])
+            self.assertEqual(claude[1].replace(f"/{name}", f"${name}"), codex[1])
+            self.assertEqual(claude[2], codex[2])
+
     def test_workflow_skill_matches_the_workflow_command(self) -> None:
         command = render(".claude/commands/workflow.md", _VALUES).split("---\n", 2)[2]
         skill = render(".agents/skills/workflow/SKILL.md", _VALUES).split("---\n", 2)

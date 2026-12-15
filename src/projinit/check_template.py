@@ -45,6 +45,15 @@ def check_version(project: Project, running: str) -> list[Problem]:
     return [Problem(project.root / CONFIG_FILE, 1, f"설정의 버전 {config.version}과 실행 중인 검사기 버전 {running}이 다름")]
 
 
+
+def check_skills(project: Project) -> list[Problem]:
+    """Report malformed procedure skills and Claude Code skills without a matching Codex skill.
+
+    @doc: knowledge/semantic/design/Checkers.md#14-템플릿-일치-검사기
+    @stub: M11-T5
+    """
+    raise NotImplementedError
+
 def main(argv: list[str] | None = None) -> int:
     """Run the template and version checks and print problems; return the exit code.
 
