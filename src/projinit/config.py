@@ -27,6 +27,7 @@ DOC_KINDS = {
     "ProductVision.md": "semantic",
     "Architecture.md": "semantic",
     "Reference.md": "semantic",
+    "Facts.md": "semantic",
     "Ongoing.md": "episodic",
     "Done.md": "episodic",
     "AutonomousRunLog.md": "episodic",
