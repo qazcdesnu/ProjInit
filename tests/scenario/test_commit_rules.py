@@ -87,6 +87,19 @@ class CommitRulesTest(ScenarioCase):
             code, output = self.projinit("commits", "--subject", subject, "--branch", branch)
             self.assertEqual(code, 0, output)
 
+    def test_workflow_command_changes_the_settings(self) -> None:
+        self.git("checkout", "-q", "-b", "m0-t2-next")
+        code, output = self.projinit("workflow", "--pr-unit", "milestone")
+        self.assertEqual(code, 1, output)
+        self.assertIn("태스크 브랜치 대신 마일스톤 브랜치를 씀: m0-t2-next", output)
+        self.git("checkout", "-q", "-b", "m0-base")
+        code, output = self.projinit("workflow", "--pr-unit", "milestone", "--questions", "batch")
+        self.assertEqual(code, 0, output)
+        self.assertEqual(output, "pr_unit = milestone (task, milestone)\nquestions = batch (now, batch)\n")
+        self.assert_clean()
+        code, output = self.projinit("commits", "--subject", "M0: 첫 마일스톤", "--branch", "m0-base")
+        self.assertEqual(code, 0, output)
+
     def test_milestone_branch_under_task_unit(self) -> None:
         code, output = self.projinit("commits", "--subject", "M0: x", "--branch", "m0-first")
         self.assertNotEqual(code, 0, output)

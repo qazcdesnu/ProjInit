@@ -2,6 +2,49 @@
 
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](Roadmap.md)과 [이슈](Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md). 전체 문서 목록은 [문서 인덱스](index.md)에서 확인한다.
 
+## M10-T7 작업 방식을 바꾸는 명령과 설정 변경 CLI
+
+- 시작일: 2026-12-11
+- 완료일: 2026-12-11
+- 근거 문서: [긴 자율 작업 설계](design/LongRun.md#7-작업-방식-명령-i31)
+- 참고 자료: 없음
+- 관련 이슈: I31
+
+### 계획
+- 설계에 작업 방식 명령 절을 더한다: `projinit workflow` CLI, `/workflow`·`$workflow`, PR 단위를 바꿀 수 있는 브랜치.
+- 작업 관리 규칙 템플릿에 4.12 작업 방식 바꾸기를, 검증 도구 템플릿 11절에 명령을 적는다. 템플릿·에이전트·패키지 설계에 새 공통 파일과 명령을 적는다.
+- `src/projinit/workflow.py`와 템플릿 파일을 목업으로 만든 뒤 구현한다.
+- 단위 테스트와 시나리오 테스트를 더한다.
+
+### 진행 기록
+- 없음
+- 2026-12-11: 설계 7절, 작업 관리 규칙 템플릿 4.12, 검증 도구 템플릿 11절, `/workflow` 명령과 `$workflow` skill 템플릿을 쓰고 `workflow.py`를 목업으로 커밋했다. 새 공통 파일 때문에 init 테스트의 기대 목록을 고쳤다.
+- 2026-12-11: `set_workflow_value`, `branch_problem`, `main`을 구현하고 단위 테스트 9개(템플릿 1개 포함)와 시나리오 테스트 1개를 더했다. README에 작업 방식 명령을 적었다.
+
+### 결정 사항
+- 없음
+- 설정 파일은 TOML 라이브러리로 다시 쓰지 않고 `[workflow]` 표의 그 키 줄만 바꾼다. 사용자가 단 주석과 줄 순서를 지키기 위해서다.
+- PR 단위는 지금 작업 브랜치가 새 단위와 맞지 않으면 바꾸지 않는다. 그 브랜치의 PR이 CI 브랜치 검사에서 실패하기 때문이다. `main`처럼 작업 브랜치가 아니면 허용한다.
+- `$workflow` skill은 암묵 호출을 막지 않는다. 사용자가 말로 작업 방식을 바꾸자고 해도 쓰이는 것이 맞다.
+
+### 변경 파일
+- `src/projinit/workflow.py`, `src/projinit/cli.py`, `src/projinit/template.py`
+- `src/projinit/templates/.claude/commands/workflow.md`, `src/projinit/templates/.agents/skills/workflow/SKILL.md`
+- `src/projinit/templates/docs/TaskRule.md`, `src/projinit/templates/docs/VerificationTools.md`
+- `.claude/commands/workflow.md`, `docs/TaskRule.md`, `docs/VerificationTools.md`(공통 파일 다시 만듦)
+- `docs/design/LongRun.md`, `docs/design/Agents.md`, `docs/design/Templates.md`, `docs/design/Package.md`, `README.md`
+- `tests/unit/test_workflow.py`, `tests/unit/test_template.py`, `tests/unit/test_init.py`, `tests/scenario/test_commit_rules.py`
+- `docs/Roadmap.md`, `docs/Issue.md`, `docs/Ongoing.md`, `docs/Done.md`
+
+### 결과
+- `projinit workflow`가 작업 방식 설정을 보여 주고, `--pr-unit`, `--questions`로 `[workflow]` 표의 그 줄만 바꾼다. 지금 작업 브랜치와 맞지 않는 PR 단위로는 바꾸지 않는다.
+- init이 Claude에는 `/workflow` 명령을, Codex에는 `$workflow` skill을 만든다. 인자가 없으면 지금 값을 보여 주고 사용자에게 물은 뒤 CLI로 바꾸고 커밋한다.
+
+### 검증
+- `uv run projinit check`: 모든 검사와 테스트 통과.
+- 이 저장소에서 `uv run projinit workflow`가 지금 값(`task`, `now`)을 보여 주는 것을 확인했다.
+
+
 ## M10-T4 자율 진행 범위와 질문 시점, 자율 실행 기록, Stop hook의 범위 강제
 
 - 시작일: 2026-12-10

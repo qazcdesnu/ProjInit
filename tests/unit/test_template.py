@@ -59,6 +59,14 @@ class AgentFilesTest(unittest.TestCase):
         self.assertEqual(skill[2], command.replace("CLAUDE.md", "AGENTS.md"))
         self.assertIn("allow_implicit_invocation: false", render(".agents/skills/start/agents/openai.yaml", _VALUES))
 
+    def test_workflow_skill_matches_the_workflow_command(self) -> None:
+        command = render(".claude/commands/workflow.md", _VALUES).split("---\n", 2)[2]
+        skill = render(".agents/skills/workflow/SKILL.md", _VALUES).split("---\n", 2)
+        self.assertIn("name: workflow\n", skill[1])
+        self.assertIn("$ARGUMENTS", command)
+        self.assertEqual(command.split("\n3. ", 1)[1], skill[2].split("\n3. ", 1)[1])
+        self.assertIn(f"`{_VALUES['projinit']} workflow`", command)
+
 
 class RenderedProjectTest(RepoTestCase):
     """@doc: docs/design/Templates.md#8-구현"""

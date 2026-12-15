@@ -178,6 +178,7 @@ repository = "git@github.com:me/my-project.git"   # 공통 문서의 빈 자리 
 ```
 
 - `workflow.pr_unit`은 `task`나 `milestone`, `workflow.questions`는 `now`나 `batch`여야 한다. 다른 값은 설정 오류다.
+- `[workflow]` 표는 손으로 고치지 않고 `<projinit> workflow`로 바꾼다([작업 방식 바꾸기](TaskRule.md#412-작업-방식-바꾸기)). 값 없이 실행하면 지금 값을 보여 주고, `--pr-unit <값>`, `--questions <값>`을 주면 그 줄만 바꾼다. 다른 줄과 주석은 그대로 둔다. PR 단위를 바꿀 때 지금 브랜치가 새 단위의 [브랜치 규칙](PullRequestRule.md#6-pr-단위)과 맞지 않는 작업 브랜치면 거부한다.
 - `[template]` 표의 값은 공통 규칙 문서의 빈 자리(`{{이름}}`)를 채운다. 키는 자유롭게 쓰되 값은 문자열이어야 한다.
 - 실행 명령 `<projinit>`은 `projinit.command`다. 비어 있으면 `uvx --from <source>@v<version> projinit`이다.
 - 인덱스는 문서 디렉터리의 `index.md`이고, 작업 관리 문서(`Roadmap.md`, `Issue.md`, `Ongoing.md`, `Done.md`, `Done-M<n>.md`)도 문서 디렉터리에 있다. 이 이름들은 공통 규칙이 정하므로 설정하지 않는다.

@@ -158,3 +158,40 @@ M9의 리드·작업자 팀은 이 설계 위에 선다([로드맵](../Roadmap.m
 | M10-T5 | `/review`·`$review` 명령과 검토 절차 |
 | M10-T6 | 실제로 긴 작업을 맡겨 확인하고 릴리스 |
 | M10-T7 | `/workflow`·`$workflow` 명령과 설정 변경 CLI로 PR 단위와 질문 시점을 바꾼다 |
+
+## 7. 작업 방식 명령 (I31)
+
+PR 단위와 질문 시점은 사용자가 정하는 작업 방식이다. 바꿀 때마다 `projinit.toml`을 손으로 고치게 하지 않고 명령으로 바꾼다.
+
+### 7.1 CLI
+
+```sh
+projinit workflow [--root <폴더>]
+projinit workflow [--root <폴더>] [--pr-unit task|milestone] [--questions now|batch]
+```
+
+- 바꿀 값을 주지 않으면 지금 값과 고를 수 있는 값을 보여 준다.
+- 값을 주면 설정 파일의 `[workflow]` 표에서 그 키의 줄만 바꾼다. 줄이 없으면 표 끝에, 표가 없으면 파일 끝에 더한다. 다른 줄과 주석은 그대로 둔다. 쓴 뒤 설정을 다시 읽어 확인하고, 실패하면 원래 내용으로 되돌린다.
+- PR 단위를 바꿀 때 지금 브랜치가 작업 브랜치(태스크·이슈·마일스톤 브랜치)인데 새 단위의 [브랜치 규칙](../PullRequestRule.md#6-pr-단위)과 맞지 않으면 거부한다. 그 브랜치의 PR이 CI의 브랜치 검사에서 실패하기 때문이다. 새 단위의 브랜치를 먼저 만들고 그 위에서 바꾼다.
+
+### 7.2 에이전트 명령
+
+| 에이전트 | 파일 | 부르는 법 |
+| --- | --- | --- |
+| claude | `.claude/commands/workflow.md` | `/workflow`, `/workflow --pr-unit milestone` |
+| codex | `.agents/skills/workflow/SKILL.md` | `$workflow` |
+
+- 둘 다 같은 일을 한다. 지금 값을 CLI로 보고, 인자가 없으면 바꿀 항목과 값을 사용자에게 묻고, CLI로 바꾸고, [작업 관리 규칙](../TaskRule.md#412-작업-방식-바꾸기)대로 커밋한다.
+- 명령 본문은 진입 문서와 무관한 지시라 둘이 같다(Claude 명령은 인자 `$ARGUMENTS`를 받는 줄만 다르다). 템플릿 테스트가 3단계 지시가 같은지 확인한다.
+- Codex skill은 `$start`와 달리 암묵 호출을 막지 않는다. 사용자가 "PR을 마일스톤 단위로 하자"처럼 말해도 쓰이는 것이 맞기 때문이다.
+
+### 7.3 구현
+
+[src/projinit/workflow.py](../../src/projinit/workflow.py)가 `projinit workflow`를 구현한다.
+
+- [set_workflow_value](../../src/projinit/workflow.py#set_workflow_value): 설정 문서 내용, 키, 값을 받아 `[workflow]` 표의 그 키 줄을 `<키> = "<값>"`으로 바꾼 내용을 돌려준다. 키 줄이 없으면 표의 마지막 내용 줄 뒤에, 표가 없으면 문서 끝에 `[workflow]` 표를 더한다. 다른 줄은 바꾸지 않는다.
+- [branch_problem](../../src/projinit/workflow.py#branch_problem): 지금 브랜치 이름을 git에서 읽어, 작업 브랜치(태스크·이슈·마일스톤 브랜치 형식)면 새 PR 단위로 [브랜치 검사](Checkers.md#10-커밋-메시지-검사기)를 해 첫 문제를 돌려준다. git 저장소가 아니거나 작업 브랜치가 아니면(`main` 등) `None`이다.
+- [main](../../src/projinit/workflow.py#main): `--root`, `--pr-unit`, `--questions`를 받는다. 값이 없으면 `pr_unit = <값> (task, milestone)`, `questions = <값> (now, batch)` 두 줄을 출력한다. 값이 있으면 PR 단위가 바뀔 때 `branch_problem`을 보고 거부(종료 코드 1)하고, 아니면 설정 파일을 고쳐 쓴 뒤 다시 읽는다. 다시 읽다 설정 오류가 나면 원래 내용으로 되돌리고 종료 코드 1이다. 성공하면 바뀐 값을 출력한다. 설정 파일이 없으면 만든다.
+
+테스트는 [tests/unit/test_workflow.py](../../tests/unit/test_workflow.py)와 시나리오 테스트다.
+
