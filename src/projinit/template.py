@@ -36,6 +36,7 @@ AGENT_FILES = {
         ".claude/commands/review.md",
         ".claude/skills/facts/SKILL.md",
         ".claude/skills/events/SKILL.md",
+        ".claude/skills/recall/SKILL.md",
     ),
     "codex": (
         "AGENTS.md",
@@ -46,6 +47,7 @@ AGENT_FILES = {
         ".agents/skills/review/SKILL.md",
         ".agents/skills/facts/SKILL.md",
         ".agents/skills/events/SKILL.md",
+        ".agents/skills/recall/SKILL.md",
     ),
 }
 

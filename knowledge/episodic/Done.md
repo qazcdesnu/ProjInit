@@ -2,6 +2,48 @@
 
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M10 긴 자율 작업](Done-M10.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
+## M11-T6 검색 색인
+
+- 시작일: 2026-12-15
+- 완료일: 2026-12-15
+- 근거 문서: [장기 메모리 설계](../semantic/design/Memory.md#5-검색-색인-m11-t6)
+- 참고 자료: 없음
+- 관련 이슈: I34, I38
+
+### 계획
+- 장기 메모리 설계 5절을 역색인 검색으로 고쳐 쓰고, 검사기 설계에 검색 모듈 절을 더한다.
+- 검색 단위(사실 항목, 사건, 완료 기록의 절, 설계 문서의 절)를 뽑아 SQLite FTS5 메모리 색인에 넣고 BM25로 찾는 `memory search` 명령을 만든다. 종류 거르기와 대체된 사실 숨기기를 둔다.
+- 작업 관리 규칙의 시작 절차와 절차 skill 표에 `recall` skill을 더하고 두 에이전트의 skill을 만든다. README에 사용법을 적는다.
+- 테스트를 더한다.
+
+### 진행 기록
+- 2026-12-15: 작업 방식을 설명했다. 사용자가 임베딩 대신 역색인으로 하자고 하고 semantic memory가 꼭 필요한지 물었다(E8). `knowledge/`를 재 보니 35개 파일, 616KB, 절 165개였고, 표준 라이브러리 SQLite FTS5로 메모리에 색인을 만드는 데 18ms, 검색에 1ms 미만이 걸렸다. trigram 분할은 두 글자 한국어 단어를 찾지 못했고, 띄어쓰기 분할과 앞부분 일치는 조사가 붙은 말도 찾았다. 이 결과로 바꾼 계획을 사용자가 정했다(E9).
+- 2026-12-15: 장기 메모리 설계 5절을 역색인 검색으로 고쳐 쓰고, 작업 관리 규칙(시작 절차, 절차 skill 표), 검증 도구 17절, 에이전트·검사기 설계, `recall` skill 템플릿을 쓴 뒤 `memory.py` 목업을 만들었다.
+- 2026-12-15: `memory.py`를 구현하고 테스트를 더했다. 이 저장소에서 "mem0 색인", "유료 임베딩", "blackboard 작업자", "반려 기준", "docs_backup 삭제", "M11-T2"로 찾아 모두 맞는 항목이 상위 3개 안에 들었다. README에 사용법을 적었다.
+- 2026-12-15: 완료 절차에 따라 `facts` 절차를 밟았다. 검색 구성 결정은 장기 메모리 설계 5.1절에 있어 올리지 않았고, 설계 문서에 없는 일반적인 선호(가벼운 방식을 먼저 고름)를 S5로 올렸다. S1은 그대로 유효하다.
+
+### 결정 사항
+- 검색은 임베딩 없이 SQLite FTS5 역색인(BM25, 앞부분 일치)으로 하고, 색인 파일을 저장하지 않고 검색할 때마다 메모리에 만든다. 선택 의존성과 모델 내려받기가 없다(사용자 결정, E9). I38의 임베딩 계획을 대신한다.
+- 사실·결정 목록은 필요하다. 지금 유효한 결정을 답하는 곳이고 리드의 결정 충돌 판단 근거다. 항목이 적은 동안은 작업을 시작할 때 통째로 읽는다(사용자 결정, E9).
+- 진행 중·완료 기록은 `###` 절마다 한 단위로 나누고, 기록 머리(시작일·근거 문서 등)도 한 단위로 둔다. 결과 하나가 너무 길지 않고, 결과의 ID에 절 이름이 붙어 무엇이 맞았는지 바로 보인다(리드 판단).
+- 검색어는 낱말마다 앞부분 일치로 찾고 OR로 잇는다. AND로 하면 낱말 하나가 다른 꼴로 적힌 기록을 통째로 놓친다(리드 판단).
+
+### 변경 파일
+- `src/projinit/memory.py`(새로 만듦), `src/projinit/cli.py`, `tests/unit/test_memory.py`(새로 만듦)
+- `src/projinit/templates/.claude/skills/recall/SKILL.md`, `src/projinit/templates/.agents/skills/recall/SKILL.md`(새로 만듦), `src/projinit/template.py`, `tests/unit/test_init.py`, `tests/unit/test_template.py`
+- `src/projinit/templates/knowledge/procedural/TaskRule.md`(4.1, 4.16), `src/projinit/templates/knowledge/procedural/VerificationTools.md`(17절), 공통 파일(`init --refresh-common`, `.claude/skills/recall/` 포함)
+- `knowledge/semantic/design/Memory.md`(1, 3, 5, 7절), `knowledge/semantic/design/Checkers.md`(18절), `knowledge/semantic/design/Agents.md`, `README.md`
+- `knowledge/semantic/Facts.md`(S5), `knowledge/episodic/Events-M11.md`(E8, E9), `knowledge/prospective/Roadmap.md`, `knowledge/episodic/Ongoing.md`, `knowledge/episodic/Done.md`
+
+### 결과
+- `projinit memory search`가 semantic(사실 항목, 설계 문서의 절)과 episodic(사건, 작업 기록의 절)을 찾아 파일·줄·ID·날짜와 맞은 부분을 보여 준다. 표준 라이브러리 SQLite FTS5 역색인과 BM25 순위를 쓰고, 색인을 저장하지 않으며 모델과 추가 의존성이 없다. 대체된 사실은 `--all`일 때만 나온다.
+- 작업 시작 절차(4.1)가 사실·결정 목록을 읽고 `recall` skill로 관련 결정과 사건을 찾게 했다. `recall`은 Claude Code(`/recall`)와 Codex(`$recall`)에 같은 본문으로 있다.
+- 뜻이 같은 다른 말은 찾지 못한다. `recall` skill이 검색어를 바꿔 다시 찾게 한다.
+
+### 검증
+- `uv run projinit check`: 모든 검사와 테스트 통과.
+- 이 저장소의 실제 기록에서 시험 검색 여섯 개가 모두 맞는 항목을 상위 3개 안에 올렸다.
+
 ## M11-T5 procedural memory
 
 - 시작일: 2026-12-15

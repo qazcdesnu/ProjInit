@@ -66,7 +66,7 @@ class AgentFilesTest(unittest.TestCase):
         self.assertEqual(skill[2], command)
 
     def test_procedure_skills_match_between_agents(self) -> None:
-        for name in ("facts", "events"):
+        for name in ("facts", "events", "recall"):
             claude = render(f".claude/skills/{name}/SKILL.md", _VALUES).split("---\n", 2)
             codex = render(f".agents/skills/{name}/SKILL.md", _VALUES).split("---\n", 2)
             self.assertIn(f"name: {name}\n", claude[1])
