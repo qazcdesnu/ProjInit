@@ -2,6 +2,44 @@
 
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](Roadmap.md)과 [이슈](Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md). 전체 문서 목록은 [문서 인덱스](index.md)에서 확인한다.
 
+## I32 마일스톤 중간에 PR 단위를 milestone으로 바꾸기
+
+- 시작일: 2026-12-11
+- 완료일: 2026-12-11
+- 근거 문서: [긴 자율 작업 설계](design/LongRun.md#2-pr-단위-i28)
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- PR 규칙 템플릿 6절, 작업 관리 규칙 4.12, 검증 도구 10·11절, 설계(LongRun 2·7절, Checkers 10절)에 이어 쓰는 태스크 브랜치를 적는다.
+- `check_branch`와 `check_pr_title`을 고친다. `projinit workflow`는 `check_branch`를 쓰므로 함께 바뀐다.
+- 단위·시나리오 테스트를 고치고 더한다.
+
+### 진행 기록
+- 2026-12-11: 사용자가 마일스톤 중간 태스크에서 PR 단위를 milestone으로 바꾸면 그 마일스톤의 나머지 태스크를 모두 하고 PR을 올릴 수 있도록 CI 검사를 고치자고 했다. M10-T7은 끝났으므로 이슈로 등록했다.
+- 2026-12-11: PR 규칙 템플릿 6절의 "단위를 바꾸면 열린 작업 브랜치를 모두 병합한 뒤 다음 작업부터" 줄을 이어 쓰는 브랜치 규칙으로 바꾸고, 작업 관리 규칙 4.12, 검증 도구 10·11절, 설계를 고쳐 커밋했다.
+- 2026-12-11: `check_branch`가 마일스톤 중간의 태스크 브랜치를 허용하고, `check_pr_title`이 그 브랜치의 PR을 마일스톤 PR로 검사하게 했다. 단위 테스트 1개와 시나리오 테스트 1개를 더하고, 마일스톤 첫 태스크 브랜치는 여전히 막히는지 기존 테스트를 고쳤다.
+
+### 결정 사항
+- `milestone`에서도 태스크 브랜치를 이어 쓸 수 있다. 같은 마일스톤에 그 태스크보다 앞선 완료(`[x]`) 태스크가 있을 때, 곧 마일스톤 중간일 때만이다. 새 마일스톤은 마일스톤 브랜치로 시작한다.
+- 이어 쓰는 태스크 브랜치의 PR은 마일스톤 PR이다. 제목은 `M<n>: <요약>`이고, 그 마일스톤이 브랜치의 태스크의 마일스톤과 같아야 한다.
+
+### 변경 파일
+- `src/projinit/check_commits.py`
+- `src/projinit/templates/docs/PullRequestRule.md`, `src/projinit/templates/docs/TaskRule.md`, `src/projinit/templates/docs/VerificationTools.md`
+- `docs/PullRequestRule.md`, `docs/TaskRule.md`, `docs/VerificationTools.md`(공통 문서 다시 만듦)
+- `docs/design/LongRun.md`, `docs/design/Checkers.md`
+- `tests/unit/test_check_commits.py`, `tests/scenario/test_commit_rules.py`
+- `docs/Issue.md`, `docs/Ongoing.md`, `docs/Done.md`
+
+### 결과
+- 마일스톤 중간의 태스크 브랜치(예: M10-T1~T4가 끝난 뒤의 `m10-t7-…`)에서 `projinit workflow --pr-unit milestone`이 된다. 그 브랜치에서 마일스톤의 나머지 태스크를 하고 `M10: <요약>` 제목으로 PR을 올리면 CI의 PR 검사를 통과한다. 그 브랜치에 태스크 제목(`M10-T7: …`)을 쓰면 실패한다.
+- 마일스톤 첫 태스크의 브랜치처럼 앞선 완료 태스크가 없으면 여전히 마일스톤 브랜치를 써야 한다.
+
+### 검증
+- `uv run projinit check`: 모든 검사와 테스트 통과.
+
+
 ## M10-T7 작업 방식을 바꾸는 명령과 설정 변경 CLI
 
 - 시작일: 2026-12-11

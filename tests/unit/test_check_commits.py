@@ -66,6 +66,19 @@ class CheckMessageTest(unittest.TestCase):
             ["PR 단위가 milestone이면 태스크 브랜치 대신 마일스톤 브랜치를 씀: m0-t6-commit-rule"],
         )
         self.assertEqual(check_branch("m4-later", _STATUSES, "milestone"), ["로드맵에 없는 마일스톤의 브랜치: M4"])
+
+    def test_midway_task_branch_carries_on_the_milestone(self) -> None:
+        self.assertEqual(check_branch("m0-t8-switch", _STATUSES, "milestone"), [])
+        self.assertEqual(check_pr_title("M0: 나머지 태스크까지", "m0-t8-switch", _STATUSES, "milestone"), [])
+        self.assertIn(
+            "마일스톤 브랜치의 PR 제목 형식 오류: 'M0: <요약>'이어야 함",
+            check_pr_title("M0-T8: 태스크", "m0-t8-switch", _STATUSES, "milestone"),
+        )
+        self.assertEqual(
+            check_pr_title("M1: 다른 것", "m0-t8-switch", _STATUSES, "milestone"),
+            ["PR 제목의 마일스톤(M1)이 브랜치의 마일스톤(M0)과 다름"],
+        )
+        self.assertEqual(check_pr_title("M0-T8: 태스크", "m0-t8-switch", _STATUSES, "task"), [])
         self.assertTrue(check_branch("feature/x", _STATUSES, "milestone")[0].startswith("브랜치 이름 형식 오류"))
 
     def test_pull_request_titles_by_pr_unit(self) -> None:

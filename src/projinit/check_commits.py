@@ -120,11 +120,31 @@ def check_branch(name: str, statuses: dict[str, str], pr_unit: str = "task") -> 
         expected = "<마일스톤 ID 소문자>-<설명>' 또는 '<이슈 ID 소문자>-<설명>" if pr_unit == "milestone" else "<작업 ID 소문자>-<설명>"
         return [f"브랜치 이름 형식 오류: '{expected}'이어야 함: {name}"]
     work_id = match.group(1).upper()
-    if pr_unit == "milestone" and work_id.startswith("M"):
-        return [f"PR 단위가 milestone이면 태스크 브랜치 대신 마일스톤 브랜치를 씀: {name}"]
     if work_id not in statuses:
         return [f"로드맵·이슈에 없는 작업 ID의 브랜치: {work_id}"]
+    if pr_unit == "milestone" and work_id.startswith("M") and not _is_midway(work_id, statuses):
+        return [f"PR 단위가 milestone이면 태스크 브랜치 대신 마일스톤 브랜치를 씀: {name}"]
     return []
+
+
+def _is_midway(task_id: str, statuses: dict[str, str]) -> bool:
+    """Tell whether an earlier task of the same milestone is done, so a task branch may carry on the milestone."""
+    milestone, number = task_id.split("-T")
+    return any(
+        status == "x" and work_id.startswith(f"{milestone}-T") and int(work_id.split("-T")[1]) < int(number)
+        for work_id, status in statuses.items()
+    )
+
+
+def _branch_milestone(name: str, statuses: dict[str, str]) -> str | None:
+    """Return the milestone a branch stands for under the milestone unit: its own, or that of a carried-on task branch."""
+    milestone = _milestone_of_branch(name)
+    if milestone is not None:
+        return milestone
+    match = _BRANCH_RE.match(name)
+    if match and match.group(1).upper().startswith("M") and _is_midway(match.group(1).upper(), statuses):
+        return match.group(1).upper().split("-T")[0]
+    return None
 
 
 def check_pr_title(subject: str, branch: str | None, statuses: dict[str, str], pr_unit: str) -> list[str]:
@@ -132,7 +152,7 @@ def check_pr_title(subject: str, branch: str | None, statuses: dict[str, str], p
 
     @doc: docs/design/Checkers.md#10-커밋-메시지-검사기
     """
-    milestone = _milestone_of_branch(branch) if branch is not None and pr_unit == "milestone" else None
+    milestone = _branch_milestone(branch, statuses) if branch is not None and pr_unit == "milestone" else None
     if milestone is None:
         return check_message(subject, statuses, True, is_pr_title=True)
     subject = subject.strip()
