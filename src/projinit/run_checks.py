@@ -147,6 +147,7 @@ def main(argv: list[str] | None = None) -> int:
     """Run every check, then report as a plain command or answer as a hook.
 
     @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
+    @doc: knowledge/semantic/design/Checkers.md#22-보고와-평가-검사
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))

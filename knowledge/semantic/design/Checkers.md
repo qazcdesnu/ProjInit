@@ -507,3 +507,16 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [team_guard_main](../../../src/projinit/guard.py#team_guard_main): stdin의 JSON을 읽어 `guard`가 이유를 돌려주면 stderr에 쓰고 종료 코드 2로 끝난다. 입력을 읽지 못하거나 설정 오류면 0이다.
 
 [tests/unit/test_guard.py](../../../tests/unit/test_guard.py)가 역할 정의 생성·지우기·검사와 범위 강제 규칙을 확인한다.
+
+## 22. 보고와 평가 검사
+
+[src/projinit/report.py](../../../src/projinit/report.py)는 `team-report` hook([검증 도구의 팀 hook](../../procedural/VerificationTools.md#18-팀-hook))과 일하는 에이전트 표시를 구현한다([팀 운영 설계 6·7절](Team.md#6-보고와-검토-i35)).
+
+- [parse_section](../../../src/projinit/report.py#parse_section): 응답 글에서 마지막 `## <제목>` 절의 `- 이름: 값` 필드를 돌려준다. 절이 없으면 None이다.
+- [check_worker_report](../../../src/projinit/report.py#check_worker_report): `Project`, 역할, 응답 글을 받아 [팀 규칙의 보고](../../procedural/TeamRule.md#4-보고) 문제 목록을 돌려준다. 맡긴 일은 [parse_board](../../../src/projinit/board.py#parse_board)로, 바뀐 파일은 `git status --porcelain`으로 본다.
+- [check_evaluation](../../../src/projinit/report.py#check_evaluation): `Project`와 응답 글을 받아 [평가](../../procedural/TeamRule.md#5-평가) 문제 목록을 돌려준다. 반려 기준은 [REJECT_CRITERIA](../../../src/projinit/events.py#REJECT_CRITERIA)다.
+- [last_message](../../../src/projinit/report.py#last_message): SubagentStop 입력의 `last_assistant_message`, 없으면 `agent_transcript_path`(JSON 줄)의 마지막 assistant 글을 돌려준다.
+- [running_agents](../../../src/projinit/report.py#running_agents): 일하는 중 표시 가운데 한 시간 안에 바뀐 것의 `agent_id`를 돌려준다. [run_checks.main](../../../src/projinit/run_checks.py#main)의 Claude Code Stop hook이 이것이 비어 있지 않으면 검사를 건너뛴다.
+- [team_report_main](../../../src/projinit/report.py#team_report_main): stdin의 JSON으로 SubagentStart면 표시를 적고, SubagentStop이면 검사해 문제가 있고 `stop_hook_active`가 아니면 stderr에 쓰고 2로 끝난다. 아니면 표시를 지우고 0이다. 팀이 꺼짐, 빈 `agent_type`, 역할·평가자가 아님, 입력 오류면 아무것도 하지 않고 0이다.
+
+[tests/unit/test_report.py](../../../tests/unit/test_report.py)가 보고·평가 검사, 마지막 응답 읽기, 일하는 표시와 리드 Stop 건너뛰기를 확인한다.

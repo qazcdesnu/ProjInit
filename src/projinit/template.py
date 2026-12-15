@@ -56,7 +56,7 @@ AGENT_FILES = {
 
 
 # @doc: knowledge/semantic/design/Templates.md#8-구현
-TEAM_FILES = (".claude/skills/team-assign/SKILL.md",)
+TEAM_FILES = (".claude/skills/team-assign/SKILL.md", ".claude/skills/team-review/SKILL.md")
 
 
 def common_files(config: Config) -> tuple[str, ...]:
