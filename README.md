@@ -128,7 +128,12 @@ PR 단위는 새 단위에 맞는 작업 브랜치에서만 바뀐다. 맞지 �
 
 Claude Code 세션 하나(리드)가 일을 나눠 서브에이전트(작업자)에게 맡기고, 평가 서브에이전트(평가자)가 작업자의 일을 검토한 뒤 리드가 받아들이게 할 수 있다. Codex는 지금처럼 혼자 일한다.
 
-Claude Code에서 "팀으로 일하자"라고 하거나 `/team-setup`을 부르면 리드가 시스템 구조를 읽고 역할 안을 내고, 정한 대로 역할을 적은 뒤 팀을 켠다. 직접 할 때는 이렇게 한다.
+Claude Code에서 "팀으로 일하자"라고 하면 된다(`/team-setup`). 리드가 시스템 구조와 할 일을 보고 역할과 범위를 정해 팀을 켜고, 무엇을 정했는지 알려 준다. 사용자에게 묻지 않는다. 처음 켰을 때만 **Claude Code 세션을 한 번 다시 연다.** 작업자 칸과 팀 hook은 세션을 시작할 때 읽히기 때문이다. 그 뒤로는 혼자 일할 때처럼 "M2 진행해 줘"라고 하면 리드가 일을 나눠 맡긴다.
+
+- **팀 구성은 리드가 바꾼다.** 팀 스펙의 정본은 `projinit.toml`의 `[team]`이고 리드가 직접 고친다. `.claude/` 안의 파일은 스펙에 맞춰 자동으로 다시 만들어진다. 일하다가 맡길 역할이 없거나 범위가 맞지 않으면 리드가 역할을 더하거나 범위를 바꾸고 알린다. 작업자는 미리 만든 작업자 칸(`worker-1` ~ `worker-4`)에 역할을 배정해 띄우므로, 바꾼 구성은 세션을 다시 열지 않아도 바로 쓴다.
+- **바꾸고 싶으면 말로 시킨다.** "프론트엔드를 화면과 스타일 둘로 나눠", "backend가 docs도 쓰게 해"처럼 말하면 리드가 그대로 바꾼다.
+
+직접 바꿀 때는 이렇게 한다.
 
 ```sh
 projinit team role add core --paths "src/core/**" "tests/core/**" --description "계산 함수"
@@ -180,7 +185,7 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v<새 버전> projinit upgr
 | 첫 작업 명령 | `.claude/commands/start.md` (`/start`) |
 | 작업 방식 명령 | `.claude/commands/workflow.md` (`/workflow`) |
 | 검토 명령 | `.claude/commands/review.md` (`/review`) |
-| 절차 skill | `.claude/skills/`의 `facts`(사실·결정 목록 정리), `events`(사건 기록), `recall`(지난 결정 찾기), `team-setup`(팀 역할 정하기, Claude Code만). Codex를 켜면 `.agents/skills/`에 같은 본문으로 |
+| 절차 skill | `.claude/skills/`의 `facts`(사실·결정 목록 정리), `events`(사건 기록), `recall`(지난 결정 찾기), `team-setup`(팀 구성을 리드가 정하고 알리기, Claude Code만). Codex를 켜면 `.agents/skills/`에 같은 본문으로 |
 
 제품 비전, 시스템 구조, 상세 설계 같은 프로젝트 고유 문서는 만들지 않는다. `/start`로 시작하는 첫 작업에서 사용자와 함께 쓴다. 자세한 구성은 [템플릿 구성 설계](knowledge/semantic/design/Templates.md)에 있다.
 

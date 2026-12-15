@@ -16,7 +16,7 @@
 | 구성 | 누구 | 하는 일 |
 | --- | --- | --- |
 | 리드 | 사용자가 연 메인 세션 | 사용자와 대화, 일 나누기, blackboard 쓰기, 작업자 띄우기와 이어서 지시, 보고 검토(수락·반려), 기록, 검사, 커밋, PR |
-| 작업자 | 역할 정의로 띄운 서브에이전트 | 맡은 일을 자기 범위 안에서 하고, 정해진 형식으로 보고 |
+| 작업자 | 작업자 칸(`worker-<k>`)으로 띄운 서브에이전트. 칸에 배정된 역할로 일한다 | 맡은 일을 자기 범위 안에서 하고, 정해진 형식으로 보고 |
 | 평가자 | 고정 역할 `evaluator`로 띄운 서브에이전트 | 작업자의 보고와 바꾼 파일을 반려 기준으로 검토하고 검사를 다시 돌려, 수락 권고나 반려 권고를 정해진 형식으로 리드에게 보고. 아무것도 쓰지 않는다. |
 
 - 리드는 Agent 도구로 작업자를 띄운다. 쓰기 범위가 겹치지 않는 작업자는 백그라운드로 함께 띄운다(E13). 같은 역할을 둘 띄우지 않는다.
@@ -25,7 +25,9 @@
 
 ## 3. 팀 설정
 
-역할과 범위의 정본은 `projinit.toml`이다(E12). 역할 정의 파일과 hook은 projinit이 설정에서 만든다.
+팀 스펙의 정본은 `projinit.toml`의 `[team]`이다(E12). 리드가 이 표를 직접 고치거나 `projinit team` 명령으로 바꾸고, `.claude/` 안의 역할 정의와 hook은 projinit이 스펙에서 만든다(I43, E22, E23). 리드가 고치면 hook이 자동으로 다시 만든다(8절).
+
+**작업자 칸.** Claude Code는 역할 정의(`.claude/agents/`)를 세션을 시작할 때만 읽어, 세션 중에 만든 역할 정의는 띄울 수 없다(I43에서 확인). 그래서 역할마다 역할 정의를 만들지 않고, 범용 작업자 칸 `worker-1` ~ `worker-<slots>`를 미리 만든다. 각 역할은 칸 하나에 배정되고, hook이 부를 때마다 스펙을 읽어 칸을 역할로 바꾼다. 리드는 세션 중에도 역할을 더하거나 바꿔 칸에 배정하고 곧바로 띄울 수 있다. 칸 수를 늘리는 것만 다음 세션부터 적용된다.
 
 ```toml
 [team]
@@ -34,21 +36,26 @@ enabled = true
 lead_paths = []
 # 모든 작업자가 읽을 수 있는 곳. 기본값은 아래 목록
 shared_read = []
+# 작업자 칸 수. 기본값 4
+slots = 4
 
 [team.roles.backend]
 description = "API 서버와 그 테스트"
 paths = ["src/api/**", "tests/api/**", "knowledge/semantic/design/Api.md"]
 read = []                # 자기 범위 밖에서 더 읽을 곳(선택)
-model = ""               # 비우면 리드와 같은 모델
+model = ""               # 비우면 리드와 같은 모델. 리드가 작업자를 띄울 때 넘긴다
+slot = "worker-1"        # 이 역할을 맡는 작업자 칸. 비우면 빈 칸을 차례로 배정한다
 ```
 
-- 역할 이름은 영문 소문자·숫자·`-`다. 역할 정의 이름(`agent_type`)이 된다. `evaluator`는 평가자의 고정 이름이라 역할 이름으로 쓰지 못한다.
+- 역할 이름은 영문 소문자·숫자·`-`다. `evaluator`와 `worker-<숫자>`는 평가자와 작업자 칸의 이름이라 역할 이름으로 쓰지 못한다.
+- 역할의 `slot`은 `worker-1` ~ `worker-<slots>` 가운데 하나이고 역할끼리 겹치지 않는다. 비운 역할은 남은 칸을 적힌 차례로 받는다. 역할이 칸보다 많으면 설정 오류다.
+- 역할의 `model`은 칸의 역할 정의에 넣지 않는다. 칸이 여러 역할을 맡기 때문이다. 리드가 Agent 도구로 띄울 때 그 모델을 넘긴다.
 - 평가자는 설정에 적지 않는다. 팀을 켜면 늘 만든다(E18). 모델만 `[team] evaluator_model`로 고를 수 있다.
 - `paths`는 저장소 루트 기준 glob이다. 역할끼리 겹쳐도 되지만, 겹치는 역할은 동시에 띄우지 않는다.
-- 리드 쓰기 기본값: `knowledge/prospective/**`, `knowledge/episodic/**`, `knowledge/semantic/Facts.md`, `knowledge/index.md`. 리드가 코드와 설계를 직접 쓰지 않아야 일을 맡기게 된다. 프로젝트에 맞게 `lead_paths`로 더한다.
+- 리드 쓰기 기본값: `knowledge/prospective/**`, `knowledge/episodic/**`, `knowledge/semantic/Facts.md`, `knowledge/index.md`, `projinit.toml`. 리드가 코드와 설계를 직접 쓰지 않아야 일을 맡기게 된다. 팀 스펙(`projinit.toml`)은 리드가 팀을 다루는 권한이라 기본으로 넣는다. 프로젝트에 맞게 `lead_paths`로 더한다.
 - 공통 읽기 기본값: `CLAUDE.md`, `knowledge/index.md`, `knowledge/procedural/**`, `knowledge/episodic/Board.md`, `projinit.toml`.
 - 어느 역할에도 속하지 않는 파일(예: README)은 리드가 `lead_paths`에 넣거나 역할 하나에 맡긴다. 검사기가 그런 파일을 알려 준다(9절).
-- 역할은 `projinit team` 명령으로 더하고 바꾼다(8절). 설정 파일을 손으로 고치지 않는다.
+- 리드가 역할을 정하고 바꾼다. 사용자에게 묻지 않고 알리기만 하며, 사용자가 구성을 지시하면 따른다(E22). `projinit team` 명령(8절)이나 `[team]` 표를 직접 고쳐 바꾼다.
 
 ## 4. 범위 강제
 
@@ -57,9 +64,9 @@ PreToolUse hook 하나(`<projinit> team-guard`)가 도구 입력의 `agent_type`
 | 부르는 쪽 | Read·Grep·Glob | Edit·Write·NotebookEdit | Bash |
 | --- | --- | --- | --- |
 | 리드(`agent_type` 없음) | 모두 허용 | `lead_paths`만 | git 명령 허용. 그 밖은 규칙 |
-| 역할 작업자 | 공통 읽기, 자기 `paths`, `read` | 자기 `paths`만 | git 쓰기 명령(`commit`, `push`, `checkout`, `switch`, `reset`, `rebase`, `merge`, `stash`, `add`)을 막는다. 그 밖은 규칙 |
+| 작업자 칸(`worker-<k>`) | 공통 읽기, 칸에 배정된 역할의 `paths`, `read` | 그 역할의 `paths`만. 배정된 역할이 없으면 막는다 | git 쓰기 명령(`commit`, `push`, `checkout`, `switch`, `reset`, `rebase`, `merge`, `stash`, `add`)을 막는다. 그 밖은 규칙 |
 | 평가자(`evaluator`) | 모두 허용(`private/` 제외) | 막는다 | git 쓰기 명령을 막는다. 검사·테스트 실행은 허용 |
-| 역할이 아닌 서브에이전트 | 모두 허용 | 막는다 | 규칙 |
+| 작업자 칸·평가자가 아닌 서브에이전트 | 모두 허용 | 막는다 | 규칙 |
 | 빈 `agent_type` | 검사하지 않는다(내부 서브에이전트) | 검사하지 않는다 | 검사하지 않는다 |
 
 - 경로는 도구 입력의 `file_path`, `path`, `notebook_path`이고, Grep·Glob의 `path`가 없으면 프로젝트 루트로 본다. 작업자가 루트 전체를 찾는 것은 막고 자기 범위를 지정하라고 알린다.
@@ -168,20 +175,21 @@ blackboard는 리드가 작업자에게 주는 팀의 작업 기억이다. 리�
 | --- | --- |
 | `projinit init --team` | 처음 초기화할 때 팀을 켠다. 역할 없이 `[team]`만 만든다. |
 | `projinit team on`, `team off` | 이미 초기화한 프로젝트에서 팀을 켜고 끈다. 끄면 역할 정의와 팀 hook을 지운다. |
-| `projinit team role add <이름> --paths <glob>… [--description …] [--read <glob>…]` | 역할을 더하거나 바꾼다. |
+| `projinit team role add <이름> --paths <glob>… [--description …] [--read <glob>…] [--model …] [--slot worker-<k>]` | 역할을 더하거나 바꾼다. 칸을 주지 않은 새 역할은 빈 칸을 받는다. |
+| `projinit team set [--lead-paths …] [--shared-read …] [--evaluator-model …] [--slots <수>]` | 리드 범위, 공통 읽기, 평가자 모델, 칸 수를 바꾼다. |
 | `projinit team role remove <이름>` | 역할을 지운다. |
-| `projinit team` | 설정과 역할, 어느 역할에도 속하지 않는 파일 수를 보여 준다. |
+| `projinit team` | 설정, 칸마다 배정된 역할, 어느 역할에도 속하지 않는 파일 수를 보여 준다. |
 
-- 설정을 바꾸는 명령은 역할 정의와 hook을 다시 만든다(`init --refresh-common`과 같은 생성기). `upgrade`도 다시 만든다.
-- 역할과 범위를 정하는 대화는 `team-setup` skill이다. 리드가 시스템 구조 문서를 읽고 역할 안을 내 사용자와 정한 뒤 명령으로 적는다.
+- 설정을 바꾸는 명령은 역할 정의와 hook을 다시 만든다(`init --refresh-common`과 같은 생성기). `upgrade`도 다시 만든다. 리드가 `projinit.toml`을 편집 도구로 고치면 PostToolUse hook(`team-board`)이 같은 생성기를 돌려 `.claude/`를 맞춘다.
+- 역할과 범위는 `team-setup` skill로 리드가 정하고, 사용자에게는 알리기만 한다(I43, E22). 사용자가 구성을 지시하면 그대로 따른다. 역할과 범위는 칸으로 띄우므로 세션 중에 바꾸거나 더해도 곧바로 쓸 수 있다(3절). 팀을 처음 켜거나 칸 수를 늘린 것만 다음 세션부터 적용된다.
 - `team-setup` skill은 팀을 켜기 전에 쓰므로 Claude Code 공통 파일로 늘 있다.
-- 만드는 파일: `.claude/agents/evaluator.md`(평가자, 늘), `.claude/agents/<역할>.md`(frontmatter `name`, `description`, `tools`, `model`; 본문은 프로젝트 루트, 범위, blackboard의 지위, 보고 형식, 금지 사항), `.claude/settings.json`의 팀 hook(PreToolUse, PostToolUse, SubagentStart, SubagentStop), `.claude/skills/team-review/`, `.claude/skills/team-assign/`, `.claude/skills/team-setup/`. 팀 규칙 문서 `knowledge/procedural/TeamRule.md`는 팀을 켜지 않아도 공통 규칙 문서로 늘 만든다. 인덱스와 진입 문서의 링크가 팀 설정에 따라 바뀌지 않게 하기 위해서다.
+- 만드는 파일: `.claude/agents/evaluator.md`(평가자, 늘), `.claude/agents/worker-<k>.md`(작업자 칸, `slots`개. frontmatter `name`, `description`, `tools`; 본문은 프로젝트 루트, 칸과 역할의 관계, blackboard의 지위, 보고 형식, 금지 사항), `.claude/settings.json`의 팀 hook(PreToolUse, PostToolUse, SubagentStart, SubagentStop), `.claude/skills/team-review/`, `.claude/skills/team-assign/`, `.claude/skills/team-setup/`. 팀 규칙 문서 `knowledge/procedural/TeamRule.md`는 팀을 켜지 않아도 공통 규칙 문서로 늘 만든다. 인덱스와 진입 문서의 링크가 팀 설정에 따라 바뀌지 않게 하기 위해서다.
 - `agents`에 `codex`가 있어도 Codex 파일은 바뀌지 않는다(E14). `claude`가 없으면 팀을 켜지 않는다.
 
 ## 9. 검사기
 
 - 팀 설정: 역할 이름 형식, `paths`가 비지 않음, 어느 역할에도 속하지 않는 추적 파일(경고가 아니라 안내로 출력).
-- 역할 정의: 평가자와 설정의 역할마다 `.claude/agents/<이름>.md`가 생성한 내용과 같다(템플릿 일치 검사기에 더한다). 역할 이름이 `evaluator`면 오류다.
+- 역할 정의: 평가자와 작업자 칸마다 `.claude/agents/<이름>.md`가 생성한 내용과 같다(템플릿 일치 검사기에 더한다). 역할 이름이 `evaluator`나 `worker-<숫자>`면, 칸이 범위 밖이거나 겹치면, 역할이 칸보다 많으면 설정 오류다.
 - blackboard 형식(5절).
 - hook: 팀이 켜져 있으면 설정 파일이 팀 hook 넷을 더한 결과와 같아야 한다(템플릿 일치 검사).
 

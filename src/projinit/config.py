@@ -83,6 +83,7 @@ class Role:
     """One worker role of a team: what it writes and may read besides the shared files.
 
     @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
+    @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
     """
 
     name: str
@@ -97,6 +98,7 @@ class TeamConfig:
     """The team table of the settings; off and without roles by default.
 
     @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
+    @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
     """
 
     enabled: bool = False
@@ -104,6 +106,24 @@ class TeamConfig:
     shared_read: tuple[str, ...] = ()
     evaluator_model: str = ""
     roles: tuple[Role, ...] = ()
+
+
+def slot_names(team: TeamConfig) -> tuple[str, ...]:
+    """Return the names of the worker slots, worker-1 to worker-<slots>.
+
+    @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
+    @stub: I43
+    """
+    raise NotImplementedError
+
+
+def role_of(team: TeamConfig, agent_type: str) -> Role | None:
+    """Return the role given to a worker slot, or None.
+
+    @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
+    @stub: I43
+    """
+    raise NotImplementedError
 
 
 @dataclass(frozen=True)

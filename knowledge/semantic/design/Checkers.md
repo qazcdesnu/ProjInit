@@ -532,3 +532,16 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [set_team_enabled](../../../src/projinit/team.py#set_team_enabled): 설정의 `team.enabled`를 바꾸고 공통 파일을 다시 만든 뒤 바뀐 경로를 돌려준다. `team on`, `team off`와 `init --team`이 쓴다.
 
 [tests/unit/test_team.py](../../../tests/unit/test_team.py)가 켜고 끄기와 팀 hook 설정을 확인한다.
+
+## 24. 작업자 칸과 팀 스펙 동기화
+
+[팀 운영 설계 3절](Team.md#3-팀-설정)의 작업자 칸과, 리드가 고친 팀 스펙에 `.claude/`를 맞추는 일을 구현한다(I43).
+
+- [Role](../../../src/projinit/config.py#Role)에 칸(`slot`), [TeamConfig](../../../src/projinit/config.py#TeamConfig)에 칸 수(`slots`, 기본 4)가 있다. [load_config](../../../src/projinit/config.py#load_config)는 칸 이름과 범위, 겹침, 역할 수를 검사하고, 칸을 비운 역할에 남은 칸을 적힌 차례로 준다.
+- [slot_names](../../../src/projinit/config.py#slot_names): `worker-1` ~ `worker-<slots>`를 돌려준다.
+- [role_of](../../../src/projinit/config.py#role_of): 팀 설정과 `agent_type`을 받아 그 칸에 배정된 역할(없으면 None)을 돌려준다. [guard](../../../src/projinit/guard.py#guard), [board_context](../../../src/projinit/board.py#board_context), [team_report_main](../../../src/projinit/report.py#team_report_main)이 칸을 역할로 바꿀 때 쓴다.
+- [team_agent_files](../../../src/projinit/template.py#team_agent_files)는 역할마다가 아니라 평가자와 칸마다 역할 정의를 만든다. 칸의 본문(`team/worker.md`)은 역할에 매이지 않는다.
+- [board_context](../../../src/projinit/board.py#board_context)는 칸이 시작할 때 배정된 역할과 쓰는 곳·읽는 곳을 blackboard 앞에 넣는다. 배정된 역할이 없으면 일하지 말고 막힘으로 보고하라고 넣는다.
+- [sync_team_spec](../../../src/projinit/board.py#sync_team_spec): PostToolUse 입력이 편집 도구로 `projinit.toml`을 고친 것이면 [refresh_common](../../../src/projinit/init.py#refresh_common)으로 공통 파일과 역할 정의를 다시 만든다. [team_board_main](../../../src/projinit/board.py#team_board_main)이 부른다.
+
+[tests/unit/test_team.py](../../../tests/unit/test_team.py)가 칸 설정과 오류, 칸 배정, 스펙 동기화를 확인한다.

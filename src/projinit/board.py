@@ -158,6 +158,15 @@ def team_state_dir(project: Project) -> Path:
     return git_dir / "projinit" / "team"
 
 
+def sync_team_spec(project: Project, event: dict) -> list[str]:
+    """Rewrite the common files when an edit tool changed the team spec; return the changed paths.
+
+    @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
+    @stub: I43
+    """
+    raise NotImplementedError
+
+
 def team_board_main(argv: list[str] | None = None) -> int:
     """Run the team-board hook on the JSON from stdin; always return 0.
 
