@@ -2,6 +2,46 @@
 
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M10 긴 자율 작업](Done-M10.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
+## M11-T5 procedural memory
+
+- 시작일: 2026-12-15
+- 완료일: 2026-12-15
+- 근거 문서: [장기 메모리 설계](../semantic/design/Memory.md#21-procedural)
+- 참고 자료: 없음
+- 관련 이슈: I34
+
+### 계획
+- 장기 메모리 설계 2.1절에 절차 skill의 형식(이름·설명, 본문은 단계와 따르는 규칙 절), 배치(Claude Code `.claude/skills/`, Codex `.agents/skills/`, 두 본문은 같음), 목록을 두는 곳, 검사를 정하고 검사기 설계에 skill 검사를 더한다.
+- 첫 skill로 사실·결정 목록 정리(`facts`)와 사건 기록(`events`)을 템플릿에 만들고, 작업 관리 규칙의 완료 절차와 사건·사실 절에서 부르게 한다.
+- skill 형식(이름이 폴더와 같음, 설명), 두 에이전트 skill의 짝과 본문 일치를 검사하고 테스트를 더한다.
+
+### 진행 기록
+- 2026-12-15: 사용자가 사실·결정 목록을 쓰는 과정을 정해 두고 필요할 때 Claude Code나 Codex에서 그대로 작업하게 하자고 했다(E6). 이것이 M11-T5의 skill이라고 설명했고, 사용자가 첫 대상을 리드가 정하라고 했다(E7).
+- 2026-12-15: 작업 관리 규칙 4.16(절차 skill)과 완료 절차, 검증 도구, 장기 메모리 설계 2.1절, 에이전트·검사기 설계를 쓰고 `facts`·`events` skill 템플릿과 skill 검사 목업을 만들었다.
+- 2026-12-15: skill 검사(`check_skills`)를 구현하고 테스트를 더했다. 완료 절차에 따라 `facts` 절차를 밟았는데, 이 작업의 결정은 모두 장기 메모리 설계 2.1절에 적혀 있어 사실·결정 목록에 올릴 것이 없었다.
+
+### 결정 사항
+- 첫 skill은 사실·결정 목록 정리(`facts`)와 사건 기록(`events`)이다. 작업자 보고와 리드 검토 절차(I35)는 보고 형식과 팀 구조가 M9-T8에서 정해진 뒤 M9에서 만든다(리드 판단, E7).
+- 기존 `/start`·`/workflow`·`/review` 명령은 그대로 둔다. 새 절차는 에이전트가 스스로도 부를 수 있도록 Claude Code skill로 만든다(리드 판단, E7).
+- skill 목록은 따로 인덱스 문서를 두지 않고 작업 관리 규칙 4.16의 표로 둔다. 공통 규칙 문서라 모든 프로젝트에서 같다(리드 판단).
+- skill 형식과 두 에이전트의 짝은 공통 파일과 함께 템플릿 일치 검사기가 검사한다. 프로젝트 고유 skill도 같은 형식을 따른다(리드 판단).
+
+### 변경 파일
+- `src/projinit/templates/.claude/skills/{facts,events}/SKILL.md`, `src/projinit/templates/.agents/skills/{facts,events}/SKILL.md`(새로 만듦), `src/projinit/template.py`
+- `src/projinit/templates/knowledge/procedural/TaskRule.md`(4.3, 4.14, 4.15, 4.16), `src/projinit/templates/knowledge/procedural/VerificationTools.md`(14절), 공통 파일(`init --refresh-common`, `.claude/skills/` 포함)
+- `src/projinit/check_template.py`, `tests/unit/test_check_template.py`, `tests/unit/test_template.py`, `tests/unit/test_init.py`
+- `knowledge/semantic/design/Memory.md`(2.1절), `knowledge/semantic/design/Agents.md`, `knowledge/semantic/design/Checkers.md`(14절)
+- `knowledge/episodic/Events-M11.md`, `knowledge/prospective/Roadmap.md`, `knowledge/episodic/Ongoing.md`, `knowledge/episodic/Done.md`
+
+### 결과
+- 작업 절차를 skill로 두는 규칙(작업 관리 규칙 4.16)과 첫 skill 둘이 생겼다. `facts`는 사실·결정 목록에 항목을 올리거나 대체하고, `events`는 사건 기록에 사건을 적는다. Claude Code(`/facts`, `/events`)와 Codex(`$facts`, `$events`)에 같은 본문으로 있고, 에이전트가 완료할 때나 사건이 생겼을 때 스스로 부른다.
+- 템플릿 일치 검사기가 skill의 `name`·`description`과, 두 에이전트를 켰을 때 짝과 본문 일치를 검사한다.
+- 작업자 보고와 리드 검토 skill은 M9에서 만든다.
+
+### 검증
+- `uv run projinit check`: 모든 검사와 테스트 통과.
+- 이 세션에서 refresh 직후 `facts`·`events` skill이 Claude Code에 skill로 잡히는 것을 확인했다.
+
 ## M11-T4 semantic memory
 
 - 시작일: 2026-12-15

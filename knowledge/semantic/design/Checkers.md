@@ -397,7 +397,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [check_skills](../../../src/projinit/check_template.py#check_skills): `Project`를 받아 [절차 skill](../../procedural/TaskRule.md#416-절차-skill)을 검사한다. `.claude/skills/`와 `.agents/skills/`의 하위 폴더마다 `SKILL.md`가 있고, `---` 줄로 둘러싼 frontmatter의 `name`이 폴더 이름과 같으며 `description`이 비어 있지 않아야 한다. 설정의 `agents`에 둘 다 있으면 Claude Code skill마다 같은 이름의 Codex skill이 있고 frontmatter 뒤 본문이 같아야 한다. Codex에만 있는 skill(`start` 등 Claude Code에서는 명령인 것)은 괜찮다.
 - [main](../../../src/projinit/check_template.py#main): 세 검사를 실행하고 결과를 [1. 실행 방법](#1-실행-방법)의 형식으로 출력한다. 실행 중인 버전은 [초기화 명령](Templates.md#9-초기화-명령)의 `package_version`으로 얻는다.
 
-테스트는 [tests/unit/test_check_template.py](../../../tests/unit/test_check_template.py)다. 갓 초기화한 폴더 통과, 손으로 고친 공통 문서, 없는 공통 파일, 빈 자리 값이 없는 설정, 버전 불일치, 실행 명령이 있으면 버전 검사를 건너뜀을 검사한다.
+테스트는 [tests/unit/test_check_template.py](../../../tests/unit/test_check_template.py)다. 갓 초기화한 폴더 통과, 손으로 고친 공통 문서, 없는 공통 파일, 빈 자리 값이 없는 설정, 버전 불일치, 실행 명령이 있으면 버전 검사를 건너뜀, skill의 frontmatter(`name`, `description`)와 폴더, 두 에이전트를 켰을 때 Claude Code skill의 Codex 짝과 본문 일치를 검사한다. 템플릿의 `facts`·`events` skill이 두 에이전트에서 같은지는 템플릿 테스트(`tests/unit/test_template.py`)가 확인한다.
 
 ## 15. 자료 폴더 검사기
 

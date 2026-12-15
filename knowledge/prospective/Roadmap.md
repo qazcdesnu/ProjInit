@@ -87,6 +87,6 @@
 - [x] M11-T2 메모리 계층과 파일 시스템 정비: `docs/`의 모든 문서를 지식 저장소 `knowledge/` 아래 메모리 종류(procedural, semantic, episodic, prospective)별 폴더로 옮기는 구조, 문서 링크·기록 보존·검사기·템플릿·설정 경로의 이전, 이미 초기화한 프로젝트의 `upgrade` 이전
 - [x] M11-T3 episodic memory: 사용자·에이전트 사이와 에이전트끼리의 상호작용, 작업 과정 이력(반려 기록 포함)을 영구 기록하는 형식과 보존 검사
 - [x] M11-T4 semantic memory: 재사용할 사실과 선호의 기록 형식, 로드맵·이슈·진행 중·완료와의 관계
-- [~] M11-T5 procedural memory: 작업 절차를 Claude Code skill로 정리하는 형식과 배치, 검사기 (Claude Code를 정본으로, Codex는 나중에 이를 참고)
+- [x] M11-T5 procedural memory: 작업 절차를 Claude Code skill로 정리하는 형식과 배치, 검사기 (Claude Code를 정본으로, Codex는 나중에 이를 참고)
 - [ ] M11-T6 검색 색인: 문서에서 semantic과 episodic을 나눈 얇은 자체 색인(로컬 임베딩, 키워드·벡터 혼합 검색) 만들기, 검색 명령, 에이전트 연결
 - [ ] M11-T7 실제로 메모리를 쓰는 작업으로 확인하고 릴리스
