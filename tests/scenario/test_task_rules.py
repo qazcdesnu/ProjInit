@@ -227,3 +227,50 @@ class AutonomousRunRulesTest(ScenarioCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+_EVENTS = """# 사건 기록 M0
+
+전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
+
+- E1 사용자 결정: 오타는 경량 이슈로 고친다
+  - 날짜: 2026-11-01
+  - 작업: I1
+  - 주체: 사용자 → 리드
+"""
+
+_EVENT_2 = "- E2 맡김: 나중 기능을 alpha에게 맡긴다\n  - 날짜: 2026-11-02\n  - 작업: I2\n  - 주체: 리드 → alpha\n"
+
+
+class EventRulesTest(ScenarioCase):
+    """@doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트"""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("knowledge/episodic/Events-M0.md", _EVENTS)
+        self.append("knowledge/index.md", "\n- [사건 기록 M0](episodic/Events-M0.md)\n")
+
+    def test_valid_events_pass(self) -> None:
+        self.append("knowledge/episodic/Events-M0.md", _EVENT_2)
+        self.assert_clean()
+
+    def test_rejection_without_criterion(self) -> None:
+        self.append("knowledge/episodic/Events-M0.md", "- E2 반려: 다시 하라\n  - 날짜: 2026-11-02\n  - 작업: I2\n  - 주체: 리드 → alpha\n")
+        self.assert_caught("check_tasks", "E2: 반려에 '반려 기준' 필드 없음")
+
+    def test_changed_event_is_caught(self) -> None:
+        self.commit("I2(진행 중): 사건", "--no-verify")
+        self.replace("knowledge/episodic/Events-M0.md", "오타는 경량 이슈로", "오타는 일반 작업으로")
+        self.assert_caught("check_tasks", "E1: 사건에서 지워지거나 바뀐 줄 1개")
+
+    def test_new_event_goes_to_the_milestone_in_progress(self) -> None:
+        self.replace("knowledge/prospective/Roadmap.md", "- [ ] M0-T2 다음 작업", "- [x] M0-T2 다음 작업\n\n## M1 다음 마일스톤\n\n- [~] M1-T1 새 작업")
+        self.commit("I2(진행 중): 사건", "--no-verify")
+        self.append("knowledge/episodic/Events-M0.md", _EVENT_2)
+        self.assert_caught("check_tasks", "E2: 새 사건은 진행 중인 마일스톤의 사건 기록(Events-M1.md)에 적어야 함")
+
+    def test_user_decision_names_an_event(self) -> None:
+        self.append("knowledge/episodic/Ongoing.md", "\n### 결정 사항\n- 나중에 만든다(사용자 결정).\n")
+        self.assert_caught("check_tasks", "I2: 사용자 결정에 사건 ID(E<n>)가 없음")
+        self.replace("knowledge/episodic/Ongoing.md", "(사용자 결정).", "(사용자 결정, E1).")
+        self.assert_clean()
