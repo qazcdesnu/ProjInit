@@ -80,7 +80,7 @@ def _glob_re(glob: str) -> re.Pattern[str]:
 
 
 def unowned_files(project: Project) -> list[str]:
-    """Return the tracked files no role and not the lead may write.
+    """Return the tracked files no role and not the lead may write, leaving out the files projinit manages.
 
     @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
     """
@@ -89,8 +89,11 @@ def unowned_files(project: Project) -> list[str]:
     )
     if listed.returncode != 0:
         return []
+    from projinit.template import common_files, team_agent_files
+
+    managed = set(common_files(project.config)) | set(team_agent_files(project)) | {CONFIG_FILE, ".gitignore"}
     owned = lead_paths(project) + tuple(glob for role in project.config.team.roles for glob in role.paths)
-    return [path for path in listed.stdout.splitlines() if path and not matches(path, owned)]
+    return [path for path in listed.stdout.splitlines() if path and path not in managed and not matches(path, owned)]
 
 
 def render_team_section(team: TeamConfig) -> list[str]:
@@ -176,6 +179,10 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command")
     commands.add_parser("on", help="팀을 켜고 공통 파일을 다시 만든다")
     commands.add_parser("off", help="팀을 끄고 공통 파일을 다시 만든다")
+    settings = commands.add_parser("set", help="리드 쓰기 범위, 공통 읽기, 평가자 모델을 바꾼다")
+    settings.add_argument("--lead-paths", nargs="*")
+    settings.add_argument("--shared-read", nargs="*")
+    settings.add_argument("--evaluator-model")
     role = commands.add_parser("role", help="역할을 더하거나 바꾸거나 지운다")
     role_commands = role.add_subparsers(dest="role_command", required=True)
     add = role_commands.add_parser("add", help="역할을 더하거나 바꾼다")
@@ -201,6 +208,24 @@ def main(argv: list[str] | None = None) -> int:
         for relative in changed:
             print(f"다시 씀: {relative}")
         project = load_project(root)
+    if args.command == "set":
+        changes = {
+            key: tuple(value) if isinstance(value, list) else value
+            for key, value in (
+                ("lead_paths", args.lead_paths),
+                ("shared_read", args.shared_read),
+                ("evaluator_model", args.evaluator_model),
+            )
+            if value is not None
+        }
+        code = _write(root, replace(team, **changes))
+        if code:
+            return code
+        project = load_project(root)
+        from projinit.init import write_team_agents
+
+        for relative in write_team_agents(project):
+            print(f"다시 씀: {relative}")
     if args.command == "role":
         roles = {role.name: role for role in team.roles}
         if args.role_command == "remove":

@@ -474,10 +474,10 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [DEFAULT_LEAD_PATHS](../../../src/projinit/team.py#DEFAULT_LEAD_PATHS), [DEFAULT_SHARED_READ](../../../src/projinit/team.py#DEFAULT_SHARED_READ): `lead_paths`, `shared_read`가 비었을 때의 glob. 지식 저장소 경로는 설정의 `paths.knowledge`로 채운다.
 - [lead_paths](../../../src/projinit/team.py#lead_paths), [shared_read](../../../src/projinit/team.py#shared_read): `Project`를 받아 실제로 쓰는 glob 목록을 돌려준다.
 - [matches](../../../src/projinit/team.py#matches): 루트 기준 상대 경로 하나가 glob 목록 가운데 하나에 맞는지 돌려준다. `**`는 폴더 여러 단계, `*`는 한 단계 안이다.
-- [unowned_files](../../../src/projinit/team.py#unowned_files): git이 추적하는 파일 가운데 리드의 쓰기 범위에도, 어느 역할의 `paths`에도 맞지 않는 파일을 돌려준다.
+- [unowned_files](../../../src/projinit/team.py#unowned_files): git이 추적하는 파일 가운데 리드의 쓰기 범위에도, 어느 역할의 `paths`에도 맞지 않는 파일을 돌려준다. projinit이 만드는 공통 파일, 역할 정의, 설정 파일, `.gitignore`는 명령으로 바꾸므로 뺀다.
 - [render_team_section](../../../src/projinit/team.py#render_team_section): `TeamConfig`를 `[team]` 표와 역할 표의 TOML 줄로 만든다. 빈 값의 키도 적어 고칠 곳이 보이게 한다.
 - [replace_team_section](../../../src/projinit/team.py#replace_team_section): 설정 글에서 `[team]`과 `[team.…]` 표를 지우고 새 줄을 `[template]` 앞(없으면 끝)에 넣는다. 다른 표와 주석은 그대로 둔다.
-- [main](../../../src/projinit/team.py#main): `team`, `team role add`, `team role remove`를 받는다. 바꾸면 설정을 다시 쓰고 다시 읽어 확인하며, 오류면 되돌리고 설정 오류를 출력한다. 끝에 지금 설정을 출력한다.
+- [main](../../../src/projinit/team.py#main): `team`, `team role add`, `team role remove`, `team set`을 받는다. 바꾸면 설정을 다시 쓰고 다시 읽어 확인하며, 오류면 되돌리고 설정 오류를 출력한다. 끝에 지금 설정을 출력한다.
 
 [tests/unit/test_team.py](../../../tests/unit/test_team.py)가 설정 읽기와 오류, glob 맞추기, 속하지 않는 파일, 표 다시 쓰기, 명령을 확인한다.
 

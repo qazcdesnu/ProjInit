@@ -22,6 +22,7 @@
 
 - 리드가 쓰는 곳은 `team.lead_paths`이고, 비우면 작업 관리 문서와 기록(`knowledge/prospective/`, `knowledge/episodic/`, 사실·결정 목록, 인덱스)이다.
 - 작업자는 자기 역할의 `paths`만 쓰고, 공통 읽기(`team.shared_read`, 비우면 진입 문서, 인덱스, `knowledge/procedural/`, blackboard, 설정)와 자기 `paths`, `read`만 읽는다.
+- 역할이 맡은 코드의 설계 문서(`knowledge/semantic/design/` 아래)는 그 역할의 `paths`에 넣는다. 코드를 쓰기 전에 근거 문서를 먼저 쓰는 것([문서 우선 원칙](DocumentationRule.md#1-문서-우선-원칙))도 작업자의 일이기 때문이다. 여러 역할에 걸친 문서(시스템 구조 등)는 리드 범위(`team set --lead-paths`)에 넣거나 역할 하나에 맡긴다.
 - 범위가 겹치는 역할은 동시에 띄우지 않는다.
 - 어느 역할에도 속하지 않는 파일은 리드가 `lead_paths`에 넣거나 역할 하나에 맡긴다. `uv run projinit team`이 그런 파일 수를 알려 준다.
 - hook이 Read·Grep·Glob·Edit·Write와 git 쓰기 명령을 막는다. Bash로 하는 파일 읽기·쓰기는 막지 못하므로, 작업자와 평가자는 범위 밖을 Bash로 읽거나 쓰지 않는다.

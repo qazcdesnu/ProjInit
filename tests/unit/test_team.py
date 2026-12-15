@@ -75,7 +75,7 @@ class TeamSettingsTest(RepoTestCase):
             self.write(relative, "x\n")
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         subprocess.run(["git", "-C", str(self.root), "add", "-A"], check=True)
-        self.assertEqual(unowned_files(load_project(self.root)), ["README.md", "projinit.toml"])
+        self.assertEqual(unowned_files(load_project(self.root)), ["README.md"])
 
     def test_replace_team_section_keeps_other_tables(self) -> None:
         text = BASE.replace("[template]", "# 팀\n[team]\nenabled = true\n\n[team.roles.old]\npaths = [\"x\"]\n\n[template]")
@@ -110,6 +110,12 @@ class TeamSettingsTest(RepoTestCase):
         self.assertEqual(self.run_team("role", "remove", "api")[0], 0)
         self.assertEqual(load_config(self.root).team.roles, ())
         self.assertEqual(self.run_team("role", "remove", "api")[0], 1)
+        code, output = self.run_team("set", "--lead-paths", "knowledge/**", "--evaluator-model", "haiku")
+        self.assertEqual(code, 0)
+        self.assertIn("lead_paths = knowledge/**", output)
+        self.assertEqual(load_config(self.root).team.evaluator_model, "haiku")
+        self.run_team("set", "--lead-paths")
+        self.assertEqual(load_config(self.root).team.lead_paths, ())
         self.assertIn('repository = "git@github.com:me/demo.git"', (self.root / "projinit.toml").read_text())
 
 
