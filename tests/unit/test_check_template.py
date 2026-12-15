@@ -6,9 +6,9 @@
 from pathlib import Path
 
 from tests.support import RepoTestCase
-from projinit.check_template import check_common_files, check_version
+from projinit.check_template import check_common_files, check_skills, check_version
 from projinit.config import load_project
-from projinit.init import init_project, package_version
+from projinit.init import init_project, package_version, refresh_common
 
 
 class CheckTemplateTest(RepoTestCase):
@@ -52,3 +52,33 @@ class CheckTemplateTest(RepoTestCase):
         )
         config.write_text(config.read_text().replace("[projinit]\n", '[projinit]\ncommand = "uv run projinit"\n'))
         self.assertEqual(check_version(load_project(self.root), package_version()), [])
+
+    def skill_messages(self) -> list[tuple[str, str]]:
+        return [(str(Path(problem.path).relative_to(self.root)), problem.message) for problem in check_skills(load_project(self.root))]
+
+    def test_project_skills_need_name_and_description(self) -> None:
+        self.assertEqual(self.skill_messages(), [])
+        self.write(".claude/skills/deploy/SKILL.md", "---\nname: ship\n---\n\n단계.\n")
+        self.write(".claude/skills/plain/SKILL.md", "단계만 있다.\n")
+        (self.root / ".claude/skills/empty").mkdir()
+        self.assertEqual(
+            self.skill_messages(),
+            [
+                (".claude/skills/deploy/SKILL.md", "frontmatter의 name이 폴더 이름 deploy과 다름"),
+                (".claude/skills/deploy/SKILL.md", "frontmatter에 description 없음"),
+                (".claude/skills/empty", "skill 폴더에 SKILL.md 없음"),
+                (".claude/skills/plain/SKILL.md", "skill은 '---' 줄로 둘러싼 frontmatter로 시작해야 함"),
+            ],
+        )
+
+    def test_claude_skills_have_matching_codex_skills_when_both_agents_are_on(self) -> None:
+        self.write(".claude/skills/deploy/SKILL.md", "---\nname: deploy\ndescription: 배포. /deploy로 부른다.\n---\n\n단계.\n")
+        self.assertEqual(self.skill_messages(), [])
+        config = self.root / "projinit.toml"
+        config.write_text(config.read_text().replace('agents = ["claude"]', 'agents = ["claude", "codex"]'))
+        refresh_common(load_project(self.root))
+        self.assertEqual(self.skill_messages(), [(".claude/skills/deploy/SKILL.md", "같은 이름의 Codex skill 없음: .agents/skills/deploy/SKILL.md")])
+        self.write(".agents/skills/deploy/SKILL.md", "---\nname: deploy\ndescription: 배포. $deploy로 부른다.\n---\n\n다른 단계.\n")
+        self.assertEqual(self.skill_messages(), [(".agents/skills/deploy/SKILL.md", "본문이 Claude Code skill과 다름: .claude/skills/deploy/SKILL.md")])
+        self.write(".agents/skills/deploy/SKILL.md", "---\nname: deploy\ndescription: 배포. $deploy로 부른다.\n---\n\n단계.\n")
+        self.assertEqual(self.skill_messages(), [])

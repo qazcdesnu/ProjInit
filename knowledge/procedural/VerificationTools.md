@@ -216,6 +216,7 @@ gh pr list --state open --json number,headRefName,headRefOid > open-prs.json
 공통 규칙 문서와 강제 장치 파일(공통 파일)은 설정의 `version`에 해당하는 ProjInit 템플릿에서 만든 것이다. 문서와 검사기는 한 쌍이므로 둘이 어긋나지 않는지 검사한다.
 
 - **템플릿 일치**: 공통 파일(에이전트와 무관한 파일과, 설정의 `agents`로 켠 에이전트의 파일)마다, 실행 중인 검사기의 템플릿을 설정 값으로 채운 결과와 내용이 같아야 한다. 공통 파일을 손으로 고쳤거나, 설정의 버전만 올린 경우에 걸린다. 공통 규칙을 바꾸려면 ProjInit의 템플릿을 고치고 `<projinit> init --refresh-common`으로 다시 만든다. 빈 자리에 넣을 값이 설정에 없으면 그것을 문제로 보고한다.
+- **skill 형식**: [절차 skill](TaskRule.md#416-절차-skill)마다 frontmatter의 `name`이 폴더 이름과 같고 `description`이 있어야 한다. 두 에이전트를 모두 쓰면 Claude Code skill마다 같은 이름의 Codex skill이 있고 frontmatter 뒤 본문이 같아야 한다.
 - **버전 일치**: 실행 중인 검사기의 버전이 설정의 `version`과 같아야 한다. 설정에 실행 명령(`projinit.command`)이 지정되어 있으면 버전을 고정하지 않는 것으로 보고 건너뛴다.
 
 ## 15. 자료 폴더 검사기

@@ -12,6 +12,8 @@ from projinit.doclib import Problem
 from projinit.init import package_version
 from projinit.template import TemplateError, common_files, render, render_values
 
+_SKILL_DIRS = {"claude": ".claude/skills", "codex": ".agents/skills"}
+
 
 def check_common_files(project: Project) -> list[Problem]:
     """Report common files that are missing or differ from their filled templates.
@@ -45,6 +47,57 @@ def check_version(project: Project, running: str) -> list[Problem]:
     return [Problem(project.root / CONFIG_FILE, 1, f"설정의 버전 {config.version}과 실행 중인 검사기 버전 {running}이 다름")]
 
 
+
+def check_skills(project: Project) -> list[Problem]:
+    """Report malformed procedure skills and Claude Code skills without a matching Codex skill.
+
+    @doc: knowledge/semantic/design/Checkers.md#14-템플릿-일치-검사기
+    """
+    problems = []
+    bodies: dict[str, dict[str, tuple[Path, str]]] = {}
+    for agent, folder in _SKILL_DIRS.items():
+        bodies[agent] = {}
+        base = project.root / folder
+        if not base.is_dir():
+            continue
+        for directory in sorted(path for path in base.iterdir() if path.is_dir()):
+            path = directory / "SKILL.md"
+            if not path.is_file():
+                problems.append(Problem(directory, 1, "skill 폴더에 SKILL.md 없음"))
+                continue
+            fields, body = _split_front_matter(path.read_text(encoding="utf-8"))
+            if fields is None:
+                problems.append(Problem(path, 1, "skill은 '---' 줄로 둘러싼 frontmatter로 시작해야 함"))
+                continue
+            if fields.get("name") != directory.name:
+                problems.append(Problem(path, 1, f"frontmatter의 name이 폴더 이름 {directory.name}과 다름"))
+            if not fields.get("description"):
+                problems.append(Problem(path, 1, "frontmatter에 description 없음"))
+            bodies[agent][directory.name] = (path, body)
+    if all(agent in project.config.agents for agent in _SKILL_DIRS):
+        for name, (path, body) in bodies["claude"].items():
+            twin = bodies["codex"].get(name)
+            if twin is None:
+                problems.append(Problem(path, 1, f"같은 이름의 Codex skill 없음: {_SKILL_DIRS['codex']}/{name}/SKILL.md"))
+            elif twin[1] != body:
+                problems.append(Problem(twin[0], 1, f"본문이 Claude Code skill과 다름: {_SKILL_DIRS['claude']}/{name}/SKILL.md"))
+    return problems
+
+
+def _split_front_matter(text: str) -> tuple[dict[str, str] | None, str]:
+    """Return the front matter fields and the body after it, or None when there is no front matter."""
+    if not text.startswith("---\n"):
+        return None, text
+    head, separator, body = text[4:].partition("\n---\n")
+    if not separator:
+        return None, text
+    fields = {}
+    for line in head.splitlines():
+        key, colon, value = line.partition(":")
+        if colon and not line.startswith((" ", "\t")):
+            fields[key.strip()] = value.strip()
+    return fields, body
+
 def main(argv: list[str] | None = None) -> int:
     """Run the template and version checks and print problems; return the exit code.
 
@@ -58,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
     except ConfigError as error:
         return report_config_error(error)
     running = package_version()
-    problems = check_common_files(project) + check_version(project, running)
+    problems = check_common_files(project) + check_skills(project) + check_version(project, running)
     for problem in problems:
         print(problem.format(root))
     if problems:
