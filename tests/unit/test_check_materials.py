@@ -1,6 +1,6 @@
 """Tests for the material folder checker.
 
-@doc: docs/design/Checkers.md#15-자료-폴더-검사기
+@doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기
 """
 
 import subprocess
@@ -12,7 +12,7 @@ from projinit.config import load_project
 
 
 class ListedTest(RepoTestCase):
-    """@doc: docs/design/Checkers.md#15-자료-폴더-검사기"""
+    """@doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기"""
 
     def test_passes_without_material_folders(self) -> None:
         self.assertEqual(check_listed(load_project(self.root)), [])
@@ -21,32 +21,32 @@ class ListedTest(RepoTestCase):
         self.write("reference/paper.pdf", "x")
         self.write("reference/spec.txt", "x")
         self.assertEqual(check_listed(load_project(self.root)), [])
-        self.write("docs/Reference.md", "# R\n\n[논문](../reference/paper.pdf)\n")
+        self.write("knowledge/semantic/Reference.md", "# R\n\n[논문](../../reference/paper.pdf)\n")
         self.assertEqual(check_listed(load_project(self.root)), [])
 
     def test_reports_missing_legacy_list_document(self) -> None:
         main = self.write("legacy/old-app/main.py", "x")
         problems = check_listed(load_project(self.root))
-        self.assertEqual([(problem.path, problem.message) for problem in problems], [(main, "목록 문서 없음: docs/Legacy.md")])
+        self.assertEqual([(problem.path, problem.message) for problem in problems], [(main, "목록 문서 없음: knowledge/semantic/Legacy.md")])
 
     def test_reports_unlisted_legacy_file(self) -> None:
         self.write("legacy/a/main.py", "x")
         other = self.write("legacy/b/main.py", "x")
-        self.write("docs/Legacy.md", "# L\n\n[a](../legacy/a/)\n")
+        self.write("knowledge/semantic/Legacy.md", "# L\n\n[a](../../legacy/a/)\n")
         self.assertEqual([problem.path for problem in check_listed(load_project(self.root))], [other])
 
     def test_unlisted_files(self) -> None:
         paper = self.write("reference/paper.pdf", "x")
         spec = self.write("reference/api/spec.txt", "x")
-        list_doc = self.root / "docs/Reference.md"
+        list_doc = self.root / "knowledge/semantic/Reference.md"
         self.assertEqual(unlisted_files(self.root / "reference", list_doc), [spec, paper])
-        self.write("docs/Reference.md", "# R\n\n[API](../reference/api/)\n")
+        self.write("knowledge/semantic/Reference.md", "# R\n\n[API](../../reference/api/)\n")
         self.assertEqual(unlisted_files(self.root / "reference", list_doc), [paper])
 
     def test_folder_link_covers_its_files(self) -> None:
         self.write("legacy/old-app/src/main.py", "print(1)\n")
         self.write("legacy/old-app/README.md", "# old\n")
-        self.write("docs/Legacy.md", "# L\n\n[예전 앱](../legacy/old-app/)\n")
+        self.write("knowledge/semantic/Legacy.md", "# L\n\n[예전 앱](../../legacy/old-app/)\n")
         self.assertEqual(check_listed(load_project(self.root)), [])
 
     def test_honours_configured_folders(self) -> None:
@@ -57,7 +57,7 @@ class ListedTest(RepoTestCase):
 
 
 class LegacyFrozenTest(RepoTestCase):
-    """@doc: docs/design/Checkers.md#15-자료-폴더-검사기"""
+    """@doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기"""
 
     def setUp(self) -> None:
         super().setUp()
@@ -94,7 +94,7 @@ class LegacyFrozenTest(RepoTestCase):
 
 
 class NestedGitTest(RepoTestCase):
-    """@doc: docs/design/Checkers.md#15-자료-폴더-검사기"""
+    """@doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기"""
 
     def test_reports_nested_git(self) -> None:
         nested = self.write("legacy/old-app/.git/HEAD", "ref: refs/heads/main\n").parent
@@ -103,12 +103,12 @@ class NestedGitTest(RepoTestCase):
     def test_ignores_git_files_in_list_check(self) -> None:
         self.write("legacy/old-app/.git/HEAD", "x\n")
         self.write("legacy/old-app/main.py", "x\n")
-        self.write("docs/Legacy.md", "# L\n\n[앱](../legacy/old-app/main.py)\n")
+        self.write("knowledge/semantic/Legacy.md", "# L\n\n[앱](../../legacy/old-app/main.py)\n")
         self.assertEqual(check_listed(load_project(self.root)), [])
 
 
 class PrivateTest(RepoTestCase):
-    """@doc: docs/design/Checkers.md#15-자료-폴더-검사기"""
+    """@doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기"""
 
     def setUp(self) -> None:
         super().setUp()

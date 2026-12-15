@@ -1,6 +1,6 @@
 """Scenarios that break the agent rules in a project that also uses Codex.
 
-@doc: docs/design/Checkers.md#51-시나리오-테스트
+@doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트
 """
 
 import json
@@ -11,11 +11,11 @@ from projinit.config import load_project
 from projinit.init import refresh_common
 from tests.scenario.project import ScenarioCase, baseline
 
-_FEATURE = "docs/design/Feature.md"
+_FEATURE = "knowledge/semantic/design/Feature.md"
 
 
 class CodexRulesTest(ScenarioCase):
-    """@doc: docs/design/Checkers.md#51-시나리오-테스트"""
+    """@doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트"""
 
     def setUp(self) -> None:
         super().setUp()
@@ -46,11 +46,11 @@ class CodexRulesTest(ScenarioCase):
         self.assert_caught("check_template", ".codex/hooks.json:1: 공통 파일 없음")
 
     def test_codex_entry_edited_by_hand(self) -> None:
-        self.append("AGENTS.md", "- 손으로 더한 규칙 [인덱스](docs/index.md)\n")
+        self.append("AGENTS.md", "- 손으로 더한 규칙 [인덱스](knowledge/index.md)\n")
         self.assert_caught("check_template", "AGENTS.md:1: 템플릿과 다름")
 
     def test_codex_entry_with_inline_code(self) -> None:
-        self.append("AGENTS.md", "- `x` [a](docs/index.md)\n")
+        self.append("AGENTS.md", "- `x` [a](knowledge/index.md)\n")
         self.assert_caught("check_docs", "AGENTS.md:15: 진입 문서에 인라인 코드를 쓸 수 없음")
 
     def test_codex_stop_hook_lets_a_clean_turn_end_with_json(self) -> None:

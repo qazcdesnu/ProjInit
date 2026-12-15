@@ -1,6 +1,6 @@
 """Read the project settings file that tells the checkers where things are.
 
-@doc: docs/design/Checkers.md#11-설정
+@doc: knowledge/semantic/design/Checkers.md#11-설정
 """
 
 import re
@@ -8,13 +8,13 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-# @doc: docs/design/Checkers.md#11-설정
+# @doc: knowledge/semantic/design/Checkers.md#11-설정
 CONFIG_FILE = "projinit.toml"
-# @doc: docs/design/Checkers.md#11-설정
+# @doc: knowledge/semantic/design/Checkers.md#11-설정
 INDEX_NAME = "index.md"
-# @doc: docs/design/Checkers.md#11-설정
+# @doc: knowledge/semantic/design/Checkers.md#11-설정
 KNOWLEDGE_KINDS = ("procedural", "semantic", "episodic", "prospective")
-# @doc: docs/design/Checkers.md#11-설정
+# @doc: knowledge/semantic/design/Checkers.md#11-설정
 DOC_KINDS = {
     "DocumentationRule.md": "procedural",
     "CodeRule.md": "procedural",
@@ -34,13 +34,13 @@ DOC_KINDS = {
     "Issue.md": "prospective",
     "ReviewQueue.md": "prospective",
 }
-# @doc: docs/design/Checkers.md#11-설정
+# @doc: knowledge/semantic/design/Checkers.md#11-설정
 AGENTS = ("claude", "codex")
-# @doc: docs/design/Checkers.md#11-설정
+# @doc: knowledge/semantic/design/Checkers.md#11-설정
 CODEX_ENTRY = "AGENTS.md"
-# @doc: docs/design/Checkers.md#11-설정
+# @doc: knowledge/semantic/design/Checkers.md#11-설정
 PR_UNITS = ("task", "milestone")
-# @doc: docs/design/Checkers.md#11-설정
+# @doc: knowledge/semantic/design/Checkers.md#11-설정
 QUESTION_MODES = ("now", "batch")
 
 # (table, key) in the settings file -> Config field and whether it holds a list of strings.
@@ -49,7 +49,7 @@ _KEYS = {
     ("projinit", "source"): ("source", False),
     ("projinit", "command"): ("command", False),
     ("projinit", "agents"): ("agents", True),
-    ("paths", "docs"): ("docs", False),
+    ("paths", "knowledge"): ("knowledge", False),
     ("paths", "entry"): ("entry", False),
     ("paths", "code_roots"): ("code_roots", True),
     ("paths", "reference"): ("reference", False),
@@ -61,20 +61,33 @@ _KEYS = {
     ("workflow", "questions"): ("questions", False),
 }
 _TOML_LINE_RE = re.compile(r"line (\d+)")
+_ARCHIVE_RE = re.compile(r"Done-M\d+\.md")
+
+
+def doc_kind(name: str) -> str:
+    """Return the memory kind folder of a document, given its old docs-relative path.
+
+    @doc: knowledge/semantic/design/Checkers.md#11-설정
+    """
+    if name in DOC_KINDS:
+        return DOC_KINDS[name]
+    if _ARCHIVE_RE.fullmatch(name):
+        return "episodic"
+    return "semantic"
 
 
 @dataclass(frozen=True)
 class Config:
     """Settings of one project, with defaults for every key.
 
-    @doc: docs/design/Checkers.md#11-설정
+    @doc: knowledge/semantic/design/Checkers.md#11-설정
     """
 
     version: str = ""
     source: str = ""
     command: str = ""
     agents: tuple[str, ...] = ("claude",)
-    docs: str = "docs"
+    knowledge: str = "knowledge"
     entry: str = "CLAUDE.md"
     code_roots: tuple[str, ...] = ("src", "tests")
     reference: str = "reference"
@@ -95,32 +108,28 @@ class Config:
 class Project:
     """A project to check: its root and settings, and the paths they define.
 
-    @doc: docs/design/Checkers.md#11-설정
+    @doc: knowledge/semantic/design/Checkers.md#11-설정
     """
 
     root: Path
     config: Config
 
     @property
-    def docs_dir(self) -> Path:
-        return self.root / self.config.docs
-
-    @property
     def knowledge_dir(self) -> Path:
         """The knowledge store folder.
 
-        @doc: docs/design/Checkers.md#11-설정
-        @stub: M11-T2
+        @doc: knowledge/semantic/design/Checkers.md#11-설정
         """
-        raise NotImplementedError
+        return self.root / self.config.knowledge
 
     def doc_path(self, name: str) -> Path:
         """Return the path of a document by name, inside the folder of its memory kind.
 
-        @doc: docs/design/Checkers.md#11-설정
-        @stub: M11-T2
+        @doc: knowledge/semantic/design/Checkers.md#11-설정
         """
-        raise NotImplementedError
+        if name == INDEX_NAME:
+            return self.knowledge_dir / name
+        return self.knowledge_dir / doc_kind(name) / name
 
     @property
     def entry_doc(self) -> Path:
@@ -128,7 +137,7 @@ class Project:
 
     @property
     def index_doc(self) -> Path:
-        return self.docs_dir / INDEX_NAME
+        return self.knowledge_dir / INDEX_NAME
 
     @property
     def code_roots(self) -> list[Path]:
@@ -146,7 +155,7 @@ class Project:
     def entry_docs(self) -> tuple[Path, ...]:
         """The entry documents: the configured one, and AGENTS.md when Codex is on.
 
-        @doc: docs/design/Checkers.md#11-설정
+        @doc: knowledge/semantic/design/Checkers.md#11-설정
         """
         codex = self.root / CODEX_ENTRY
         if "codex" in self.config.agents and codex != self.entry_doc:
@@ -160,7 +169,7 @@ class Project:
     def in_materials(self, path: Path) -> bool:
         """Whether a path lies in the reference, legacy or private folder.
 
-        @doc: docs/design/Checkers.md#11-설정
+        @doc: knowledge/semantic/design/Checkers.md#11-설정
         """
         path = path.resolve()
         folders = (self.reference_dir, self.legacy_dir, self.private_dir)
@@ -169,7 +178,7 @@ class Project:
     def in_private(self, path: Path) -> bool:
         """Whether a path is the private folder or lies in it.
 
-        @doc: docs/design/Checkers.md#11-설정
+        @doc: knowledge/semantic/design/Checkers.md#11-설정
         """
         return path.resolve().is_relative_to(self.private_dir.resolve())
 
@@ -177,7 +186,7 @@ class Project:
 class ConfigError(Exception):
     """A settings file that cannot be read or holds wrong keys or values.
 
-    @doc: docs/design/Checkers.md#11-설정
+    @doc: knowledge/semantic/design/Checkers.md#11-설정
     """
 
     def __init__(self, message: str, line: int = 1) -> None:
@@ -188,7 +197,7 @@ class ConfigError(Exception):
 def load_config(root: Path) -> Config:
     """Read the settings file of a project, or return the defaults when there is none.
 
-    @doc: docs/design/Checkers.md#11-설정
+    @doc: knowledge/semantic/design/Checkers.md#11-설정
     """
     path = root / CONFIG_FILE
     if not path.is_file():
@@ -206,6 +215,8 @@ def load_config(root: Path) -> Config:
             values["template"] = tuple((key, _checked(f"template.{key}", value, False)) for key, value in entries.items())
             continue
         for key, value in entries.items():
+            if (table, key) == ("paths", "docs"):
+                raise ConfigError("paths.docs는 paths.knowledge로 바뀜: upgrade로 지식 저장소로 옮긴다")
             if (table, key) not in _KEYS:
                 raise ConfigError(f"모르는 키: {table}.{key}")
             name, is_list = _KEYS[(table, key)]
@@ -235,7 +246,7 @@ def _checked(key: str, value: object, is_list: bool) -> object:
 def load_project(root: Path) -> Project:
     """Return the project at a root with its settings.
 
-    @doc: docs/design/Checkers.md#11-설정
+    @doc: knowledge/semantic/design/Checkers.md#11-설정
     """
     root = root.resolve()
     return Project(root, load_config(root))
@@ -244,7 +255,7 @@ def load_project(root: Path) -> Project:
 def report_config_error(error: ConfigError) -> int:
     """Print a settings error as a problem line and return the exit code.
 
-    @doc: docs/design/Checkers.md#11-설정
+    @doc: knowledge/semantic/design/Checkers.md#11-설정
     """
     print(f"{CONFIG_FILE}:{error.line}: 설정 오류: {error}")
     return 1

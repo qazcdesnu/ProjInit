@@ -1,6 +1,6 @@
 """Tests for the initialization templates.
 
-@doc: docs/design/Templates.md#8-구현
+@doc: knowledge/semantic/design/Templates.md#8-구현
 """
 
 import io
@@ -25,19 +25,19 @@ _DEVICE_FILES: tuple[str, ...] = ()
 
 
 class RenderTest(unittest.TestCase):
-    """@doc: docs/design/Templates.md#8-구현"""
+    """@doc: knowledge/semantic/design/Templates.md#8-구현"""
 
     def test_every_template_renders_and_needs_its_values(self) -> None:
         for relative in _ALL_COMMON + INITIAL_FILES:
             self.assertNotIn("{{repository}}", render(relative, _VALUES), relative)
-        self.assertIn("git@github.com:me/demo.git", render("docs/PullRequestRule.md", _VALUES))
+        self.assertIn("git@github.com:me/demo.git", render("knowledge/procedural/PullRequestRule.md", _VALUES))
         with self.assertRaises(TemplateError) as raised:
-            render("docs/PullRequestRule.md", {})
-        self.assertEqual(str(raised.exception), "docs/PullRequestRule.md: 값이 없는 빈 자리: repository")
+            render("knowledge/procedural/PullRequestRule.md", {})
+        self.assertEqual(str(raised.exception), "knowledge/procedural/PullRequestRule.md: 값이 없는 빈 자리: repository")
 
 
 class AgentFilesTest(unittest.TestCase):
-    """@doc: docs/design/Templates.md#8-구현"""
+    """@doc: knowledge/semantic/design/Templates.md#8-구현"""
 
     def test_common_files_follow_the_configured_agents(self) -> None:
         self.assertEqual(common_files(Config()), COMMON_FILES + AGENT_FILES["claude"])
@@ -75,7 +75,7 @@ class AgentFilesTest(unittest.TestCase):
 
 
 class RenderedProjectTest(RepoTestCase):
-    """@doc: docs/design/Templates.md#8-구현"""
+    """@doc: knowledge/semantic/design/Templates.md#8-구현"""
 
     def setUp(self) -> None:
         super().setUp()

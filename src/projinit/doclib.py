@@ -1,6 +1,6 @@
 """Shared problem reporting, file discovery and markdown parsing for the checkers.
 
-@doc: docs/design/Checkers.md#2-공통-모듈
+@doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
 """
 
 import os
@@ -12,9 +12,9 @@ from urllib.parse import unquote
 
 from projinit.config import Project
 
-# @doc: docs/design/Checkers.md#2-공통-모듈
+# @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
 README_DOC = "README.md"
-# @doc: docs/design/Checkers.md#2-공통-모듈
+# @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
 LANGUAGE_SUFFIXES = {
     ".py": "python",
     ".js": "javascript",
@@ -37,7 +37,7 @@ LANGUAGE_SUFFIXES = {
     ".go": "go",
     ".java": "java",
 }
-# @doc: docs/design/Checkers.md#2-공통-모듈
+# @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
 CODE_SUFFIXES = tuple(LANGUAGE_SUFFIXES)
 
 _EXTERNAL_PREFIXES = ("http://", "https://", "mailto:")
@@ -45,7 +45,7 @@ _FENCE_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 # A backreference so that ``` `` `x` `` ``` style spans close on the same run length.
 _INLINE_CODE_RE = re.compile(r"(`+)(.+?)\1")
 _LINK_RE = re.compile(r"(?<!!)\[([^\]]*)\]\(([^)\s]+)(?:\s+\"([^\"]*)\")?\)")
-# @doc: docs/design/Checkers.md#2-공통-모듈
+# @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
 OPTIONAL_TITLE = "선택"
 _HEADING_RE = re.compile(r"^\s{0,3}(#{1,6})\s+(.+?)(?:\s+#+)?\s*$")
 
@@ -54,7 +54,7 @@ _HEADING_RE = re.compile(r"^\s{0,3}(#{1,6})\s+(.+?)(?:\s+#+)?\s*$")
 class Problem:
     """A single verification failure at a file location.
 
-    @doc: docs/design/Checkers.md#2-공통-모듈
+    @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
     """
 
     path: Path
@@ -68,7 +68,7 @@ class Problem:
 def actual_case(path: Path, root: Path) -> str | None:
     """Return the on-disk spelling of a path inside the root when it differs from the given one only in case.
 
-    @doc: docs/design/Checkers.md#2-공통-모듈
+    @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
     """
     root = root.resolve()
     absolute = path if path.is_absolute() else root / path
@@ -94,7 +94,7 @@ def actual_case(path: Path, root: Path) -> str | None:
 def display_path(path: Path, root: Path) -> str:
     """Return the path relative to the repository root when it lies inside it.
 
-    @doc: docs/design/Checkers.md#2-공통-모듈
+    @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
     """
     try:
         return str(path.relative_to(root))
@@ -106,7 +106,7 @@ def display_path(path: Path, root: Path) -> str:
 class Link:
     """A markdown link found in a document.
 
-    @doc: docs/design/Checkers.md#2-공통-모듈
+    @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
     """
 
     source: Path
@@ -119,22 +119,22 @@ class Link:
 def find_doc_files(project: Project) -> list[Path]:
     """Return the entry documents, the README if any, and every markdown file under the docs directory.
 
-    @doc: docs/design/Checkers.md#2-공통-모듈
+    @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
     """
     docs = [entry for entry in project.entry_docs if entry.is_file()]
     readme = project.root / README_DOC
     if readme.is_file():
         docs.append(readme)
-    docs_dir = project.docs_dir
-    if docs_dir.is_dir():
-        docs.extend(sorted(docs_dir.rglob("*.md")))
+    knowledge_dir = project.knowledge_dir
+    if knowledge_dir.is_dir():
+        docs.extend(sorted(knowledge_dir.rglob("*.md")))
     return docs
 
 
 def find_code_files(project: Project) -> list[Path]:
     """Return every code file under the code roots, skipping missing roots.
 
-    @doc: docs/design/Checkers.md#2-공통-모듈
+    @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
     """
     files = []
     for directory in project.code_roots:
@@ -148,7 +148,7 @@ def find_code_files(project: Project) -> list[Path]:
 def iter_prose_lines(text: str) -> Iterator[tuple[int, str]]:
     """Yield (line number, line) for lines outside fenced code blocks.
 
-    @doc: docs/design/Checkers.md#2-공통-모듈
+    @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
     """
     fence = None
     for number, line in enumerate(text.splitlines(), start=1):
@@ -167,7 +167,7 @@ def iter_prose_lines(text: str) -> Iterator[tuple[int, str]]:
 def strip_inline_code(line: str) -> str:
     """Remove inline code spans from a line.
 
-    @doc: docs/design/Checkers.md#2-공통-모듈
+    @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
     """
     return _INLINE_CODE_RE.sub("", line)
 
@@ -175,7 +175,7 @@ def strip_inline_code(line: str) -> str:
 def extract_links(source: Path, text: str) -> list[Link]:
     """Return links in prose, ignoring images, fenced code blocks and inline code.
 
-    @doc: docs/design/Checkers.md#2-공통-모듈
+    @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
     """
     links = []
     for number, line in iter_prose_lines(text):
@@ -187,7 +187,7 @@ def extract_links(source: Path, text: str) -> list[Link]:
 def is_external(target: str) -> bool:
     """Return whether the link target leaves the repository.
 
-    @doc: docs/design/Checkers.md#2-공통-모듈
+    @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
     """
     return target.startswith(_EXTERNAL_PREFIXES)
 
@@ -195,7 +195,7 @@ def is_external(target: str) -> bool:
 def resolve_link(link: Link) -> tuple[Path, str]:
     """Split a link target into an absolute path and a decoded anchor.
 
-    @doc: docs/design/Checkers.md#2-공통-모듈
+    @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
     """
     path_part, _, anchor = link.target.partition("#")
     if path_part:
@@ -208,7 +208,7 @@ def resolve_link(link: Link) -> tuple[Path, str]:
 def slugify(heading: str) -> str:
     """Turn heading text into its anchor.
 
-    @doc: docs/design/Checkers.md#2-공통-모듈
+    @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
     """
     text = heading.replace("`", "")
     text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
@@ -220,7 +220,7 @@ def slugify(heading: str) -> str:
 def section_anchor(text: str, line: int) -> str:
     """Return the anchor of the section a line belongs to, or an empty string before any heading.
 
-    @doc: docs/design/Checkers.md#2-공통-모듈
+    @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
     """
     return next((anchor for number, anchor in reversed(_heading_lines(text)) if number <= line), "")
 
@@ -242,6 +242,6 @@ def _heading_lines(text: str) -> list[tuple[int, str]]:
 def heading_anchors(text: str) -> set[str]:
     """Return the anchors of every ATX heading outside code blocks.
 
-    @doc: docs/design/Checkers.md#2-공통-모듈
+    @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
     """
     return {anchor for _, anchor in _heading_lines(text)}

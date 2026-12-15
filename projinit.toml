@@ -5,7 +5,7 @@
 command = "uv run projinit"
 
 [paths]
-docs = "docs"
+knowledge = "knowledge"
 entry = "CLAUDE.md"
 code_roots = ["src", "tests"]
 

@@ -1,6 +1,6 @@
 """Tests for the commit message, branch name and pull request title checker.
 
-@doc: docs/design/Checkers.md#5-테스트
+@doc: knowledge/semantic/design/Checkers.md#5-테스트
 """
 
 import io
@@ -15,7 +15,7 @@ _STATUSES = {"M0-T6": "x", "M0-T8": "~", "I1": "x", "H2": "~", "I9": " "}
 
 
 class CheckMessageTest(unittest.TestCase):
-    """@doc: docs/design/Checkers.md#5-테스트"""
+    """@doc: knowledge/semantic/design/Checkers.md#5-테스트"""
 
     def problems(self, message: str, require_started: bool = True, is_pr_title: bool = False) -> list[str]:
         return check_message(message, _STATUSES, require_started, is_pr_title)
@@ -98,12 +98,12 @@ class CheckMessageTest(unittest.TestCase):
 
 
 class CheckCommitsCommandTest(RepoTestCase):
-    """@doc: docs/design/Checkers.md#5-테스트"""
+    """@doc: knowledge/semantic/design/Checkers.md#5-테스트"""
 
     def setUp(self) -> None:
         super().setUp()
-        self.write("docs/Roadmap.md", "# R\n\n## M0 a\n\n- [x] M0-T1 a\n- [ ] M0-T2 b\n")
-        self.write("docs/Issue.md", "# I\n")
+        self.write("knowledge/prospective/Roadmap.md", "# R\n\n## M0 a\n\n- [x] M0-T1 a\n- [ ] M0-T2 b\n")
+        self.write("knowledge/prospective/Issue.md", "# I\n")
         self.git("init", "-q", "-b", "main")
         self.base = self.commit("M0-T1: 첫 커밋")
 

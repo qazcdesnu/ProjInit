@@ -1,4 +1,4 @@
-# ProjInit 검사기 설정. 형식은 docs/VerificationTools.md 11절에 있다.
+# ProjInit 검사기 설정. 형식은 knowledge/procedural/VerificationTools.md 11절에 있다.
 
 [projinit]
 version = "{{version}}"
@@ -7,7 +7,7 @@ source = "{{source}}"
 agents = {{agents}}
 
 [paths]
-docs = "docs"
+knowledge = "knowledge"
 entry = "CLAUDE.md"
 code_roots = ["src", "tests"]
 
@@ -16,9 +16,9 @@ code_roots = ["src", "tests"]
 commands = []
 
 [workflow]
-# PR 단위: task(작업마다) 또는 milestone(마일스톤마다). docs/PullRequestRule.md 6절.
+# PR 단위: task(작업마다) 또는 milestone(마일스톤마다). knowledge/procedural/PullRequestRule.md 6절.
 pr_unit = "task"
-# 질문 시점: now(생길 때마다 멈추고 물음) 또는 batch(PR 단위가 끝날 때 모아서 물음). docs/TaskRule.md 4.10.
+# 질문 시점: now(생길 때마다 멈추고 물음) 또는 batch(PR 단위가 끝날 때 모아서 물음). knowledge/procedural/TaskRule.md 4.10.
 questions = "now"
 
 [template]

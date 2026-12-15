@@ -1,6 +1,6 @@
 """Tests for the projinit upgrade command.
 
-@doc: docs/design/Templates.md#10-갱신-명령
+@doc: knowledge/semantic/design/Templates.md#10-갱신-명령
 """
 
 import io
@@ -14,14 +14,14 @@ from projinit.upgrade import NEXT_STEP, main, set_version
 
 
 class UpgradeTest(RepoTestCase):
-    """@doc: docs/design/Templates.md#10-갱신-명령"""
+    """@doc: knowledge/semantic/design/Templates.md#10-갱신-명령"""
 
     def setUp(self) -> None:
         super().setUp()
         init_project(self.root, "git@github.com:me/demo.git")
         config = self.root / "projinit.toml"
         config.write_text(config.read_text().replace(f'version = "{package_version()}"', 'version = "0.0.9"'))
-        self.write("docs/CodeRule.md", "이전 버전의 규칙\n")
+        self.write("knowledge/procedural/CodeRule.md", "이전 버전의 규칙\n")
         self.commit_all()
 
     def commit_all(self) -> None:
@@ -39,14 +39,14 @@ class UpgradeTest(RepoTestCase):
         code, output = self.run_main()
         self.assertEqual(code, 0, output)
         self.assertIn(f"upgrade: 0.0.9 → {package_version()}", output)
-        self.assertIn("바뀜: docs/CodeRule.md", output)
+        self.assertIn("바뀜: knowledge/procedural/CodeRule.md", output)
         self.assertTrue(output.rstrip().endswith(NEXT_STEP))
         config = load_config(self.root)
         self.assertEqual((config.version, config.template_values), (package_version(), {"repository": "git@github.com:me/demo.git"}))
-        self.assertNotEqual((self.root / "docs/CodeRule.md").read_text(), "이전 버전의 규칙\n")
+        self.assertNotEqual((self.root / "knowledge/procedural/CodeRule.md").read_text(), "이전 버전의 규칙\n")
 
     def test_refuses_with_uncommitted_changes(self) -> None:
-        self.write("docs/Roadmap.md", "작업 중\n")
+        self.write("knowledge/prospective/Roadmap.md", "작업 중\n")
         code, output = self.run_main()
         self.assertEqual(code, 1)
         self.assertIn("upgrade: 커밋하지 않은 변경이 있다", output)

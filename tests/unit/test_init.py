@@ -1,6 +1,6 @@
 """Tests for the projinit init command.
 
-@doc: docs/design/Templates.md#9-초기화-명령
+@doc: knowledge/semantic/design/Templates.md#9-초기화-명령
 """
 
 import io
@@ -17,7 +17,7 @@ from projinit.template import COMMON_FILES, EXECUTABLE_FILES, INITIAL_FILES, com
 
 
 class InitTest(RepoTestCase):
-    """@doc: docs/design/Templates.md#9-초기화-명령"""
+    """@doc: knowledge/semantic/design/Templates.md#9-초기화-명령"""
 
     def run_main(self, *args: str) -> tuple[int, str]:
         output = io.StringIO()
@@ -108,21 +108,21 @@ class InitTest(RepoTestCase):
         self.assertEqual(repository_url(self.root, "given"), "given")
 
     def test_refuses_when_a_file_exists_and_writes_nothing(self) -> None:
-        self.write("docs/index.md", "# 내 인덱스\n")
+        self.write("knowledge/index.md", "# 내 인덱스\n")
         code, output = self.run_main()
         self.assertEqual(code, 1)
-        self.assertIn("init: 이미 있는 파일이 있어 초기화하지 않음: docs/index.md", output)
+        self.assertIn("init: 이미 있는 파일이 있어 초기화하지 않음: knowledge/index.md", output)
         self.assertFalse((self.root / "CLAUDE.md").exists())
-        self.assertEqual((self.root / "docs/index.md").read_text(), "# 내 인덱스\n")
+        self.assertEqual((self.root / "knowledge/index.md").read_text(), "# 내 인덱스\n")
 
     def test_refresh_common_restores_common_files_only(self) -> None:
         code, output = self.run_main()
         self.assertEqual((code, output.splitlines()[-1]), (0, START_HINT))
-        self.write("docs/CodeRule.md", "손으로 고침\n")
-        self.write("docs/Roadmap.md", self.root.joinpath("docs/Roadmap.md").read_text() + "- [ ] M0-T2 더함\n")
-        self.assertEqual(refresh_common(load_project(self.root)), ["docs/CodeRule.md"])
-        self.assertNotEqual((self.root / "docs/CodeRule.md").read_text(), "손으로 고침\n")
-        self.assertIn("M0-T2 더함", (self.root / "docs/Roadmap.md").read_text())
+        self.write("knowledge/procedural/CodeRule.md", "손으로 고침\n")
+        self.write("knowledge/prospective/Roadmap.md", self.root.joinpath("knowledge/prospective/Roadmap.md").read_text() + "- [ ] M0-T2 더함\n")
+        self.assertEqual(refresh_common(load_project(self.root)), ["knowledge/procedural/CodeRule.md"])
+        self.assertNotEqual((self.root / "knowledge/procedural/CodeRule.md").read_text(), "손으로 고침\n")
+        self.assertIn("M0-T2 더함", (self.root / "knowledge/prospective/Roadmap.md").read_text())
         self.assertTrue((self.root / ".claude/commands/start.md").is_file())
         code, output = self.run_main("--refresh-common")
         self.assertEqual((code, output.splitlines()[-1]), (0, "init: 공통 문서 0개를 다시 씀"))

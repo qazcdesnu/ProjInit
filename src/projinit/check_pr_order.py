@@ -1,6 +1,6 @@
 """Verify that a pull request contains every earlier open pull request.
 
-@doc: docs/design/Checkers.md#13-pr-순서-검사기
+@doc: knowledge/semantic/design/Checkers.md#13-pr-순서-검사기
 """
 
 import argparse
@@ -21,7 +21,7 @@ def _is_ancestor(root: Path, commit: str) -> bool:
 def missing_earlier_prs(root: Path, open_prs: list[dict], number: int) -> list[dict]:
     """Return open pull requests numbered before `number` whose head commit HEAD does not contain.
 
-    @doc: docs/design/Checkers.md#13-pr-순서-검사기
+    @doc: knowledge/semantic/design/Checkers.md#13-pr-순서-검사기
     """
     earlier = sorted((pr for pr in open_prs if pr["number"] < number), key=lambda pr: pr["number"])
     return [pr for pr in earlier if not _is_ancestor(root, pr["headRefOid"])]
@@ -30,7 +30,7 @@ def missing_earlier_prs(root: Path, open_prs: list[dict], number: int) -> list[d
 def main(argv: list[str] | None = None) -> int:
     """Report earlier open pull requests missing from HEAD; return the exit code.
 
-    @doc: docs/design/Checkers.md#13-pr-순서-검사기
+    @doc: knowledge/semantic/design/Checkers.md#13-pr-순서-검사기
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))

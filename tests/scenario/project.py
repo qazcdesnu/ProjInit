@@ -1,6 +1,6 @@
 """A real project built once from the current code, copied per scenario and broken on purpose.
 
-@doc: docs/design/Checkers.md#51-시나리오-테스트
+@doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트
 """
 
 import atexit
@@ -20,33 +20,33 @@ from projinit.config import load_project
 from projinit.init import init_project, refresh_common
 from projinit.run_checks import CHECKS
 
-# @doc: docs/design/Checkers.md#51-시나리오-테스트
+# @doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트
 COMMAND = f"{shlex.quote(sys.executable)} -m projinit.cli"
 
 _FEATURE = """# 기능 설계
 
-이 문서는 기능을 정한다. 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
+이 문서는 기능을 정한다. 전체 문서 목록은 [문서 인덱스](../../index.md)에서 확인한다.
 
 ## 1. 기능
 
-- [app](../../src/app.py): 앱 모듈.
-- [run](../../src/app.py#run): 실행한다.
-- [Parser](../../src/app.py#Parser): 해석기.
-- [later](../../src/app.py#later): 나중에 만든다.
-- [util](../../src/util.ts), [helper](../../src/util.ts#helper): 도우미.
-- [기존 앱](../../legacy/old/main.py): 예전 구현.
+- [app](../../../src/app.py): 앱 모듈.
+- [run](../../../src/app.py#run): 실행한다.
+- [Parser](../../../src/app.py#Parser): 해석기.
+- [later](../../../src/app.py#later): 나중에 만든다.
+- [util](../../../src/util.ts), [helper](../../../src/util.ts#helper): 도우미.
+- [기존 앱](../../../legacy/old/main.py): 예전 구현.
 """
 
 _APP = '''"""App.
 
-@doc: docs/design/Feature.md#1-기능
+@doc: knowledge/semantic/design/Feature.md#1-기능
 """
 
 
 def run() -> int:
     """Run.
 
-    @doc: docs/design/Feature.md#1-기능
+    @doc: knowledge/semantic/design/Feature.md#1-기능
     """
     return 0
 
@@ -54,7 +54,7 @@ def run() -> int:
 class Parser:
     """Parse.
 
-    @doc: docs/design/Feature.md#1-기능
+    @doc: knowledge/semantic/design/Feature.md#1-기능
     """
 
     def parse(self) -> None:
@@ -64,15 +64,15 @@ class Parser:
 def later() -> None:
     """Later.
 
-    @doc: docs/design/Feature.md#1-기능
+    @doc: knowledge/semantic/design/Feature.md#1-기능
     @stub: I2
     """
     raise NotImplementedError
 '''
 
-_UTIL = """// @doc: docs/design/Feature.md#1-기능
+_UTIL = """// @doc: knowledge/semantic/design/Feature.md#1-기능
 
-// @doc: docs/design/Feature.md#1-기능
+// @doc: knowledge/semantic/design/Feature.md#1-기능
 export function helper(): number {
   return 1;
 }
@@ -161,7 +161,7 @@ def _run_checks(root: Path) -> dict[str, tuple[int, str]]:
 def baseline() -> Path:
     """Build the baseline project once per process and return its root.
 
-    @doc: docs/design/Checkers.md#51-시나리오-테스트
+    @doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트
     """
     global _baseline
     if _baseline is not None:
@@ -175,21 +175,21 @@ def baseline() -> Path:
     init_project(root, None)
     _replace(root / "projinit.toml", "[projinit]\n", f"[projinit]\ncommand = {json.dumps(COMMAND)}\n")
     refresh_common(load_project(root))
-    _write(root, "docs/design/Feature.md", _FEATURE)
+    _write(root, "knowledge/semantic/design/Feature.md", _FEATURE)
     _replace(
-        root / "docs/index.md",
+        root / "knowledge/index.md",
         "| _(아직 없음)_ | 상세 설계 문서를 만들면 여기에 링크한다. | |",
-        "| [기능 설계](design/Feature.md) | 기능 | M0-T1 |",
+        "| [기능 설계](semantic/design/Feature.md) | 기능 | M0-T1 |",
     )
     _write(root, "src/app.py", _APP)
     _write(root, "src/util.ts", _UTIL)
-    _replace(root / "docs/Roadmap.md", "- [ ] M0-T1 제품 비전과 첫 로드맵 작성", "- [x] M0-T1 제품 비전과 첫 로드맵 작성\n- [ ] M0-T2 다음 작업")
-    _write(root, "docs/Done.md", (root / "docs/Done.md").read_text(encoding="utf-8") + _DONE)
-    _replace(root / "docs/Issue.md", "등록된 이슈 없음.\n", _ISSUES)
-    _replace(root / "docs/Ongoing.md", "\n없음\n", _ONGOING)
+    _replace(root / "knowledge/prospective/Roadmap.md", "- [ ] M0-T1 제품 비전과 첫 로드맵 작성", "- [x] M0-T1 제품 비전과 첫 로드맵 작성\n- [ ] M0-T2 다음 작업")
+    _write(root, "knowledge/episodic/Done.md", (root / "knowledge/episodic/Done.md").read_text(encoding="utf-8") + _DONE)
+    _replace(root / "knowledge/prospective/Issue.md", "등록된 이슈 없음.\n", _ISSUES)
+    _replace(root / "knowledge/episodic/Ongoing.md", "\n없음\n", _ONGOING)
     _write(root, "reference/notes.md", "# 메모\n")
     _write(root, "legacy/old/main.py", "print('old')\n")
-    _write(root, "docs/Legacy.md", "# 기존 프로젝트 목록\n\n전체 문서 목록은 [문서 인덱스](index.md)에서 확인한다.\n\n- [예전 앱](../legacy/old/): 예전 구현.\n")
+    _write(root, "knowledge/semantic/Legacy.md", "# 기존 프로젝트 목록\n\n전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.\n\n- [예전 앱](../../legacy/old/): 예전 구현.\n")
     _write(root, "private/secret.txt", "secret\n")
     failed = {name: output for name, (code, output) in _run_checks(root).items() if code}
     if failed:
@@ -205,7 +205,7 @@ def baseline() -> Path:
 class ScenarioCase(unittest.TestCase):
     """A test case with a fresh copy of the baseline project as self.root.
 
-    @doc: docs/design/Checkers.md#51-시나리오-테스트
+    @doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트
     """
 
     def setUp(self) -> None:
@@ -243,14 +243,14 @@ class ScenarioCase(unittest.TestCase):
     def checks(self) -> dict[str, tuple[int, str]]:
         """Run every checker in this process and return name -> (exit code, output).
 
-        @doc: docs/design/Checkers.md#51-시나리오-테스트
+        @doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트
         """
         return _run_checks(self.root)
 
     def assert_caught(self, checker: str, needle: str) -> None:
         """Assert that the checker fails and its output holds the needle.
 
-        @doc: docs/design/Checkers.md#51-시나리오-테스트
+        @doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트
         """
         code, output = self.checks()[checker]
         self.assertNotEqual(code, 0, f"{checker}가 통과함:\n{output}")
@@ -259,7 +259,7 @@ class ScenarioCase(unittest.TestCase):
     def assert_clean(self) -> None:
         """Assert that every checker passes.
 
-        @doc: docs/design/Checkers.md#51-시나리오-테스트
+        @doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트
         """
         failed = {name: output for name, (code, output) in self.checks().items() if code}
         self.assertEqual(failed, {})

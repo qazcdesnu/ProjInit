@@ -1,6 +1,6 @@
 """Scenarios that break the task rules.
 
-@doc: docs/design/Checkers.md#51-시나리오-테스트
+@doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트
 """
 
 import unittest
@@ -11,96 +11,96 @@ _RECORD_BODY = "\n### 계획\n- 없음\n\n### 진행 기록\n- 없음\n\n### 결
 
 
 class TaskRulesTest(ScenarioCase):
-    """@doc: docs/design/Checkers.md#51-시나리오-테스트"""
+    """@doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트"""
 
     def test_in_progress_task_without_record(self) -> None:
-        self.append("docs/Roadmap.md", "- [~] M0-T3 셋째\n")
+        self.append("knowledge/prospective/Roadmap.md", "- [~] M0-T3 셋째\n")
         self.assert_caught("check_tasks", "M0-T3: 상태 [~]인데 진행 중 기록 없음")
 
     def test_issue_number_gap(self) -> None:
-        self.append("docs/Issue.md", "- [ ] I4 넷째\n  - 등록일: 2026-11-01\n")
+        self.append("knowledge/prospective/Issue.md", "- [ ] I4 넷째\n  - 등록일: 2026-11-01\n")
         self.assert_caught("check_tasks", "이슈 번호 차례 오류: I3이어야 함")
 
     def test_duplicate_issue(self) -> None:
-        self.append("docs/Issue.md", "- [ ] I1 또\n  - 등록일: 2026-11-01\n")
+        self.append("knowledge/prospective/Issue.md", "- [ ] I1 또\n  - 등록일: 2026-11-01\n")
         self.assert_caught("check_tasks", "I1")
 
     def test_record_of_unknown_task(self) -> None:
-        self.append("docs/Ongoing.md", "\n## I77 모름\n\n- 시작일: 2026-11-01\n\n### 계획\n- x\n")
+        self.append("knowledge/episodic/Ongoing.md", "\n## I77 모름\n\n- 시작일: 2026-11-01\n\n### 계획\n- x\n")
         self.assert_caught("check_tasks", "로드맵·이슈에 없는 작업의 기록: I77")
 
     def test_changed_done_record(self) -> None:
-        self.replace("docs/Done.md", "- 처음 상태.", "- 바꾼 상태.")
+        self.replace("knowledge/episodic/Done.md", "- 처음 상태.", "- 바꾼 상태.")
         self.assert_caught("check_tasks", "M0-T1: 완료 기록에서 지워진 줄")
 
     def test_removed_done_record(self) -> None:
-        text = self.read("docs/Done.md")
-        self.write("docs/Done.md", text[: text.index("\n## M0-T1")] + "\n")
+        text = self.read("knowledge/episodic/Done.md")
+        self.write("knowledge/episodic/Done.md", text[: text.index("\n## M0-T1")] + "\n")
         self.assert_caught("check_tasks", "M0-T1")
 
     def test_done_task_without_record(self) -> None:
-        self.append("docs/Roadmap.md", "- [x] M0-T3 셋째\n")
+        self.append("knowledge/prospective/Roadmap.md", "- [x] M0-T3 셋째\n")
         self.assert_caught("check_tasks", "M0-T3: 상태 [x]인데 완료 기록 없음")
 
     def test_done_record_without_section(self) -> None:
-        self.append("docs/Issue.md", "- [x] I3 셋째\n  - 등록일: 2026-11-01\n")
-        self.replace("docs/Done.md", "\n## M0-T1", f"\n## I3 셋째\n\n- 시작일: 2026-11-01\n- 완료일: 2026-11-01\n{_RECORD_BODY}\n## M0-T1")
+        self.append("knowledge/prospective/Issue.md", "- [x] I3 셋째\n  - 등록일: 2026-11-01\n")
+        self.replace("knowledge/episodic/Done.md", "\n## M0-T1", f"\n## I3 셋째\n\n- 시작일: 2026-11-01\n- 완료일: 2026-11-01\n{_RECORD_BODY}\n## M0-T1")
         self.assert_caught("check_tasks", "I3: '검증' 절 없음")
 
     def test_light_issue_without_result(self) -> None:
-        self.replace("docs/Issue.md", "  - 경량: 오타를 고쳤다.", "  - 경량:")
+        self.replace("knowledge/prospective/Issue.md", "  - 경량: 오타를 고쳤다.", "  - 경량:")
         self.assert_caught("check_tasks", "경량")
 
     def test_finished_light_issue_without_date(self) -> None:
-        self.replace("docs/Issue.md", "  - 완료일: 2026-11-01\n", "")
+        self.replace("knowledge/prospective/Issue.md", "  - 완료일: 2026-11-01\n", "")
         self.assert_caught("check_tasks", "I1: 완료한 경량 이슈에 '완료일' 없음")
 
     def test_bad_date(self) -> None:
-        self.replace("docs/Ongoing.md", "- 시작일: 2026-11-01", "- 시작일: 2026/11/01")
+        self.replace("knowledge/episodic/Ongoing.md", "- 시작일: 2026-11-01", "- 시작일: 2026/11/01")
         self.assert_caught("check_tasks", "I2: '시작일' 날짜 형식 오류: 2026/11/01")
 
     def test_none_line_next_to_a_record(self) -> None:
-        self.append("docs/Ongoing.md", "\n없음\n")
+        self.append("knowledge/episodic/Ongoing.md", "\n없음\n")
         self.assert_caught("check_tasks", "진행 중 기록이 있는데 '없음'이 남아 있음")
 
     def test_malformed_task_line(self) -> None:
-        self.append("docs/Roadmap.md", "- [?] M0-T3 이상한 상태\n")
+        self.append("knowledge/prospective/Roadmap.md", "- [?] M0-T3 이상한 상태\n")
         self.assert_caught("check_tasks", "태스크 줄 형식 오류")
 
     def test_milestone_number_gap(self) -> None:
-        self.append("docs/Roadmap.md", "\n## M2 셋째\n\n- [ ] M2-T1 x\n")
+        self.append("knowledge/prospective/Roadmap.md", "\n## M2 셋째\n\n- [ ] M2-T1 x\n")
         self.assert_caught("check_tasks", "마일스톤 번호 차례 오류: M1이어야 함")
 
     def test_removed_progress_line(self) -> None:
-        self.replace("docs/Ongoing.md", "- 2026-11-01: 목업을 만들었다.\n", "")
+        self.replace("knowledge/episodic/Ongoing.md", "- 2026-11-01: 목업을 만들었다.\n", "")
         self.assert_caught("check_tasks", "I2: 진행 중 기록에서 지워진 줄")
 
     def test_done_records_out_of_order(self) -> None:
-        self.append("docs/Issue.md", "- [x] I3 셋째\n  - 등록일: 2026-11-01\n")
-        self.append("docs/Done.md", f"\n## I3 셋째\n\n- 시작일: 2026-11-02\n- 완료일: 2026-11-02\n{_RECORD_BODY}\n### 검증\n- 없음\n")
+        self.append("knowledge/prospective/Issue.md", "- [x] I3 셋째\n  - 등록일: 2026-11-01\n")
+        self.append("knowledge/episodic/Done.md", f"\n## I3 셋째\n\n- 시작일: 2026-11-02\n- 완료일: 2026-11-02\n{_RECORD_BODY}\n### 검증\n- 없음\n")
         self.assert_caught("check_tasks", "완료 기록은 완료일이 늦은 것부터 놓아야 함")
 
     def test_archive_of_unknown_milestone(self) -> None:
-        self.write("docs/Done-M5.md", "# 완료 M5\n\n[i](index.md)\n")
-        self.replace("docs/Done.md", "보관 문서로 옮긴다.", "보관 문서로 옮긴다. [M5](Done-M5.md).")
+        self.write("knowledge/episodic/Done-M5.md", "# 완료 M5\n\n[i](../index.md)\n")
+        self.replace("knowledge/episodic/Done.md", "보관 문서로 옮긴다.", "보관 문서로 옮긴다. [M5](Done-M5.md).")
         self.assert_caught("check_tasks", "M5")
 
     def test_unknown_id_in_text(self) -> None:
-        self.replace("docs/Ongoing.md", "- later를 만든다.", "- later를 만든다. M9-T9와 관련.")
+        self.replace("knowledge/episodic/Ongoing.md", "- later를 만든다.", "- later를 만든다. M9-T9와 관련.")
         self.assert_caught("check_tasks", "알 수 없는 작업 ID 참조: M9-T9")
 
     def test_finished_issue_with_ongoing_record(self) -> None:
-        self.replace("docs/Issue.md", "- [~] I2", "- [x] I2")
+        self.replace("knowledge/prospective/Issue.md", "- [~] I2", "- [x] I2")
         self.assert_caught("check_tasks", "I2: 상태 [x]인데 진행 중 기록 있음")
 
     def test_ongoing_record_without_plan(self) -> None:
-        self.replace("docs/Ongoing.md", "### 계획\n- later를 만든다.\n\n", "")
+        self.replace("knowledge/episodic/Ongoing.md", "### 계획\n- later를 만든다.\n\n", "")
         self.assert_caught("check_tasks", "I2: '계획' 절 없음")
 
 
 _QUEUE = """# 검토 대기 목록
 
-사용자 검토를 미룬 결정이다. 전체 문서 목록은 [문서 인덱스](index.md)에서 확인한다.
+사용자 검토를 미룬 결정이다. 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 - [ ] R1 오류 문구
   - 작업: I2
@@ -114,67 +114,67 @@ _QUEUE = """# 검토 대기 목록
 
 
 class ReviewQueueRulesTest(ScenarioCase):
-    """@doc: docs/design/Checkers.md#51-시나리오-테스트"""
+    """@doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트"""
 
     def setUp(self) -> None:
         super().setUp()
-        self.write("docs/ReviewQueue.md", _QUEUE)
+        self.write("knowledge/prospective/ReviewQueue.md", _QUEUE)
 
     def test_valid_queue_passes(self) -> None:
-        self.append("docs/Ongoing.md", "- 잠정 결정은 R1에 남겼다.\n")
+        self.append("knowledge/episodic/Ongoing.md", "- 잠정 결정은 R1에 남겼다.\n")
         self.assert_clean()
 
     def test_stopped_decision_whose_work_started(self) -> None:
-        self.replace("docs/Roadmap.md", "- [ ] M0-T2 다음 작업", "- [~] M0-T2 다음 작업")
-        self.append("docs/Ongoing.md", "\n## M0-T2 다음 작업\n\n- 시작일: 2026-11-02\n\n### 계획\n- x\n")
+        self.replace("knowledge/prospective/Roadmap.md", "- [ ] M0-T2 다음 작업", "- [~] M0-T2 다음 작업")
+        self.append("knowledge/episodic/Ongoing.md", "\n## M0-T2 다음 작업\n\n- 시작일: 2026-11-02\n\n### 계획\n- x\n")
         self.assert_caught("check_tasks", "R2: 멈춘 결정을 검토하기 전에 작업 M0-T2을(를) 시작함")
 
     def test_reviewed_item_without_result(self) -> None:
-        self.replace("docs/ReviewQueue.md", "- [ ] R1 오류 문구", "- [x] R1 오류 문구")
+        self.replace("knowledge/prospective/ReviewQueue.md", "- [ ] R1 오류 문구", "- [x] R1 오류 문구")
         self.assert_caught("check_tasks", "R1: 검토됨([x])이면")
 
     def test_stopped_item_is_reviewed_with_a_decision(self) -> None:
-        self.replace("docs/ReviewQueue.md", "- [ ] R2 결제 대행사", "- [x] R2 결제 대행사")
-        self.replace("docs/ReviewQueue.md", "  - 멈춤: 외부 서비스와 비용\n", "  - 멈춤: 외부 서비스와 비용\n  - 검토: 2026-11-03 승인\n")
+        self.replace("knowledge/prospective/ReviewQueue.md", "- [ ] R2 결제 대행사", "- [x] R2 결제 대행사")
+        self.replace("knowledge/prospective/ReviewQueue.md", "  - 멈춤: 외부 서비스와 비용\n", "  - 멈춤: 외부 서비스와 비용\n  - 검토: 2026-11-03 승인\n")
         self.assert_caught("check_tasks", "R2: 멈춤 항목의 검토는 '검토: <날짜> 결정'과 고른 안을 적은 결정 필드여야 함")
-        self.replace("docs/ReviewQueue.md", "  - 검토: 2026-11-03 승인\n", "  - 결정: 국내 대행사\n  - 검토: 2026-11-03 결정\n")
-        self.replace("docs/Roadmap.md", "- [ ] M0-T2 다음 작업", "- [~] M0-T2 다음 작업")
-        self.append("docs/Ongoing.md", "\n## M0-T2 다음 작업\n\n- 시작일: 2026-11-03\n\n### 계획\n- R2의 결정대로 한다.\n\n### 진행 기록\n- 없음\n\n### 결정 사항\n- 없음\n")
+        self.replace("knowledge/prospective/ReviewQueue.md", "  - 검토: 2026-11-03 승인\n", "  - 결정: 국내 대행사\n  - 검토: 2026-11-03 결정\n")
+        self.replace("knowledge/prospective/Roadmap.md", "- [ ] M0-T2 다음 작업", "- [~] M0-T2 다음 작업")
+        self.append("knowledge/episodic/Ongoing.md", "\n## M0-T2 다음 작업\n\n- 시작일: 2026-11-03\n\n### 계획\n- R2의 결정대로 한다.\n\n### 진행 기록\n- 없음\n\n### 결정 사항\n- 없음\n")
         self.assert_clean()
 
     def test_provisional_item_is_not_reviewed_with_a_decision(self) -> None:
-        self.replace("docs/ReviewQueue.md", "- [ ] R1 오류 문구", "- [x] R1 오류 문구")
-        self.replace("docs/ReviewQueue.md", "  - 잠정 결정: 짧게\n", "  - 잠정 결정: 짧게\n  - 검토: 2026-11-03 결정\n")
+        self.replace("knowledge/prospective/ReviewQueue.md", "- [ ] R1 오류 문구", "- [x] R1 오류 문구")
+        self.replace("knowledge/prospective/ReviewQueue.md", "  - 잠정 결정: 짧게\n", "  - 잠정 결정: 짧게\n  - 검토: 2026-11-03 결정\n")
         self.assert_caught("check_tasks", "R1: 잠정 결정 항목의 검토는 승인이나 변경이어야 함")
 
     def test_reviewed_item_changed_to_an_issue(self) -> None:
-        self.replace("docs/ReviewQueue.md", "- [ ] R1 오류 문구", "- [x] R1 오류 문구")
-        self.replace("docs/ReviewQueue.md", "  - 잠정 결정: 짧게\n", "  - 잠정 결정: 짧게\n  - 검토: 2026-11-03 변경, I2\n")
+        self.replace("knowledge/prospective/ReviewQueue.md", "- [ ] R1 오류 문구", "- [x] R1 오류 문구")
+        self.replace("knowledge/prospective/ReviewQueue.md", "  - 잠정 결정: 짧게\n", "  - 잠정 결정: 짧게\n  - 검토: 2026-11-03 변경, I2\n")
         self.assert_clean()
 
     def test_item_with_both_decision_and_stop(self) -> None:
-        self.replace("docs/ReviewQueue.md", "  - 잠정 결정: 짧게\n", "  - 잠정 결정: 짧게\n  - 멈춤: 모르겠다\n")
+        self.replace("knowledge/prospective/ReviewQueue.md", "  - 잠정 결정: 짧게\n", "  - 잠정 결정: 짧게\n  - 멈춤: 모르겠다\n")
         self.assert_caught("check_tasks", "R1: 잠정 결정과 멈춤 중 하나만 있어야 함")
 
     def test_item_of_unknown_work(self) -> None:
-        self.replace("docs/ReviewQueue.md", "  - 작업: I2\n", "  - 작업: I9\n")
+        self.replace("knowledge/prospective/ReviewQueue.md", "  - 작업: I2\n", "  - 작업: I9\n")
         self.assert_caught("check_tasks", "R1: 로드맵·이슈에 없는 작업: I9")
 
     def test_number_gap_and_unknown_reference(self) -> None:
-        self.append("docs/ReviewQueue.md", "- [ ] R4 건너뜀\n  - 작업: I2\n  - 등록일: 2026-11-02\n  - 잠정 결정: x\n")
-        self.append("docs/Ongoing.md", "- R7을 따랐다.\n")
+        self.append("knowledge/prospective/ReviewQueue.md", "- [ ] R4 건너뜀\n  - 작업: I2\n  - 등록일: 2026-11-02\n  - 잠정 결정: x\n")
+        self.append("knowledge/episodic/Ongoing.md", "- R7을 따랐다.\n")
         self.assert_caught("check_tasks", "검토 항목 번호 차례 오류: R3이어야 함")
         self.assert_caught("check_tasks", "알 수 없는 검토 항목 참조: R7")
 
     def test_removed_item_is_caught(self) -> None:
         self.commit("I2(진행 중): 검토 대기", "--no-verify")
-        self.replace("docs/ReviewQueue.md", _QUEUE[_QUEUE.index("- [ ] R2"):], "")
+        self.replace("knowledge/prospective/ReviewQueue.md", _QUEUE[_QUEUE.index("- [ ] R2"):], "")
         self.assert_caught("check_tasks", "마지막 커밋에 있던 검토 항목이 사라짐: R2")
 
 
 _RUN_LOG = """# 자율 실행 기록
 
-전체 문서 목록은 [문서 인덱스](index.md)에서 확인한다.
+전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 ## 지금 실행
 
@@ -189,11 +189,11 @@ _RUN_LOG = """# 자율 실행 기록
 
 
 class AutonomousRunRulesTest(ScenarioCase):
-    """@doc: docs/design/Checkers.md#51-시나리오-테스트"""
+    """@doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트"""
 
     def setUp(self) -> None:
         super().setUp()
-        self.write("docs/AutonomousRunLog.md", _RUN_LOG)
+        self.write("knowledge/episodic/AutonomousRunLog.md", _RUN_LOG)
 
     def test_valid_log_passes(self) -> None:
         self.assert_clean()
@@ -206,23 +206,23 @@ class AutonomousRunRulesTest(ScenarioCase):
         self.assertEqual(code, 0)
 
     def test_stopped_run_needs_a_reason(self) -> None:
-        self.replace("docs/AutonomousRunLog.md", "- 상태: 진행", "- 상태: 멈춤")
+        self.replace("knowledge/episodic/AutonomousRunLog.md", "- 상태: 진행", "- 상태: 멈춤")
         self.assert_caught("check_tasks", "지금 실행: 상태가 멈춤이면 멈춘 이유 필드가 있어야 함")
-        self.replace("docs/AutonomousRunLog.md", "- 상태: 멈춤", "- 상태: 멈춤\n- 멈춘 이유: 결제 대행사 결정")
+        self.replace("knowledge/episodic/AutonomousRunLog.md", "- 상태: 멈춤", "- 상태: 멈춤\n- 멈춘 이유: 결제 대행사 결정")
         self.assert_clean()
         code, output = self.projinit("check", "--hook", "stop", stdin="{}")
         self.assertEqual(code, 0, output)
 
     def test_range_outside_the_roadmap(self) -> None:
-        self.replace("docs/AutonomousRunLog.md", "- 범위: M0-T2 ~ M0", "- 범위: M0-T2 ~ M5")
+        self.replace("knowledge/episodic/AutonomousRunLog.md", "- 범위: M0-T2 ~ M0", "- 범위: M0-T2 ~ M5")
         self.assert_caught("check_tasks", "범위가 로드맵에 없거나 시작이 끝보다 뒤임: M0-T2 ~ M5")
 
     def test_missing_current_run_section(self) -> None:
-        self.replace("docs/AutonomousRunLog.md", "## 지금 실행", "## 실행")
+        self.replace("knowledge/episodic/AutonomousRunLog.md", "## 지금 실행", "## 실행")
         self.assert_caught("check_tasks", "'## 지금 실행' 절 없음")
 
     def test_unknown_id_in_past_runs(self) -> None:
-        self.replace("docs/AutonomousRunLog.md", "M0-T1 ~ M0-T1: 마침", "M0-T1 ~ M0-T9: 마침")
+        self.replace("knowledge/episodic/AutonomousRunLog.md", "M0-T1 ~ M0-T1: 마침", "M0-T1 ~ M0-T9: 마침")
         self.assert_caught("check_tasks", "알 수 없는 작업 ID 참조: M0-T9")
 
 if __name__ == "__main__":

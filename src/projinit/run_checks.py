@@ -1,6 +1,6 @@
 """Run every check at once, directly or as the Stop and pre-commit hooks.
 
-@doc: docs/design/Checkers.md#9-일괄-실행과-자동-실행
+@doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
 """
 
 import argparse
@@ -13,7 +13,7 @@ from pathlib import Path
 from projinit.check_tasks import ROADMAP_DOC, RUN_LOG_DOC, parse_roadmap, parse_run_log, run_tasks
 from projinit.config import AGENTS, ConfigError, Project, load_project, report_config_error
 
-# @doc: docs/design/Checkers.md#9-일괄-실행과-자동-실행
+# @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
 CHECKS = (
     ("check_docs", "projinit.check_docs"),
     ("check_pointers", "projinit.check_pointers"),
@@ -31,7 +31,7 @@ _SUMMARY_LINES = 40
 class CheckResult:
     """The outcome of one check.
 
-    @doc: docs/design/Checkers.md#9-일괄-실행과-자동-실행
+    @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
     """
 
     name: str
@@ -43,7 +43,7 @@ class CheckResult:
 class HookResponse:
     """What a hook prints and the exit code it returns.
 
-    @doc: docs/design/Checkers.md#9-일괄-실행과-자동-실행
+    @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
     """
 
     exit_code: int
@@ -54,7 +54,7 @@ class HookResponse:
 def run_all(project: Project) -> list[CheckResult]:
     """Run every checker, then the project's own commands, continuing past failures.
 
-    @doc: docs/design/Checkers.md#9-일괄-실행과-자동-실행
+    @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
     """
     root = project.root
     results = []
@@ -71,7 +71,7 @@ def run_all(project: Project) -> list[CheckResult]:
 def summarize(results: list[CheckResult]) -> str:
     """Describe the failed checks with the tail of their output.
 
-    @doc: docs/design/Checkers.md#9-일괄-실행과-자동-실행
+    @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
     """
     sections = []
     for result in results:
@@ -85,10 +85,10 @@ def summarize(results: list[CheckResult]) -> str:
 def autonomous_run_reminder(project: Project) -> str | None:
     """Say what the agent must still do in its autonomous run, or None when it may stop.
 
-    @doc: docs/design/Checkers.md#9-일괄-실행과-자동-실행
+    @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
     """
-    log = project.docs_dir / RUN_LOG_DOC
-    roadmap = project.docs_dir / ROADMAP_DOC
+    log = project.doc_path(RUN_LOG_DOC)
+    roadmap = project.doc_path(ROADMAP_DOC)
     if not log.is_file() or not roadmap.is_file():
         return None
     run, _ = parse_run_log(log)
@@ -117,7 +117,7 @@ def stop_hook_response(
 ) -> HookResponse:
     """Block the first attempt to stop on failure or with an autonomous run left; let a repeated attempt through.
 
-    @doc: docs/design/Checkers.md#9-일괄-실행과-자동-실행
+    @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
     """
     failed = [result.name for result in results if result.returncode != 0]
     if not failed:
@@ -146,7 +146,7 @@ def _read_stop_hook_active() -> bool:
 def main(argv: list[str] | None = None) -> int:
     """Run every check, then report as a plain command or answer as a hook.
 
-    @doc: docs/design/Checkers.md#9-일괄-실행과-자동-실행
+    @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))
