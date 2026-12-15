@@ -2,6 +2,47 @@
 
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M10 긴 자율 작업](Done-M10.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
+## M11-T4 semantic memory
+
+- 시작일: 2026-12-15
+- 완료일: 2026-12-15
+- 근거 문서: [장기 메모리 설계](../semantic/design/Memory.md#22-semantic)
+- 참고 자료: 없음
+- 관련 이슈: I34, I35
+
+### 계획
+- 장기 메모리 설계 2.2절에 사실·결정 목록(`knowledge/semantic/Facts.md`)의 항목 형식(ID `S<n>`, 종류, 내용, 등록일, 근거, 상태), 대체 방법, 언제 항목을 올리는지, 로드맵·이슈·진행 중·완료·사건 기록과의 관계, 기존 결정의 이전 기준을 정한다. 검사기 설계에 사실 검사를 더한다.
+- 공통 규칙(작업 관리 규칙)에 사실·결정 목록 절을 더하고 공통 문서를 다시 쓴다.
+- 작업 관리 검사기에 항목 형식, 번호, 근거 ID, 대체 관계, 마지막 커밋과의 비교(내용은 그대로, 상태는 유효에서 대체됨으로만)를 검사하게 하고 테스트를 더한다.
+- 이 저장소의 기존 결정 가운데 기준에 맞는 것을 항목으로 옮긴다.
+
+### 진행 기록
+- 2026-12-15: 사용자에게 문서 이름과 기존 결정의 이전 기준을 물었다. 사용자가 둘 다 권장안을 골랐다(E4, E5).
+- 2026-12-15: 작업 관리 규칙 4.15·6.11, 검증 도구, 인덱스, 장기 메모리 설계 2.2절, 검사기 설계 6.2절을 쓰고 `facts.py`의 목업을 만들었다.
+- 2026-12-15: `facts.py`와 작업 관리 검사기의 사실·결정 목록 검사를 구현하고 단위·시나리오 테스트를 더했다. 기존 결정 가운데 기준에 맞는 네 가지(비용 원칙, 팀은 서브에이전트, 리드·blackboard 구조, M11 다음 M9)를 S1~S4로 옮겼다.
+
+### 결정 사항
+- 사실·결정 목록 문서 이름은 `Facts.md`다(사용자 결정, E4).
+- 기존 결정은 아직 유효하고 그 작업 뒤에도 영향을 주며 규칙·설계 문서에 적혀 있지 않은 것만 항목으로 옮긴다. 문서에 적힌 것은 그 문서가 정본이라 중복하지 않는다(사용자 결정, E5).
+- 옮긴 항목의 등록일은 옮긴 날이고, 근거는 그 결정을 내린 작업 ID다. 그때는 사건 기록이 없어 사건 ID가 없으므로 옮긴 항목은 모두 `결정`이다.
+- 다른 기존 결정은 옮기지 않았다. 문서 이름·형식·작업 방식에 관한 결정은 규칙·설계 문서에 이미 있고, 마일스톤 순서(M10·M8-T3를 M9보다 먼저)는 이미 끝나 다른 작업에 영향이 없다. `docs_backup/` 삭제는 이슈 I40이 맡는다.
+
+### 변경 파일
+- `src/projinit/templates/knowledge/procedural/TaskRule.md`(1절 표, 4.15, 6.11), `src/projinit/templates/knowledge/procedural/VerificationTools.md`, `src/projinit/templates/knowledge/index.md`, 공통 문서(`init --refresh-common`)
+- `knowledge/semantic/design/Memory.md`(2.2절), `knowledge/semantic/design/Checkers.md`(6.2절, 11절)
+- `src/projinit/facts.py`(새로 만듦), `src/projinit/check_tasks.py`, `src/projinit/config.py`
+- `tests/unit/test_facts.py`(새로 만듦), `tests/scenario/test_task_rules.py`
+- `knowledge/semantic/Facts.md`(새로 만듦), `knowledge/index.md`, `knowledge/episodic/Events-M11.md`, `knowledge/prospective/Roadmap.md`, `knowledge/episodic/Ongoing.md`, `knowledge/episodic/Done.md`
+
+### 결과
+- 작업 뒤에도 다시 쓸 사실·결정·선호를 사실·결정 목록에 `S<n>` 항목으로 모으는 규칙과 검사가 생겼다. 항목은 근거(작업·사건·검토 항목 ID)를 가지며, 바뀌면 옛 항목의 상태만 `대체됨, S<m>`으로 바꾸고 새 항목을 더한다.
+- 로드맵·이슈(할 일), 진행 중·완료(한 일과 그때의 결정), 사건 기록(누가 정했나), 사실·결정 목록(지금 참인 것)의 역할을 규칙에 적었다.
+- 이 저장소의 사실·결정 목록에 기존 결정 네 가지를 옮겼다. M9-T8 설계와 리드의 "기존 결정과 충돌" 판단이 이 목록을 쓴다.
+
+### 검증
+- `uv run projinit check`: 모든 검사와 테스트 통과.
+- 단위 테스트가 항목 해석, 형식·번호·근거·대체 관계, 마지막 커밋과의 비교(상태만 앞으로 바뀜, 링크 대상은 바뀌어도 됨)를 확인하고, 시나리오 테스트가 실제 프로젝트에서 같은 위반을 잡는지 확인한다.
+
 ## M11-T3 episodic memory
 
 - 시작일: 2026-12-15

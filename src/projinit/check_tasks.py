@@ -14,14 +14,15 @@ from pathlib import Path
 from projinit.config import ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem, iter_prose_lines, strip_inline_code
 from projinit.events import (
+    EVENTS_GLOB,
     Event,
     check_event_placement,
     check_event_preservation,
-    EVENTS_GLOB,
     check_events,
     find_event_files,
     parse_events,
 )
+from projinit.facts import FACTS_DOC, check_fact_preservation, check_facts, parse_facts
 from projinit.migrate import OLD_DOCS, old_doc_path
 
 # @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
@@ -796,6 +797,14 @@ def main(argv: list[str] | None = None) -> int:
         head_all = _head_records(project, ongoing_path) + _head_records(project, done_path) + [
             record for path in _head_archive_paths(project) for record in _head_records(project, path)
         ]
+        facts_path = project.doc_path(FACTS_DOC)
+        if facts_path.is_file():
+            facts, fact_problems = parse_facts(facts_path)
+            known_ids = {item.id for item in items} | event_ids | {item.id for item in reviews} | {fact.id for fact in facts}
+            event_problems += fact_problems + check_facts(facts, known_ids)
+            head_facts = _head_text(project, facts_path)
+            if head_facts is not None:
+                event_problems += check_fact_preservation(facts, facts_path, head_facts)
         event_problems += (
             check_events(event_files, {item.id for item in items}, milestones)
             + check_event_placement(event_files, head_event_ids, current_milestones(tasks, ongoing + all_done))
@@ -813,7 +822,7 @@ def main(argv: list[str] | None = None) -> int:
             + check_preservation(project, ongoing_path, done_path, ongoing, all_done)
             + review_problems
             + check_references(
-                paths + [path for path in (review_path, run_log_path) if path.is_file()] + list(archives) + list(event_files),
+                paths + [path for path in (review_path, run_log_path) if path.is_file()] + list(archives) + list(event_files) + [path for path in (facts_path,) if path.is_file()],
                 {item.id for item in items},
                 {item.id for item in reviews},
             )
