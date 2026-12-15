@@ -5,7 +5,7 @@
 
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 # @doc: knowledge/semantic/design/Checkers.md#11-설정
@@ -83,6 +83,7 @@ class Role:
     """One worker role of a team: what it writes and may read besides the shared files.
 
     @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
+    @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
     """
 
     name: str
@@ -90,6 +91,7 @@ class Role:
     paths: tuple[str, ...] = ()
     read: tuple[str, ...] = ()
     model: str = ""
+    slot: str = ""
 
 
 @dataclass(frozen=True)
@@ -97,13 +99,33 @@ class TeamConfig:
     """The team table of the settings; off and without roles by default.
 
     @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
+    @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
     """
 
     enabled: bool = False
     lead_paths: tuple[str, ...] = ()
     shared_read: tuple[str, ...] = ()
     evaluator_model: str = ""
+    slots: int = 4
     roles: tuple[Role, ...] = ()
+
+
+def slot_names(team: TeamConfig) -> tuple[str, ...]:
+    """Return the names of the worker slots, worker-1 to worker-<slots>.
+
+    @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
+    """
+    return tuple(f"worker-{number}" for number in range(1, team.slots + 1))
+
+
+def role_of(team: TeamConfig, agent_type: str) -> Role | None:
+    """Return the role given to a worker slot, or None.
+
+    @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
+    """
+    if not agent_type:
+        return None
+    return next((role for role in team.roles if role.slot == agent_type), None)
 
 
 @dataclass(frozen=True)
@@ -271,7 +293,8 @@ def load_config(root: Path) -> Config:
 
 
 _TEAM_KEYS = {"lead_paths": True, "shared_read": True, "evaluator_model": False}
-_ROLE_KEYS = {"description": False, "paths": True, "read": True, "model": False}
+_ROLE_KEYS = {"description": False, "paths": True, "read": True, "model": False, "slot": False}
+_SLOT_RE = re.compile(r"worker-[0-9]+")
 _ROLE_NAME_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
 
 
@@ -287,11 +310,38 @@ def _load_team(entries: dict) -> TeamConfig:
             if not isinstance(value, dict):
                 raise ConfigError("team.roles는 역할 표여야 함")
             roles = [_load_role(name, fields) for name, fields in value.items()]
+        elif key == "slots":
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ConfigError("team.slots는 1 이상의 정수여야 함")
+            values["slots"] = value
         elif key in _TEAM_KEYS:
             values[key] = _checked(f"team.{key}", value, _TEAM_KEYS[key])
         else:
             raise ConfigError(f"모르는 키: team.{key}")
-    return TeamConfig(**values, roles=tuple(roles))
+    team = TeamConfig(**values)
+    return replace(team, roles=_assign_slots(team, roles))
+
+
+def _assign_slots(team: TeamConfig, roles: list[Role]) -> tuple[Role, ...]:
+    names = slot_names(team)
+    used: set[str] = set()
+    for role in roles:
+        if not role.slot:
+            continue
+        if role.slot not in names:
+            raise ConfigError(f"역할 {role.name}의 slot {role.slot}은 작업자 칸({names[0]} ~ {names[-1]})이 아님")
+        if role.slot in used:
+            raise ConfigError(f"작업자 칸 {role.slot}을 두 역할이 씀")
+        used.add(role.slot)
+    free = [name for name in names if name not in used]
+    if sum(1 for role in roles if not role.slot) > len(free):
+        raise ConfigError(f"역할 {len(roles)}개가 작업자 칸 {len(names)}개보다 많음. team.slots를 늘린다")
+    assigned = []
+    for role in roles:
+        if not role.slot:
+            role = replace(role, slot=free.pop(0))
+        assigned.append(role)
+    return tuple(assigned)
 
 
 def _load_role(name: str, fields: object) -> Role:
@@ -299,6 +349,8 @@ def _load_role(name: str, fields: object) -> Role:
         raise ConfigError(f"역할 이름 형식 오류: {name} (영문 소문자·숫자·-)")
     if name == "evaluator":
         raise ConfigError("evaluator는 평가자의 고정 이름이라 역할 이름으로 쓸 수 없음")
+    if _SLOT_RE.fullmatch(name):
+        raise ConfigError(f"{name}은 작업자 칸의 이름이라 역할 이름으로 쓸 수 없음")
     if not isinstance(fields, dict):
         raise ConfigError(f"team.roles.{name}는 표여야 함")
     values: dict[str, object] = {}

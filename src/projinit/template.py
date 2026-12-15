@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 from projinit.check_hooks import projinit_command
-from projinit.config import AGENTS, Config, Project
+from projinit.config import AGENTS, Config, Project, slot_names
 from projinit.team import EVALUATOR, shared_read
 
 # @doc: knowledge/semantic/design/Templates.md#8-구현
@@ -130,9 +130,10 @@ _EVALUATOR_TOOLS = "Read, Grep, Glob, Bash, Skill"
 
 
 def team_agent_files(project: Project) -> dict[str, str]:
-    """Return the role definition files of the team, by relative path.
+    """Return the role definition files of the team (the evaluator and the worker slots), by relative path.
 
     @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
+    @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
     """
     team = project.config.team
     if not team.enabled:
@@ -147,13 +148,14 @@ def team_agent_files(project: Project) -> dict[str, str]:
             render("team/evaluator.md", {}),
         )
     }
-    for role in team.roles:
-        paths = ", ".join(f"`{glob}`" for glob in role.paths)
-        reads = ", ".join([shared] + [f"`{glob}`" for glob in role.read])
-        body = render("team/worker.md", {"role": role.name, "paths": paths, "reads": reads})
-        summary = f"{role.description} " if role.description else ""
-        files[f"{AGENTS_DIR}/{role.name}.md"] = _agent(
-            role.name, f"{summary}리드가 blackboard로 맡긴 일을 이 역할의 범위 안에서 한다.", _WORKER_TOOLS, role.model, body
+    for slot in slot_names(team):
+        body = render("team/worker.md", {"slot": slot, "reads": shared})
+        files[f"{AGENTS_DIR}/{slot}.md"] = _agent(
+            slot,
+            "리드·작업자 팀의 작업자 칸. 리드가 팀 스펙에서 이 칸에 배정한 역할로, blackboard로 맡긴 일을 그 역할의 범위 안에서 한다.",
+            _WORKER_TOOLS,
+            "",
+            body,
         )
     return files
 

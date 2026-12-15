@@ -181,12 +181,14 @@ enabled = false          # 리드·작업자 팀을 켠다. 팀 규칙
 lead_paths = []          # 리드가 쓰는 곳(glob). 비우면 작업 관리 문서와 기록
 shared_read = []         # 모든 작업자가 읽는 곳(glob). 비우면 진입 문서, 인덱스, 규칙, blackboard, 설정
 evaluator_model = ""     # 평가자 모델. 비우면 리드와 같다
+slots = 4                # 작업자 칸 수(worker-1 ~ worker-<slots>)
 
 [team.roles.backend]     # 작업자 역할 하나. 이름은 영문 소문자·숫자·-
 description = "API 서버와 그 테스트"
 paths = ["src/api/**", "tests/api/**"]   # 쓰는 곳(glob). 비우면 안 된다
 read = []                # 자기 범위 밖에서 더 읽을 곳(glob)
-model = ""               # 비우면 리드와 같다
+model = ""               # 비우면 리드와 같다. 리드가 작업자를 띄울 때 넘긴다
+slot = "worker-1"        # 이 역할을 맡는 작업자 칸. 비우면 빈 칸을 차례로 받는다
 
 [template]
 repository = "git@github.com:me/my-project.git"   # 공통 문서의 빈 자리 repository에 들어갈 값
@@ -194,8 +196,8 @@ repository = "git@github.com:me/my-project.git"   # 공통 문서의 빈 자리 
 
 - `workflow.pr_unit`은 `task`나 `milestone`, `workflow.questions`는 `now`나 `batch`여야 한다. 다른 값은 설정 오류다.
 - `[workflow]` 표는 손으로 고치지 않고 `<projinit> workflow`로 바꾼다([작업 방식 바꾸기](TaskRule.md#412-작업-방식-바꾸기)). 값 없이 실행하면 지금 값을 보여 주고, `--pr-unit <값>`, `--questions <값>`을 주면 그 줄만 바꾼다. 다른 줄과 주석은 그대로 둔다. PR 단위를 바꿀 때 지금 브랜치가 새 단위의 [브랜치 규칙](PullRequestRule.md#6-pr-단위)과 맞지 않는 작업 브랜치면 거부한다. 마일스톤 중간의 태스크 브랜치는 `milestone`의 브랜치 규칙에 맞으므로 바꿀 수 있다.
-- `[team]` 표는 손으로 고치지 않고 `<projinit> team`으로 바꾼다([팀 규칙](TeamRule.md#2-설정과-범위)). 값 없이 실행하면 설정과 역할, 어느 역할에도 속하지 않는 추적 파일 수를 보여 준다. `team role add <이름> --paths <glob>… [--description <설명>] [--read <glob>…] [--model <모델>]`은 역할을 더하거나 바꾸고, `team role remove <이름>`은 지운다. `team set [--lead-paths <glob>…] [--shared-read <glob>…] [--evaluator-model <모델>]`은 리드 쓰기 범위, 공통 읽기, 평가자 모델을 바꾸며, 목록을 비워 주면 기본값으로 돌아간다. `team on`, `team off`는 팀을 켜고 끈 뒤 공통 파일을 다시 만든다. 처음 초기화할 때는 `init --team`으로 켠다. 바꿀 때는 `[team]` 표와 그 아래 역할 표를 다시 쓰고 다른 표는 그대로 둔다.
-- 팀 설정 오류: `team.enabled`가 참·거짓이 아님, 팀을 켰는데 `agents`에 `claude`가 없음, 역할 이름 형식이 틀림, 역할 이름이 평가자의 고정 이름 `evaluator`임, 역할의 `paths`가 비었음, 역할 표에 모르는 키가 있음.
+- `[team]` 표는 팀 스펙의 정본이다. 리드가 직접 고치거나 `<projinit> team`으로 바꾸며, 편집 도구로 고치면 hook이 역할 정의를 다시 만든다([팀 규칙](TeamRule.md#2-설정과-범위)). 값 없이 실행하면 설정과 칸마다 배정된 역할, 어느 역할에도 속하지 않는 추적 파일 수를 보여 준다. `team role add <이름> --paths <glob>… [--description <설명>] [--read <glob>…] [--model <모델>] [--slot worker-<k>]`은 역할을 더하거나 바꾸고(칸을 주지 않은 새 역할은 빈 칸을 받는다), `team role remove <이름>`은 지운다. `team set [--lead-paths <glob>…] [--shared-read <glob>…] [--evaluator-model <모델>] [--slots <수>]`은 리드 쓰기 범위, 공통 읽기, 평가자 모델, 칸 수를 바꾸며, 목록을 비워 주면 기본값으로 돌아간다. `team on`, `team off`는 팀을 켜고 끈 뒤 공통 파일을 다시 만든다. 처음 초기화할 때는 `init --team`으로 켠다. 바꿀 때는 `[team]` 표와 그 아래 역할 표를 다시 쓰고 다른 표는 그대로 둔다.
+- 팀 설정 오류: `team.enabled`가 참·거짓이 아님, 팀을 켰는데 `agents`에 `claude`가 없음, 역할 이름 형식이 틀림, 역할 이름이 평가자나 칸의 이름(`evaluator`, `worker-<숫자>`)임, 역할의 `paths`가 비었음, 역할 표에 모르는 키가 있음, `slots`가 1 이상의 정수가 아님, 역할의 `slot`이 칸 이름이 아니거나 칸 수를 넘거나 다른 역할과 겹침, 역할이 칸보다 많음.
 - `[template]` 표의 값은 공통 규칙 문서의 빈 자리(`{{이름}}`)를 채운다. 키는 자유롭게 쓰되 값은 문자열이어야 한다.
 - 실행 명령 `<projinit>`은 `projinit.command`다. 비어 있으면 `uvx --from <source>@v<version> projinit`이다.
 - 인덱스는 지식 저장소의 `index.md`이고, 다른 문서는 메모리 종류 폴더에 있다([문서 작업 규칙의 문서 위치](DocumentationRule.md#21-문서-위치)). 문서 이름과 그 폴더는 공통 규칙이 정하므로 설정하지 않는다.
@@ -232,7 +234,7 @@ gh pr list --state open --json number,headRefName,headRefOid > open-prs.json
 
 - **템플릿 일치**: 공통 파일(에이전트와 무관한 파일과, 설정의 `agents`로 켠 에이전트의 파일)마다, 실행 중인 검사기의 템플릿을 설정 값으로 채운 결과와 내용이 같아야 한다. 공통 파일을 손으로 고쳤거나, 설정의 버전만 올린 경우에 걸린다. 공통 규칙을 바꾸려면 ProjInit의 템플릿을 고치고 `<projinit> init --refresh-common`으로 다시 만든다. 빈 자리에 넣을 값이 설정에 없으면 그것을 문제로 보고한다.
 - **skill 형식**: [절차 skill](TaskRule.md#416-절차-skill)마다 frontmatter의 `name`이 폴더 이름과 같고 `description`이 있어야 한다. 두 에이전트를 모두 쓰면 Claude Code skill마다 같은 이름의 Codex skill이 있고 frontmatter 뒤 본문이 같아야 한다. 팀 skill은 Claude Code에만 있어 짝을 보지 않는다.
-- **팀 역할 정의**: 팀을 켜면 평가자와 설정의 역할마다 `.claude/agents/<이름>.md`가 설정에서 만든 내용과 같아야 한다. projinit이 만든 역할 정의(본문 첫 줄의 표시)가 설정에 없는 역할이면 문제다. 역할을 바꾸면 `<projinit> team`이 다시 만든다.
+- **팀 역할 정의**: 팀을 켜면 평가자와 작업자 칸마다(`.claude/agents/evaluator.md`, `worker-1.md` ~ `worker-<slots>.md`) 설정에서 만든 내용과 같아야 한다. projinit이 만든 역할 정의(본문 첫 줄의 표시)가 지금 설정에 없는 것이면 문제다. 팀 스펙을 바꾸면 `<projinit> team`이나 리드의 편집 뒤 hook이 다시 만든다.
 - **버전 일치**: 실행 중인 검사기의 버전이 설정의 `version`과 같아야 한다. 설정에 실행 명령(`projinit.command`)이 지정되어 있으면 버전을 고정하지 않는 것으로 보고 건너뛴다.
 
 ## 15. 자료 폴더 검사기
@@ -272,8 +274,8 @@ gh pr list --state open --json number,headRefName,headRefOid > open-prs.json
 
 리드·작업자 팀을 켜면 `.claude/settings.json`에 PreToolUse, PostToolUse, SubagentStart, SubagentStop hook이 더해지고 아래 명령을 부른다([팀 규칙](TeamRule.md)). 이 hook은 템플릿에 설정에 따라 더해지는 것이므로 템플릿 일치 검사가 함께 본다. 입력은 hook의 JSON이다. 팀이 꺼져 있거나, 입력의 `agent_type`이 비었거나 역할·평가자가 아니면 아무것도 하지 않고 종료 코드 0으로 끝난다.
 
-- `<projinit> team-board`: SubagentStart와 PostToolUse에서 부른다. blackboard 내용이 그 에이전트가 마지막으로 받은 것과 다르면(시작할 때는 늘) blackboard 전문을 그 에이전트의 맥락에 넣는다. 받은 내용의 해시는 git 폴더 안(`.git/projinit/team/seen/<agent_id>`)에 두어 커밋되지 않는다. blackboard가 없으면 넣지 않는다.
-- `<projinit> team-guard`: PreToolUse에서 부른다. [팀 규칙의 범위](TeamRule.md#2-설정과-범위)를 강제한다. 리드는 Edit·Write·NotebookEdit을 리드 쓰기 범위 안에서만 한다. 작업자는 Read·Grep·Glob을 공통 읽기와 자기 범위 안에서만, Edit·Write·NotebookEdit을 자기 `paths` 안에서만 하고, 평가자는 `private/`을 빼고 무엇이든 읽되 쓰지 못한다. 작업자와 평가자의 git 쓰기 명령(`commit`, `push`, `checkout`, `switch`, `reset`, `rebase`, `merge`, `stash`, `add`)을 막는다. 역할이 아닌 서브에이전트는 쓰지 못한다. 막으면 종료 코드 2와 이유를 낸다. 경로가 없는 Grep·Glob은 프로젝트 루트 전체로 본다.
+- `<projinit> team-board`: SubagentStart와 PostToolUse에서 부른다. blackboard 내용이 그 에이전트가 마지막으로 받은 것과 다르면(시작할 때는 늘) blackboard 전문을 그 에이전트의 맥락에 넣는다. 받은 내용의 해시는 git 폴더 안(`.git/projinit/team/seen/<agent_id>`)에 두어 커밋되지 않는다. blackboard가 없으면 넣지 않는다. 작업자 칸에는 시작할 때 그 칸에 배정된 역할과 범위를 함께 넣는다. 리드가 편집 도구로 `projinit.toml`을 고치면 공통 파일과 역할 정의를 스펙에 맞게 다시 만든다.
+- `<projinit> team-guard`: PreToolUse에서 부른다. [팀 규칙의 범위](TeamRule.md#2-설정과-범위)를 강제한다. 리드는 Edit·Write·NotebookEdit을 리드 쓰기 범위 안에서만 한다. 작업자(칸 `worker-<k>`, 스펙에서 칸에 배정된 역할로 본다)는 Read·Grep·Glob을 공통 읽기와 자기 범위 안에서만, Edit·Write·NotebookEdit을 자기 `paths` 안에서만 하고, 평가자는 `private/`을 빼고 무엇이든 읽되 쓰지 못한다. 작업자와 평가자의 git 쓰기 명령(`commit`, `push`, `checkout`, `switch`, `reset`, `rebase`, `merge`, `stash`, `add`)을 막는다. 역할이 배정되지 않은 칸과 칸·평가자가 아닌 서브에이전트는 쓰지 못한다. 막으면 종료 코드 2와 이유를 낸다. 경로가 없는 Grep·Glob은 프로젝트 루트 전체로 본다.
 - `<projinit> team-report`: SubagentStart와 SubagentStop에서 부른다. 시작할 때는 그 작업자나 평가자를 일하는 중으로 적는다(git 폴더 안 `.git/projinit/team/running/<agent_id>`). 끝날 때는 마지막 응답을 검사해 틀리면 종료 코드 2로 막고 이유를 돌려준다. 작업자는 [보고](TeamRule.md#4-보고)의 여섯 필드, `결과` 값, blackboard에 그 역할로 맡긴 작업 ID, 바꾼 파일이 자기 `paths` 안이고 실제로 바뀌었는지, `완료`인데 검사가 비었는지를 본다. 평가자는 [평가](TeamRule.md#5-평가)의 여섯 필드, `판정` 값, 작업자가 역할인지, 반려 권고면 반려 기준과 고칠 점을 본다. 통과하거나 `stop_hook_active`면 일하는 중 표시를 지운다.
 - 일하는 작업자나 평가자가 있으면(한 시간 넘게 바뀌지 않은 표시는 빼고) 리드의 Stop 검사는 검사를 건너뛰고 통과한다.
 

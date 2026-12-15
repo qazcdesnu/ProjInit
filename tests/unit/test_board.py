@@ -87,9 +87,13 @@ class BoardTest(RepoTestCase):
         self.write("projinit.toml", SETTINGS)
         self.write("knowledge/episodic/Board.md", GOOD)
         project = load_project(self.root)
-        start = {"hook_event_name": "SubagentStart", "agent_id": "a1", "agent_type": "api"}
-        used = {"hook_event_name": "PostToolUse", "agent_id": "a1", "agent_type": "api"}
-        self.assertIn("### M1-T3 → api", board_context(project, start))
+        start = {"hook_event_name": "SubagentStart", "agent_id": "a1", "agent_type": "worker-1"}
+        used = {"hook_event_name": "PostToolUse", "agent_id": "a1", "agent_type": "worker-1"}
+        context = board_context(project, start)
+        self.assertIn("### M1-T3 → api", context)
+        self.assertTrue(context.startswith("이 작업자 칸(worker-1)의 역할은 api다."))
+        self.assertIn("- 쓰는 곳: src/api/**", context)
+        self.assertIn("배정된 역할이 없다", board_context(project, {**start, "agent_type": "worker-2", "agent_id": "a9"}))
         self.assertIsNone(board_context(project, used))
         self.assertIsNotNone(board_context(project, start))
         self.write("knowledge/episodic/Board.md", GOOD.replace("로그인", "로그아웃"))
@@ -98,7 +102,7 @@ class BoardTest(RepoTestCase):
         self.assertTrue(str(team_state_dir(project)).startswith(str(self.root / ".git")))
         evaluator = {**start, "agent_type": "evaluator", "agent_id": "e1"}
         self.assertIsNotNone(board_context(project, evaluator))
-        for event in ({**start, "agent_type": ""}, {**start, "agent_type": "Explore"}, {**start, "agent_id": ""}):
+        for event in ({**start, "agent_type": ""}, {**start, "agent_type": "Explore"}, {**start, "agent_type": "api"}, {**start, "agent_id": ""}):
             self.assertIsNone(board_context(project, event))
         self.write("projinit.toml", SETTINGS.replace("enabled = true", "enabled = false"))
         self.assertIsNone(board_context(load_project(self.root), start))
@@ -107,7 +111,7 @@ class BoardTest(RepoTestCase):
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         self.write("projinit.toml", SETTINGS)
         self.write("knowledge/episodic/Board.md", GOOD)
-        event = {"hook_event_name": "SubagentStart", "agent_id": "a2", "agent_type": "api", "cwd": str(self.root)}
+        event = {"hook_event_name": "SubagentStart", "agent_id": "a2", "agent_type": "worker-1", "cwd": str(self.root)}
         output = io.StringIO()
         with mock.patch.object(sys, "stdin", io.StringIO(json.dumps(event))), redirect_stdout(output):
             self.assertEqual(team_board_main([]), 0)

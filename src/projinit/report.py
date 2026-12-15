@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 from projinit.board import BOARD_DOC, parse_board, team_state_dir
-from projinit.config import ConfigError, Project, Role, load_project
+from projinit.config import ConfigError, Project, Role, load_project, role_of, slot_names
 from projinit.events import REJECT_CRITERIA
 from projinit.team import EVALUATOR, matches
 
@@ -174,6 +174,7 @@ def team_report_main(argv: list[str] | None = None) -> int:
     """Run the team-report hook on the JSON from stdin; return 2 to send the agent back.
 
     @doc: knowledge/semantic/design/Checkers.md#22-보고와-평가-검사
+    @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
     """
     try:
         event = json.loads(sys.stdin.read() or "{}")
@@ -183,8 +184,7 @@ def team_report_main(argv: list[str] | None = None) -> int:
     team = project.config.team
     agent_type = event.get("agent_type") or ""
     agent_id = event.get("agent_id") or ""
-    roles = {role.name: role for role in team.roles}
-    if not team.enabled or not agent_id or (agent_type not in roles and agent_type != EVALUATOR):
+    if not team.enabled or not agent_id or (agent_type not in slot_names(team) and agent_type != EVALUATOR):
         return 0
     marker = _marker(project, agent_id)
     if event.get("hook_event_name") == "SubagentStart":
@@ -192,9 +192,14 @@ def team_report_main(argv: list[str] | None = None) -> int:
         marker.write_text(agent_type + "\n", encoding="utf-8")
         return 0
     text = last_message(event)
-    problems = check_evaluation(project, text) if agent_type == EVALUATOR else check_worker_report(project, roles[agent_type], text)
+    role = role_of(team, agent_type)
+    if agent_type == EVALUATOR:
+        problems = check_evaluation(project, text)
+    else:
+        problems = check_worker_report(project, role, text) if role else []
     if problems and not event.get("stop_hook_active"):
-        print(f"team-report: {agent_type}의 마지막 응답을 고쳐 다시 끝낸다.", file=sys.stderr)
+        who = f"{role.name}({agent_type})" if role else agent_type
+        print(f"team-report: {who}의 마지막 응답을 고쳐 다시 끝낸다.", file=sys.stderr)
         for problem in problems:
             print(f"- {problem}", file=sys.stderr)
         return 2
