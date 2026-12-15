@@ -16,6 +16,8 @@ INDEX_NAME = "index.md"
 AGENTS = ("claude", "codex")
 # @doc: docs/design/Checkers.md#11-설정
 CODEX_ENTRY = "AGENTS.md"
+# @doc: docs/design/Checkers.md#11-설정
+PR_UNITS = ("task", "milestone")
 
 # (table, key) in the settings file -> Config field and whether it holds a list of strings.
 _KEYS = {
@@ -31,6 +33,7 @@ _KEYS = {
     ("paths", "private"): ("private", False),
     ("check", "commands"): ("check_commands", True),
     ("check", "commit_baseline"): ("commit_baseline", False),
+    ("workflow", "pr_unit"): ("pr_unit", False),
 }
 _TOML_LINE_RE = re.compile(r"line (\d+)")
 
@@ -54,6 +57,7 @@ class Config:
     private: str = "private"
     check_commands: tuple[str, ...] = ()
     commit_baseline: str = ""
+    pr_unit: str = "task"
     template: tuple[tuple[str, str], ...] = ()
 
     @property
@@ -166,6 +170,9 @@ def load_config(root: Path) -> Config:
     unknown = [agent for agent in values.get("agents", ()) if agent not in AGENTS]
     if unknown:
         raise ConfigError(f"모르는 에이전트: {', '.join(unknown)} ({', '.join(AGENTS)} 중에서 고른다)")
+    pr_unit = values.get("pr_unit", "task")
+    if pr_unit not in PR_UNITS:
+        raise ConfigError(f"모르는 PR 단위: {pr_unit} ({', '.join(PR_UNITS)} 중에서 고른다)")
     return Config(**values)
 
 

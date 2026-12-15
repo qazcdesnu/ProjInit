@@ -2,6 +2,43 @@
 
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](Roadmap.md)과 [이슈](Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md). 전체 문서 목록은 [문서 인덱스](index.md)에서 확인한다.
 
+## M10-T2 PR 단위 설정과 마일스톤 브랜치·PR 제목 규칙, 검사기
+
+- 시작일: 2026-12-10
+- 완료일: 2026-12-10
+- 근거 문서: [긴 자율 작업 설계](design/LongRun.md#2-pr-단위-i28)
+- 참고 자료: 없음
+- 관련 이슈: I28
+
+### 계획
+- 설정에 `[workflow] pr_unit`(`task`, `milestone`, 기본 `task`)을 더한다. 패키지 구성 설계, 검증 도구, 설정 템플릿에 적는다.
+- PR 규칙에 PR 단위 절을 더하고, 마일스톤 단위의 브랜치 이름(`m<n>-<설명>`)·PR 제목(`M<n>: <요약>`)·PR을 여는 때·마일스톤 도중의 이슈와 핫픽스를 적는다. 커밋 규칙과 작업 관리 규칙의 브랜치·PR 문장을 맞춘다.
+- 검사기 설계에 `PR_UNITS`, `Config.pr_unit`, `check_branch`의 PR 단위 인자, `check_pr_title`을 적고 목업을 만든 뒤 구현한다. 단위 테스트와 시나리오 테스트를 더한다.
+
+### 진행 기록
+- 2026-12-10: 설계 2절의 "브랜치의 커밋은 그 마일스톤의 태스크나 이슈 ID만 써야 한다" 검사는 하지 않기로 했다. 브랜치를 쌓으면 PR에 앞 PR(다른 마일스톤)의 커밋이 함께 들어가 이 검사가 늘 틀린다.
+- 2026-12-10: PR 규칙(6절 PR 단위, 브랜치, 단위와 시점, 제목), 커밋 규칙, 작업 관리 규칙, 검증 도구, 설정 템플릿, 패키지 구성 설계, 검사기 설계를 고치고 `init --refresh-common`으로 공통 문서를 다시 만들었다. 설정 템플릿에 `[workflow]`가 생기자 설정 검사가 이 키를 몰라 테스트가 실패해, 설정 읽기(`PR_UNITS`, `Config.pr_unit`)는 목업 단계에서 함께 구현했다. `check_pr_title`은 목업으로 커밋한 뒤 구현했다.
+- 2026-12-10: `check_branch`에 PR 단위를 받게 하고 `check_pr_title`을 구현했다. 단위 테스트 2개, 설정 테스트 1개, 시나리오 테스트 3개를 더했다. README의 커밋과 PR 규칙 설명에 PR 단위를 적었다.
+
+### 결정 사항
+- 마일스톤 단위에서도 마일스톤 밖에서 생긴 이슈는 이슈 브랜치(`i<n>-…`, `h<n>-…`)를 쓴다. 태스크 브랜치(`m<n>-t<m>-…`)는 쓰지 않는다. 태스크 단위에서는 마일스톤 브랜치를 쓰지 않는다.
+- `m<n>-t<m>-…`는 언제나 태스크 브랜치로 본다. 마일스톤 브랜치의 설명을 `t<숫자>`로 시작하지 않는다.
+
+### 변경 파일
+- `src/projinit/config.py`, `src/projinit/check_commits.py`
+- `src/projinit/templates/docs/PullRequestRule.md`, `src/projinit/templates/docs/CommitRule.md`, `src/projinit/templates/docs/TaskRule.md`, `src/projinit/templates/docs/VerificationTools.md`, `src/projinit/templates/projinit.toml`
+- `docs/PullRequestRule.md`, `docs/CommitRule.md`, `docs/TaskRule.md`, `docs/VerificationTools.md`(공통 문서 다시 만듦)
+- `docs/design/Checkers.md`, `docs/design/Package.md`, `docs/design/LongRun.md`, `README.md`
+- `tests/unit/test_check_commits.py`, `tests/unit/test_config.py`, `tests/scenario/test_commit_rules.py`
+- `docs/Roadmap.md`, `docs/Issue.md`, `docs/Ongoing.md`, `docs/Done.md`
+
+### 결과
+- `projinit.toml`의 `workflow.pr_unit`을 `milestone`으로 두면 마일스톤마다 브랜치(`m<n>-<설명>`) 하나와 PR(`M<n>: <요약>`) 하나로 일한다. PR 검사가 단위에 맞는 브랜치 이름과 PR 제목을 확인한다. 기본은 지금과 같은 `task`다.
+
+### 검증
+- `uv run projinit check`: 모든 검사와 테스트 통과.
+
+
 ## M10-T1 긴 자율 작업 상세 설계
 
 - 시작일: 2026-12-10
