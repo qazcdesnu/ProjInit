@@ -169,7 +169,7 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v<새 버전> projinit upgr
 
 ## 규칙 체계
 
-규칙은 모두 지식 저장소 `knowledge/`의 문서에 있고, [`CLAUDE.md`](CLAUDE.md)에서 [문서 인덱스](knowledge/index.md)를 거쳐 찾아간다. 주요 문서는 다음과 같다.
+규칙은 모두 지식 저장소 `knowledge/`의 `procedural/` 폴더에 있고, [`CLAUDE.md`](CLAUDE.md)에서 [문서 인덱스](knowledge/index.md)를 거쳐 찾아간다. 주요 문서는 다음과 같다.
 
 - [문서 작업 규칙](knowledge/procedural/DocumentationRule.md), [코드 작업 규칙](knowledge/procedural/CodeRule.md), [포인터 규약](knowledge/procedural/Traceability.md)
 - [작업 관리 규칙](knowledge/procedural/TaskRule.md), [커밋 규칙](knowledge/procedural/CommitRule.md), [PR 규칙](knowledge/procedural/PullRequestRule.md)
