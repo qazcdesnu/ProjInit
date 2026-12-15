@@ -394,10 +394,10 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 
 - [check_common_files](../../../src/projinit/check_template.py#check_common_files): `Project`를 받아 `COMMON_FILES`마다 `render_values`로 채운 템플릿과 파일 내용을 비교한다. 파일이 없으면 `공통 파일 없음`, 다르면 `템플릿과 다름`을 그 파일의 1줄에 보고한다. 빈 자리 값이 없으면 `TemplateError`의 메시지를 설정 파일의 문제로 보고한다. 대상은 [템플릿 구현](Templates.md#8-구현)의 `common_files`가 돌려주는 파일이다. 끈 에이전트의 파일은 있어도 검사하지 않는다.
 - [check_version](../../../src/projinit/check_template.py#check_version): `Project`와 실행 중인 버전을 받아, 설정의 `projinit.command`가 비어 있고 `version`이 실행 중인 버전과 다르면 설정 파일의 문제로 보고한다.
-- [check_skills](../../../src/projinit/check_template.py#check_skills): `Project`를 받아 [절차 skill](../../procedural/TaskRule.md#416-절차-skill)을 검사한다. `.claude/skills/`와 `.agents/skills/`의 하위 폴더마다 `SKILL.md`가 있고, `---` 줄로 둘러싼 frontmatter의 `name`이 폴더 이름과 같으며 `description`이 비어 있지 않아야 한다. 설정의 `agents`에 둘 다 있으면 Claude Code skill마다 같은 이름의 Codex skill이 있고 frontmatter 뒤 본문이 같아야 한다. Codex에만 있는 skill(`start` 등 Claude Code에서는 명령인 것)은 괜찮다.
+- [check_skills](../../../src/projinit/check_template.py#check_skills): `Project`를 받아 [절차 skill](../../procedural/TaskRule.md#416-절차-skill)을 검사한다. `.claude/skills/`와 `.agents/skills/`의 하위 폴더마다 `SKILL.md`가 있고, `---` 줄로 둘러싼 frontmatter의 `name`이 폴더 이름과 같으며 `description`이 비어 있지 않아야 한다. 설정의 `agents`에 둘 다 있으면 Claude Code skill마다 같은 이름의 Codex skill이 있고 frontmatter 뒤 본문이 같아야 한다. Codex에만 있는 skill(`start` 등 Claude Code에서는 명령인 것)은 괜찮다. 팀 skill(템플릿 구성 설계의 `TEAM_FILES`)은 Claude Code에만 있으므로 짝을 보지 않는다.
 - [main](../../../src/projinit/check_template.py#main): 세 검사를 실행하고 결과를 [1. 실행 방법](#1-실행-방법)의 형식으로 출력한다. 실행 중인 버전은 [초기화 명령](Templates.md#9-초기화-명령)의 `package_version`으로 얻는다.
 
-테스트는 [tests/unit/test_check_template.py](../../../tests/unit/test_check_template.py)다. 갓 초기화한 폴더 통과, 손으로 고친 공통 문서, 없는 공통 파일, 빈 자리 값이 없는 설정, 버전 불일치, 실행 명령이 있으면 버전 검사를 건너뜀, skill의 frontmatter(`name`, `description`)와 폴더, 두 에이전트를 켰을 때 Claude Code skill의 Codex 짝과 본문 일치를 검사한다. 템플릿의 `facts`·`events` skill이 두 에이전트에서 같은지는 템플릿 테스트(`tests/unit/test_template.py`)가 확인한다.
+테스트는 [tests/unit/test_check_template.py](../../../tests/unit/test_check_template.py)다. 갓 초기화한 폴더 통과, 손으로 고친 공통 문서, 없는 공통 파일, 빈 자리 값이 없는 설정, 버전 불일치, 실행 명령이 있으면 버전 검사를 건너뜀, skill의 frontmatter(`name`, `description`)와 폴더, 두 에이전트를 켰을 때 Claude Code skill의 Codex 짝과 본문 일치를 검사한다(팀 skill은 Claude Code에만 있어 짝을 보지 않는다). 템플릿의 `facts`·`events` skill이 두 에이전트에서 같은지는 템플릿 테스트(`tests/unit/test_template.py`)가 확인한다.
 
 ## 15. 자료 폴더 검사기
 
@@ -462,3 +462,73 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [main](../../../src/projinit/memory.py#main): `memory search <검색어> [--kind] [--limit] [--all] [--root]`를 받아 결과를 출력한다. 결과가 없으면 검색어를 바꿔 보라는 한 줄을 출력한다. 종료 코드는 설정 오류만 1이고 그 밖에는 0이다.
 
 [tests/unit/test_memory.py](../../../tests/unit/test_memory.py)가 단위 나누기, 앞부분 일치, 종류 거르기, 대체된 항목 숨기기, 순위, 출력 형식을 확인한다.
+
+## 19. 팀 설정
+
+[src/projinit/team.py](../../../src/projinit/team.py)는 [팀 운영 설계 3절](Team.md#3-팀-설정)의 `[team]` 설정과 `team` 명령([검증 도구의 설정](../../procedural/VerificationTools.md#11-설정))을 구현한다. 설정을 읽는 일은 [config.py](../../../src/projinit/config.py)가 한다.
+
+- [Role](../../../src/projinit/config.py#Role): 역할 하나. 이름, 설명, 쓰는 곳(`paths`), 더 읽는 곳(`read`), 모델.
+- [TeamConfig](../../../src/projinit/config.py#TeamConfig): `[team]` 표. 켜짐 여부, `lead_paths`, `shared_read`, `evaluator_model`, 역할 목록. `Config.team`이 이것이고 기본값은 꺼진 빈 팀이다.
+- [load_config](../../../src/projinit/config.py#load_config)는 `team` 표를 따로 읽는다. `enabled`는 참·거짓, 나머지 키는 문자열이나 문자열 목록이고, `roles`의 하위 표가 역할이다. [검증 도구](../../procedural/VerificationTools.md#11-설정)의 팀 설정 오류를 `ConfigError`로 낸다.
+- [EVALUATOR](../../../src/projinit/team.py#EVALUATOR): 평가자의 고정 이름 `evaluator`.
+- [DEFAULT_LEAD_PATHS](../../../src/projinit/team.py#DEFAULT_LEAD_PATHS), [DEFAULT_SHARED_READ](../../../src/projinit/team.py#DEFAULT_SHARED_READ): `lead_paths`, `shared_read`가 비었을 때의 glob. 지식 저장소 경로는 설정의 `paths.knowledge`로 채운다.
+- [lead_paths](../../../src/projinit/team.py#lead_paths), [shared_read](../../../src/projinit/team.py#shared_read): `Project`를 받아 실제로 쓰는 glob 목록을 돌려준다.
+- [matches](../../../src/projinit/team.py#matches): 루트 기준 상대 경로 하나가 glob 목록 가운데 하나에 맞는지 돌려준다. `**`는 폴더 여러 단계, `*`는 한 단계 안이다.
+- [unowned_files](../../../src/projinit/team.py#unowned_files): git이 추적하는 파일 가운데 리드의 쓰기 범위에도, 어느 역할의 `paths`에도 맞지 않는 파일을 돌려준다. projinit이 만드는 공통 파일, 역할 정의, 설정 파일, `.gitignore`는 명령으로 바꾸므로 뺀다.
+- [render_team_section](../../../src/projinit/team.py#render_team_section): `TeamConfig`를 `[team]` 표와 역할 표의 TOML 줄로 만든다. 빈 값의 키도 적어 고칠 곳이 보이게 한다.
+- [replace_team_section](../../../src/projinit/team.py#replace_team_section): 설정 글에서 `[team]`과 `[team.…]` 표를 지우고 새 줄을 `[template]` 앞(없으면 끝)에 넣는다. 다른 표와 주석은 그대로 둔다.
+- [main](../../../src/projinit/team.py#main): `team`, `team role add`, `team role remove`, `team set`을 받는다. 바꾸면 설정을 다시 쓰고 다시 읽어 확인하며, 오류면 되돌리고 설정 오류를 출력한다. 끝에 지금 설정을 출력한다.
+
+[tests/unit/test_team.py](../../../tests/unit/test_team.py)가 설정 읽기와 오류, glob 맞추기, 속하지 않는 파일, 표 다시 쓰기, 명령을 확인한다.
+
+## 20. blackboard
+
+[src/projinit/board.py](../../../src/projinit/board.py)는 [팀 규칙의 blackboard](../../procedural/TeamRule.md#3-blackboard) 형식 검사와 `team-board` hook([검증 도구의 팀 hook](../../procedural/VerificationTools.md#18-팀-hook))을 구현한다.
+
+- [BOARD_DOC](../../../src/projinit/board.py#BOARD_DOC): `Board.md`. 위치는 `doc_kind`가 정한다(episodic).
+- [Assignment](../../../src/projinit/board.py#Assignment): 맡긴 일 하나. 작업 ID, 역할, 줄, 필드.
+- [parse_board](../../../src/projinit/board.py#parse_board): 파일을 읽어 맡긴 일 목록과 형식 문제를 돌려준다. 첫 줄 `# blackboard`, 두 절이 차례로 있는지, 절이 비었으면 `없음` 한 줄인지, 맡긴 일 제목이 `### <ID> → <역할>`인지, 네 필드가 있는지 본다. 코드 블록 안은 보지 않는다.
+- [check_board](../../../src/projinit/board.py#check_board): 맡긴 일의 작업 ID가 알려진 ID인지, 역할이 설정의 역할인지, 같은 작업 ID와 역할이 두 번 나오지 않는지 본다. [check_tasks.main](../../../src/projinit/check_tasks.py#main)이 blackboard가 있으면 부른다.
+- [board_context](../../../src/projinit/board.py#board_context): hook 입력과 `Project`를 받아, 그 에이전트에게 넣을 blackboard 글(또는 None)을 돌려주고 본 해시를 적는다. 팀이 꺼짐, 빈 `agent_type`, 역할·평가자가 아님, blackboard 없음, 이미 본 내용이면 None이다. SubagentStart면 늘 넣는다.
+- [team_state_dir](../../../src/projinit/board.py#team_state_dir): 팀 hook이 상태를 두는 git 폴더 안의 `projinit/team/`을 돌려준다.
+- [team_board_main](../../../src/projinit/board.py#team_board_main): stdin의 JSON을 읽어(프로젝트 루트는 인자, 없으면 입력의 `cwd`) `board_context`의 글을 `hookSpecificOutput.additionalContext`로 출력한다. 오류가 나도 종료 코드 0이다. 에이전트를 막지 않기 위해서다.
+
+[tests/unit/test_board.py](../../../tests/unit/test_board.py)가 형식, ID·역할 검사, hook 출력과 본 해시를 확인한다.
+
+## 21. 역할 정의와 범위 강제
+
+역할 정의 파일은 [src/projinit/template.py](../../../src/projinit/template.py)가 설정에서 만들고, 범위 강제 hook은 [src/projinit/guard.py](../../../src/projinit/guard.py)가 구현한다([팀 운영 설계 4절](Team.md#4-범위-강제)).
+
+- [team_agent_files](../../../src/projinit/template.py#team_agent_files): `Project`를 받아 팀이 켜져 있으면 `.claude/agents/evaluator.md`와 역할마다 `.claude/agents/<역할>.md`의 내용을 돌려준다. frontmatter(`name`, `description`, `tools`, 모델이 있으면 `model`) 뒤에 템플릿 `team/worker.md`나 `team/evaluator.md`를 역할 값(`role`, `paths`, `reads`)으로 채운 본문을 붙인다. 작업자 도구는 Read, Grep, Glob, Edit, Write, Bash, Skill이고 평가자는 Edit·Write가 없다.
+- [AGENT_MARK](../../../src/projinit/template.py#AGENT_MARK): projinit이 만든 역할 정의의 본문 첫 줄. 이 표시가 있는 파일만 다시 만들고 지운다. 사용자가 직접 쓴 서브에이전트는 건드리지 않는다.
+- [write_team_agents](../../../src/projinit/init.py#write_team_agents): 역할 정의를 쓰고, 표시가 있는데 지금 설정에 없는 역할 정의를 지운 뒤 바뀐 경로를 돌려준다. [refresh_common](../../../src/projinit/init.py#refresh_common)과, 역할을 바꾼 뒤의 [team.main](../../../src/projinit/team.py#main)이 부른다.
+- [check_team_agents](../../../src/projinit/check_template.py#check_team_agents): 역할 정의가 없거나 설정에서 만든 내용과 다르거나, 표시가 있는데 설정에 없는 역할이면 문제다. 템플릿 일치 검사기의 `main`이 부른다.
+- [guard](../../../src/projinit/guard.py#guard): `Project`와 PreToolUse 입력을 받아, 막을 때 이유를, 아니면 None을 돌려준다. [검증 도구의 팀 hook](../../procedural/VerificationTools.md#18-팀-hook)의 `team-guard` 규칙대로다. 도구 입력의 `file_path`, `notebook_path`, `path`를 루트 기준 상대 경로로 바꿔 [matches](../../../src/projinit/team.py#matches)로 본다. 루트 밖 경로는 작업자와 평가자에게 막는다.
+- [team_guard_main](../../../src/projinit/guard.py#team_guard_main): stdin의 JSON을 읽어 `guard`가 이유를 돌려주면 stderr에 쓰고 종료 코드 2로 끝난다. 입력을 읽지 못하거나 설정 오류면 0이다.
+
+[tests/unit/test_guard.py](../../../tests/unit/test_guard.py)가 역할 정의 생성·지우기·검사와 범위 강제 규칙을 확인한다.
+
+## 22. 보고와 평가 검사
+
+[src/projinit/report.py](../../../src/projinit/report.py)는 `team-report` hook([검증 도구의 팀 hook](../../procedural/VerificationTools.md#18-팀-hook))과 일하는 에이전트 표시를 구현한다([팀 운영 설계 6·7절](Team.md#6-보고와-검토-i35)).
+
+- [parse_section](../../../src/projinit/report.py#parse_section): 응답 글에서 마지막 `## <제목>` 절의 `- 이름: 값` 필드를 돌려준다. 절이 없으면 None이다.
+- [check_worker_report](../../../src/projinit/report.py#check_worker_report): `Project`, 역할, 응답 글을 받아 [팀 규칙의 보고](../../procedural/TeamRule.md#4-보고) 문제 목록을 돌려준다. 맡긴 일은 [parse_board](../../../src/projinit/board.py#parse_board)로, 바뀐 파일은 `git status --porcelain`으로 본다.
+- [check_evaluation](../../../src/projinit/report.py#check_evaluation): `Project`와 응답 글을 받아 [평가](../../procedural/TeamRule.md#5-평가) 문제 목록을 돌려준다. 반려 기준은 [REJECT_CRITERIA](../../../src/projinit/events.py#REJECT_CRITERIA)다.
+- [last_message](../../../src/projinit/report.py#last_message): SubagentStop 입력의 `last_assistant_message`, 없으면 `agent_transcript_path`(JSON 줄)의 마지막 assistant 글을 돌려준다.
+- [running_agents](../../../src/projinit/report.py#running_agents): 일하는 중 표시 가운데 한 시간 안에 바뀐 것의 `agent_id`를 돌려준다. [run_checks.main](../../../src/projinit/run_checks.py#main)의 Claude Code Stop hook이 이것이 비어 있지 않으면 검사를 건너뛴다.
+- [team_report_main](../../../src/projinit/report.py#team_report_main): stdin의 JSON으로 SubagentStart면 표시를 적고, SubagentStop이면 검사해 문제가 있고 `stop_hook_active`가 아니면 stderr에 쓰고 2로 끝난다. 아니면 표시를 지우고 0이다. 팀이 꺼짐, 빈 `agent_type`, 역할·평가자가 아님, 입력 오류면 아무것도 하지 않고 0이다.
+
+[tests/unit/test_report.py](../../../tests/unit/test_report.py)가 보고·평가 검사, 마지막 응답 읽기, 일하는 표시와 리드 Stop 건너뛰기를 확인한다.
+
+## 23. 팀 켜고 끄기
+
+[팀 운영 설계 8절](Team.md#8-켜고-끄기와-명령)의 켜고 끄기와 팀 hook 설정을 구현한다.
+
+- [render_common](../../../src/projinit/template.py#render_common): 공통 파일 하나를 설정으로 만든다. [render](../../../src/projinit/template.py#render) 결과에, 팀이 켜져 있고 파일이 `.claude/settings.json`이면 [with_team_hooks](../../../src/projinit/template.py#with_team_hooks)를 적용한다. 초기화, 공통 파일 다시 쓰기, 템플릿 일치 검사가 모두 이것을 쓴다.
+- [with_team_hooks](../../../src/projinit/template.py#with_team_hooks): 설정 JSON에 PreToolUse(`team-guard`, 파일·Bash 도구), PostToolUse(`team-board`), SubagentStart(`team-board`, `team-report`), SubagentStop(`team-report`)을 더한다. 명령은 `cd "$CLAUDE_PROJECT_DIR" && <projinit> <명령> "$CLAUDE_PROJECT_DIR"`이다.
+- [CLAUDE_ONLY_SKILLS](../../../src/projinit/template.py#CLAUDE_ONLY_SKILLS): Codex 짝이 없는 skill(`team-setup`과 팀 skill). [check_skills](../../../src/projinit/check_template.py#check_skills)가 짝을 보지 않는다.
+- [refresh_common](../../../src/projinit/init.py#refresh_common)은 팀이 꺼져 있으면 `TEAM_FILES`를 지운다.
+- [set_team_enabled](../../../src/projinit/team.py#set_team_enabled): 설정의 `team.enabled`를 바꾸고 공통 파일을 다시 만든 뒤 바뀐 경로를 돌려준다. `team on`, `team off`와 `init --team`이 쓴다.
+
+[tests/unit/test_team.py](../../../tests/unit/test_team.py)가 켜고 끄기와 팀 hook 설정을 확인한다.

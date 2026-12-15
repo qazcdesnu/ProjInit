@@ -28,6 +28,7 @@ DOC_KINDS = {
     "Architecture.md": "semantic",
     "Reference.md": "semantic",
     "Facts.md": "semantic",
+    "Board.md": "episodic",
     "Ongoing.md": "episodic",
     "Done.md": "episodic",
     "AutonomousRunLog.md": "episodic",
@@ -78,6 +79,34 @@ def doc_kind(name: str) -> str:
 
 
 @dataclass(frozen=True)
+class Role:
+    """One worker role of a team: what it writes and may read besides the shared files.
+
+    @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
+    """
+
+    name: str
+    description: str = ""
+    paths: tuple[str, ...] = ()
+    read: tuple[str, ...] = ()
+    model: str = ""
+
+
+@dataclass(frozen=True)
+class TeamConfig:
+    """The team table of the settings; off and without roles by default.
+
+    @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
+    """
+
+    enabled: bool = False
+    lead_paths: tuple[str, ...] = ()
+    shared_read: tuple[str, ...] = ()
+    evaluator_model: str = ""
+    roles: tuple[Role, ...] = ()
+
+
+@dataclass(frozen=True)
 class Config:
     """Settings of one project, with defaults for every key.
 
@@ -99,6 +128,7 @@ class Config:
     pr_unit: str = "task"
     questions: str = "now"
     template: tuple[tuple[str, str], ...] = ()
+    team: TeamConfig = TeamConfig()
 
     @property
     def template_values(self) -> dict[str, str]:
@@ -212,6 +242,9 @@ def load_config(root: Path) -> Config:
     for table, entries in data.items():
         if not isinstance(entries, dict):
             raise ConfigError(f"모르는 키: {table}")
+        if table == "team":
+            values["team"] = _load_team(entries)
+            continue
         if table == "template":
             values["template"] = tuple((key, _checked(f"template.{key}", value, False)) for key, value in entries.items())
             continue
@@ -231,7 +264,51 @@ def load_config(root: Path) -> Config:
     questions = values.get("questions", "now")
     if questions not in QUESTION_MODES:
         raise ConfigError(f"모르는 질문 시점: {questions} ({', '.join(QUESTION_MODES)} 중에서 고른다)")
+    team = values.get("team")
+    if isinstance(team, TeamConfig) and team.enabled and "claude" not in values.get("agents", ("claude",)):
+        raise ConfigError("팀은 Claude Code에서만 쓴다: projinit.agents에 claude가 있어야 함")
     return Config(**values)
+
+
+_TEAM_KEYS = {"lead_paths": True, "shared_read": True, "evaluator_model": False}
+_ROLE_KEYS = {"description": False, "paths": True, "read": True, "model": False}
+_ROLE_NAME_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
+
+
+def _load_team(entries: dict) -> TeamConfig:
+    values: dict[str, object] = {}
+    roles: list[Role] = []
+    for key, value in entries.items():
+        if key == "enabled":
+            if not isinstance(value, bool):
+                raise ConfigError("team.enabled는 true나 false여야 함")
+            values["enabled"] = value
+        elif key == "roles":
+            if not isinstance(value, dict):
+                raise ConfigError("team.roles는 역할 표여야 함")
+            roles = [_load_role(name, fields) for name, fields in value.items()]
+        elif key in _TEAM_KEYS:
+            values[key] = _checked(f"team.{key}", value, _TEAM_KEYS[key])
+        else:
+            raise ConfigError(f"모르는 키: team.{key}")
+    return TeamConfig(**values, roles=tuple(roles))
+
+
+def _load_role(name: str, fields: object) -> Role:
+    if not _ROLE_NAME_RE.fullmatch(name):
+        raise ConfigError(f"역할 이름 형식 오류: {name} (영문 소문자·숫자·-)")
+    if name == "evaluator":
+        raise ConfigError("evaluator는 평가자의 고정 이름이라 역할 이름으로 쓸 수 없음")
+    if not isinstance(fields, dict):
+        raise ConfigError(f"team.roles.{name}는 표여야 함")
+    values: dict[str, object] = {}
+    for key, value in fields.items():
+        if key not in _ROLE_KEYS:
+            raise ConfigError(f"모르는 키: team.roles.{name}.{key}")
+        values[key] = _checked(f"team.roles.{name}.{key}", value, _ROLE_KEYS[key])
+    if not values.get("paths"):
+        raise ConfigError(f"역할 {name}의 paths가 비었음")
+    return Role(name, **values)
 
 
 def _checked(key: str, value: object, is_list: bool) -> object:

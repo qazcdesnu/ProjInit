@@ -82,3 +82,13 @@ class CheckTemplateTest(RepoTestCase):
         self.assertEqual(self.skill_messages(), [(".agents/skills/deploy/SKILL.md", "본문이 Claude Code skill과 다름: .claude/skills/deploy/SKILL.md")])
         self.write(".agents/skills/deploy/SKILL.md", "---\nname: deploy\ndescription: 배포. $deploy로 부른다.\n---\n\n단계.\n")
         self.assertEqual(self.skill_messages(), [])
+
+    def test_team_skills_need_no_codex_twin(self) -> None:
+        config = self.root / "projinit.toml"
+        text = config.read_text().replace('agents = ["claude"]', 'agents = ["claude", "codex"]')
+        config.write_text(text.rstrip("\n") + "\n\n[team]\nenabled = true\n")
+        refresh_common(load_project(self.root))
+        self.assertTrue((self.root / ".claude/skills/team-assign/SKILL.md").is_file())
+        self.assertFalse((self.root / ".agents/skills/team-assign").exists())
+        self.assertEqual(self.skill_messages(), [])
+        self.assertEqual(self.messages(), [])

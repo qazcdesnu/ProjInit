@@ -123,6 +123,8 @@ class EventTaskChecksTest(RepoTestCase):
             Record("M2-T1", path, 3, {"시작일": "2026-11-01"}),
         ]
         self.assertEqual(current_milestones(done, records), {1})
+        records.append(Record("M2-T2", path, 4, {"시작일": "2026-11-05"}))
+        self.assertEqual(current_milestones(done, records), {1, 2})
         self.assertEqual(current_milestones(done, []), set())
 
     def test_new_user_decisions_name_an_event(self) -> None:

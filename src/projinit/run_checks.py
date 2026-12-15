@@ -12,6 +12,7 @@ from pathlib import Path
 
 from projinit.check_tasks import ROADMAP_DOC, RUN_LOG_DOC, parse_roadmap, parse_run_log, run_tasks
 from projinit.config import AGENTS, ConfigError, Project, load_project, report_config_error
+from projinit.report import running_agents
 
 # @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
 CHECKS = (
@@ -147,6 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     """Run every check, then report as a plain command or answer as a hook.
 
     @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
+    @doc: knowledge/semantic/design/Checkers.md#22-보고와-평가-검사
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))
@@ -159,6 +161,9 @@ def main(argv: list[str] | None = None) -> int:
     except ConfigError as error:
         return report_config_error(error)
     if args.hook == "stop":
+        if args.agent == "claude" and project.config.team.enabled and running_agents(project):
+            # Workers and the evaluator are editing the tree; the lead checks once they report.
+            return 0
         stop_hook_active = _read_stop_hook_active()
         response = stop_hook_response(
             run_all(project), stop_hook_active, args.agent, autonomous_run_reminder(project)

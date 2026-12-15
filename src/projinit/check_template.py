@@ -10,7 +10,7 @@ from pathlib import Path
 from projinit.config import CONFIG_FILE, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem
 from projinit.init import package_version
-from projinit.template import TemplateError, common_files, render, render_values
+from projinit.template import AGENT_MARK, AGENTS_DIR, CLAUDE_ONLY_SKILLS, TemplateError, common_files, render_common, render_values, team_agent_files
 
 _SKILL_DIRS = {"claude": ".claude/skills", "codex": ".agents/skills"}
 
@@ -25,7 +25,7 @@ def check_common_files(project: Project) -> list[Problem]:
     for relative in common_files(project.config):
         path = project.root / relative
         try:
-            expected = render(relative, values)
+            expected = render_common(relative, project.config, values)
         except TemplateError as error:
             problems.append(Problem(project.root / CONFIG_FILE, 1, str(error)))
             continue
@@ -33,6 +33,26 @@ def check_common_files(project: Project) -> list[Problem]:
             problems.append(Problem(path, 1, "공통 파일 없음"))
         elif path.read_text(encoding="utf-8") != expected:
             problems.append(Problem(path, 1, "템플릿과 다름 (init --refresh-common으로 다시 만든다)"))
+    return problems
+
+
+def check_team_agents(project: Project) -> list[Problem]:
+    """Report role definitions that are missing, differ from the settings, or belong to no configured role.
+
+    @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
+    """
+    problems = []
+    expected = team_agent_files(project)
+    for relative, text in expected.items():
+        path = project.root / relative
+        if not path.is_file():
+            problems.append(Problem(path, 1, "역할 정의 없음 (projinit team이나 init --refresh-common으로 만든다)"))
+        elif path.read_text(encoding="utf-8") != text:
+            problems.append(Problem(path, 1, "설정에서 만든 역할 정의와 다름 (init --refresh-common으로 다시 만든다)"))
+    agents_dir = project.root / AGENTS_DIR
+    for path in sorted(agents_dir.glob("*.md")) if agents_dir.is_dir() else []:
+        if path.relative_to(project.root).as_posix() not in expected and AGENT_MARK in path.read_text(encoding="utf-8"):
+            problems.append(Problem(path, 1, "설정에 없는 역할의 역할 정의 (init --refresh-common이 지운다)"))
     return problems
 
 
@@ -52,6 +72,7 @@ def check_skills(project: Project) -> list[Problem]:
     """Report malformed procedure skills and Claude Code skills without a matching Codex skill.
 
     @doc: knowledge/semantic/design/Checkers.md#14-템플릿-일치-검사기
+    @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
     """
     problems = []
     bodies: dict[str, dict[str, tuple[Path, str]]] = {}
@@ -75,7 +96,10 @@ def check_skills(project: Project) -> list[Problem]:
                 problems.append(Problem(path, 1, "frontmatter에 description 없음"))
             bodies[agent][directory.name] = (path, body)
     if all(agent in project.config.agents for agent in _SKILL_DIRS):
+        team_skills = set(CLAUDE_ONLY_SKILLS)
         for name, (path, body) in bodies["claude"].items():
+            if name in team_skills:
+                continue
             twin = bodies["codex"].get(name)
             if twin is None:
                 problems.append(Problem(path, 1, f"같은 이름의 Codex skill 없음: {_SKILL_DIRS['codex']}/{name}/SKILL.md"))
@@ -111,7 +135,7 @@ def main(argv: list[str] | None = None) -> int:
     except ConfigError as error:
         return report_config_error(error)
     running = package_version()
-    problems = check_common_files(project) + check_skills(project) + check_version(project, running)
+    problems = check_common_files(project) + check_skills(project) + check_team_agents(project) + check_version(project, running)
     for problem in problems:
         print(problem.format(root))
     if problems:

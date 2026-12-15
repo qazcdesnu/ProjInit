@@ -3,11 +3,13 @@
 @doc: knowledge/semantic/design/Templates.md#8-구현
 """
 
+import json
 import re
 from pathlib import Path
 
 from projinit.check_hooks import projinit_command
-from projinit.config import AGENTS, Config
+from projinit.config import AGENTS, Config, Project
+from projinit.team import EVALUATOR, shared_read
 
 # @doc: knowledge/semantic/design/Templates.md#8-구현
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
@@ -22,6 +24,7 @@ COMMON_FILES = (
     "knowledge/procedural/PullRequestRule.md",
     "knowledge/procedural/VerificationTools.md",
     "knowledge/procedural/MaterialRule.md",
+    "knowledge/procedural/TeamRule.md",
     ".githooks/pre-commit",
     ".githooks/commit-msg",
     ".github/workflows/verify.yml",
@@ -37,6 +40,7 @@ AGENT_FILES = {
         ".claude/skills/facts/SKILL.md",
         ".claude/skills/events/SKILL.md",
         ".claude/skills/recall/SKILL.md",
+        ".claude/skills/team-setup/SKILL.md",
     ),
     "codex": (
         "AGENTS.md",
@@ -52,13 +56,18 @@ AGENT_FILES = {
 }
 
 
+# @doc: knowledge/semantic/design/Templates.md#8-구현
+TEAM_FILES = (".claude/skills/team-assign/SKILL.md", ".claude/skills/team-review/SKILL.md")
+
+
 def common_files(config: Config) -> tuple[str, ...]:
-    """Return the common files of a project: the shared ones, then those of each configured agent.
+    """Return the common files of a project: the shared ones, those of each configured agent, then the team ones.
 
     @doc: knowledge/semantic/design/Templates.md#8-구현
     """
     agents = [agent for agent in AGENTS if agent in config.agents]
-    return COMMON_FILES + tuple(relative for agent in agents for relative in AGENT_FILES[agent])
+    team = TEAM_FILES if config.team.enabled else ()
+    return COMMON_FILES + tuple(relative for agent in agents for relative in AGENT_FILES[agent]) + team
 
 
 # @doc: knowledge/semantic/design/Templates.md#8-구현
@@ -100,9 +109,96 @@ def render(relative: str, values: dict[str, str]) -> str:
     """Return a template file with every placeholder replaced by its value.
 
     @doc: knowledge/semantic/design/Templates.md#8-구현
+    @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
     """
     text = (TEMPLATE_DIR / relative).read_text(encoding="utf-8")
     missing = sorted({name for name in _PLACEHOLDER_RE.findall(text) if name not in values})
     if missing:
         raise TemplateError(f"{relative}: 값이 없는 빈 자리: {', '.join(missing)}")
     return _PLACEHOLDER_RE.sub(lambda match: values[match.group(1)], text)
+
+
+# @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
+AGENT_MARK = "<!-- projinit이 projinit.toml의 [team]에서 만든다. 손으로 고치지 않고 projinit team으로 바꾼다. -->"
+
+
+# @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
+AGENTS_DIR = ".claude/agents"
+
+_WORKER_TOOLS = "Read, Grep, Glob, Edit, Write, Bash, Skill"
+_EVALUATOR_TOOLS = "Read, Grep, Glob, Bash, Skill"
+
+
+def team_agent_files(project: Project) -> dict[str, str]:
+    """Return the role definition files of the team, by relative path.
+
+    @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
+    """
+    team = project.config.team
+    if not team.enabled:
+        return {}
+    shared = ", ".join(f"`{glob}`" for glob in shared_read(project))
+    files = {
+        f"{AGENTS_DIR}/{EVALUATOR}.md": _agent(
+            EVALUATOR,
+            "리드·작업자 팀의 평가자. 리드가 맡긴 작업자의 보고를 반려 기준으로 검토해 수락 권고나 반려 권고를 낸다.",
+            _EVALUATOR_TOOLS,
+            team.evaluator_model,
+            render("team/evaluator.md", {}),
+        )
+    }
+    for role in team.roles:
+        paths = ", ".join(f"`{glob}`" for glob in role.paths)
+        reads = ", ".join([shared] + [f"`{glob}`" for glob in role.read])
+        body = render("team/worker.md", {"role": role.name, "paths": paths, "reads": reads})
+        summary = f"{role.description} " if role.description else ""
+        files[f"{AGENTS_DIR}/{role.name}.md"] = _agent(
+            role.name, f"{summary}리드가 blackboard로 맡긴 일을 이 역할의 범위 안에서 한다.", _WORKER_TOOLS, role.model, body
+        )
+    return files
+
+
+def _agent(name: str, description: str, tools: str, model: str, body: str) -> str:
+    lines = ["---", f"name: {name}", f"description: {json.dumps(description, ensure_ascii=False)}", f"tools: {tools}"]
+    if model:
+        lines.append(f"model: {model}")
+    return "\n".join(lines + ["---", ""]) + "\n" + body
+
+
+# @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
+CLAUDE_ONLY_SKILLS = ("team-setup", "team-assign", "team-review")
+
+
+def render_common(relative: str, config: Config, values: dict[str, str]) -> str:
+    """Return a common file made from its template and the settings.
+
+    @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
+    """
+    text = render(relative, values)
+    if relative == ".claude/settings.json" and config.team.enabled and "projinit" in values:
+        text = with_team_hooks(text, values["projinit"])
+    return text
+
+
+def with_team_hooks(text: str, command: str) -> str:
+    """Return the Claude Code settings JSON with the team hooks added.
+
+    @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
+    """
+    settings = json.loads(text)
+    hooks = settings.setdefault("hooks", {})
+
+    def entry(name: str, matcher: str | None = None) -> dict:
+        command = {"type": "command", "command": f'cd "$CLAUDE_PROJECT_DIR" && {command_line} {name} "$CLAUDE_PROJECT_DIR"', "timeout": 60}
+        group: dict = {"hooks": [command]}
+        if matcher is not None:
+            group = {"matcher": matcher, **group}
+        return group
+
+    command_line = command
+    hooks.setdefault("PreToolUse", []).append(entry("team-guard", "Read|Grep|Glob|Edit|Write|MultiEdit|NotebookEdit|Bash"))
+    hooks.setdefault("PostToolUse", []).append(entry("team-board", "*"))
+    hooks.setdefault("SubagentStart", []).extend([entry("team-board"), entry("team-report")])
+    hooks.setdefault("SubagentStop", []).append(entry("team-report"))
+    return json.dumps(settings, ensure_ascii=False, indent=2) + "\n"
+

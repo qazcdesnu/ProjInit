@@ -51,7 +51,7 @@ class CodexRulesTest(ScenarioCase):
 
     def test_codex_entry_with_inline_code(self) -> None:
         self.append("AGENTS.md", "- `x` [a](knowledge/index.md)\n")
-        self.assert_caught("check_docs", "AGENTS.md:15: 진입 문서에 인라인 코드를 쓸 수 없음")
+        self.assert_caught("check_docs", "AGENTS.md:16: 진입 문서에 인라인 코드를 쓸 수 없음")
 
     def test_codex_stop_hook_lets_a_clean_turn_end_with_json(self) -> None:
         code, stdout, stderr = self.codex_hook("Stop", '{"stop_hook_active": false}')

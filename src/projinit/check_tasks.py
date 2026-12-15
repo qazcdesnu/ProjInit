@@ -11,6 +11,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 
+from projinit.board import BOARD_DOC, check_board, parse_board
 from projinit.config import ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem, iter_prose_lines, strip_inline_code
 from projinit.events import (
@@ -708,20 +709,23 @@ def check_references(paths: list[Path], known: set[str], reviews: set[str] = fro
 
 
 def current_milestones(tasks: list[WorkItem], records: list[Record]) -> set[int]:
-    """Return the milestones in progress: those with a [~] task, else the one of the latest started task.
+    """Return the milestones in progress: those with a [~] task, else those of the tasks started last (all of them on a tie).
 
     @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
     active = {int(match.group(1)) for task in tasks if task.status == "~" and (match := _TASK_ID_RE.fullmatch(task.id))}
     if active:
         return active
-    latest: tuple[date, int] | None = None
+    started_by_milestone: list[tuple[date, int]] = []
     for record in records:
         match = _TASK_ID_RE.fullmatch(record.id)
         started = _parse_date(record.fields.get("시작일", ""))
-        if match and started and (latest is None or started > latest[0]):
-            latest = (started, int(match.group(1)))
-    return {latest[1]} if latest else set()
+        if match and started:
+            started_by_milestone.append((started, int(match.group(1))))
+    if not started_by_milestone:
+        return set()
+    last = max(started for started, _ in started_by_milestone)
+    return {milestone for started, milestone in started_by_milestone if started == last}
 
 
 def check_decision_events(
@@ -811,6 +815,12 @@ def main(argv: list[str] | None = None) -> int:
             + check_event_preservation(event_files, head_event_texts)
             + check_decision_events(ongoing + all_done, head_all, event_ids)
         )
+        board_path = project.doc_path(BOARD_DOC)
+        if board_path.is_file():
+            assignments, board_problems = parse_board(board_path)
+            event_problems += board_problems + check_board(
+                board_path, assignments, {item.id for item in items}, {role.name for role in project.config.team.roles}
+            )
         problems += (
             event_problems
             + issue_problems

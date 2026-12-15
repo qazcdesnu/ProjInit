@@ -9,7 +9,7 @@
 | 구분 | 파일 | 내용 |
 | --- | --- | --- |
 | 진입 문서 | `CLAUDE.md`, `AGENTS.md`(Codex를 켰을 때) | 공통. 문서를 읽는 순서만 정한다. `AGENTS.md`는 제목 줄만 빼고 `CLAUDE.md`와 같다([에이전트 지원 설계](Agents.md#5-진입-문서-agentsmd)). |
-| 공통 규칙 문서 | `knowledge/procedural/DocumentationRule.md`, `knowledge/procedural/CodeRule.md`, `knowledge/procedural/Traceability.md`, `knowledge/procedural/TaskRule.md`, `knowledge/procedural/CommitRule.md`, `knowledge/procedural/PullRequestRule.md`, `knowledge/procedural/VerificationTools.md`, `knowledge/procedural/MaterialRule.md` | 공통. 템플릿 그대로(빈 자리만 채움). |
+| 공통 규칙 문서 | `knowledge/procedural/DocumentationRule.md`, `knowledge/procedural/CodeRule.md`, `knowledge/procedural/Traceability.md`, `knowledge/procedural/TaskRule.md`, `knowledge/procedural/CommitRule.md`, `knowledge/procedural/PullRequestRule.md`, `knowledge/procedural/VerificationTools.md`, `knowledge/procedural/MaterialRule.md`, `knowledge/procedural/TeamRule.md` | 공통. 템플릿 그대로(빈 자리만 채움). |
 | 인덱스 | `knowledge/index.md` | 공통 문서 목록과, 프로젝트 고유 문서가 들어갈 자리 |
 | 작업 관리 문서 | `knowledge/prospective/Roadmap.md`, `knowledge/episodic/Ongoing.md`, `knowledge/episodic/Done.md`, `knowledge/prospective/Issue.md` | 처음에만 만든다. 로드맵에는 첫 세션이 할 태스크 하나(`M0-T1 제품 비전과 첫 로드맵 작성`)만 있다. |
 | 설정 | `projinit.toml` | ProjInit 버전과 출처, 쓸 에이전트, 빈 프로젝트 명령, 템플릿 값 |
@@ -88,9 +88,10 @@ ProjInit 자신도 같은 경계를 따른다. 이 저장소의 `knowledge/seman
 [src/projinit/template.py](../../../src/projinit/template.py)가 템플릿을 읽고 빈 자리를 채운다. 템플릿 파일은 `src/projinit/templates/` 아래에 초기화한 프로젝트와 같은 상대 경로로 둔다.
 
 - [TEMPLATE_DIR](../../../src/projinit/template.py#TEMPLATE_DIR): 템플릿 디렉터리.
-- [COMMON_FILES](../../../src/projinit/template.py#COMMON_FILES): 에이전트와 무관한 공통 파일의 상대 경로. `CLAUDE.md`, 1절의 공통 규칙 문서 여덟 개, git hook 두 개, CI와 PR 템플릿이다.
+- [COMMON_FILES](../../../src/projinit/template.py#COMMON_FILES): 에이전트와 무관한 공통 파일의 상대 경로. `CLAUDE.md`, 1절의 공통 규칙 문서 아홉 개, git hook 두 개, CI와 PR 템플릿이다.
 - [AGENT_FILES](../../../src/projinit/template.py#AGENT_FILES): 에이전트 이름 → 그 에이전트를 켰을 때만 만드는 공통 파일([에이전트 지원 설계](Agents.md#4-에이전트별-공통-파일)). `claude`는 `.claude/settings.json`, `.claude/commands/start.md`, `.claude/commands/workflow.md`, `.claude/commands/review.md`, `codex`는 `AGENTS.md`, `.codex/hooks.json`, `.agents/skills/start/SKILL.md`, `.agents/skills/start/agents/openai.yaml`, `.agents/skills/workflow/SKILL.md`, `.agents/skills/review/SKILL.md`이다.
-- [common_files](../../../src/projinit/template.py#common_files): `Config`를 받아 그 프로젝트의 공통 파일 목록을 돌려준다. `COMMON_FILES` 뒤에, 설정의 `AGENTS`([검사기 설계의 설정](Checkers.md#11-설정)) 순서로 설정의 `agents`에 있는 에이전트의 파일을 붙인다. 이 저장소의 같은 파일은 템플릿을 채운 결과와 같아야 한다.
+- [TEAM_FILES](../../../src/projinit/template.py#TEAM_FILES): 팀을 켠 프로젝트에만 있는 공통 파일. 리드의 팀 skill이다([팀 운영 설계 8절](Team.md#8-켜고-끄기와-명령)).
+- [common_files](../../../src/projinit/template.py#common_files): `Config`를 받아 그 프로젝트의 공통 파일 목록을 돌려준다. `COMMON_FILES` 뒤에, 설정의 `AGENTS`([검사기 설계의 설정](Checkers.md#11-설정)) 순서로 설정의 `agents`에 있는 에이전트의 파일을 붙이고, 팀이 켜져 있으면 `TEAM_FILES`를 붙인다. 이 저장소의 같은 파일은 템플릿을 채운 결과와 같아야 한다.
 - [INITIAL_FILES](../../../src/projinit/template.py#INITIAL_FILES): 처음에만 만드는 파일의 상대 경로. 인덱스, 작업 관리 문서 네 개, 설정 파일이다.
 - [TemplateError](../../../src/projinit/template.py#TemplateError): 값이 없는 빈 자리가 있을 때의 오류.
 - [EXECUTABLE_FILES](../../../src/projinit/template.py#EXECUTABLE_FILES): 실행 권한을 줄 파일. `.githooks/pre-commit`, `.githooks/commit-msg`.

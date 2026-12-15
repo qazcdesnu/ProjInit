@@ -1,0 +1,284 @@
+"""Team settings: the scopes of the lead and the worker roles, and the team command that changes them.
+
+@doc: knowledge/semantic/design/Checkers.md#19-팀-설정
+"""
+
+import argparse
+import json
+import re
+import subprocess
+from dataclasses import replace
+from pathlib import Path
+
+from projinit.config import CONFIG_FILE, ConfigError, Project, Role, TeamConfig, load_project, report_config_error
+
+# @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
+EVALUATOR = "evaluator"
+# @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
+DEFAULT_LEAD_PATHS = ("{knowledge}/prospective/**", "{knowledge}/episodic/**", "{knowledge}/semantic/Facts.md", "{knowledge}/index.md")
+# @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
+DEFAULT_SHARED_READ = (
+    "{entry}",
+    "{knowledge}/index.md",
+    "{knowledge}/procedural/**",
+    "{knowledge}/episodic/Board.md",
+    "projinit.toml",
+)
+
+
+def lead_paths(project: Project) -> tuple[str, ...]:
+    """Return the globs the lead writes.
+
+    @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
+    """
+    return project.config.team.lead_paths or _filled(project, DEFAULT_LEAD_PATHS)
+
+
+def shared_read(project: Project) -> tuple[str, ...]:
+    """Return the globs every worker may read.
+
+    @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
+    """
+    return project.config.team.shared_read or _filled(project, DEFAULT_SHARED_READ)
+
+
+def _filled(project: Project, globs: tuple[str, ...]) -> tuple[str, ...]:
+    knowledge = project.config.knowledge.strip("/")
+    return tuple(glob.format(knowledge=knowledge, entry=project.config.entry) for glob in globs)
+
+
+def matches(relative: str, globs: tuple[str, ...]) -> bool:
+    """Return whether a root-relative path matches one of the globs.
+
+    @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
+    """
+    relative = relative.strip("/")
+    return any(_glob_re(glob).fullmatch(relative) for glob in globs)
+
+
+def _glob_re(glob: str) -> re.Pattern[str]:
+    glob = glob.strip("/")
+    parts = []
+    index = 0
+    while index < len(glob):
+        if glob.startswith("**/", index):
+            parts.append("(?:.*/)?")
+            index += 3
+        elif glob.startswith("**", index):
+            parts.append(".*")
+            index += 2
+        elif glob[index] == "*":
+            parts.append("[^/]*")
+            index += 1
+        elif glob[index] == "?":
+            parts.append("[^/]")
+            index += 1
+        else:
+            parts.append(re.escape(glob[index]))
+            index += 1
+    return re.compile("".join(parts))
+
+
+def unowned_files(project: Project) -> list[str]:
+    """Return the tracked files no role and not the lead may write, leaving out the files projinit manages.
+
+    @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
+    """
+    listed = subprocess.run(
+        ["git", "-C", str(project.root), "ls-files"], capture_output=True, encoding="utf-8"
+    )
+    if listed.returncode != 0:
+        return []
+    from projinit.template import common_files, team_agent_files
+
+    managed = set(common_files(project.config)) | set(team_agent_files(project)) | {CONFIG_FILE, ".gitignore"}
+    owned = lead_paths(project) + tuple(glob for role in project.config.team.roles for glob in role.paths)
+    return [path for path in listed.stdout.splitlines() if path and path not in managed and not matches(path, owned)]
+
+
+def render_team_section(team: TeamConfig) -> list[str]:
+    """Return the TOML lines of the team table and its role tables.
+
+    @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
+    """
+    lines = [
+        "[team]",
+        f"enabled = {'true' if team.enabled else 'false'}",
+        f"lead_paths = {_toml_list(team.lead_paths)}",
+        f"shared_read = {_toml_list(team.shared_read)}",
+        f"evaluator_model = {json.dumps(team.evaluator_model, ensure_ascii=False)}",
+    ]
+    for role in team.roles:
+        lines += [
+            "",
+            f"[team.roles.{role.name}]",
+            f"description = {json.dumps(role.description, ensure_ascii=False)}",
+            f"paths = {_toml_list(role.paths)}",
+            f"read = {_toml_list(role.read)}",
+            f"model = {json.dumps(role.model, ensure_ascii=False)}",
+        ]
+    return lines
+
+
+def _toml_list(values: tuple[str, ...]) -> str:
+    return "[" + ", ".join(json.dumps(value, ensure_ascii=False) for value in values) + "]"
+
+
+_HEADER_RE = re.compile(r"^\s*\[\s*([^\]]+?)\s*\]")
+
+
+def replace_team_section(text: str, team: TeamConfig) -> str:
+    """Return the settings text with the team tables replaced, keeping the other tables.
+
+    @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
+    """
+    kept: list[str] = []
+    in_team = False
+    for line in text.splitlines():
+        header = _HEADER_RE.match(line)
+        if header:
+            name = header.group(1)
+            in_team = name == "team" or name.startswith("team.")
+        if not in_team:
+            kept.append(line)
+    insert_at = next((index for index, line in enumerate(kept) if line.strip() == "[template]"), None)
+    section = render_team_section(team)
+    if insert_at is None:
+        while kept and not kept[-1].strip():
+            kept.pop()
+        lines = kept + ([""] if kept else []) + section
+    else:
+        before = kept[:insert_at]
+        while before and not before[-1].strip():
+            before.pop()
+        lines = before + ([""] if before else []) + section + [""] + kept[insert_at:]
+    return "\n".join(lines) + "\n"
+
+
+def set_team_enabled(project: Project, enabled: bool) -> list[str]:
+    """Turn the team on or off, rewrite the common files and return the changed paths.
+
+    @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
+    """
+    from projinit.init import refresh_common
+
+    code = _write(project.root, replace(project.config.team, enabled=enabled))
+    if code:
+        raise ConfigError("팀 설정을 쓰지 못함")
+    return refresh_common(load_project(project.root))
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Show the team settings or change the roles; return the exit code.
+
+    @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
+    @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
+    """
+    parser = argparse.ArgumentParser(prog="projinit team", description=__doc__.splitlines()[0])
+    parser.add_argument("--root", type=Path, default=Path("."))
+    commands = parser.add_subparsers(dest="command")
+    commands.add_parser("on", help="팀을 켜고 공통 파일을 다시 만든다")
+    commands.add_parser("off", help="팀을 끄고 공통 파일을 다시 만든다")
+    settings = commands.add_parser("set", help="리드 쓰기 범위, 공통 읽기, 평가자 모델을 바꾼다")
+    settings.add_argument("--lead-paths", nargs="*")
+    settings.add_argument("--shared-read", nargs="*")
+    settings.add_argument("--evaluator-model")
+    role = commands.add_parser("role", help="역할을 더하거나 바꾸거나 지운다")
+    role_commands = role.add_subparsers(dest="role_command", required=True)
+    add = role_commands.add_parser("add", help="역할을 더하거나 바꾼다")
+    add.add_argument("name")
+    add.add_argument("--paths", nargs="+")
+    add.add_argument("--description")
+    add.add_argument("--read", nargs="*")
+    add.add_argument("--model")
+    remove = role_commands.add_parser("remove", help="역할을 지운다")
+    remove.add_argument("name")
+    args = parser.parse_args(argv)
+    root = args.root.resolve()
+    try:
+        project = load_project(root)
+    except ConfigError as error:
+        return report_config_error(error)
+    team = project.config.team
+    if args.command in ("on", "off"):
+        try:
+            changed = set_team_enabled(project, args.command == "on")
+        except ConfigError as error:
+            return report_config_error(error)
+        for relative in changed:
+            print(f"다시 씀: {relative}")
+        project = load_project(root)
+    if args.command == "set":
+        changes = {
+            key: tuple(value) if isinstance(value, list) else value
+            for key, value in (
+                ("lead_paths", args.lead_paths),
+                ("shared_read", args.shared_read),
+                ("evaluator_model", args.evaluator_model),
+            )
+            if value is not None
+        }
+        code = _write(root, replace(team, **changes))
+        if code:
+            return code
+        project = load_project(root)
+        from projinit.init import write_team_agents
+
+        for relative in write_team_agents(project):
+            print(f"다시 씀: {relative}")
+    if args.command == "role":
+        roles = {role.name: role for role in team.roles}
+        if args.role_command == "remove":
+            if args.name not in roles:
+                print(f"team: 역할 없음: {args.name}")
+                return 1
+            del roles[args.name]
+        else:
+            current = roles.get(args.name)
+            if current is None and not args.paths:
+                print(f"team: 새 역할 {args.name}에는 --paths가 있어야 한다")
+                return 1
+            current = current or Role(args.name)
+            changes = {
+                key: tuple(value) if isinstance(value, list) else value
+                for key, value in (("paths", args.paths), ("description", args.description), ("read", args.read), ("model", args.model))
+                if value is not None
+            }
+            roles[args.name] = replace(current, **changes)
+        code = _write(root, replace(team, roles=tuple(roles.values())))
+        if code:
+            return code
+        project = load_project(root)
+        from projinit.init import write_team_agents
+
+        for relative in write_team_agents(project):
+            print(f"다시 씀: {relative}")
+    _show(project)
+    return 0
+
+
+def _write(root: Path, team: TeamConfig) -> int:
+    path = root / CONFIG_FILE
+    original = path.read_text(encoding="utf-8") if path.is_file() else None
+    path.write_text(replace_team_section(original or "", team), encoding="utf-8")
+    try:
+        load_project(root)
+    except ConfigError as error:
+        if original is None:
+            path.unlink()
+        else:
+            path.write_text(original, encoding="utf-8")
+        return report_config_error(error)
+    return 0
+
+
+def _show(project: Project) -> None:
+    team = project.config.team
+    print(f"enabled = {'true' if team.enabled else 'false'}")
+    print(f"lead_paths = {', '.join(lead_paths(project))}")
+    print(f"shared_read = {', '.join(shared_read(project))}")
+    print(f"{EVALUATOR}: 모델 {team.evaluator_model or '리드와 같음'}")
+    for role in team.roles:
+        extra = f"; read {', '.join(role.read)}" if role.read else ""
+        print(f"role {role.name}: paths {', '.join(role.paths)}{extra}" + (f" ({role.description})" if role.description else ""))
+    print(f"어느 역할에도 속하지 않는 추적 파일: {len(unowned_files(project))}개")

@@ -10,5 +10,6 @@
 - 코드를 다룰 때는 [코드 작업 규칙](knowledge/procedural/CodeRule.md)을 따른다.
 - 참고 자료, 기존 프로젝트, 로컬 자료를 다룰 때는 [자료 폴더 규칙](knowledge/procedural/MaterialRule.md)을 따른다.
 - 커밋은 [커밋 규칙](knowledge/procedural/CommitRule.md)을, 작업 브랜치와 PR은 [PR 규칙](knowledge/procedural/PullRequestRule.md)을 따른다.
+- 리드·작업자 팀을 켰으면 [팀 규칙](knowledge/procedural/TeamRule.md)을 따른다.
 - 작업을 마치기 전의 검증은 [검증 도구](knowledge/procedural/VerificationTools.md)를 따른다.
 - 규칙을 어디에 두고 어떻게 바꾸는지는 [문서 작업 규칙의 문서 우선 원칙](knowledge/procedural/DocumentationRule.md#1-문서-우선-원칙)을 따른다.

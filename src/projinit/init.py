@@ -11,7 +11,19 @@ from importlib.metadata import version
 from pathlib import Path
 
 from projinit.config import AGENTS, Config, ConfigError, Project, load_project, report_config_error
-from projinit.template import EXECUTABLE_FILES, INITIAL_FILES, TemplateError, common_files, render, render_values
+from projinit.template import (
+    AGENT_MARK,
+    AGENTS_DIR,
+    EXECUTABLE_FILES,
+    INITIAL_FILES,
+    TemplateError,
+    common_files,
+    TEAM_FILES,
+    render,
+    render_common,
+    render_values,
+    team_agent_files,
+)
 
 # @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
 DEFAULT_SOURCE = "git+https://github.com/qazcdesnu/ProjInit"
@@ -79,7 +91,7 @@ def init_project(root: Path, repository: str | None, agents: tuple[str, ...] = (
         raise InitError(f"이미 있는 파일이 있어 초기화하지 않음: {', '.join(existing)}")
     values = {**render_values(config), **settings, "agents": json.dumps(list(agents))}
     # Render everything first so that a template error leaves the folder untouched.
-    rendered = {relative: render(relative, values) for relative in targets}
+    rendered = {relative: render_common(relative, config, values) for relative in targets}
     for relative, text in rendered.items():
         _write(root / relative, text, relative in EXECUTABLE_FILES)
     if _git(root, "rev-parse", "--is-inside-work-tree").returncode != 0:
@@ -120,9 +132,11 @@ def refresh_common(project: Project) -> list[str]:
     """Rewrite the common files from the templates and return the ones that changed.
 
     @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
+    @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
+    @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
     """
     values = render_values(project.config)
-    rendered = {relative: render(relative, values) for relative in common_files(project.config)}
+    rendered = {relative: render_common(relative, project.config, values) for relative in common_files(project.config)}
     changed = []
     for relative, text in rendered.items():
         path = project.root / relative
@@ -133,8 +147,37 @@ def refresh_common(project: Project) -> list[str]:
             continue
         _write(path, text, executable)
         changed.append(relative)
+    if not project.config.team.enabled:
+        for relative in TEAM_FILES:
+            path = project.root / relative
+            if path.is_file():
+                path.unlink()
+                changed.append(relative)
+    changed += write_team_agents(project)
     if ensure_ignored(project):
         changed.append(GITIGNORE)
+    return changed
+
+
+def write_team_agents(project: Project) -> list[str]:
+    """Write the role definitions of the team, remove the generated ones of roles no longer configured, and return the changed paths.
+
+    @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
+    """
+    changed = []
+    agents = team_agent_files(project)
+    for relative, text in agents.items():
+        path = project.root / relative
+        if path.is_file() and path.read_text(encoding="utf-8") == text:
+            continue
+        _write(path, text, False)
+        changed.append(relative)
+    agents_dir = project.root / AGENTS_DIR
+    for path in sorted(agents_dir.glob("*.md")) if agents_dir.is_dir() else []:
+        relative = path.relative_to(project.root).as_posix()
+        if relative not in agents and AGENT_MARK in path.read_text(encoding="utf-8"):
+            path.unlink()
+            changed.append(relative)
     return changed
 
 
@@ -148,6 +191,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repository")
     parser.add_argument("--agent", action="append", choices=AGENTS, dest="agents")
     parser.add_argument("--refresh-common", action="store_true")
+    parser.add_argument("--team", action="store_true", help="리드·작업자 팀을 켜고 초기화한다(Claude Code만)")
     args = parser.parse_args(argv)
     try:
         if args.refresh_common:
@@ -157,7 +201,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"init: 공통 문서 {len(changed)}개를 다시 씀")
         else:
             agents = tuple(args.agents or ("claude",))
+            if args.team and "claude" not in agents:
+                raise InitError("팀은 Claude Code에서만 쓴다: --agent claude가 있어야 함")
             created = init_project(args.root, args.repository, agents)
+            if args.team:
+                from projinit.team import set_team_enabled
+
+                created += [relative for relative in set_team_enabled(load_project(args.root), True) if relative not in created]
             for relative in created:
                 print(f"만듦: {relative}")
             print(f"init: 파일 {len(created)}개를 만듦")
