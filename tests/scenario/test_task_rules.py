@@ -133,6 +133,20 @@ class ReviewQueueRulesTest(ScenarioCase):
         self.replace("docs/ReviewQueue.md", "- [ ] R1 오류 문구", "- [x] R1 오류 문구")
         self.assert_caught("check_tasks", "R1: 검토됨([x])이면")
 
+    def test_stopped_item_is_reviewed_with_a_decision(self) -> None:
+        self.replace("docs/ReviewQueue.md", "- [ ] R2 결제 대행사", "- [x] R2 결제 대행사")
+        self.replace("docs/ReviewQueue.md", "  - 멈춤: 외부 서비스와 비용\n", "  - 멈춤: 외부 서비스와 비용\n  - 검토: 2026-11-03 승인\n")
+        self.assert_caught("check_tasks", "R2: 멈춤 항목의 검토는 '검토: <날짜> 결정'과 고른 안을 적은 결정 필드여야 함")
+        self.replace("docs/ReviewQueue.md", "  - 검토: 2026-11-03 승인\n", "  - 결정: 국내 대행사\n  - 검토: 2026-11-03 결정\n")
+        self.replace("docs/Roadmap.md", "- [ ] M0-T2 다음 작업", "- [~] M0-T2 다음 작업")
+        self.append("docs/Ongoing.md", "\n## M0-T2 다음 작업\n\n- 시작일: 2026-11-03\n\n### 계획\n- R2의 결정대로 한다.\n\n### 진행 기록\n- 없음\n\n### 결정 사항\n- 없음\n")
+        self.assert_clean()
+
+    def test_provisional_item_is_not_reviewed_with_a_decision(self) -> None:
+        self.replace("docs/ReviewQueue.md", "- [ ] R1 오류 문구", "- [x] R1 오류 문구")
+        self.replace("docs/ReviewQueue.md", "  - 잠정 결정: 짧게\n", "  - 잠정 결정: 짧게\n  - 검토: 2026-11-03 결정\n")
+        self.assert_caught("check_tasks", "R1: 잠정 결정 항목의 검토는 승인이나 변경이어야 함")
+
     def test_reviewed_item_changed_to_an_issue(self) -> None:
         self.replace("docs/ReviewQueue.md", "- [ ] R1 오류 문구", "- [x] R1 오류 문구")
         self.replace("docs/ReviewQueue.md", "  - 잠정 결정: 짧게\n", "  - 잠정 결정: 짧게\n  - 검토: 2026-11-03 변경, I2\n")

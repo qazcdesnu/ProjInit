@@ -27,6 +27,7 @@ ProjInit이 무엇을 만드는지 이해할 때 읽는다. 제품 기능에 관
 | [진행 중](Ongoing.md) | 진행 중인 작업의 상세 내역 |
 | [완료](Done.md) | 끝난 작업의 상세 기록 |
 | [이슈](Issue.md) | 작업 중 발생한 문제, 계획과 별도의 사용자 요구사항 |
+| [자율 실행 기록](AutonomousRunLog.md) | 작업 하나보다 긴 범위를 맡았을 때 그 범위와 상태 |
 | [커밋 규칙](CommitRule.md) | 작업 ID 기준 커밋 단위·시점·메시지 형식, `commit-msg` hook |
 | [PR 규칙](PullRequestRule.md) | 쌓는 작업 브랜치, 커밋 후 push, PR 제목·본문, 번호 순서 merge commit, CI |
 
