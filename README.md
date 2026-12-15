@@ -124,6 +124,16 @@ PR 단위는 새 단위에 맞는 작업 브랜치에서만 바뀐다. 맞지 �
 
 규칙은 작업 관리 규칙의 [결정 미루기](knowledge/procedural/TaskRule.md#410-결정-미루기), [자율 실행](knowledge/procedural/TaskRule.md#411-자율-실행), [모아서 검토](knowledge/procedural/TaskRule.md#413-모아서-검토)와 PR 규칙의 [PR 단위](knowledge/procedural/PullRequestRule.md#6-pr-단위)에 있다.
 
+### 지난 결정 찾기
+
+작업 기록이 쌓이면 에이전트가 지난 결정과 사건을 검색으로 찾는다. 작업을 시작할 때 `recall` skill이 사실·결정 목록(`knowledge/semantic/Facts.md`)을 읽고 관련 기록을 찾으므로 따로 맡길 것은 없다. 직접 찾을 때는 이렇게 한다.
+
+```sh
+projinit memory search "검색 색인 임베딩" --kind semantic
+```
+
+semantic(사실·결정, 설계)과 episodic(사건, 작업 기록)을 찾아 파일과 줄, ID를 보여 준다. 낱말마다 그 말로 시작하는 말을 찾으므로 `색인`으로 `색인은`도 찾는다. 뜻이 같은 다른 말은 찾지 않는다. 임베딩 모델이나 저장하는 색인 없이 검색할 때마다 문서에서 바로 찾으므로 설치할 것이 없다.
+
 ### 이미 초기화한 프로젝트를 새 버전으로
 
 그 프로젝트 폴더에서 새 버전으로 갱신 명령을 실행한다.
@@ -148,12 +158,13 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v<새 버전> projinit upgr
 | 첫 작업 명령 | `.claude/commands/start.md` (`/start`) |
 | 작업 방식 명령 | `.claude/commands/workflow.md` (`/workflow`) |
 | 검토 명령 | `.claude/commands/review.md` (`/review`) |
+| 절차 skill | `.claude/skills/`의 `facts`(사실·결정 목록 정리), `events`(사건 기록), `recall`(지난 결정 찾기). Codex를 켜면 `.agents/skills/`에 같은 본문으로 |
 
 제품 비전, 시스템 구조, 상세 설계 같은 프로젝트 고유 문서는 만들지 않는다. `/start`로 시작하는 첫 작업에서 사용자와 함께 쓴다. 자세한 구성은 [템플릿 구성 설계](knowledge/semantic/design/Templates.md)에 있다.
 
 ### 명령
 
-사람이 직접 쓰는 명령은 `init`, `upgrade`, `workflow`다. 나머지는 hook과 CI가 부른다.
+사람이 직접 쓰는 명령은 `init`, `upgrade`, `workflow`, `memory`다. 나머지는 hook과 CI가 부른다.
 
 | 명령 | 하는 일 |
 | --- | --- |
@@ -162,6 +173,7 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v<새 버전> projinit upgr
 | `projinit init --refresh-common` | 공통 규칙 문서와 자동 검사 장치를 지금 설정 값으로 다시 만든다. |
 | `projinit workflow [--pr-unit task\|milestone] [--questions now\|batch]` | 작업 방식 설정을 보거나 바꾼다. `/workflow`가 이 명령을 쓴다. |
 | `projinit check` | 모든 검사와 프로젝트 테스트를 한 번에 실행한다. 작업을 마치기 전에 직접 실행해도 된다. |
+| `projinit memory search "<검색어>" [--kind semantic\|episodic] [--limit <n>] [--all]` | 지난 결정과 사건, 작업 기록을 찾는다. `--all`이면 대체된 사실도 넣는다. `recall` skill이 이 명령을 쓴다. |
 | `projinit context` | 세션 시작 안내(참고 자료 목록)를 출력한다(SessionStart hook용). |
 | `projinit commit-msg`, `commits`, `pr-order` | 커밋 메시지, PR 제목·브랜치, PR 순서를 검사한다(hook과 CI용). |
 
