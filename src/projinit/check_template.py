@@ -10,7 +10,7 @@ from pathlib import Path
 from projinit.config import CONFIG_FILE, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem
 from projinit.init import package_version
-from projinit.template import AGENT_MARK, AGENTS_DIR, TEAM_FILES, TemplateError, common_files, render, render_values, team_agent_files
+from projinit.template import AGENT_MARK, AGENTS_DIR, CLAUDE_ONLY_SKILLS, TemplateError, common_files, render, render_values, team_agent_files
 
 _SKILL_DIRS = {"claude": ".claude/skills", "codex": ".agents/skills"}
 
@@ -72,6 +72,7 @@ def check_skills(project: Project) -> list[Problem]:
     """Report malformed procedure skills and Claude Code skills without a matching Codex skill.
 
     @doc: knowledge/semantic/design/Checkers.md#14-템플릿-일치-검사기
+    @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
     """
     problems = []
     bodies: dict[str, dict[str, tuple[Path, str]]] = {}
@@ -95,7 +96,7 @@ def check_skills(project: Project) -> list[Problem]:
                 problems.append(Problem(path, 1, "frontmatter에 description 없음"))
             bodies[agent][directory.name] = (path, body)
     if all(agent in project.config.agents for agent in _SKILL_DIRS):
-        team_skills = {Path(relative).parent.name for relative in TEAM_FILES}
+        team_skills = set(CLAUDE_ONLY_SKILLS)
         for name, (path, body) in bodies["claude"].items():
             if name in team_skills:
                 continue

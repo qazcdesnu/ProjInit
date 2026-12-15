@@ -520,3 +520,15 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [team_report_main](../../../src/projinit/report.py#team_report_main): stdin의 JSON으로 SubagentStart면 표시를 적고, SubagentStop이면 검사해 문제가 있고 `stop_hook_active`가 아니면 stderr에 쓰고 2로 끝난다. 아니면 표시를 지우고 0이다. 팀이 꺼짐, 빈 `agent_type`, 역할·평가자가 아님, 입력 오류면 아무것도 하지 않고 0이다.
 
 [tests/unit/test_report.py](../../../tests/unit/test_report.py)가 보고·평가 검사, 마지막 응답 읽기, 일하는 표시와 리드 Stop 건너뛰기를 확인한다.
+
+## 23. 팀 켜고 끄기
+
+[팀 운영 설계 8절](Team.md#8-켜고-끄기와-명령)의 켜고 끄기와 팀 hook 설정을 구현한다.
+
+- [render_common](../../../src/projinit/template.py#render_common): 공통 파일 하나를 설정으로 만든다. [render](../../../src/projinit/template.py#render) 결과에, 팀이 켜져 있고 파일이 `.claude/settings.json`이면 [with_team_hooks](../../../src/projinit/template.py#with_team_hooks)를 적용한다. 초기화, 공통 파일 다시 쓰기, 템플릿 일치 검사가 모두 이것을 쓴다.
+- [with_team_hooks](../../../src/projinit/template.py#with_team_hooks): 설정 JSON에 PreToolUse(`team-guard`, 파일·Bash 도구), PostToolUse(`team-board`), SubagentStart(`team-board`, `team-report`), SubagentStop(`team-report`)을 더한다. 명령은 `cd "$CLAUDE_PROJECT_DIR" && <projinit> <명령> "$CLAUDE_PROJECT_DIR"`이다.
+- [CLAUDE_ONLY_SKILLS](../../../src/projinit/template.py#CLAUDE_ONLY_SKILLS): Codex 짝이 없는 skill(`team-setup`과 팀 skill). [check_skills](../../../src/projinit/check_template.py#check_skills)가 짝을 보지 않는다.
+- [refresh_common](../../../src/projinit/init.py#refresh_common)은 팀이 꺼져 있으면 `TEAM_FILES`를 지운다.
+- [set_team_enabled](../../../src/projinit/team.py#set_team_enabled): 설정의 `team.enabled`를 바꾸고 공통 파일을 다시 만든 뒤 바뀐 경로를 돌려준다. `team on`, `team off`와 `init --team`이 쓴다.
+
+[tests/unit/test_team.py](../../../tests/unit/test_team.py)가 켜고 끄기와 팀 hook 설정을 확인한다.

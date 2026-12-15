@@ -174,6 +174,7 @@ blackboard는 리드가 작업자에게 주는 팀의 작업 기억이다. 리�
 
 - 설정을 바꾸는 명령은 역할 정의와 hook을 다시 만든다(`init --refresh-common`과 같은 생성기). `upgrade`도 다시 만든다.
 - 역할과 범위를 정하는 대화는 `team-setup` skill이다. 리드가 시스템 구조 문서를 읽고 역할 안을 내 사용자와 정한 뒤 명령으로 적는다.
+- `team-setup` skill은 팀을 켜기 전에 쓰므로 Claude Code 공통 파일로 늘 있다.
 - 만드는 파일: `.claude/agents/evaluator.md`(평가자, 늘), `.claude/agents/<역할>.md`(frontmatter `name`, `description`, `tools`, `model`; 본문은 프로젝트 루트, 범위, blackboard의 지위, 보고 형식, 금지 사항), `.claude/settings.json`의 팀 hook(PreToolUse, PostToolUse, SubagentStart, SubagentStop), `.claude/skills/team-review/`, `.claude/skills/team-assign/`, `.claude/skills/team-setup/`. 팀 규칙 문서 `knowledge/procedural/TeamRule.md`는 팀을 켜지 않아도 공통 규칙 문서로 늘 만든다. 인덱스와 진입 문서의 링크가 팀 설정에 따라 바뀌지 않게 하기 위해서다.
 - `agents`에 `codex`가 있어도 Codex 파일은 바뀌지 않는다(E14). `claude`가 없으면 팀을 켜지 않는다.
 
@@ -182,7 +183,7 @@ blackboard는 리드가 작업자에게 주는 팀의 작업 기억이다. 리�
 - 팀 설정: 역할 이름 형식, `paths`가 비지 않음, 어느 역할에도 속하지 않는 추적 파일(경고가 아니라 안내로 출력).
 - 역할 정의: 평가자와 설정의 역할마다 `.claude/agents/<이름>.md`가 생성한 내용과 같다(템플릿 일치 검사기에 더한다). 역할 이름이 `evaluator`면 오류다.
 - blackboard 형식(5절).
-- hook: 팀이 켜져 있으면 팀 hook 넷이 설정에 있다(강제 장치 검사기에 더한다).
+- hook: 팀이 켜져 있으면 설정 파일이 팀 hook 넷을 더한 결과와 같아야 한다(템플릿 일치 검사).
 
 ## 10. 작업 나누기
 

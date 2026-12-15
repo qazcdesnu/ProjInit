@@ -16,7 +16,9 @@
 
 ## 2. 설정과 범위
 
-역할과 범위의 정본은 `projinit.toml`의 `[team]` 표다([검증 도구의 설정](VerificationTools.md#11-설정)). 설정 파일을 손으로 고치지 않고 `uv run projinit team` 명령으로 바꾼다.
+역할과 범위의 정본은 `projinit.toml`의 `[team]` 표다([검증 도구의 설정](VerificationTools.md#11-설정)). 설정 파일을 손으로 고치지 않고 `uv run projinit team` 명령으로 바꾼다. 역할을 정하고 팀을 켜고 끄는 절차는 `team-setup` skill이다.
+
+- 켜기와 끄기: `uv run projinit team on`, `team off`. 처음 초기화할 때 켜려면 `init --team`이다. 켜면 평가자와 역할의 역할 정의(`.claude/agents/`), 팀 hook(`.claude/settings.json`), 리드의 팀 skill이 생기고, 끄면 사라진다.
 
 - 리드가 쓰는 곳은 `team.lead_paths`이고, 비우면 작업 관리 문서와 기록(`knowledge/prospective/`, `knowledge/episodic/`, 사실·결정 목록, 인덱스)이다.
 - 작업자는 자기 역할의 `paths`만 쓰고, 공통 읽기(`team.shared_read`, 비우면 진입 문서, 인덱스, `knowledge/procedural/`, blackboard, 설정)와 자기 `paths`, `read`만 읽는다.

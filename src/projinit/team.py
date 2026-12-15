@@ -152,6 +152,15 @@ def replace_team_section(text: str, team: TeamConfig) -> str:
     return "\n".join(lines) + "\n"
 
 
+def set_team_enabled(project: Project, enabled: bool) -> list[str]:
+    """Turn the team on or off, rewrite the common files and return the changed paths.
+
+    @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
+    @stub: M9-T6
+    """
+    raise NotImplementedError
+
+
 def main(argv: list[str] | None = None) -> int:
     """Show the team settings or change the roles; return the exit code.
 

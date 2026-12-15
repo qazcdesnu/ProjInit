@@ -40,6 +40,7 @@ AGENT_FILES = {
         ".claude/skills/facts/SKILL.md",
         ".claude/skills/events/SKILL.md",
         ".claude/skills/recall/SKILL.md",
+        ".claude/skills/team-setup/SKILL.md",
     ),
     "codex": (
         "AGENTS.md",
@@ -108,6 +109,7 @@ def render(relative: str, values: dict[str, str]) -> str:
     """Return a template file with every placeholder replaced by its value.
 
     @doc: knowledge/semantic/design/Templates.md#8-구현
+    @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
     """
     text = (TEMPLATE_DIR / relative).read_text(encoding="utf-8")
     missing = sorted({name for name in _PLACEHOLDER_RE.findall(text) if name not in values})
@@ -161,4 +163,26 @@ def _agent(name: str, description: str, tools: str, model: str, body: str) -> st
     if model:
         lines.append(f"model: {model}")
     return "\n".join(lines + ["---", ""]) + "\n" + body
+
+
+# @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
+CLAUDE_ONLY_SKILLS = ("team-setup", "team-assign", "team-review")
+
+
+def render_common(relative: str, config: Config, values: dict[str, str]) -> str:
+    """Return a common file made from its template and the settings.
+
+    @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
+    @stub: M9-T6
+    """
+    raise NotImplementedError
+
+
+def with_team_hooks(text: str, command: str) -> str:
+    """Return the Claude Code settings JSON with the team hooks added.
+
+    @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
+    @stub: M9-T6
+    """
+    raise NotImplementedError
 
