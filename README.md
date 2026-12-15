@@ -2,7 +2,7 @@
 
 ProjInit은 **Claude Code 프로젝트 초기화 CLI**다. 빈 폴더에 문서와 코드 두 축의 규칙 체계를 깔아 주고, 그 폴더에서 Claude Code를 열어 `/start`를 입력하면 Claude가 만들 프로젝트를 물어보며 첫 작업을 시작한다. 어떤 프로젝트에서든 같은 방식으로 일하는 것이 목적이다.
 
-> 상태: 최신 릴리스는 `v0.4.0`이다. 진행 상황은 [로드맵](docs/Roadmap.md)에 있다.
+> 상태: 최신 릴리스는 `v0.4.0`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
 
 ## 무엇을 해 주나
 
@@ -50,7 +50,7 @@ cd ~/my-project
 claude
 ```
 
-`/start`를 입력하면 Claude가 자료를 먼저 읽고 무엇을 알게 됐는지 알려 준 뒤, 그 내용에서 출발해 제품 비전과 첫 로드맵을 함께 쓴다. 자료마다 무엇이고 어디에 쓰는지는 참고 자료 목록(`docs/Reference.md`)에 정리한다. 자료에서 정한 내용은 프로젝트 문서에 옮겨 적고 근거로 자료를 링크한다.
+`/start`를 입력하면 Claude가 자료를 먼저 읽고 무엇을 알게 됐는지 알려 준 뒤, 그 내용에서 출발해 제품 비전과 첫 로드맵을 함께 쓴다. 자료마다 무엇이고 어디에 쓰는지는 참고 자료 목록(`knowledge/semantic/Reference.md`)에 정리한다. 자료에서 정한 내용은 프로젝트 문서에 옮겨 적고 근거로 자료를 링크한다.
 
 Claude Code 세션이 시작될 때마다 hook이 `reference/`에 어떤 자료가 있는지(목록 항목과 아직 목록에 없는 자료) Claude에게 알려 준다. 그래서 Claude가 자료를 잊지 않고, 작업을 시작할 때 관련 자료를 찾아 읽은 뒤 무엇을 참고했는지 작업 기록에 남긴다.
 
@@ -86,7 +86,7 @@ rsync -a --exclude .git --exclude node_modules ~/old-project/ ~/my-project/legac
 uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.4.0 projinit init --root ~/my-project
 ```
 
-`/start`를 입력하면 Claude가 기존 프로젝트를 먼저 읽고, 이해한 내용에서 출발해 제품 비전과 첫 로드맵을 함께 쓴다. 기존 프로젝트는 그 뒤로 아카이브가 되어 고치지 않는다. 참고 자료와 함께 넣어도 되며, 그러면 둘 다 먼저 읽는다. 규칙은 [자료 폴더 규칙](docs/MaterialRule.md)에 있다.
+`/start`를 입력하면 Claude가 기존 프로젝트를 먼저 읽고, 이해한 내용에서 출발해 제품 비전과 첫 로드맵을 함께 쓴다. 기존 프로젝트는 그 뒤로 아카이브가 되어 고치지 않는다. 참고 자료와 함께 넣어도 되며, 그러면 둘 다 먼저 읽는다. 규칙은 [자료 폴더 규칙](knowledge/procedural/MaterialRule.md)에 있다.
 
 ### 긴 작업 맡기기
 
@@ -102,8 +102,8 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.4.0 projinit init --root
 기본값은 예전 방식 그대로다. 그래서 이전 버전에서 `upgrade`로 올려도 설정을 바꾸지 않으면 일하는 방식은 달라지지 않는다. `projinit.toml`에 `[workflow]` 표가 없어도 기본값을 쓴다.
 
 1. `/workflow`(Codex는 `$workflow`)로 PR 단위를 `milestone`, 질문 시점을 `batch`로 바꾼다. 지금 값과 뜻을 보여 주고 무엇을 바꿀지 묻는다.
-2. "M2를 끝까지 진행해 줘"처럼 맡긴다. 범위를 말하지 않으면 PR 단위의 끝(작업 하나 또는 마일스톤)까지다. 작업 하나보다 긴 범위는 `docs/AutonomousRunLog.md`에 적히고, 범위 안에 남은 작업이 있으면 Stop hook이 Claude를 멈추지 않게 한다.
-3. 진행 중 생긴 결정 가운데 이름·문구·기본값처럼 나중에 바꾸기 쉬운 것은 권장안으로 정하고 `docs/ReviewQueue.md`에 남긴 채 계속한다. 외부 서비스·비용·지우기·보안처럼 미루면 안 되는 결정은 그 작업만 멈춘다.
+2. "M2를 끝까지 진행해 줘"처럼 맡긴다. 범위를 말하지 않으면 PR 단위의 끝(작업 하나 또는 마일스톤)까지다. 작업 하나보다 긴 범위는 `knowledge/episodic/AutonomousRunLog.md`에 적히고, 범위 안에 남은 작업이 있으면 Stop hook이 Claude를 멈추지 않게 한다.
+3. 진행 중 생긴 결정 가운데 이름·문구·기본값처럼 나중에 바꾸기 쉬운 것은 권장안으로 정하고 `knowledge/prospective/ReviewQueue.md`에 남긴 채 계속한다. 외부 서비스·비용·지우기·보안처럼 미루면 안 되는 결정은 그 작업만 멈춘다.
 4. 범위가 끝나면 Claude가 남긴 결정을 하나씩 묻는다. 나중에 직접 보려면 `/review`(Codex는 `$review`)를 입력한다. 다른 안을 고르면 고치는 일이 이슈로 등록된다. 검토하지 않은 결정이 있어도 PR은 병합할 수 있다.
 
 **터미널에서 바꾸기.** Claude 없이 바꾸려면 프로젝트 폴더에서 `workflow` 명령을 쓴다. 값 없이 실행하면 지금 값을 보여 준다. `projinit.toml`을 손으로 고치지 말고 이 명령을 쓴다. 명령은 값과 브랜치가 맞는지 확인한다.
@@ -115,14 +115,14 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.4.0 projinit workflow --
 
 PR 단위는 새 단위에 맞는 작업 브랜치에서만 바뀐다. 맞지 않는 브랜치에서는 명령이 거부하고 이유를 알려 준다. 바꾼 설정은 커밋해야 하니 Claude에게 "작업 방식 바꾼 거 커밋해 줘"라고 맡기면 된다.
 
-**멈췄을 때.** 남은 작업이 모두 미루면 안 되는 결정에 걸렸거나, 같은 검사 실패를 고치지 못하거나, `now`인데 물을 것이 생기면 Claude는 범위 안이라도 멈추고 이유를 보고한다. 질문에 답하고 "이어서 진행해 줘"라고 하면 남은 범위를 계속한다. 그만두고 싶으면 "여기서 멈춰"라고 하면 된다. 실행 상태는 `docs/AutonomousRunLog.md`에 남는다.
+**멈췄을 때.** 남은 작업이 모두 미루면 안 되는 결정에 걸렸거나, 같은 검사 실패를 고치지 못하거나, `now`인데 물을 것이 생기면 Claude는 범위 안이라도 멈추고 이유를 보고한다. 질문에 답하고 "이어서 진행해 줘"라고 하면 남은 범위를 계속한다. 그만두고 싶으면 "여기서 멈춰"라고 하면 된다. 실행 상태는 `knowledge/episodic/AutonomousRunLog.md`에 남는다.
 
 **도중에 바꿀 때.**
 - 마일스톤 중간에 `milestone`으로 바꾸면 지금 태스크 브랜치에서 그 마일스톤의 나머지 태스크를 모두 하고 마일스톤 PR을 연다.
 - `milestone`으로 일하다가 그때까지 한 것을 먼저 병합하고 싶으면, 남은 태스크를 다음 마일스톤으로 옮겨 지금 마일스톤을 닫아 달라고 맡긴다. 그러면 마일스톤 PR이 열린다.
 - 질문 시점은 언제든 바꿀 수 있고 바로 적용된다. 이미 쌓인 검토 항목은 그대로 남는다.
 
-규칙은 작업 관리 규칙의 [결정 미루기](docs/TaskRule.md#410-결정-미루기), [자율 실행](docs/TaskRule.md#411-자율-실행), [모아서 검토](docs/TaskRule.md#413-모아서-검토)와 PR 규칙의 [PR 단위](docs/PullRequestRule.md#6-pr-단위)에 있다.
+규칙은 작업 관리 규칙의 [결정 미루기](knowledge/procedural/TaskRule.md#410-결정-미루기), [자율 실행](knowledge/procedural/TaskRule.md#411-자율-실행), [모아서 검토](knowledge/procedural/TaskRule.md#413-모아서-검토)와 PR 규칙의 [PR 단위](knowledge/procedural/PullRequestRule.md#6-pr-단위)에 있다.
 
 ### 이미 초기화한 프로젝트를 새 버전으로
 
@@ -134,20 +134,22 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v<새 버전> projinit upgr
 
 설정의 버전을 바꾸고 공통 규칙 문서와 자동 검사 장치를 새 버전으로 다시 만든다. 커밋하지 않은 변경이 있으면 진행 중인 작업과 섞이지 않도록 거부한다. 검사 때문에 그 변경을 커밋할 수 없으면 `git stash -u`로 치워 두고 갱신한 뒤, 갱신을 커밋하고 `git stash pop`으로 되돌린다. 이 명령은 커밋하지 않으므로, 끝나면 Claude Code에서 "ProjInit 업데이트를 작업으로 등록해 커밋해 줘"라고 맡긴다. Claude가 바뀐 규칙을 알려 주고 커밋한다. Claude에게 갱신 자체를 맡겨도 된다.
 
+0.4.0 이하에서 올리면 문서 폴더 `docs/`를 지식 저장소 `knowledge/`의 네 폴더(`procedural/` 규칙, `semantic/` 사실·설계, `episodic/` 작업 기록, `prospective/` 로드맵·이슈)로 먼저 옮긴다. 문서 안의 링크, 진입 문서·README의 링크, 코드의 `@doc:` 포인터, 설정의 `paths.docs` 키도 함께 고친다. 옮긴 파일도 바뀐 파일로 알린다.
+
 ### 초기화가 만드는 것
 
 | 구분 | 파일 |
 | --- | --- |
 | 진입 문서 | `CLAUDE.md` |
-| 공통 규칙 문서 | `docs/`의 문서 작업·코드 작업·포인터·작업 관리·커밋·PR·자료 폴더 규칙, 검증 도구 |
-| 작업 관리 문서 | `docs/index.md`, `docs/Roadmap.md`, `docs/Ongoing.md`, `docs/Done.md`, `docs/Issue.md` |
+| 공통 규칙 문서 | `knowledge/procedural/`의 문서 작업·코드 작업·포인터·작업 관리·커밋·PR·자료 폴더 규칙, 검증 도구 |
+| 작업 관리 문서 | `knowledge/index.md`, `knowledge/prospective/Roadmap.md`, `knowledge/episodic/Ongoing.md`, `knowledge/episodic/Done.md`, `knowledge/prospective/Issue.md` |
 | 설정 | `projinit.toml` |
 | 자동 검사 장치 | `.claude/settings.json`(Stop hook, 세션 시작 안내 hook), `.githooks/pre-commit`, `.githooks/commit-msg`, `.github/workflows/verify.yml`, `.github/pull_request_template.md` |
 | 첫 작업 명령 | `.claude/commands/start.md` (`/start`) |
 | 작업 방식 명령 | `.claude/commands/workflow.md` (`/workflow`) |
 | 검토 명령 | `.claude/commands/review.md` (`/review`) |
 
-제품 비전, 시스템 구조, 상세 설계 같은 프로젝트 고유 문서는 만들지 않는다. `/start`로 시작하는 첫 작업에서 사용자와 함께 쓴다. 자세한 구성은 [템플릿 구성 설계](docs/design/Templates.md)에 있다.
+제품 비전, 시스템 구조, 상세 설계 같은 프로젝트 고유 문서는 만들지 않는다. `/start`로 시작하는 첫 작업에서 사용자와 함께 쓴다. 자세한 구성은 [템플릿 구성 설계](knowledge/semantic/design/Templates.md)에 있다.
 
 ### 명령
 
@@ -163,20 +165,20 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v<새 버전> projinit upgr
 | `projinit context` | 세션 시작 안내(참고 자료 목록)를 출력한다(SessionStart hook용). |
 | `projinit commit-msg`, `commits`, `pr-order` | 커밋 메시지, PR 제목·브랜치, PR 순서를 검사한다(hook과 CI용). |
 
-검사 항목과 설정 파일 형식은 [검증 도구](docs/VerificationTools.md)에 있다.
+검사 항목과 설정 파일 형식은 [검증 도구](knowledge/procedural/VerificationTools.md)에 있다.
 
 ## 규칙 체계
 
-규칙은 모두 `docs/`의 문서에 있고, [`CLAUDE.md`](CLAUDE.md)에서 [문서 인덱스](docs/index.md)를 거쳐 찾아간다. 주요 문서는 다음과 같다.
+규칙은 모두 지식 저장소 `knowledge/`의 문서에 있고, [`CLAUDE.md`](CLAUDE.md)에서 [문서 인덱스](knowledge/index.md)를 거쳐 찾아간다. 주요 문서는 다음과 같다.
 
-- [문서 작업 규칙](docs/DocumentationRule.md), [코드 작업 규칙](docs/CodeRule.md), [포인터 규약](docs/Traceability.md)
-- [작업 관리 규칙](docs/TaskRule.md), [커밋 규칙](docs/CommitRule.md), [PR 규칙](docs/PullRequestRule.md)
-- [자료 폴더 규칙](docs/MaterialRule.md)
-- [검증 도구](docs/VerificationTools.md)
+- [문서 작업 규칙](knowledge/procedural/DocumentationRule.md), [코드 작업 규칙](knowledge/procedural/CodeRule.md), [포인터 규약](knowledge/procedural/Traceability.md)
+- [작업 관리 규칙](knowledge/procedural/TaskRule.md), [커밋 규칙](knowledge/procedural/CommitRule.md), [PR 규칙](knowledge/procedural/PullRequestRule.md)
+- [자료 폴더 규칙](knowledge/procedural/MaterialRule.md)
+- [검증 도구](knowledge/procedural/VerificationTools.md)
 
 ## ProjInit 개발하기
 
-ProjInit도 자신이 만드는 규칙 체계를 그대로 따르며 개발한다([제품 비전](docs/ProductVision.md)).
+ProjInit도 자신이 만드는 규칙 체계를 그대로 따르며 개발한다([제품 비전](knowledge/semantic/ProductVision.md)).
 
 ```sh
 git clone git@github.com:qazcdesnu/ProjInit.git
@@ -188,4 +190,4 @@ uv run projinit check
 
 테스트는 단위 테스트(`tests/unit/`)와, 실제 프로젝트를 만들어 규칙을 하나씩 일부러 깨뜨려 보는 시나리오 테스트(`tests/scenario/`) 두 종류다. `projinit check`가 둘 다 실행한다.
 
-공통 규칙 문서는 `src/projinit/templates/`가 원본이다. 공통 규칙을 바꿀 때는 템플릿을 고친 뒤 `uv run projinit init --refresh-common`으로 이 저장소의 문서에 반영한다. 구조와 개발 언어 규칙은 [시스템 구조](docs/Architecture.md)에 있다.
+공통 규칙 문서는 `src/projinit/templates/`가 원본이다. 공통 규칙을 바꿀 때는 템플릿을 고친 뒤 `uv run projinit init --refresh-common`으로 이 저장소의 문서에 반영한다. 구조와 개발 언어 규칙은 [시스템 구조](knowledge/semantic/Architecture.md)에 있다.

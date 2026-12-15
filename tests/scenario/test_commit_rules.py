@@ -1,6 +1,6 @@
 """Scenarios that break the commit rules.
 
-@doc: docs/design/Checkers.md#51-시나리오-테스트
+@doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트
 """
 
 import json
@@ -10,7 +10,7 @@ from tests.scenario.project import ScenarioCase
 
 
 class CommitRulesTest(ScenarioCase):
-    """@doc: docs/design/Checkers.md#51-시나리오-테스트"""
+    """@doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트"""
 
     def commit_msg(self, message: str) -> tuple[int, str]:
         self.write(".git/MSG", message)
@@ -47,11 +47,11 @@ class CommitRulesTest(ScenarioCase):
                 self.assert_message_accepted(message)
 
     def test_task_that_has_not_started(self) -> None:
-        self.append("docs/Issue.md", "- [ ] I3 셋째\n  - 등록일: 2026-11-01\n")
+        self.append("knowledge/prospective/Issue.md", "- [ ] I3 셋째\n  - 등록일: 2026-11-01\n")
         self.assert_message_refused("I3: 고침\n", "시작하지 않은 작업([ ])의 ID: I3")
 
     def test_history_catches_a_commit_that_skipped_the_hooks(self) -> None:
-        self.write("docs/x.txt", "x")
+        self.write("knowledge/semantic/x.txt", "x")
         self.commit("아무 메시지", "--no-verify")
         self.assert_caught("check_commits", "제목 형식 오류")
 
@@ -121,7 +121,7 @@ class CommitRulesTest(ScenarioCase):
         self.assertIn("모르는 PR 단위: sprint", output)
 
     def test_pull_request_of_a_task_that_has_not_started(self) -> None:
-        self.append("docs/Issue.md", "- [ ] I3 셋째\n  - 등록일: 2026-11-01\n")
+        self.append("knowledge/prospective/Issue.md", "- [ ] I3 셋째\n  - 등록일: 2026-11-01\n")
         code, output = self.projinit("commits", "--subject", "I3: x", "--branch", "i3-x")
         self.assertNotEqual(code, 0, output)
         self.assertIn("시작하지 않은 작업([ ])의 ID: I3", output)

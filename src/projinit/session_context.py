@@ -1,6 +1,6 @@
 """Print the session start context: the reference materials the agent should know about.
 
-@doc: docs/design/Checkers.md#16-세션-시작-안내
+@doc: knowledge/semantic/design/Checkers.md#16-세션-시작-안내
 """
 
 import argparse
@@ -11,26 +11,28 @@ from projinit.check_materials import REFERENCE_DOC, material_files, unlisted_fil
 from projinit.config import Project, load_project
 from projinit.doclib import display_path, iter_prose_lines
 
-# @doc: docs/design/Checkers.md#16-세션-시작-안내
+_MATERIAL_RULE = "MaterialRule.md"
+
+# @doc: knowledge/semantic/design/Checkers.md#16-세션-시작-안내
 MAX_ITEMS = 100
 
 
 def reference_context(project: Project) -> str:
     """Return the context text about the reference folder, or an empty string when it has no files.
 
-    @doc: docs/design/Checkers.md#16-세션-시작-안내
+    @doc: knowledge/semantic/design/Checkers.md#16-세션-시작-안내
     """
     files = material_files(project.reference_dir)
     if not files:
         return ""
-    docs = project.config.docs.strip("/")
+    rule = display_path(project.doc_path(_MATERIAL_RULE), project.root)
     folder = project.config.reference.strip("/")
-    list_name = f"{docs}/{REFERENCE_DOC}"
+    list_doc = project.doc_path(REFERENCE_DOC)
+    list_name = display_path(list_doc, project.root)
     lines = [
         f"참고 자료: {folder}/에 자료 {len(files)}개가 있다. 작업을 시작할 때 이 중 관련 자료를 찾아 읽고 "
-        f"진행 중 기록의 참고 자료 줄에 적는다({docs}/MaterialRule.md의 3.4 쓰는 방법)."
+        f"진행 중 기록의 참고 자료 줄에 적는다({rule}의 3.4 쓰는 방법)."
     ]
-    list_doc = project.docs_dir / REFERENCE_DOC
     if list_doc.is_file():
         items = [line for _, line in iter_prose_lines(list_doc.read_text(encoding="utf-8")) if line.startswith("- ")]
         lines.append(f"목록 문서 {list_name}의 항목:")
@@ -53,16 +55,16 @@ def _capped(items: list[str]) -> list[str]:
 def private_context(project: Project) -> str:
     """Return the context text about the private folder, or an empty string when it has no files.
 
-    @doc: docs/design/Checkers.md#16-세션-시작-안내
+    @doc: knowledge/semantic/design/Checkers.md#16-세션-시작-안내
     """
     files = material_files(project.private_dir)
     if not files:
         return ""
-    docs = project.config.docs.strip("/")
+    rule = display_path(project.doc_path(_MATERIAL_RULE), project.root)
     folder = project.config.private.strip("/")
     lines = [
         f"로컬 자료: {folder}/에 자료 {len(files)}개가 있다. 이 컴퓨터에만 있다. 커밋하지 않고 문서에서 링크하지 않으며, "
-        f"문서에는 공개해도 되는 결정만 옮긴다({docs}/MaterialRule.md의 5 로컬 자료 폴더)."
+        f"문서에는 공개해도 되는 결정만 옮긴다({rule}의 5 로컬 자료 폴더)."
     ]
     return "\n".join(lines + _capped([f"- {display_path(path, project.root)}" for path in files]))
 
@@ -70,7 +72,7 @@ def private_context(project: Project) -> str:
 def main(argv: list[str] | None = None) -> int:
     """Print the session context and return 0 even when something goes wrong.
 
-    @doc: docs/design/Checkers.md#16-세션-시작-안내
+    @doc: knowledge/semantic/design/Checkers.md#16-세션-시작-안내
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))

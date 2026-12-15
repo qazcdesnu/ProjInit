@@ -1,6 +1,6 @@
 # 포인터 규약
 
-이 문서는 문서와 코드를 양방향으로 연결하는 포인터의 형식과 규칙을 정한다. 코드 작업 전반의 규칙은 [코드 작업 규칙](CodeRule.md)에, 이 규약을 검증하는 도구는 [검증 도구](VerificationTools.md#4-포인터-검사기)에 있다. 전체 문서 목록은 [문서 인덱스](index.md)에서 확인한다.
+이 문서는 문서와 코드를 양방향으로 연결하는 포인터의 형식과 규칙을 정한다. 코드 작업 전반의 규칙은 [코드 작업 규칙](CodeRule.md)에, 이 규약을 검증하는 도구는 [검증 도구](VerificationTools.md#4-포인터-검사기)에 있다. 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 ## 1. 목적
 
@@ -28,11 +28,11 @@
 - **줄 번호(`#L10` 등)는 금지**한다.
 - 같은 한정 이름의 심볼이 한 파일에 여러 개 있으면(C++ 오버로드, 선언과 정의, getter와 setter 등) 포인터는 그 전체를 가리킨다.
 
-예시 (`docs/` 아래 문서에서):
+예시 (`knowledge/semantic/` 아래 문서에서):
 
 ```markdown
-링크 검사는 [check_links](../tools/check_docs.py#check_links)가 수행한다.
-파서는 [Parser.parse](../src/parser.rs#Parser.parse)에 있다.
+링크 검사는 [check_links](../../tools/check_docs.py#check_links)가 수행한다.
+파서는 [Parser.parse](../../src/parser.rs#Parser.parse)에 있다.
 ```
 
 코드 블록과 인라인 코드 안의 링크는 예시로 보고 검사하지 않는다.
@@ -47,7 +47,7 @@
 @doc: <문서 경로>[#<제목 앵커>]
 ```
 
-- **경로**: 저장소 루트 기준 경로다. 코드 파일의 위치와 무관하게 항상 같은 문자열로 같은 문서를 가리키도록 하기 위해서다. 대소문자까지 실제 이름과 같아야 한다. 예: `docs/VerificationTools.md`
+- **경로**: 저장소 루트 기준 경로다. 코드 파일의 위치와 무관하게 항상 같은 문자열로 같은 문서를 가리키도록 하기 위해서다. 대소문자까지 실제 이름과 같아야 한다. 예: `knowledge/procedural/VerificationTools.md`
 - **제목 앵커**: 선택 사항이다. 문서의 제목에서 만든 앵커로, 만드는 방식은 [문서 작업 규칙](DocumentationRule.md#3-링크-규칙)의 앵커 규칙과 같다.
 - 한 심볼에 여러 개를 달 수 있다. 태그 하나당 한 줄을 쓴다.
 
@@ -63,9 +63,9 @@
 4. 어디에도 속하지 않으면 오류다.
 
 ```rust
-//! @doc: docs/design/Parser.md
+//! @doc: knowledge/semantic/design/Parser.md
 
-/// @doc: docs/design/Parser.md#2-토큰화
+/// @doc: knowledge/semantic/design/Parser.md#2-토큰화
 #[derive(Debug)]
 pub struct Parser {}
 ```
@@ -78,7 +78,7 @@ pub struct Parser {}
 def check_links(root: Path) -> list[Problem]:
     """문서 링크의 대상 파일과 앵커가 존재하는지 검사한다.
 
-    @doc: docs/VerificationTools.md#3-문서-링크-검사기
+    @doc: knowledge/procedural/VerificationTools.md#3-문서-링크-검사기
     """
 ```
 
@@ -142,7 +142,7 @@ def check_links(root: Path) -> list[Problem]:
 ```
 
 - `@doc:` 포인터를 다는 곳(주석, Python docstring)에 함께 쓴다. 한 줄에 하나를 쓴다.
-- 표시한 작업은 [로드맵](Roadmap.md)이나 [이슈](Issue.md)에 있어야 하고, 상태가 진행 중(`[~]`)이어야 한다. 연결 작업이 있는 이슈는 연결 작업의 상태를 따른다.
+- 표시한 작업은 [로드맵](../prospective/Roadmap.md)이나 [이슈](../prospective/Issue.md)에 있어야 하고, 상태가 진행 중(`[~]`)이어야 한다. 연결 작업이 있는 이슈는 연결 작업의 상태를 따른다.
 - 그래서 목업을 다 구현해 표시를 지우기 전에는 작업을 완료(`[x]`)할 수 없고, 시작하지 않은 작업(`[ ]`)의 목업도 둘 수 없다.
 - 코드 블록과 인라인 코드 안의 표시는 예시로 보지 않는다. 코드 파일 안의 주석과 docstring만 해석하므로 이 문서의 예시는 검사 대상이 아니다.
 
@@ -159,10 +159,10 @@ def check_links(root: Path) -> list[Problem]:
 **포인터 확인**: 코드의 `@doc:`에 맞춰 문서 포인터를 만들거나 옮겨도 상호 참조는 맞는다. 그래서 결과만으로는 맞던 문서 포인터를 잘못 옮긴 것인지 알 수 없다. 이런 변경을 찾아 확인을 요구한다.
 
 - 마지막 커밋(`HEAD`)과 비교해 새로 생기거나 대상이 바뀐 문서 → 코드 포인터 D → S가 있고, `HEAD`에서 이미 S와 [관련 있는](#5-상호-참조-규칙) 심볼이 D를 가리키고 있었으면 확인이 필요하다. S가 모듈이 아니면 모듈의 포인터는 세지 않는다. 코드 포인터가 먼저 있었고 문서 포인터가 따라왔다는 뜻이다. S가 `HEAD`에 없던 새 심볼이면 S를 가리키던 코드 포인터가 있었을 수 없으므로 확인이 필요 없다.
-- 문서를 다시 읽고 그 문서가 원래 S를 뜻한다고 판단했으면, [진행 중](Ongoing.md) 문서의 그 작업 기록에 확인 줄을 남긴다. 경로는 저장소 루트 기준이고, 심볼은 한정 이름이다(모듈이면 `#` 이하를 쓰지 않는다). 이유는 비울 수 없다.
+- 문서를 다시 읽고 그 문서가 원래 S를 뜻한다고 판단했으면, [진행 중](../episodic/Ongoing.md) 문서의 그 작업 기록에 확인 줄을 남긴다. 경로는 저장소 루트 기준이고, 심볼은 한정 이름이다(모듈이면 `#` 이하를 쓰지 않는다). 이유는 비울 수 없다.
 
 ```markdown
-- 포인터 확인: docs/Feature.md → src/feature.py#Parser.parse: 3절의 입력 해석은 Parser.parse가 한다
+- 포인터 확인: knowledge/semantic/Feature.md → src/feature.py#Parser.parse: 3절의 입력 해석은 Parser.parse가 한다
 ```
 
 - 확인 줄이 없으면 검사를 통과하지 않는다. 판단해 보니 문서가 S를 뜻하지 않으면, 문서 포인터를 되돌리고 `@doc:`을 고친다(3번).

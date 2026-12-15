@@ -1,6 +1,6 @@
 """Scenarios that break the device rules.
 
-@doc: docs/design/Checkers.md#51-시나리오-테스트
+@doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트
 """
 
 import json
@@ -8,11 +8,11 @@ import unittest
 
 from tests.scenario.project import ScenarioCase
 
-_FEATURE = "docs/design/Feature.md"
+_FEATURE = "knowledge/semantic/design/Feature.md"
 
 
 class DeviceRulesTest(ScenarioCase):
-    """@doc: docs/design/Checkers.md#51-시나리오-테스트"""
+    """@doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트"""
 
     def drop_hook(self, event: str) -> None:
         settings = json.loads(self.read(".claude/settings.json"))
@@ -49,16 +49,16 @@ class DeviceRulesTest(ScenarioCase):
         self.assert_caught("check_hooks", "JSON 형식 오류")
 
     def test_common_rule_edited_by_hand(self) -> None:
-        self.append("docs/TaskRule.md", "\n손으로 더한 줄.\n")
-        self.assert_caught("check_template", "docs/TaskRule.md:1: 템플릿과 다름")
+        self.append("knowledge/procedural/TaskRule.md", "\n손으로 더한 줄.\n")
+        self.assert_caught("check_template", "knowledge/procedural/TaskRule.md:1: 템플릿과 다름")
 
     def test_device_file_edited_by_hand(self) -> None:
         self.append(".github/workflows/verify.yml", "\n# 손으로\n")
         self.assert_caught("check_template", ".github/workflows/verify.yml:1: 템플릿과 다름")
 
     def test_common_rule_removed(self) -> None:
-        self.remove("docs/CommitRule.md")
-        self.assert_caught("check_template", "docs/CommitRule.md:1: 공통 파일 없음")
+        self.remove("knowledge/procedural/CommitRule.md")
+        self.assert_caught("check_template", "knowledge/procedural/CommitRule.md:1: 공통 파일 없음")
 
     def test_failing_project_command(self) -> None:
         self.replace("projinit.toml", "commands = []", 'commands = ["false"]')
@@ -73,13 +73,13 @@ class DeviceRulesTest(ScenarioCase):
         self.assertIn("링크 대상 없음: Nope.md", output)
 
     def test_commit_msg_blocks_a_real_commit(self) -> None:
-        self.write("docs/x.txt", "x")
+        self.write("knowledge/semantic/x.txt", "x")
         code, output = self.commit("메시지 형식 틀림")
         self.assertNotEqual(code, 0, output)
         self.assertIn("제목 형식 오류", output)
 
     def test_clean_commit_passes(self) -> None:
-        self.write("docs/x.txt", "x")
+        self.write("knowledge/semantic/x.txt", "x")
         code, output = self.commit("I2(진행 중): 정상")
         self.assertEqual(code, 0, output)
 

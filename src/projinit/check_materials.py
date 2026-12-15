@@ -1,6 +1,6 @@
 """Verify the material folders: legacy files listed and left as they were, private files kept out of git.
 
-@doc: docs/design/Checkers.md#15-자료-폴더-검사기
+@doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기
 """
 
 import argparse
@@ -9,18 +9,18 @@ import sys
 from pathlib import Path
 
 from projinit.config import ConfigError, Project, load_project, report_config_error
-from projinit.doclib import Problem, extract_links, is_external, resolve_link
+from projinit.doclib import Problem, display_path, extract_links, is_external, resolve_link
 
-# @doc: docs/design/Checkers.md#15-자료-폴더-검사기
+# @doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기
 REFERENCE_DOC = "Reference.md"
-# @doc: docs/design/Checkers.md#15-자료-폴더-검사기
+# @doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기
 LEGACY_DOC = "Legacy.md"
 
 
 def material_files(folder: Path) -> list[Path]:
     """Return the files under a material folder, outside .git, sorted.
 
-    @doc: docs/design/Checkers.md#15-자료-폴더-검사기
+    @doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기
     """
     if not folder.is_dir():
         return []
@@ -30,7 +30,7 @@ def material_files(folder: Path) -> list[Path]:
 def unlisted_files(folder: Path, list_doc: Path) -> list[Path]:
     """Return the files of a material folder that the list document does not link.
 
-    @doc: docs/design/Checkers.md#15-자료-폴더-검사기
+    @doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기
     """
     files = material_files(folder)
     if not list_doc.is_file():
@@ -51,16 +51,17 @@ def unlisted_files(folder: Path, list_doc: Path) -> list[Path]:
 def check_listed(project: Project) -> list[Problem]:
     """Report legacy files that the legacy list document does not link.
 
-    @doc: docs/design/Checkers.md#15-자료-폴더-검사기
+    @doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기
     """
     files = material_files(project.legacy_dir)
     if not files:
         return []
-    list_doc = project.docs_dir / LEGACY_DOC
+    list_doc = project.doc_path(LEGACY_DOC)
+    shown = display_path(list_doc, project.root)
     if not list_doc.is_file():
-        return [Problem(files[0], 1, f"목록 문서 없음: {project.config.docs}/{LEGACY_DOC}")]
+        return [Problem(files[0], 1, f"목록 문서 없음: {shown}")]
     return [
-        Problem(path, 1, f"목록 문서에 없는 자료: {project.config.docs}/{LEGACY_DOC}에 링크 필요")
+        Problem(path, 1, f"목록 문서에 없는 자료: {shown}에 링크 필요")
         for path in unlisted_files(project.legacy_dir, list_doc)
     ]
 
@@ -72,7 +73,7 @@ def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
 def check_legacy_frozen(project: Project) -> list[Problem]:
     """Report changes inside legacy projects already committed to HEAD.
 
-    @doc: docs/design/Checkers.md#15-자료-폴더-검사기
+    @doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기
     """
     root = project.root
     legacy = project.config.legacy.strip("/")
@@ -94,7 +95,7 @@ def check_legacy_frozen(project: Project) -> list[Problem]:
 def check_private(project: Project) -> list[Problem]:
     """Report private files that git does not ignore or already tracks.
 
-    @doc: docs/design/Checkers.md#15-자료-폴더-검사기
+    @doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기
     """
     root = project.root
     files = material_files(project.private_dir)
@@ -120,7 +121,7 @@ def check_private(project: Project) -> list[Problem]:
 def check_nested_git(project: Project) -> list[Problem]:
     """Report .git entries under the legacy folder.
 
-    @doc: docs/design/Checkers.md#15-자료-폴더-검사기
+    @doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기
     """
     if not project.legacy_dir.is_dir():
         return []
@@ -130,7 +131,7 @@ def check_nested_git(project: Project) -> list[Problem]:
 def main(argv: list[str] | None = None) -> int:
     """Run every material folder check and print problems; return the exit code.
 
-    @doc: docs/design/Checkers.md#15-자료-폴더-검사기
+    @doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))

@@ -1,6 +1,6 @@
 """Verify the bidirectional pointers between documents and code symbols.
 
-@doc: docs/design/Checkers.md#4-포인터-검사기
+@doc: knowledge/semantic/design/Checkers.md#4-포인터-검사기
 """
 
 import argparse
@@ -29,7 +29,7 @@ from projinit.check_tasks import ISSUE_DOC, ONGOING_DOC, ROADMAP_DOC, WorkItem, 
 from projinit.languages import DEFINITION
 
 _LINE_ANCHOR_RE = re.compile(r"L\d+(-L?\d+)?")
-# @doc: docs/design/Checkers.md#4-포인터-검사기
+# @doc: knowledge/semantic/design/Checkers.md#4-포인터-검사기
 CONFIRM_PREFIX = "- 포인터 확인: "
 
 
@@ -37,7 +37,7 @@ CONFIRM_PREFIX = "- 포인터 확인: "
 class CodePointer:
     """A pointer from a document line to a code symbol.
 
-    @doc: docs/design/Checkers.md#4-포인터-검사기
+    @doc: knowledge/semantic/design/Checkers.md#4-포인터-검사기
     """
 
     doc: Path
@@ -58,7 +58,7 @@ def collect_code_pointers(
     Code files referenced from documents but outside the code roots are indexed into
     ``modules`` on demand.
 
-    @doc: docs/design/Checkers.md#4-포인터-검사기
+    @doc: knowledge/semantic/design/Checkers.md#4-포인터-검사기
     """
     pointers = []
     problems = []
@@ -89,7 +89,7 @@ def collect_code_pointers(
 def check_doc_pointers(root: Path, modules: dict[Path, ModuleIndex]) -> list[Problem]:
     """Report pointers from code whose target document or heading anchor is missing.
 
-    @doc: docs/design/Checkers.md#4-포인터-검사기
+    @doc: knowledge/semantic/design/Checkers.md#4-포인터-검사기
     """
     problems = []
     anchor_cache: dict[Path, set[str]] = {}
@@ -117,7 +117,7 @@ def check_doc_pointers(root: Path, modules: dict[Path, ModuleIndex]) -> list[Pro
 def check_coverage(project: Project, modules: dict[Path, ModuleIndex]) -> list[Problem]:
     """Report modules and public top-level symbols in the code roots lacking a document pointer.
 
-    @doc: docs/design/Checkers.md#4-포인터-검사기
+    @doc: knowledge/semantic/design/Checkers.md#4-포인터-검사기
     """
     problems = []
     for path in find_code_files(project):
@@ -147,7 +147,7 @@ def check_reciprocity(
     A document pointer is the reference: its missing back pointer is reported at the code
     symbol with the exact @doc line to add, computed from the document.
 
-    @doc: docs/design/Checkers.md#4-포인터-검사기
+    @doc: knowledge/semantic/design/Checkers.md#4-포인터-검사기
     """
     doc_pointers = [pointer for module in modules.values() for pointer in module.doc_pointers]
     problems = []
@@ -229,12 +229,12 @@ def check_confirmations(
 ) -> list[Problem]:
     """Report new document pointers that followed an older code pointer without a recorded confirmation.
 
-    @doc: docs/design/Checkers.md#4-포인터-검사기
+    @doc: knowledge/semantic/design/Checkers.md#4-포인터-검사기
     """
     root = project.root
     if subprocess.run(["git", "-C", str(root), "rev-parse", "--verify", "-q", "HEAD"], capture_output=True).returncode != 0:
         return []
-    ongoing = project.docs_dir / ONGOING_DOC
+    ongoing = project.doc_path(ONGOING_DOC)
     lines = ongoing.read_text(encoding="utf-8").splitlines() if ongoing.is_file() else []
     head_links: dict[Path, set[tuple[Path, str]]] = {}
     head_modules: dict[Path, ModuleIndex | None] = {}
@@ -276,12 +276,12 @@ def check_confirmations(
 def check_stubs(project: Project, modules: dict[Path, ModuleIndex]) -> list[Problem]:
     """Report mock-up markers whose task is unknown or not in progress.
 
-    @doc: docs/design/Checkers.md#4-포인터-검사기
+    @doc: knowledge/semantic/design/Checkers.md#4-포인터-검사기
     """
     items: dict[str, WorkItem] = {}
     for doc, parse in ((ROADMAP_DOC, parse_roadmap), (ISSUE_DOC, parse_issues)):
-        if (project.docs_dir / doc).is_file():
-            items.update((item.id, item) for item in parse(project.docs_dir / doc)[0])
+        if project.doc_path(doc).is_file():
+            items.update((item.id, item) for item in parse(project.doc_path(doc))[0])
     problems = []
     for module in modules.values():
         for line, task_id in module.stubs:
@@ -298,7 +298,7 @@ def check_stubs(project: Project, modules: dict[Path, ModuleIndex]) -> list[Prob
 def main(argv: list[str] | None = None) -> int:
     """Run every pointer check and print problems; return the exit code.
 
-    @doc: docs/design/Checkers.md#4-포인터-검사기
+    @doc: knowledge/semantic/design/Checkers.md#4-포인터-검사기
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))

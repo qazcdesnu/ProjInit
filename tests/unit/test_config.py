@@ -1,6 +1,6 @@
 """Tests for reading the project settings file.
 
-@doc: docs/design/Checkers.md#5-테스트
+@doc: knowledge/semantic/design/Checkers.md#5-테스트
 """
 
 import io
@@ -12,7 +12,7 @@ from projinit.config import Config, ConfigError, load_config, load_project
 
 
 class ConfigTest(RepoTestCase):
-    """@doc: docs/design/Checkers.md#5-테스트"""
+    """@doc: knowledge/semantic/design/Checkers.md#5-테스트"""
 
     def test_defaults_without_a_settings_file(self) -> None:
         self.assertEqual(load_config(self.root), Config())
@@ -21,21 +21,22 @@ class ConfigTest(RepoTestCase):
     def test_reads_settings(self) -> None:
         self.write(
             "projinit.toml",
-            '[projinit]\nversion = "0.2.0"\n\n[paths]\ndocs = "doc"\ncode_roots = ["lib"]\n\n'
+            '[projinit]\nversion = "0.2.0"\n\n[paths]\nknowledge = "doc"\ncode_roots = ["lib"]\n\n'
             '[check]\ncommands = ["cargo test"]\ncommit_baseline = "abc1234"\n',
         )
         config = load_config(self.root)
-        self.assertEqual((config.version, config.docs, config.entry), ("0.2.0", "doc", "CLAUDE.md"))
+        self.assertEqual((config.version, config.knowledge, config.entry), ("0.2.0", "doc", "CLAUDE.md"))
         self.assertEqual((config.code_roots, config.check_commands), (("lib",), ("cargo test",)))
         self.assertEqual(config.commit_baseline, "abc1234")
 
     def test_reports_bad_settings(self) -> None:
         cases = {
-            "[paths]\ndocs = \n": "TOML 형식 오류",
+            "[paths]\nknowledge = \n": "TOML 형식 오류",
             "[paths]\ndoc = \"x\"\n": "모르는 키: paths.doc",
             "[extra]\nx = 1\n": "모르는 키: extra.x",
             "name = \"x\"\n": "모르는 키: name",
-            "[paths]\ndocs = 3\n": "paths.docs는 문자열이어야 함",
+            "[paths]\nknowledge = 3\n": "paths.knowledge는 문자열이어야 함",
+            "[paths]\ndocs = \"docs\"\n": "paths.docs는 paths.knowledge로 바뀜",
             "[check]\ncommands = \"cargo test\"\n": "check.commands는 문자열 목록이어야 함",
         }
         for text, message in cases.items():
@@ -43,15 +44,18 @@ class ConfigTest(RepoTestCase):
             with self.assertRaises(ConfigError, msg=text) as raised:
                 load_config(self.root)
             self.assertIn(message, str(raised.exception))
-        self.write("projinit.toml", "[paths]\n\ndocs = \n")
+        self.write("projinit.toml", "[paths]\n\nknowledge = \n")
         with self.assertRaises(ConfigError) as raised:
             load_config(self.root)
         self.assertEqual(raised.exception.line, 3)
 
     def test_project_paths(self) -> None:
-        self.write("projinit.toml", '[paths]\ndocs = "doc"\nentry = "AGENTS.md"\ncode_roots = ["a", "b"]\n')
+        self.write("projinit.toml", '[paths]\nknowledge = "doc"\nentry = "AGENTS.md"\ncode_roots = ["a", "b"]\n')
         project = load_project(self.root)
-        self.assertEqual(project.docs_dir, self.root / "doc")
+        self.assertEqual(project.knowledge_dir, self.root / "doc")
+        self.assertEqual(project.doc_path("Roadmap.md"), self.root / "doc" / "prospective" / "Roadmap.md")
+        self.assertEqual(project.doc_path("Done-M3.md"), self.root / "doc" / "episodic" / "Done-M3.md")
+        self.assertEqual(project.doc_path("Feature.md"), self.root / "doc" / "semantic" / "Feature.md")
         self.assertEqual(project.entry_doc, self.root / "AGENTS.md")
         self.assertEqual(project.index_doc, self.root / "doc" / "index.md")
         self.assertEqual(project.code_roots, [self.root / "a", self.root / "b"])
@@ -66,7 +70,7 @@ class ConfigTest(RepoTestCase):
 
 
 class AgentsTest(RepoTestCase):
-    """@doc: docs/design/Checkers.md#11-설정"""
+    """@doc: knowledge/semantic/design/Checkers.md#11-설정"""
 
     def test_agents_default_to_claude(self) -> None:
         project = load_project(self.root)

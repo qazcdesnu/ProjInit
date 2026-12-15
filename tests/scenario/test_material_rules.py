@@ -1,25 +1,25 @@
 """Scenarios that break the material rules.
 
-@doc: docs/design/Checkers.md#51-시나리오-테스트
+@doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트
 """
 
 import unittest
 
 from tests.scenario.project import ScenarioCase
 
-_LEGACY_ITEM = "- [예전 앱](../legacy/old/): 예전 구현.\n"
+_LEGACY_ITEM = "- [예전 앱](../../legacy/old/): 예전 구현.\n"
 
 
 class MaterialRulesTest(ScenarioCase):
-    """@doc: docs/design/Checkers.md#51-시나리오-테스트"""
+    """@doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트"""
 
     def test_unlisted_legacy_project(self) -> None:
         self.write("legacy/other/x.py", "x\n")
-        self.assert_caught("check_materials", "목록 문서에 없는 자료: docs/Legacy.md에 링크 필요")
+        self.assert_caught("check_materials", "목록 문서에 없는 자료: knowledge/semantic/Legacy.md에 링크 필요")
 
     def test_legacy_without_list(self) -> None:
-        self.remove("docs/Legacy.md")
-        self.assert_caught("check_materials", "목록 문서 없음: docs/Legacy.md")
+        self.remove("knowledge/semantic/Legacy.md")
+        self.assert_caught("check_materials", "목록 문서 없음: knowledge/semantic/Legacy.md")
 
     def test_changed_legacy_file(self) -> None:
         self.append("legacy/old/main.py", "print('new')\n")
@@ -41,7 +41,7 @@ class MaterialRulesTest(ScenarioCase):
     def test_nested_git_in_legacy(self) -> None:
         self.write("legacy/new/a.py", "x\n")
         (self.root / "legacy/new/.git").mkdir()
-        self.replace("docs/Legacy.md", _LEGACY_ITEM, _LEGACY_ITEM + "- [새](../legacy/new/): 새.\n")
+        self.replace("knowledge/semantic/Legacy.md", _LEGACY_ITEM, _LEGACY_ITEM + "- [새](../../legacy/new/): 새.\n")
         self.assert_caught("check_materials", "기존 프로젝트 안의 .git: 빼고 넣는다")
 
     def test_private_without_ignore_line(self) -> None:
@@ -63,7 +63,7 @@ class MaterialRulesTest(ScenarioCase):
 
     def test_new_listed_legacy_project_passes(self) -> None:
         self.write("legacy/new/a.py", "x\n")
-        self.replace("docs/Legacy.md", _LEGACY_ITEM, _LEGACY_ITEM + "- [새](../legacy/new/): 새.\n")
+        self.replace("knowledge/semantic/Legacy.md", _LEGACY_ITEM, _LEGACY_ITEM + "- [새](../../legacy/new/): 새.\n")
         self.assert_clean()
 
     def test_session_context_names_reference_and_private(self) -> None:

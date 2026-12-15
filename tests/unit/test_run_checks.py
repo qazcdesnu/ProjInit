@@ -1,6 +1,6 @@
 """Tests for running every check at once and the Stop hook response.
 
-@doc: docs/design/Checkers.md#5-테스트
+@doc: knowledge/semantic/design/Checkers.md#5-테스트
 """
 
 import json
@@ -16,7 +16,7 @@ _FAIL = CheckResult("check_pointers", 1, "".join(f"line {n}\n" for n in range(10
 
 
 class RunChecksTest(unittest.TestCase):
-    """@doc: docs/design/Checkers.md#5-테스트"""
+    """@doc: knowledge/semantic/design/Checkers.md#5-테스트"""
 
     def test_runs_every_checker_and_the_tests(self) -> None:
         self.assertEqual(
@@ -57,25 +57,25 @@ class RunChecksTest(unittest.TestCase):
 
 
 class AutonomousRunTest(RepoTestCase):
-    """@doc: docs/design/Checkers.md#5-테스트"""
+    """@doc: knowledge/semantic/design/Checkers.md#5-테스트"""
 
     def setUp(self) -> None:
         super().setUp()
         self.write("projinit.toml", "")
         self.write(
-            "docs/Roadmap.md",
+            "knowledge/prospective/Roadmap.md",
             "# 로드맵\n\n## M0 기반\n\n- [x] M0-T1 첫\n- [~] M0-T2 둘\n\n## M1 다음\n\n- [ ] M1-T1 셋\n",
         )
 
     def _log(self, span: str, state: str = "진행") -> None:
         self.write(
-            "docs/AutonomousRunLog.md",
+            "knowledge/episodic/AutonomousRunLog.md",
             f"# 자율 실행 기록\n\n## 지금 실행\n\n- 범위: {span}\n- 시작일: 2026-12-10\n- 상태: {state}\n",
         )
 
     def test_no_log_or_no_run_lets_the_agent_stop(self) -> None:
         self.assertIsNone(autonomous_run_reminder(load_project(self.root)))
-        self.write("docs/AutonomousRunLog.md", "# 자율 실행 기록\n\n## 지금 실행\n\n없음\n")
+        self.write("knowledge/episodic/AutonomousRunLog.md", "# 자율 실행 기록\n\n## 지금 실행\n\n없음\n")
         self.assertIsNone(autonomous_run_reminder(load_project(self.root)))
 
     def test_tasks_left_in_the_range(self) -> None:
@@ -108,7 +108,7 @@ class AutonomousRunTest(RepoTestCase):
 
 
 class ProjectCommandsTest(RepoTestCase):
-    """@doc: docs/design/Checkers.md#5-테스트"""
+    """@doc: knowledge/semantic/design/Checkers.md#5-테스트"""
 
     def test_runs_the_configured_commands_after_the_checkers(self) -> None:
         self.write("projinit.toml", '[check]\ncommands = ["echo hi", "exit 3"]\n')

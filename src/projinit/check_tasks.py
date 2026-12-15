@@ -1,6 +1,6 @@
 """Verify that roadmap, issue, ongoing and done documents agree by work ID.
 
-@doc: docs/design/Checkers.md#6-작업-관리-검사기
+@doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
 """
 
 import argparse
@@ -13,20 +13,21 @@ from pathlib import Path
 
 from projinit.config import ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem, iter_prose_lines, strip_inline_code
+from projinit.migrate import OLD_DOCS, old_doc_path
 
-# @doc: docs/design/Checkers.md#6-작업-관리-검사기
+# @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
 ROADMAP_DOC = "Roadmap.md"
-# @doc: docs/design/Checkers.md#6-작업-관리-검사기
+# @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
 ISSUE_DOC = "Issue.md"
-# @doc: docs/design/Checkers.md#6-작업-관리-검사기
+# @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
 ONGOING_DOC = "Ongoing.md"
-# @doc: docs/design/Checkers.md#6-작업-관리-검사기
+# @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
 DONE_DOC = "Done.md"
-# @doc: docs/design/Checkers.md#6-작업-관리-검사기
+# @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
 DONE_ARCHIVE_GLOB = "Done-M*.md"
-# @doc: docs/design/Checkers.md#6-작업-관리-검사기
+# @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
 REVIEW_DOC = "ReviewQueue.md"
-# @doc: docs/design/Checkers.md#6-작업-관리-검사기
+# @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
 RUN_LOG_DOC = "AutonomousRunLog.md"
 
 _ID = r"M\d+-T\d+|[IH]\d+"
@@ -59,7 +60,7 @@ _STATUS_LABELS = {" ": "[ ]", "~": "[~]", "x": "[x]"}
 class WorkItem:
     """A roadmap task or an issue with its status.
 
-    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
 
     id: str
@@ -75,7 +76,7 @@ class WorkItem:
 class Record:
     """An entry of the ongoing or done document.
 
-    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
 
     id: str
@@ -90,7 +91,7 @@ class Record:
 class ReviewItem:
     """One item of the review queue: a decision left for the user to review.
 
-    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
 
     id: str
@@ -103,7 +104,7 @@ class ReviewItem:
 def parse_reviews(path: Path, text: str | None = None) -> tuple[list[ReviewItem], list[Problem]]:
     """Read review queue items with their fields and report format and numbering problems.
 
-    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
     items: list[ReviewItem] = []
     problems = []
@@ -128,7 +129,7 @@ def parse_reviews(path: Path, text: str | None = None) -> tuple[list[ReviewItem]
 def check_reviews(reviews: list[ReviewItem], statuses: dict[str, str]) -> list[Problem]:
     """Report review items with missing or wrong fields, unknown work, or stopped work that started.
 
-    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
     problems = []
     for item in reviews:
@@ -171,21 +172,15 @@ def check_reviews(reviews: list[ReviewItem], statuses: dict[str, str]) -> list[P
 def check_review_preservation(project: Project, path: Path, reviews: list[ReviewItem]) -> list[Problem]:
     """Report review items of the last commit that are gone from the review queue.
 
-    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
-    try:
-        relative = path.resolve().relative_to(project.root).as_posix()
-    except ValueError:
-        return []
-    shown = subprocess.run(
-        ["git", "-C", str(project.root), "show", f"HEAD:{relative}"], capture_output=True, encoding="utf-8"
-    )
-    if shown.returncode != 0:
+    text = _head_text(project, path)
+    if text is None:
         return []
     current = {item.id for item in reviews}
     return [
         Problem(path, 1, f"마지막 커밋에 있던 검토 항목이 사라짐: {item.id}")
-        for item in parse_reviews(path, shown.stdout)[0]
+        for item in parse_reviews(path, text)[0]
         if item.id not in current
     ]
 
@@ -194,7 +189,7 @@ def check_review_preservation(project: Project, path: Path, reviews: list[Review
 class AutonomousRun:
     """The current run of the autonomous run log: its range and state.
 
-    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
 
     path: Path
@@ -207,7 +202,7 @@ class AutonomousRun:
 def parse_run_log(path: Path) -> tuple[AutonomousRun | None, list[Problem]]:
     """Read the current run of the autonomous run log, or None when there is no run.
 
-    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
     heading = None
     body: list[str] = []
@@ -237,7 +232,7 @@ def parse_run_log(path: Path) -> tuple[AutonomousRun | None, list[Problem]]:
 def run_tasks(run: AutonomousRun, tasks: list[WorkItem]) -> list[WorkItem] | None:
     """Return the roadmap tasks in the range of a run, or None when the range does not resolve.
 
-    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
     ids = [task.id for task in tasks]
     if run.start not in ids:
@@ -258,7 +253,7 @@ def run_tasks(run: AutonomousRun, tasks: list[WorkItem]) -> list[WorkItem] | Non
 def check_run(run: AutonomousRun, tasks: list[WorkItem]) -> list[Problem]:
     """Report a current run with a wrong range, date, state or a missing stop reason.
 
-    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
     problems = []
 
@@ -299,7 +294,7 @@ def _expect_next(numbers: dict[str, int], key: str, actual: int, first: int) -> 
 def parse_roadmap(path: Path) -> tuple[list[WorkItem], list[Problem]]:
     """Read roadmap tasks and report format and numbering problems.
 
-    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
     items, problems = [], []
     numbers: dict[str, int] = {}
@@ -336,7 +331,7 @@ def parse_roadmap(path: Path) -> tuple[list[WorkItem], list[Problem]]:
 def parse_issues(path: Path) -> tuple[list[WorkItem], list[Problem]]:
     """Read issues with their detail fields and report format and numbering problems.
 
-    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
     items, problems = [], []
     numbers: dict[str, int] = {}
@@ -371,7 +366,7 @@ def parse_issues(path: Path) -> tuple[list[WorkItem], list[Problem]]:
 def parse_records(path: Path, text: str | None = None) -> tuple[list[Record], list[Problem]]:
     """Read ongoing or done records, from the given text if any, and report malformed or duplicate headings.
 
-    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
     records: list[Record] = []
     problems = []
@@ -410,7 +405,7 @@ def parse_records(path: Path, text: str | None = None) -> tuple[list[Record], li
 def check_states(items: list[WorkItem], ongoing: list[Record], done: list[Record]) -> list[Problem]:
     """Report status marks that disagree with ongoing and done records.
 
-    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
     problems = []
     by_id: dict[str, WorkItem] = {}
@@ -483,7 +478,7 @@ def _check_linked(item: WorkItem, by_id: dict[str, WorkItem], has_record: bool) 
 def check_records(ongoing_path: Path, ongoing: list[Record], done: list[Record]) -> list[Problem]:
     """Report missing fields and sections, bad dates, done order and the ongoing placeholder rule.
 
-    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
     problems = []
     for record in ongoing:
@@ -539,15 +534,15 @@ def check_preservation(
 ) -> list[Problem]:
     """Report lines of records in the last commit that were dropped from the current records.
 
-    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
     problems = []
     current_ongoing = {record.id: record for record in ongoing}
     current_done = {record.id: record for record in done}
     root = project.root
-    head_ongoing = _head_records(root, ongoing_path)
-    head_done = _head_records(root, done_path) + [
-        record for path in _head_archive_paths(project) for record in _head_records(root, path)
+    head_ongoing = _head_records(project, ongoing_path)
+    head_done = _head_records(project, done_path) + [
+        record for path in _head_archive_paths(project) for record in _head_records(project, path)
     ]
     for old in head_ongoing:
         if old.id in current_ongoing:
@@ -566,17 +561,26 @@ def check_preservation(
     return problems
 
 
-def _head_records(root: Path, path: Path) -> list[Record]:
+def _head_text(project: Project, path: Path) -> str | None:
+    """Return a document as of HEAD, or its old docs/ copy when HEAD predates the knowledge layout."""
     try:
-        relative = path.resolve().relative_to(root).as_posix()
+        relative = path.resolve().relative_to(project.root).as_posix()
     except ValueError:
-        return []
-    shown = subprocess.run(
-        ["git", "-C", str(root), "show", f"HEAD:{relative}"], capture_output=True, encoding="utf-8"
-    )
-    if shown.returncode != 0:
-        return []
-    return parse_records(path, shown.stdout)[0]
+        return None
+    for candidate in (relative, old_doc_path(relative, project.config.knowledge)):
+        if candidate is None:
+            continue
+        shown = subprocess.run(
+            ["git", "-C", str(project.root), "show", f"HEAD:{candidate}"], capture_output=True, encoding="utf-8"
+        )
+        if shown.returncode == 0:
+            return shown.stdout
+    return None
+
+
+def _head_records(project: Project, path: Path) -> list[Record]:
+    text = _head_text(project, path)
+    return [] if text is None else parse_records(path, text)[0]
 
 
 def _without_link_targets(line: str) -> str:
@@ -585,15 +589,17 @@ def _without_link_targets(line: str) -> str:
 
 def _head_archive_paths(project: Project) -> list[Path]:
     root = project.root
-    docs = project.docs_dir.relative_to(root).as_posix()
-    listed = subprocess.run(
-        ["git", "-C", str(root), "ls-tree", "--name-only", "HEAD", f"{docs}/"],
-        capture_output=True,
-        encoding="utf-8",
-    )
-    if listed.returncode != 0:
-        return []
-    return [root / name for name in listed.stdout.splitlines() if Path(name).match(DONE_ARCHIVE_GLOB)]
+    folder = project.doc_path(DONE_DOC).parent
+    for listed_dir in (folder.relative_to(root).as_posix(), OLD_DOCS):
+        listed = subprocess.run(
+            ["git", "-C", str(root), "ls-tree", "--name-only", "HEAD", f"{listed_dir}/"],
+            capture_output=True,
+            encoding="utf-8",
+        )
+        names = [Path(name).name for name in listed.stdout.splitlines() if Path(name).match(DONE_ARCHIVE_GLOB)]
+        if listed.returncode == 0 and names:
+            return [folder / name for name in names]
+    return []
 
 
 def _missing_lines(old: Record, required: list[str], current: Record, label: str) -> list[Problem]:
@@ -607,9 +613,9 @@ def _missing_lines(old: Record, required: list[str], current: Record, label: str
 def find_done_archives(project: Project) -> list[Path]:
     """Return the archive documents of closed milestones.
 
-    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
-    return sorted(project.docs_dir.glob(DONE_ARCHIVE_GLOB))
+    return sorted(project.doc_path(DONE_DOC).parent.glob(DONE_ARCHIVE_GLOB))
 
 
 def check_archives(
@@ -617,7 +623,7 @@ def check_archives(
 ) -> list[Problem]:
     """Report misplaced, duplicate or malformed records across the done document and its archives.
 
-    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
     closed = _closed_milestones(tasks)
     problems = []
@@ -662,7 +668,7 @@ def _closed_milestones(tasks: list[WorkItem]) -> set[int]:
 def check_references(paths: list[Path], known: set[str], reviews: set[str] = frozenset()) -> list[Problem]:
     """Report work IDs mentioned in prose that are not defined in the roadmap or issues, and unknown review IDs.
 
-    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
     problems = []
     for path in paths:
@@ -680,7 +686,7 @@ def check_references(paths: list[Path], known: set[str], reviews: set[str] = fro
 def main(argv: list[str] | None = None) -> int:
     """Run every task document check and print problems; return the exit code.
 
-    @doc: docs/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))
@@ -689,7 +695,7 @@ def main(argv: list[str] | None = None) -> int:
         project = load_project(root)
     except ConfigError as error:
         return report_config_error(error)
-    paths = [project.docs_dir / doc for doc in (ROADMAP_DOC, ISSUE_DOC, ONGOING_DOC, DONE_DOC)]
+    paths = [project.doc_path(doc) for doc in (ROADMAP_DOC, ISSUE_DOC, ONGOING_DOC, DONE_DOC)]
     missing = [Problem(path, 1, "작업 관리 문서 없음") for path in paths if not path.is_file()]
     if missing:
         problems = missing
@@ -705,14 +711,14 @@ def main(argv: list[str] | None = None) -> int:
             done_problems += archive_problems
         all_done = done + [record for records in archives.values() for record in records]
         items = tasks + issues
-        review_path = project.docs_dir / REVIEW_DOC
+        review_path = project.doc_path(REVIEW_DOC)
         reviews: list[ReviewItem] = []
         review_problems: list[Problem] = []
         if review_path.is_file():
             reviews, review_problems = parse_reviews(review_path)
             review_problems += check_reviews(reviews, {item.id: item.status for item in items})
             review_problems += check_review_preservation(project, review_path, reviews)
-        run_log_path = project.docs_dir / RUN_LOG_DOC
+        run_log_path = project.doc_path(RUN_LOG_DOC)
         if run_log_path.is_file():
             run, run_problems = parse_run_log(run_log_path)
             review_problems += run_problems + (check_run(run, tasks) if run else [])

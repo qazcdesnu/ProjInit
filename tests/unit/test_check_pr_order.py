@@ -1,6 +1,6 @@
 """Tests for the pull request order checker.
 
-@doc: docs/design/Checkers.md#5-테스트
+@doc: knowledge/semantic/design/Checkers.md#5-테스트
 """
 
 import io
@@ -13,7 +13,7 @@ from projinit.check_pr_order import main, missing_earlier_prs
 
 
 class CheckPrOrderTest(RepoTestCase):
-    """@doc: docs/design/Checkers.md#5-테스트"""
+    """@doc: knowledge/semantic/design/Checkers.md#5-테스트"""
 
     def git(self, *args: str) -> str:
         command = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *args]

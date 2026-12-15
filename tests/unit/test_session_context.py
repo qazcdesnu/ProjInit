@@ -1,6 +1,6 @@
 """Tests for the session start context.
 
-@doc: docs/design/Checkers.md#16-세션-시작-안내
+@doc: knowledge/semantic/design/Checkers.md#16-세션-시작-안내
 """
 
 import contextlib
@@ -15,7 +15,7 @@ from projinit.session_context import private_context, reference_context
 
 
 class ReferenceContextTest(RepoTestCase):
-    """@doc: docs/design/Checkers.md#16-세션-시작-안내"""
+    """@doc: knowledge/semantic/design/Checkers.md#16-세션-시작-안내"""
 
     def run_main(self) -> tuple[int, str]:
         out = io.StringIO()
@@ -31,21 +31,21 @@ class ReferenceContextTest(RepoTestCase):
         self.write("reference/notes.md", "# n\n")
         lines = reference_context(load_project(self.root)).splitlines()
         self.assertTrue(lines[0].startswith("참고 자료: reference/에 자료 1개가 있다."))
-        self.assertEqual(lines[1:], ["목록 문서 docs/Reference.md 없음.", "목록에 없는 자료:", "- reference/notes.md"])
+        self.assertEqual(lines[1:], ["목록 문서 knowledge/semantic/Reference.md 없음.", "목록에 없는 자료:", "- reference/notes.md"])
 
     def test_list_items_and_unlisted(self) -> None:
         self.write("reference/api.pdf", "x")
         self.write("reference/notes.md", "x")
         self.write(
-            "docs/Reference.md",
-            "# R\n\n- [API](../reference/api.pdf): 결제 API. 쓰는 곳: 결제.\n\n```markdown\n- 예시 줄\n```\n",
+            "knowledge/semantic/Reference.md",
+            "# R\n\n- [API](../../reference/api.pdf): 결제 API. 쓰는 곳: 결제.\n\n```markdown\n- 예시 줄\n```\n",
         )
         lines = reference_context(load_project(self.root)).splitlines()
         self.assertEqual(
             lines[1:],
             [
-                "목록 문서 docs/Reference.md의 항목:",
-                "- [API](../reference/api.pdf): 결제 API. 쓰는 곳: 결제.",
+                "목록 문서 knowledge/semantic/Reference.md의 항목:",
+                "- [API](../../reference/api.pdf): 결제 API. 쓰는 곳: 결제.",
                 "목록에 없는 자료:",
                 "- reference/notes.md",
             ],

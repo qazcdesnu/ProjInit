@@ -1,6 +1,6 @@
 """Verify that the common files match the templates of the configured ProjInit version.
 
-@doc: docs/design/Checkers.md#14-템플릿-일치-검사기
+@doc: knowledge/semantic/design/Checkers.md#14-템플릿-일치-검사기
 """
 
 import argparse
@@ -16,7 +16,7 @@ from projinit.template import TemplateError, common_files, render, render_values
 def check_common_files(project: Project) -> list[Problem]:
     """Report common files that are missing or differ from their filled templates.
 
-    @doc: docs/design/Checkers.md#14-템플릿-일치-검사기
+    @doc: knowledge/semantic/design/Checkers.md#14-템플릿-일치-검사기
     """
     values = render_values(project.config)
     problems = []
@@ -37,7 +37,7 @@ def check_common_files(project: Project) -> list[Problem]:
 def check_version(project: Project, running: str) -> list[Problem]:
     """Report a configured version that differs from the running checker's version.
 
-    @doc: docs/design/Checkers.md#14-템플릿-일치-검사기
+    @doc: knowledge/semantic/design/Checkers.md#14-템플릿-일치-검사기
     """
     config = project.config
     if config.command or config.version == running:
@@ -48,7 +48,7 @@ def check_version(project: Project, running: str) -> list[Problem]:
 def main(argv: list[str] | None = None) -> int:
     """Run the template and version checks and print problems; return the exit code.
 
-    @doc: docs/design/Checkers.md#14-템플릿-일치-검사기
+    @doc: knowledge/semantic/design/Checkers.md#14-템플릿-일치-검사기
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))

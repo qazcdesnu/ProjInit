@@ -1,6 +1,6 @@
 """Tests for the template and version checks.
 
-@doc: docs/design/Checkers.md#5-테스트
+@doc: knowledge/semantic/design/Checkers.md#5-테스트
 """
 
 from pathlib import Path
@@ -12,7 +12,7 @@ from projinit.init import init_project, package_version
 
 
 class CheckTemplateTest(RepoTestCase):
-    """@doc: docs/design/Checkers.md#5-테스트"""
+    """@doc: knowledge/semantic/design/Checkers.md#5-테스트"""
 
     def setUp(self) -> None:
         super().setUp()
@@ -27,12 +27,12 @@ class CheckTemplateTest(RepoTestCase):
         self.assertEqual(self.messages(), [])
 
     def test_reports_edited_and_missing_common_files(self) -> None:
-        self.write("docs/CodeRule.md", "손으로 고침\n")
+        self.write("knowledge/procedural/CodeRule.md", "손으로 고침\n")
         (self.root / ".githooks/commit-msg").unlink()
         self.assertEqual(
             self.messages(),
             [
-                ("docs/CodeRule.md", "템플릿과 다름 (init --refresh-common으로 다시 만든다)"),
+                ("knowledge/procedural/CodeRule.md", "템플릿과 다름 (init --refresh-common으로 다시 만든다)"),
                 (".githooks/commit-msg", "공통 파일 없음"),
             ],
         )
@@ -40,7 +40,7 @@ class CheckTemplateTest(RepoTestCase):
     def test_reports_missing_template_values(self) -> None:
         config = self.root / "projinit.toml"
         config.write_text(config.read_text().replace('repository = "git@github.com:me/demo.git"\n', ""))
-        self.assertIn(("projinit.toml", "docs/PullRequestRule.md: 값이 없는 빈 자리: repository"), self.messages())
+        self.assertIn(("projinit.toml", "knowledge/procedural/PullRequestRule.md: 값이 없는 빈 자리: repository"), self.messages())
 
     def test_version_mismatch_unless_a_command_is_set(self) -> None:
         config = self.root / "projinit.toml"

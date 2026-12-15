@@ -1,6 +1,6 @@
 """Verify commit messages, work branch names and pull request titles against the work-ID conventions.
 
-@doc: docs/design/Checkers.md#10-커밋-메시지-검사기
+@doc: knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기
 """
 
 import argparse
@@ -13,9 +13,9 @@ from projinit.check_tasks import ISSUE_DOC, ROADMAP_DOC, parse_issues, parse_roa
 from projinit.config import ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem
 
-# @doc: docs/design/Checkers.md#10-커밋-메시지-검사기
+# @doc: knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기
 SUBJECT_MAX_LENGTH = 72
-# @doc: docs/design/Checkers.md#10-커밋-메시지-검사기
+# @doc: knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기
 GIT_SUBJECT_PREFIXES = ("Merge ", "Revert ", "fixup! ", "squash! ")
 
 _ID = r"M\d+-T\d+|[IH]\d+"
@@ -32,11 +32,11 @@ _FIELD_SEP, _RECORD_SEP = "\x1f", "\x1e"
 def work_statuses(project: Project) -> dict[str, str]:
     """Map every roadmap task and issue ID to its status mark.
 
-    @doc: docs/design/Checkers.md#10-커밋-메시지-검사기
+    @doc: knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기
     """
     statuses: dict[str, str] = {}
     for doc, parse in ((ROADMAP_DOC, parse_roadmap), (ISSUE_DOC, parse_issues)):
-        path = project.docs_dir / doc
+        path = project.doc_path(doc)
         if path.is_file():
             statuses.update((item.id, item.status) for item in parse(path)[0])
     return statuses
@@ -45,7 +45,7 @@ def work_statuses(project: Project) -> dict[str, str]:
 def parse_subject(subject: str) -> tuple[list[str], bool, str] | None:
     """Split a subject line into its work IDs, in-progress mark and summary, or return None if malformed.
 
-    @doc: docs/design/Checkers.md#10-커밋-메시지-검사기
+    @doc: knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기
     """
     match = _SUBJECT_RE.match(subject)
     if not match:
@@ -58,7 +58,7 @@ def check_message(
 ) -> list[str]:
     """Return the convention violations of one commit message or pull request title.
 
-    @doc: docs/design/Checkers.md#10-커밋-메시지-검사기
+    @doc: knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기
     """
     lines = [line.rstrip() for line in message.splitlines() if not line.startswith("#")]
     while lines and not lines[-1]:
@@ -106,7 +106,7 @@ def _milestone_of_branch(name: str) -> str | None:
 def check_branch(name: str, statuses: dict[str, str], pr_unit: str = "task") -> list[str]:
     """Return the convention violations of a work branch name under the PR unit.
 
-    @doc: docs/design/Checkers.md#10-커밋-메시지-검사기
+    @doc: knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기
     """
     milestone = _milestone_of_branch(name)
     if milestone is not None:
@@ -150,7 +150,7 @@ def _branch_milestone(name: str, statuses: dict[str, str]) -> str | None:
 def check_pr_title(subject: str, branch: str | None, statuses: dict[str, str], pr_unit: str) -> list[str]:
     """Return the convention violations of a pull request title, given its branch and the PR unit.
 
-    @doc: docs/design/Checkers.md#10-커밋-메시지-검사기
+    @doc: knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기
     """
     milestone = _branch_milestone(branch, statuses) if branch is not None and pr_unit == "milestone" else None
     if milestone is None:
@@ -173,7 +173,7 @@ def check_pr_title(subject: str, branch: str | None, statuses: dict[str, str], p
 def commit_messages(root: Path, revision_range: str) -> list[tuple[str, str]]:
     """Return (short hash, message) of the non-merge commits in a revision range.
 
-    @doc: docs/design/Checkers.md#10-커밋-메시지-검사기
+    @doc: knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기
     """
     output = subprocess.run(
         ["git", "log", "--no-merges", f"--format=%h{_FIELD_SEP}%B{_RECORD_SEP}", revision_range],
@@ -193,7 +193,7 @@ def commit_messages(root: Path, revision_range: str) -> list[tuple[str, str]]:
 def main(argv: list[str] | None = None) -> int:
     """Check one message file, a pull request title and branch, or the history; return the exit code.
 
-    @doc: docs/design/Checkers.md#10-커밋-메시지-검사기
+    @doc: knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))

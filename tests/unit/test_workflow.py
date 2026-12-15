@@ -1,6 +1,6 @@
 """Tests for showing and changing the workflow settings.
 
-@doc: docs/design/LongRun.md#73-구현
+@doc: knowledge/semantic/design/LongRun.md#73-구현
 """
 
 import io
@@ -25,7 +25,7 @@ repository = "x"
 
 
 class SetWorkflowValueTest(unittest.TestCase):
-    """@doc: docs/design/LongRun.md#73-구현"""
+    """@doc: knowledge/semantic/design/LongRun.md#73-구현"""
 
     def test_replaces_only_the_key_line(self) -> None:
         changed = set_workflow_value(_SETTINGS, "pr_unit", "milestone")
@@ -46,7 +46,7 @@ class SetWorkflowValueTest(unittest.TestCase):
 
 
 class WorkflowCommandTest(RepoTestCase):
-    """@doc: docs/design/LongRun.md#73-구현"""
+    """@doc: knowledge/semantic/design/LongRun.md#73-구현"""
 
     def run_main(self, *args: str) -> tuple[int, str]:
         output = io.StringIO()
@@ -66,7 +66,7 @@ class WorkflowCommandTest(RepoTestCase):
 
     def test_refuses_a_pr_unit_that_does_not_fit_the_work_branch(self) -> None:
         self.write("projinit.toml", _SETTINGS)
-        self.write("docs/Roadmap.md", "# 로드맵\n\n## M0 기반\n\n- [~] M0-T1 첫\n")
+        self.write("knowledge/prospective/Roadmap.md", "# 로드맵\n\n## M0 기반\n\n- [~] M0-T1 첫\n")
         subprocess.run(["git", "init", "-q", "-b", "m0-t1-first", str(self.root)], check=True)
         code, output = self.run_main("--pr-unit", "milestone")
         self.assertEqual(code, 1)

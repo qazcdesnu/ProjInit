@@ -1,6 +1,6 @@
 """The projinit init command: create the rule system in a folder, or rewrite its common documents.
 
-@doc: docs/design/Templates.md#9-초기화-명령
+@doc: knowledge/semantic/design/Templates.md#9-초기화-명령
 """
 
 import argparse
@@ -13,13 +13,13 @@ from pathlib import Path
 from projinit.config import AGENTS, Config, ConfigError, Project, load_project, report_config_error
 from projinit.template import EXECUTABLE_FILES, INITIAL_FILES, TemplateError, common_files, render, render_values
 
-# @doc: docs/design/Templates.md#9-초기화-명령
+# @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
 DEFAULT_SOURCE = "git+https://github.com/qazcdesnu/ProjInit"
-# @doc: docs/design/Templates.md#9-초기화-명령
+# @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
 NO_REPOSITORY = "아직 없음"
-# @doc: docs/design/Templates.md#9-초기화-명령
+# @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
 START_HINT = "이 폴더에서 Claude Code를 열고 /start를 입력하면 첫 작업을 시작합니다."
-# @doc: docs/design/Templates.md#9-초기화-명령
+# @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
 CODEX_START_HINT = (
     "Codex에서는 이 폴더를 열어 프로젝트를 신뢰하고, /hooks에서 이 프로젝트의 hook을 신뢰한 뒤 "
     "$start를 입력하면 첫 작업을 시작합니다."
@@ -29,14 +29,14 @@ CODEX_START_HINT = (
 class InitError(Exception):
     """A folder that cannot be initialized.
 
-    @doc: docs/design/Templates.md#9-초기화-명령
+    @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
     """
 
 
 def package_version() -> str:
     """Return the version of the running projinit package.
 
-    @doc: docs/design/Templates.md#9-초기화-명령
+    @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
     """
     return version("projinit")
 
@@ -48,7 +48,7 @@ def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
 def repository_url(root: Path, given: str | None) -> str:
     """Return the remote repository address for the templates.
 
-    @doc: docs/design/Templates.md#9-초기화-명령
+    @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
     """
     if given:
         return given
@@ -62,7 +62,7 @@ def repository_url(root: Path, given: str | None) -> str:
 def init_project(root: Path, repository: str | None, agents: tuple[str, ...] = ("claude",)) -> list[str]:
     """Write the common and initial files into a folder and return their relative paths.
 
-    @doc: docs/design/Templates.md#9-초기화-명령
+    @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
     """
     root = root.resolve()
     agents = tuple(agent for agent in AGENTS if agent in agents)
@@ -89,14 +89,14 @@ def init_project(root: Path, repository: str | None, agents: tuple[str, ...] = (
     return list(targets) + ([GITIGNORE] if ignored else [])
 
 
-# @doc: docs/design/Templates.md#9-초기화-명령
+# @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
 GITIGNORE = ".gitignore"
 
 
 def ensure_ignored(project: Project) -> bool:
     """Make the root .gitignore ignore the private folder; return whether the file changed.
 
-    @doc: docs/design/Templates.md#9-초기화-명령
+    @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
     """
     name = project.config.private.strip("/")
     path = project.root / GITIGNORE
@@ -119,7 +119,7 @@ def _write(path: Path, text: str, executable: bool) -> None:
 def refresh_common(project: Project) -> list[str]:
     """Rewrite the common files from the templates and return the ones that changed.
 
-    @doc: docs/design/Templates.md#9-초기화-명령
+    @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
     """
     values = render_values(project.config)
     rendered = {relative: render(relative, values) for relative in common_files(project.config)}
@@ -141,7 +141,7 @@ def refresh_common(project: Project) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     """Initialize a folder or refresh its common documents; return the exit code.
 
-    @doc: docs/design/Templates.md#9-초기화-명령
+    @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
     """
     parser = argparse.ArgumentParser(prog="projinit init", description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))

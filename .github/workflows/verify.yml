@@ -1,4 +1,4 @@
-# docs/VerificationTools.md 12절의 CI.
+# knowledge/procedural/VerificationTools.md 12절의 CI.
 name: verify
 
 on:

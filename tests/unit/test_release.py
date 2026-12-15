@@ -1,6 +1,6 @@
 """Tests that the README names the version being released.
 
-@doc: docs/design/Templates.md#5-버전-묶기-i10
+@doc: knowledge/semantic/design/Templates.md#5-버전-묶기-i10
 """
 
 import re
@@ -13,7 +13,7 @@ _VERSION_RE = re.compile(r"\bv(\d+\.\d+\.\d+)\b")
 
 
 class ReadmeVersionTest(unittest.TestCase):
-    """@doc: docs/design/Templates.md#5-버전-묶기-i10"""
+    """@doc: knowledge/semantic/design/Templates.md#5-버전-묶기-i10"""
 
     def test_readme_versions_match_package_version(self) -> None:
         version = tomllib.loads((_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
