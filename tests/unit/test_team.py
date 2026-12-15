@@ -111,3 +111,53 @@ class TeamSettingsTest(RepoTestCase):
         self.assertEqual(load_config(self.root).team.roles, ())
         self.assertEqual(self.run_team("role", "remove", "api")[0], 1)
         self.assertIn('repository = "git@github.com:me/demo.git"', (self.root / "projinit.toml").read_text())
+
+
+class TeamSwitchTest(RepoTestCase):
+    """@doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기"""
+
+    def test_team_on_and_off_rewrite_hooks_skills_and_agents(self) -> None:
+        import json as json_module
+
+        from projinit.check_template import check_common_files, check_skills, check_team_agents
+        from projinit.init import init_project
+
+        init_project(self.root, "git@github.com:me/demo.git")
+        settings = self.root / ".claude/settings.json"
+        before = settings.read_text()
+        output = io.StringIO()
+        with redirect_stdout(output):
+            self.assertEqual(main(["--root", str(self.root), "role", "add", "api", "--paths", "src/api/**"]), 0)
+            self.assertEqual(main(["--root", str(self.root), "on"]), 0)
+        self.assertIn("다시 씀: .claude/settings.json", output.getvalue())
+        hooks = json_module.loads(settings.read_text())["hooks"]
+        self.assertEqual(sorted(hooks), ["PostToolUse", "PreToolUse", "SessionStart", "Stop", "SubagentStart", "SubagentStop"])
+        guard_command = hooks["PreToolUse"][0]["hooks"][0]["command"]
+        self.assertTrue(guard_command.startswith('cd "$CLAUDE_PROJECT_DIR" && '))
+        self.assertTrue(guard_command.endswith(' team-guard "$CLAUDE_PROJECT_DIR"'))
+        self.assertEqual([group["hooks"][0]["command"].split()[-2] for group in hooks["SubagentStart"]], ["team-board", "team-report"])
+        for relative in (".claude/skills/team-assign/SKILL.md", ".claude/skills/team-review/SKILL.md", ".claude/agents/api.md", ".claude/agents/evaluator.md"):
+            self.assertTrue((self.root / relative).is_file(), relative)
+        project = load_project(self.root)
+        self.assertEqual(check_common_files(project) + check_skills(project) + check_team_agents(project), [])
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(main(["--root", str(self.root), "off"]), 0)
+        self.assertEqual(settings.read_text(), before)
+        for relative in (".claude/skills/team-assign/SKILL.md", ".claude/agents/api.md", ".claude/agents/evaluator.md"):
+            self.assertFalse((self.root / relative).exists(), relative)
+        self.assertTrue((self.root / ".claude/skills/team-setup/SKILL.md").is_file())
+        self.assertEqual(load_config(self.root).team.roles[0].name, "api")
+
+    def test_init_with_team(self) -> None:
+        from projinit.init import main as init_main
+
+        output = io.StringIO()
+        with redirect_stdout(output):
+            self.assertEqual(init_main(["--root", str(self.root), "--repository", "git@github.com:me/demo.git", "--team"]), 0)
+        self.assertTrue(load_config(self.root).team.enabled)
+        self.assertIn("만듦: .claude/agents/evaluator.md", output.getvalue())
+        other = self.root / "codex-only"
+        other.mkdir()
+        with redirect_stdout(io.StringIO()) as printed:
+            self.assertEqual(init_main(["--root", str(other), "--agent", "codex", "--team"]), 1)
+        self.assertIn("팀은 Claude Code에서만 쓴다", printed.getvalue())

@@ -173,16 +173,32 @@ def render_common(relative: str, config: Config, values: dict[str, str]) -> str:
     """Return a common file made from its template and the settings.
 
     @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
-    @stub: M9-T6
     """
-    raise NotImplementedError
+    text = render(relative, values)
+    if relative == ".claude/settings.json" and config.team.enabled and "projinit" in values:
+        text = with_team_hooks(text, values["projinit"])
+    return text
 
 
 def with_team_hooks(text: str, command: str) -> str:
     """Return the Claude Code settings JSON with the team hooks added.
 
     @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
-    @stub: M9-T6
     """
-    raise NotImplementedError
+    settings = json.loads(text)
+    hooks = settings.setdefault("hooks", {})
+
+    def entry(name: str, matcher: str | None = None) -> dict:
+        command = {"type": "command", "command": f'cd "$CLAUDE_PROJECT_DIR" && {command_line} {name} "$CLAUDE_PROJECT_DIR"', "timeout": 60}
+        group: dict = {"hooks": [command]}
+        if matcher is not None:
+            group = {"matcher": matcher, **group}
+        return group
+
+    command_line = command
+    hooks.setdefault("PreToolUse", []).append(entry("team-guard", "Read|Grep|Glob|Edit|Write|MultiEdit|NotebookEdit|Bash"))
+    hooks.setdefault("PostToolUse", []).append(entry("team-board", "*"))
+    hooks.setdefault("SubagentStart", []).extend([entry("team-board"), entry("team-report")])
+    hooks.setdefault("SubagentStop", []).append(entry("team-report"))
+    return json.dumps(settings, ensure_ascii=False, indent=2) + "\n"
 

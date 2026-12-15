@@ -10,7 +10,7 @@ from pathlib import Path
 from projinit.config import CONFIG_FILE, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem
 from projinit.init import package_version
-from projinit.template import AGENT_MARK, AGENTS_DIR, CLAUDE_ONLY_SKILLS, TemplateError, common_files, render, render_values, team_agent_files
+from projinit.template import AGENT_MARK, AGENTS_DIR, CLAUDE_ONLY_SKILLS, TemplateError, common_files, render_common, render_values, team_agent_files
 
 _SKILL_DIRS = {"claude": ".claude/skills", "codex": ".agents/skills"}
 
@@ -25,7 +25,7 @@ def check_common_files(project: Project) -> list[Problem]:
     for relative in common_files(project.config):
         path = project.root / relative
         try:
-            expected = render(relative, values)
+            expected = render_common(relative, project.config, values)
         except TemplateError as error:
             problems.append(Problem(project.root / CONFIG_FILE, 1, str(error)))
             continue

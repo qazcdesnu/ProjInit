@@ -2,6 +2,43 @@
 
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
+## M9-T6 팀 켜고 끄기와 team-setup
+
+- 시작일: 2026-12-15
+- 완료일: 2026-12-15
+- 근거 문서: [팀 운영 설계](../semantic/design/Team.md#8-켜고-끄기와-명령)
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- `team on`, `team off`, `init --team`으로 팀을 켜고 끄고, 켜면 `.claude/settings.json`에 팀 hook을 더한다. 끄면 팀 skill과 역할 정의를 지운다.
+- 역할을 정하는 `team-setup` skill을 Claude Code 공통 파일로 더한다.
+- 팀 규칙, 검증 도구, 작업 관리 규칙의 skill 표, 검사기 설계 23절에 적는다.
+
+### 진행 기록
+- 2026-12-15: M9-T5를 마치고 이어 시작했다. 규칙, 설계, skill을 썼다.
+- 2026-12-15: `render_common`, `with_team_hooks`, `set_team_enabled`, `team on/off`, `init --team`을 구현했다. 목업 단계에서 `team-setup`이 Codex 짝 없음으로 잡혀, 짝을 보지 않는 skill을 `CLAUDE_ONLY_SKILLS`로 모았다. 팀을 껐다 켜면 설정 파일이 처음과 같아지고 팀 skill과 역할 정의가 사라지는 것을 테스트로 확인했다. `upgrade`는 공통 파일을 다시 쓰므로 팀 hook과 역할 정의도 함께 다시 만든다.
+- 2026-12-15: Codex와의 관계: 팀을 켜도 Codex 파일은 바뀌지 않고, `agents`에 `claude`가 없으면 `team on`과 `init --team`이 설정 오류로 거부한다(E14).
+- 2026-12-15: 완료 절차의 `facts` 절차: 결정은 모두 설계와 규칙에 있어 사실·결정 목록에 올릴 것이 없었다.
+
+### 결정 사항
+- `team-setup` skill은 팀을 켜기 전에 써야 하므로 팀 skill과 달리 Claude Code의 공통 파일로 늘 둔다(리드 판단).
+- 팀 hook은 따로 검사하지 않고 템플릿 일치 검사에 맡긴다. 팀을 켜면 설정 파일이 팀 hook을 더한 결과와 같아야 하기 때문이다(리드 판단, 설계 9절의 강제 장치 검사를 대신한다).
+- 팀 hook의 명령에 프로젝트 루트(`"$CLAUDE_PROJECT_DIR"`)를 인자로 넘긴다. hook 입력의 `cwd`가 하위 폴더일 수 있기 때문이다(리드 판단).
+
+### 변경 파일
+- `src/projinit/templates/.claude/skills/team-setup/SKILL.md`(새로 만듦), `src/projinit/templates/knowledge/procedural/TeamRule.md`(2절), `src/projinit/templates/knowledge/procedural/VerificationTools.md`(11, 18절), `src/projinit/templates/knowledge/procedural/TaskRule.md`(4.16), 공통 파일(`init --refresh-common`, `.claude/skills/team-setup/` 포함)
+- `src/projinit/template.py`, `src/projinit/init.py`, `src/projinit/team.py`, `src/projinit/check_template.py`, `tests/unit/test_team.py`
+- `knowledge/semantic/design/Checkers.md`(23절), `knowledge/semantic/design/Team.md`(8, 9절)
+- `knowledge/prospective/Roadmap.md`, `knowledge/episodic/Ongoing.md`, `knowledge/episodic/Done.md`
+
+### 결과
+- `projinit team on/off`와 `init --team`으로 팀을 켜고 끈다. 켜면 `.claude/settings.json`에 팀 hook 넷, 리드의 팀 skill, 평가자와 역할의 역할 정의가 생기고, 끄면 사라진다.
+- 역할을 정하는 `team-setup` skill이 Claude Code에 늘 있다.
+
+### 검증
+- `uv run projinit check`: 모든 검사와 테스트 통과.
+
 ## M9-T5 보고·평가 검사와 리드 검토
 
 - 시작일: 2026-12-15

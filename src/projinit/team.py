@@ -156,9 +156,13 @@ def set_team_enabled(project: Project, enabled: bool) -> list[str]:
     """Turn the team on or off, rewrite the common files and return the changed paths.
 
     @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
-    @stub: M9-T6
     """
-    raise NotImplementedError
+    from projinit.init import refresh_common
+
+    code = _write(project.root, replace(project.config.team, enabled=enabled))
+    if code:
+        raise ConfigError("팀 설정을 쓰지 못함")
+    return refresh_common(load_project(project.root))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -170,6 +174,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="projinit team", description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))
     commands = parser.add_subparsers(dest="command")
+    commands.add_parser("on", help="팀을 켜고 공통 파일을 다시 만든다")
+    commands.add_parser("off", help="팀을 끄고 공통 파일을 다시 만든다")
     role = commands.add_parser("role", help="역할을 더하거나 바꾸거나 지운다")
     role_commands = role.add_subparsers(dest="role_command", required=True)
     add = role_commands.add_parser("add", help="역할을 더하거나 바꾼다")
@@ -187,6 +193,14 @@ def main(argv: list[str] | None = None) -> int:
     except ConfigError as error:
         return report_config_error(error)
     team = project.config.team
+    if args.command in ("on", "off"):
+        try:
+            changed = set_team_enabled(project, args.command == "on")
+        except ConfigError as error:
+            return report_config_error(error)
+        for relative in changed:
+            print(f"다시 씀: {relative}")
+        project = load_project(root)
     if args.command == "role":
         roles = {role.name: role for role in team.roles}
         if args.role_command == "remove":
