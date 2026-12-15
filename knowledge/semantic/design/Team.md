@@ -174,7 +174,7 @@ blackboard는 리드가 작업자에게 주는 팀의 작업 기억이다. 리�
 
 - 설정을 바꾸는 명령은 역할 정의와 hook을 다시 만든다(`init --refresh-common`과 같은 생성기). `upgrade`도 다시 만든다.
 - 역할과 범위를 정하는 대화는 `team-setup` skill이다. 리드가 시스템 구조 문서를 읽고 역할 안을 내 사용자와 정한 뒤 명령으로 적는다.
-- 만드는 파일: `.claude/agents/evaluator.md`(평가자, 늘), `.claude/agents/<역할>.md`(frontmatter `name`, `description`, `tools`, `model`; 본문은 프로젝트 루트, 범위, blackboard의 지위, 보고 형식, 금지 사항), `.claude/settings.json`의 팀 hook(PreToolUse, PostToolUse, SubagentStart, SubagentStop), `.claude/skills/team-review/`, `.claude/skills/team-assign/`, `.claude/skills/team-setup/`, 팀 규칙 문서 `knowledge/procedural/TeamRule.md`.
+- 만드는 파일: `.claude/agents/evaluator.md`(평가자, 늘), `.claude/agents/<역할>.md`(frontmatter `name`, `description`, `tools`, `model`; 본문은 프로젝트 루트, 범위, blackboard의 지위, 보고 형식, 금지 사항), `.claude/settings.json`의 팀 hook(PreToolUse, PostToolUse, SubagentStart, SubagentStop), `.claude/skills/team-review/`, `.claude/skills/team-assign/`, `.claude/skills/team-setup/`. 팀 규칙 문서 `knowledge/procedural/TeamRule.md`는 팀을 켜지 않아도 공통 규칙 문서로 늘 만든다. 인덱스와 진입 문서의 링크가 팀 설정에 따라 바뀌지 않게 하기 위해서다.
 - `agents`에 `codex`가 있어도 Codex 파일은 바뀌지 않는다(E14). `claude`가 없으면 팀을 켜지 않는다.
 
 ## 9. 검사기

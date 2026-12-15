@@ -462,3 +462,21 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [main](../../../src/projinit/memory.py#main): `memory search <검색어> [--kind] [--limit] [--all] [--root]`를 받아 결과를 출력한다. 결과가 없으면 검색어를 바꿔 보라는 한 줄을 출력한다. 종료 코드는 설정 오류만 1이고 그 밖에는 0이다.
 
 [tests/unit/test_memory.py](../../../tests/unit/test_memory.py)가 단위 나누기, 앞부분 일치, 종류 거르기, 대체된 항목 숨기기, 순위, 출력 형식을 확인한다.
+
+## 19. 팀 설정
+
+[src/projinit/team.py](../../../src/projinit/team.py)는 [팀 운영 설계 3절](Team.md#3-팀-설정)의 `[team]` 설정과 `team` 명령([검증 도구의 설정](../../procedural/VerificationTools.md#11-설정))을 구현한다. 설정을 읽는 일은 [config.py](../../../src/projinit/config.py)가 한다.
+
+- [Role](../../../src/projinit/config.py#Role): 역할 하나. 이름, 설명, 쓰는 곳(`paths`), 더 읽는 곳(`read`), 모델.
+- [TeamConfig](../../../src/projinit/config.py#TeamConfig): `[team]` 표. 켜짐 여부, `lead_paths`, `shared_read`, `evaluator_model`, 역할 목록. `Config.team`이 이것이고 기본값은 꺼진 빈 팀이다.
+- [load_config](../../../src/projinit/config.py#load_config)는 `team` 표를 따로 읽는다. `enabled`는 참·거짓, 나머지 키는 문자열이나 문자열 목록이고, `roles`의 하위 표가 역할이다. [검증 도구](../../procedural/VerificationTools.md#11-설정)의 팀 설정 오류를 `ConfigError`로 낸다.
+- [EVALUATOR](../../../src/projinit/team.py#EVALUATOR): 평가자의 고정 이름 `evaluator`.
+- [DEFAULT_LEAD_PATHS](../../../src/projinit/team.py#DEFAULT_LEAD_PATHS), [DEFAULT_SHARED_READ](../../../src/projinit/team.py#DEFAULT_SHARED_READ): `lead_paths`, `shared_read`가 비었을 때의 glob. 지식 저장소 경로는 설정의 `paths.knowledge`로 채운다.
+- [lead_paths](../../../src/projinit/team.py#lead_paths), [shared_read](../../../src/projinit/team.py#shared_read): `Project`를 받아 실제로 쓰는 glob 목록을 돌려준다.
+- [matches](../../../src/projinit/team.py#matches): 루트 기준 상대 경로 하나가 glob 목록 가운데 하나에 맞는지 돌려준다. `**`는 폴더 여러 단계, `*`는 한 단계 안이다.
+- [unowned_files](../../../src/projinit/team.py#unowned_files): git이 추적하는 파일 가운데 리드의 쓰기 범위에도, 어느 역할의 `paths`에도 맞지 않는 파일을 돌려준다.
+- [render_team_section](../../../src/projinit/team.py#render_team_section): `TeamConfig`를 `[team]` 표와 역할 표의 TOML 줄로 만든다. 빈 값의 키도 적어 고칠 곳이 보이게 한다.
+- [replace_team_section](../../../src/projinit/team.py#replace_team_section): 설정 글에서 `[team]`과 `[team.…]` 표를 지우고 새 줄을 `[template]` 앞(없으면 끝)에 넣는다. 다른 표와 주석은 그대로 둔다.
+- [main](../../../src/projinit/team.py#main): `team`, `team role add`, `team role remove`를 받는다. 바꾸면 설정을 다시 쓰고 다시 읽어 확인하며, 오류면 되돌리고 설정 오류를 출력한다. 끝에 지금 설정을 출력한다.
+
+[tests/unit/test_team.py](../../../tests/unit/test_team.py)가 설정 읽기와 오류, glob 맞추기, 속하지 않는 파일, 표 다시 쓰기, 명령을 확인한다.

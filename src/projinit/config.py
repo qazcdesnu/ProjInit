@@ -78,6 +78,34 @@ def doc_kind(name: str) -> str:
 
 
 @dataclass(frozen=True)
+class Role:
+    """One worker role of a team: what it writes and may read besides the shared files.
+
+    @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
+    """
+
+    name: str
+    description: str = ""
+    paths: tuple[str, ...] = ()
+    read: tuple[str, ...] = ()
+    model: str = ""
+
+
+@dataclass(frozen=True)
+class TeamConfig:
+    """The team table of the settings; off and without roles by default.
+
+    @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
+    """
+
+    enabled: bool = False
+    lead_paths: tuple[str, ...] = ()
+    shared_read: tuple[str, ...] = ()
+    evaluator_model: str = ""
+    roles: tuple[Role, ...] = ()
+
+
+@dataclass(frozen=True)
 class Config:
     """Settings of one project, with defaults for every key.
 
@@ -99,6 +127,7 @@ class Config:
     pr_unit: str = "task"
     questions: str = "now"
     template: tuple[tuple[str, str], ...] = ()
+    team: TeamConfig = TeamConfig()
 
     @property
     def template_values(self) -> dict[str, str]:

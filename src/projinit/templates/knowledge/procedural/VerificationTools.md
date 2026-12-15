@@ -175,12 +175,26 @@ commit_baseline = ""     # 커밋 이력 검사의 기준 커밋. 비우면 모�
 pr_unit = "task"         # PR 단위: task(작업마다) 또는 milestone(마일스톤마다). PR 규칙 6절
 questions = "now"        # 질문 시점: now(바로 물음) 또는 batch(PR 단위가 끝날 때 모아서 물음). 작업 관리 규칙 4.10
 
+[team]
+enabled = false          # 리드·작업자 팀을 켠다. 팀 규칙
+lead_paths = []          # 리드가 쓰는 곳(glob). 비우면 작업 관리 문서와 기록
+shared_read = []         # 모든 작업자가 읽는 곳(glob). 비우면 진입 문서, 인덱스, 규칙, blackboard, 설정
+evaluator_model = ""     # 평가자 모델. 비우면 리드와 같다
+
+[team.roles.backend]     # 작업자 역할 하나. 이름은 영문 소문자·숫자·-
+description = "API 서버와 그 테스트"
+paths = ["src/api/**", "tests/api/**"]   # 쓰는 곳(glob). 비우면 안 된다
+read = []                # 자기 범위 밖에서 더 읽을 곳(glob)
+model = ""               # 비우면 리드와 같다
+
 [template]
 repository = "git@github.com:me/my-project.git"   # 공통 문서의 빈 자리 repository에 들어갈 값
 ```
 
 - `workflow.pr_unit`은 `task`나 `milestone`, `workflow.questions`는 `now`나 `batch`여야 한다. 다른 값은 설정 오류다.
 - `[workflow]` 표는 손으로 고치지 않고 `<projinit> workflow`로 바꾼다([작업 방식 바꾸기](TaskRule.md#412-작업-방식-바꾸기)). 값 없이 실행하면 지금 값을 보여 주고, `--pr-unit <값>`, `--questions <값>`을 주면 그 줄만 바꾼다. 다른 줄과 주석은 그대로 둔다. PR 단위를 바꿀 때 지금 브랜치가 새 단위의 [브랜치 규칙](PullRequestRule.md#6-pr-단위)과 맞지 않는 작업 브랜치면 거부한다. 마일스톤 중간의 태스크 브랜치는 `milestone`의 브랜치 규칙에 맞으므로 바꿀 수 있다.
+- `[team]` 표는 손으로 고치지 않고 `<projinit> team`으로 바꾼다([팀 규칙](TeamRule.md#2-설정과-범위)). 값 없이 실행하면 설정과 역할, 어느 역할에도 속하지 않는 추적 파일 수를 보여 준다. `team role add <이름> --paths <glob>… [--description <설명>] [--read <glob>…] [--model <모델>]`은 역할을 더하거나 바꾸고, `team role remove <이름>`은 지운다. 바꿀 때는 `[team]` 표와 그 아래 역할 표를 다시 쓰고 다른 표는 그대로 둔다.
+- 팀 설정 오류: `team.enabled`가 참·거짓이 아님, 팀을 켰는데 `agents`에 `claude`가 없음, 역할 이름 형식이 틀림, 역할 이름이 평가자의 고정 이름 `evaluator`임, 역할의 `paths`가 비었음, 역할 표에 모르는 키가 있음.
 - `[template]` 표의 값은 공통 규칙 문서의 빈 자리(`{{이름}}`)를 채운다. 키는 자유롭게 쓰되 값은 문자열이어야 한다.
 - 실행 명령 `<projinit>`은 `projinit.command`다. 비어 있으면 `uvx --from <source>@v<version> projinit`이다.
 - 인덱스는 지식 저장소의 `index.md`이고, 다른 문서는 메모리 종류 폴더에 있다([문서 작업 규칙의 문서 위치](DocumentationRule.md#21-문서-위치)). 문서 이름과 그 폴더는 공통 규칙이 정하므로 설정하지 않는다.
