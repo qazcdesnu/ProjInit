@@ -30,6 +30,7 @@ ProjInit이 무엇을 만드는지 이해할 때 읽는다. 제품 기능에 관
 | [완료](episodic/Done.md) | 끝난 작업의 상세 기록 |
 | [이슈](prospective/Issue.md) | 작업 중 발생한 문제, 계획과 별도의 사용자 요구사항 |
 | [자율 실행 기록](episodic/AutonomousRunLog.md) | 작업 하나보다 긴 범위를 맡았을 때 그 범위와 상태 |
+| [blackboard](episodic/Board.md "선택") | 리드·작업자 팀의 작업 기억. 리드만 쓰고 고치고 지운다. 팀을 켜면 만든다. |
 | [사실·결정 목록](semantic/Facts.md) | 작업 뒤에도 다시 쓸, 지금 참인 사실·결정·선호. 작업을 시작할 때 유효한 항목을 읽는다. |
 | [사건 기록 M9](episodic/Events-M9.md) | M9 리드·작업자 팀 진행 중의 사건 |
 | [사건 기록 M11](episodic/Events-M11.md) | M11 진행 중에 생긴 사용자·에이전트 사이의 결정, 요청, 맡김, 보고, 수락, 반려 |

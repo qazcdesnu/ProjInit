@@ -53,13 +53,18 @@ AGENT_FILES = {
 }
 
 
+# @doc: knowledge/semantic/design/Templates.md#8-구현
+TEAM_FILES = (".claude/skills/team-assign/SKILL.md",)
+
+
 def common_files(config: Config) -> tuple[str, ...]:
-    """Return the common files of a project: the shared ones, then those of each configured agent.
+    """Return the common files of a project: the shared ones, those of each configured agent, then the team ones.
 
     @doc: knowledge/semantic/design/Templates.md#8-구현
     """
     agents = [agent for agent in AGENTS if agent in config.agents]
-    return COMMON_FILES + tuple(relative for agent in agents for relative in AGENT_FILES[agent])
+    team = TEAM_FILES if config.team.enabled else ()
+    return COMMON_FILES + tuple(relative for agent in agents for relative in AGENT_FILES[agent]) + team
 
 
 # @doc: knowledge/semantic/design/Templates.md#8-구현

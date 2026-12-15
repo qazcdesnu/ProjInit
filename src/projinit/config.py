@@ -28,6 +28,7 @@ DOC_KINDS = {
     "Architecture.md": "semantic",
     "Reference.md": "semantic",
     "Facts.md": "semantic",
+    "Board.md": "episodic",
     "Ongoing.md": "episodic",
     "Done.md": "episodic",
     "AutonomousRunLog.md": "episodic",

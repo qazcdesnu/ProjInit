@@ -480,3 +480,16 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [main](../../../src/projinit/team.py#main): `team`, `team role add`, `team role remove`를 받는다. 바꾸면 설정을 다시 쓰고 다시 읽어 확인하며, 오류면 되돌리고 설정 오류를 출력한다. 끝에 지금 설정을 출력한다.
 
 [tests/unit/test_team.py](../../../tests/unit/test_team.py)가 설정 읽기와 오류, glob 맞추기, 속하지 않는 파일, 표 다시 쓰기, 명령을 확인한다.
+
+## 20. blackboard
+
+[src/projinit/board.py](../../../src/projinit/board.py)는 [팀 규칙의 blackboard](../../procedural/TeamRule.md#3-blackboard) 형식 검사와 `team-board` hook([검증 도구의 팀 hook](../../procedural/VerificationTools.md#18-팀-hook))을 구현한다.
+
+- [BOARD_DOC](../../../src/projinit/board.py#BOARD_DOC): `Board.md`. 위치는 `doc_kind`가 정한다(episodic).
+- [Assignment](../../../src/projinit/board.py#Assignment): 맡긴 일 하나. 작업 ID, 역할, 줄, 필드.
+- [parse_board](../../../src/projinit/board.py#parse_board): 파일을 읽어 맡긴 일 목록과 형식 문제를 돌려준다. 첫 줄 `# blackboard`, 두 절이 차례로 있는지, 절이 비었으면 `없음` 한 줄인지, 맡긴 일 제목이 `### <ID> → <역할>`인지, 네 필드가 있는지 본다. 코드 블록 안은 보지 않는다.
+- [check_board](../../../src/projinit/board.py#check_board): 맡긴 일의 작업 ID가 알려진 ID인지, 역할이 설정의 역할인지, 같은 작업 ID와 역할이 두 번 나오지 않는지 본다. [check_tasks.main](../../../src/projinit/check_tasks.py#main)이 blackboard가 있으면 부른다.
+- [board_context](../../../src/projinit/board.py#board_context): hook 입력과 `Project`를 받아, 그 에이전트에게 넣을 blackboard 글(또는 None)을 돌려주고 본 해시를 적는다. 팀이 꺼짐, 빈 `agent_type`, 역할·평가자가 아님, blackboard 없음, 이미 본 내용이면 None이다. SubagentStart면 늘 넣는다.
+- [team_board_main](../../../src/projinit/board.py#team_board_main): stdin의 JSON을 읽어 `board_context`의 글을 `hookSpecificOutput.additionalContext`로 출력한다. 오류가 나도 종료 코드 0이다. 에이전트를 막지 않기 위해서다.
+
+[tests/unit/test_board.py](../../../tests/unit/test_board.py)가 형식, ID·역할 검사, hook 출력과 본 해시를 확인한다.

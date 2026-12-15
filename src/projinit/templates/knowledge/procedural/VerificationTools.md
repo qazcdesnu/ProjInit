@@ -74,6 +74,7 @@
 - [기록 보존](TaskRule.md#65-기록-보존-검사): git의 마지막 커밋과 비교한다. git 저장소가 아니면 건너뛴다.
 - [사건 기록](TaskRule.md#610-사건-기록)의 형식·번호·위치와 덧붙이기만 했는지, 사용자 결정 줄의 사건 ID.
 - [사실·결정 목록](TaskRule.md#611-사실결정-목록)의 형식·번호·근거·대체 관계와, 마지막 커밋에서 바뀐 것이 상태뿐인지.
+- [blackboard](TeamRule.md#3-blackboard)가 있으면 그 형식, 맡긴 일의 작업 ID와 역할.
 - 작업 관리 문서, 보관 문서, 사건 기록, 사실·결정 목록 본문에 나온 작업 ID가 모두 있는지.
 
 ## 7. 코드 분석 모듈
@@ -265,3 +266,10 @@ gh pr list --state open --json number,headRefName,headRefOid > open-prs.json
 - 대체된 사실 항목은 `--all`일 때만 나온다.
 - 결과는 단위마다 `<파일>:<줄> <ID> [<종류>] <날짜>`와 맞은 부분 한 줄이다. 결과를 근거로 쓸 때는 그 줄을 열어 원문을 읽는다.
 - 색인 파일을 저장하지 않고 검색할 때마다 문서에서 새로 만든다. 따로 설치할 것이 없다.
+
+## 18. 팀 hook
+
+리드·작업자 팀을 켜면 Claude Code hook이 아래 명령을 부른다([팀 규칙](TeamRule.md)). 입력은 hook의 JSON이다. 팀이 꺼져 있거나, 입력의 `agent_type`이 비었거나 역할·평가자가 아니면 아무것도 하지 않고 종료 코드 0으로 끝난다.
+
+- `<projinit> team-board`: SubagentStart와 PostToolUse에서 부른다. blackboard 내용이 그 에이전트가 마지막으로 받은 것과 다르면(시작할 때는 늘) blackboard 전문을 그 에이전트의 맥락에 넣는다. 받은 내용의 해시는 git 폴더 안(`.git/projinit/team/seen/<agent_id>`)에 두어 커밋되지 않는다. blackboard가 없으면 넣지 않는다.
+
