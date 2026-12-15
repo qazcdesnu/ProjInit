@@ -2,6 +2,44 @@
 
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
+## M9-T2 팀 설정과 팀 규칙
+
+- 시작일: 2026-12-15
+- 완료일: 2026-12-15
+- 근거 문서: [팀 운영 설계](../semantic/design/Team.md#3-팀-설정)
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 팀 규칙 문서(`TeamRule.md`)를 공통 규칙 문서로 쓰고 진입 문서와 인덱스에 잇는다.
+- 검증 도구 11절에 `[team]` 설정과 `team` 명령, 팀 설정 오류를 적고, 검사기 설계에 19절을 더한다.
+- `config.py`가 `[team]`을 읽고 검사하게 하고, `team.py`(범위 glob, 속하지 않는 파일, 설정 다시 쓰기, `team` 명령)를 만든다.
+
+### 진행 기록
+- 2026-12-15: M9-T8을 마치고 자율 실행 범위 안에서 이어 시작했다. 팀 규칙 문서와 설정 문서, 설계를 썼다.
+- 2026-12-15: `config.py`가 `[team]`을 읽고 설정 오류를 내게 하고, `team.py`와 `projinit team` 명령을 구현했다. 진입 문서 줄이 하나 늘어 진입 문서 줄 번호를 기대하던 시나리오 테스트를 고쳤다. 이 저장소에서 `projinit team`을 실행하니 팀이 꺼져 있고 어느 역할에도 속하지 않는 추적 파일이 139개로 나왔다.
+- 2026-12-15: 완료 절차의 `facts` 절차: 결정은 모두 팀 운영 설계와 팀 규칙에 있어 사실·결정 목록에 올릴 것이 없었다.
+
+### 결정 사항
+- 팀 규칙 문서는 팀을 켜지 않아도 공통 규칙 문서로 늘 만든다. 진입 문서와 인덱스의 링크가 설정에 따라 바뀌지 않게 하기 위해서다(리드 판단).
+- 팀 설정 검사는 설정을 읽을 때의 설정 오류로 한다. 따로 검사기를 두지 않는다(리드 판단).
+- `team role add`는 이미 있는 역할이면 준 값만 바꾼다. 새 역할은 `--paths`가 있어야 한다(리드 판단).
+- 설정을 다시 쓸 때 `[team]`과 역할 표를 통째로 다시 만들고 `[template]` 앞에 둔다. 그 표 안의 주석은 남지 않는다(리드 판단). `[workflow]`처럼 줄 하나만 바꾸기에는 역할 표가 늘고 줄기 때문이다.
+
+### 변경 파일
+- `src/projinit/templates/knowledge/procedural/TeamRule.md`(새로 만듦), `src/projinit/templates/CLAUDE.md`, `src/projinit/templates/AGENTS.md`, `src/projinit/templates/knowledge/index.md`, `src/projinit/templates/knowledge/procedural/VerificationTools.md`(11절), `src/projinit/template.py`, 공통 파일(`init --refresh-common`)
+- `src/projinit/config.py`, `src/projinit/team.py`(새로 만듦), `src/projinit/cli.py`, `tests/unit/test_team.py`(새로 만듦), `tests/scenario/test_agent_rules.py`
+- `knowledge/semantic/design/Checkers.md`(19절), `knowledge/semantic/design/Team.md`(8절), `knowledge/semantic/design/Templates.md`, `knowledge/index.md`
+- `knowledge/prospective/Roadmap.md`, `knowledge/episodic/Ongoing.md`, `knowledge/episodic/Done.md`
+
+### 결과
+- `projinit.toml`의 `[team]`에 팀 켜짐, 리드 쓰기 범위, 공통 읽기, 평가자 모델, 작업자 역할(쓰는 곳, 더 읽는 곳, 모델)을 적을 수 있고, 틀리면 설정 오류가 난다.
+- `projinit team`이 설정과 역할, 어느 역할에도 속하지 않는 파일 수를 보여 주고, `team role add/remove`로 역할을 바꾼다.
+- 팀 규칙 문서가 공통 규칙 문서로 모든 프로젝트에 들어간다.
+
+### 검증
+- `uv run projinit check`: 모든 검사와 테스트 통과.
+
 ## M9-T8 팀 운영 상세 설계
 
 - 시작일: 2026-12-15
