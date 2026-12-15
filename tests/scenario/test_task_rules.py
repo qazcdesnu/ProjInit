@@ -98,5 +98,64 @@ class TaskRulesTest(ScenarioCase):
         self.assert_caught("check_tasks", "I2: '계획' 절 없음")
 
 
+_QUEUE = """# 검토 대기 목록
+
+사용자 검토를 미룬 결정이다. 전체 문서 목록은 [문서 인덱스](index.md)에서 확인한다.
+
+- [ ] R1 오류 문구
+  - 작업: I2
+  - 등록일: 2026-11-02
+  - 잠정 결정: 짧게
+- [ ] R2 결제 대행사
+  - 작업: M0-T2
+  - 등록일: 2026-11-02
+  - 멈춤: 외부 서비스와 비용
+"""
+
+
+class ReviewQueueRulesTest(ScenarioCase):
+    """@doc: docs/design/Checkers.md#51-시나리오-테스트"""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("docs/ReviewQueue.md", _QUEUE)
+
+    def test_valid_queue_passes(self) -> None:
+        self.append("docs/Ongoing.md", "- 잠정 결정은 R1에 남겼다.\n")
+        self.assert_clean()
+
+    def test_stopped_decision_whose_work_started(self) -> None:
+        self.replace("docs/Roadmap.md", "- [ ] M0-T2 다음 작업", "- [~] M0-T2 다음 작업")
+        self.append("docs/Ongoing.md", "\n## M0-T2 다음 작업\n\n- 시작일: 2026-11-02\n\n### 계획\n- x\n")
+        self.assert_caught("check_tasks", "R2: 멈춘 결정을 검토하기 전에 작업 M0-T2을(를) 시작함")
+
+    def test_reviewed_item_without_result(self) -> None:
+        self.replace("docs/ReviewQueue.md", "- [ ] R1 오류 문구", "- [x] R1 오류 문구")
+        self.assert_caught("check_tasks", "R1: 검토됨([x])이면")
+
+    def test_reviewed_item_changed_to_an_issue(self) -> None:
+        self.replace("docs/ReviewQueue.md", "- [ ] R1 오류 문구", "- [x] R1 오류 문구")
+        self.replace("docs/ReviewQueue.md", "  - 잠정 결정: 짧게\n", "  - 잠정 결정: 짧게\n  - 검토: 2026-11-03 변경, I2\n")
+        self.assert_clean()
+
+    def test_item_with_both_decision_and_stop(self) -> None:
+        self.replace("docs/ReviewQueue.md", "  - 잠정 결정: 짧게\n", "  - 잠정 결정: 짧게\n  - 멈춤: 모르겠다\n")
+        self.assert_caught("check_tasks", "R1: 잠정 결정과 멈춤 중 하나만 있어야 함")
+
+    def test_item_of_unknown_work(self) -> None:
+        self.replace("docs/ReviewQueue.md", "  - 작업: I2\n", "  - 작업: I9\n")
+        self.assert_caught("check_tasks", "R1: 로드맵·이슈에 없는 작업: I9")
+
+    def test_number_gap_and_unknown_reference(self) -> None:
+        self.append("docs/ReviewQueue.md", "- [ ] R4 건너뜀\n  - 작업: I2\n  - 등록일: 2026-11-02\n  - 잠정 결정: x\n")
+        self.append("docs/Ongoing.md", "- R7을 따랐다.\n")
+        self.assert_caught("check_tasks", "검토 항목 번호 차례 오류: R3이어야 함")
+        self.assert_caught("check_tasks", "알 수 없는 검토 항목 참조: R7")
+
+    def test_removed_item_is_caught(self) -> None:
+        self.commit("I2(진행 중): 검토 대기", "--no-verify")
+        self.replace("docs/ReviewQueue.md", _QUEUE[_QUEUE.index("- [ ] R2"):], "")
+        self.assert_caught("check_tasks", "마지막 커밋에 있던 검토 항목이 사라짐: R2")
+
 if __name__ == "__main__":
     unittest.main()

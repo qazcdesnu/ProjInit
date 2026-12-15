@@ -163,12 +163,14 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 | [ONGOING_DOC](../../src/projinit/check_tasks.py#ONGOING_DOC) | `Ongoing.md` |
 | [DONE_DOC](../../src/projinit/check_tasks.py#DONE_DOC) | `Done.md` |
 | [DONE_ARCHIVE_GLOB](../../src/projinit/check_tasks.py#DONE_ARCHIVE_GLOB) | `Done-M*.md` |
+| [REVIEW_DOC](../../src/projinit/check_tasks.py#REVIEW_DOC) | `ReviewQueue.md`. 없어도 된다. |
 
 문서 이름은 모두 설정의 문서 디렉터리 안에서의 이름이다.
 
 **자료형**
 
 - [WorkItem](../../src/projinit/check_tasks.py#WorkItem): 로드맵의 태스크 또는 이슈 하나. ID, 상태 문자(` `, `~`, `x`), 출처 문서, 줄, 연결 작업 ID, 경량 결과, 완료일(셋 다 없으면 `None`)을 가진다.
+- [ReviewItem](../../src/projinit/check_tasks.py#ReviewItem): 검토 대기 목록의 항목 하나. ID(`R<n>`), 상태 문자(` `, `x`), 출처 문서, 줄, 필드 사전(`작업`, `등록일`, `잠정 결정`, `멈춤`, `검토` 등)을 가진다.
 - [Record](../../src/projinit/check_tasks.py#Record): 진행 중·완료 문서의 기록 하나. ID, 출처 문서, 줄, 필드 사전, 절 이름 집합, 본문 줄 목록을 가진다. 본문 줄은 제목 줄을 포함한 빈 줄이 아닌 줄을 (속한 절 이름, 줄 끝 공백을 뗀 줄)로 담으며, 절 앞의 줄은 절 이름이 빈 문자열이다.
 
 **함수**
@@ -182,12 +184,15 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
   - 연결 작업이 없는 항목: `[~]`이면 진행 중 기록만, `[x]`이면 완료 기록만 있어야 하고, `[ ]`이면 어느 기록도 없어야 한다.
   - 연결 작업이 있는 항목: 연결 작업이 존재하고 그 자신은 연결 작업이 없어야 하며, 상태가 연결 작업과 같고, 자체 기록이 없어야 한다.
   - 로드맵·이슈에 없는 ID의 기록은 문제다.
+- [parse_reviews](../../src/projinit/check_tasks.py#parse_reviews): 검토 대기 목록에서 항목과 필드를 읽는다. 문서 내용을 따로 넘기면 그 내용을 읽는다. `- [` 줄이 `- [ ] R<n> <제목>`이나 `- [x] R<n> <제목>`이 아니면 형식 오류이고, 번호가 1부터 차례가 아니면 문제다.
+- [check_reviews](../../src/projinit/check_tasks.py#check_reviews): 항목마다 [검토 대기 목록 형식](../TaskRule.md#68-검토-대기-목록)을 검사한다. `작업`이 없거나 로드맵·이슈에 없는 ID, `등록일`이 없거나 날짜가 아님, `잠정 결정`과 `멈춤`이 둘 다 있거나 둘 다 없음, `[x]`인데 `검토`가 없거나 `<날짜> 승인` 또는 `<날짜> 변경, <이슈 ID>`가 아님(변경의 이슈는 이슈 문서에 있어야 함), `[ ]`인데 `검토`가 있음, `[ ]`인 `멈춤` 항목의 작업이 `[~]`나 `[x]`임을 보고한다.
+- [check_review_preservation](../../src/projinit/check_tasks.py#check_review_preservation): `HEAD`의 검토 대기 목록에 있던 항목 ID가 지금 없으면 보고한다. git 저장소가 아니거나 `HEAD`에 문서가 없으면 건너뛴다.
 - [check_preservation](../../src/projinit/check_tasks.py#check_preservation): [기록 보존 검사](../TaskRule.md#65-기록-보존-검사)를 한다. `git show HEAD:<문서>`로 마지막 커밋의 진행 중·완료 문서와 보관 문서(`git ls-tree`로 문서 디렉터리의 파일 중 `DONE_ARCHIVE_GLOB`에 맞는 것을 찾는다)를 읽고, 지금의 완료 문서와 보관 문서를 합친 기록과 비교한다. 비교할 때는 양쪽 줄에서 링크 대상을 지운다(이미지 링크는 그대로 둔다). 빠진 줄은 기록마다 하나의 문제로 보고하며, 빠진 줄 수와 첫 번째 빠진 줄을 메시지에 담는다.
 - [check_records](../../src/projinit/check_tasks.py#check_records): 기록의 필수 필드·절, 날짜 형식, 완료 기록의 순서(`완료일`이 늦은 것부터), 진행 중 문서의 `없음` 규칙을 검사한다.
 - [find_done_archives](../../src/projinit/check_tasks.py#find_done_archives): 문서 디렉터리에서 `DONE_ARCHIVE_GLOB`에 맞는 파일 목록.
 - [check_archives](../../src/projinit/check_tasks.py#check_archives): [완료 보관 형식](../TaskRule.md#66-완료-보관)을 검사한다. 보관 문서마다 이름과 마일스톤, 기록의 위치, 완료 기록 규칙을 검사하고, 완료 문서와 보관 문서 사이의 중복 기록과, 닫힌 마일스톤인데 완료 문서에 남은 태스크 기록을 보고한다.
-- [check_references](../../src/projinit/check_tasks.py#check_references): 작업 관리 문서 네 개와 보관 문서의 본문(코드 블록·인라인 코드 제외)에 나온 작업 ID가 모두 존재하는지 검사한다. ID 앞뒤가 영문자·숫자·`-`가 아니면 ID로 인식하므로 `M0-T6으로`처럼 한글 조사가 붙어도 찾는다.
-- [main](../../src/projinit/check_tasks.py#main): 네 문서와 보관 문서를 읽어 기록 보존 검사를 포함한 위 검사를 실행하고 결과를 [1. 실행 방법](#1-실행-방법)의 형식으로 출력한다. 문서가 없으면 그 자체를 문제로 보고한다.
+- [check_references](../../src/projinit/check_tasks.py#check_references): 작업 관리 문서 네 개, 검토 대기 목록(있으면), 보관 문서의 본문(코드 블록·인라인 코드 제외)에 나온 작업 ID가 모두 존재하는지, 검토 항목 ID(`R<n>`)가 검토 대기 목록에 있는지 검사한다. ID 앞뒤가 영문자·숫자·`-`가 아니면 ID로 인식하므로 `M0-T6으로`처럼 한글 조사가 붙어도 찾는다.
+- [main](../../src/projinit/check_tasks.py#main): 네 문서와 보관 문서, 있으면 검토 대기 목록을 읽어 기록 보존 검사를 포함한 위 검사를 실행하고 결과를 [1. 실행 방법](#1-실행-방법)의 형식으로 출력한다. 문서가 없으면 그 자체를 문제로 보고한다.
 
 ## 7. 코드 분석 모듈
 
