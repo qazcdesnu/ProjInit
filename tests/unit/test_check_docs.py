@@ -65,7 +65,7 @@ class CheckDocsTest(RepoTestCase):
                 ["링크 대상의 대소문자가 다름: ../INDEX.md (실제: knowledge/index.md)", "링크 대상의 대소문자가 다름: ../../src/app.py#x (실제: src/App.py)"],
             )
         else:
-            self.assertEqual(messages, ["링크 대상 없음: INDEX.md"])
+            self.assertEqual(messages, ["링크 대상 없음: ../INDEX.md"])
 
     def test_codex_entry_is_checked_like_the_claude_entry(self) -> None:
         self.write("projinit.toml", '[projinit]\nagents = ["claude", "codex"]\n')
