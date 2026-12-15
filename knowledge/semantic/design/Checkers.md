@@ -197,7 +197,24 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 - [find_done_archives](../../../src/projinit/check_tasks.py#find_done_archives): 문서 디렉터리에서 `DONE_ARCHIVE_GLOB`에 맞는 파일 목록.
 - [check_archives](../../../src/projinit/check_tasks.py#check_archives): [완료 보관 형식](../../procedural/TaskRule.md#66-완료-보관)을 검사한다. 보관 문서마다 이름과 마일스톤, 기록의 위치, 완료 기록 규칙을 검사하고, 완료 문서와 보관 문서 사이의 중복 기록과, 닫힌 마일스톤인데 완료 문서에 남은 태스크 기록을 보고한다.
 - [check_references](../../../src/projinit/check_tasks.py#check_references): 작업 관리 문서 네 개, 검토 대기 목록과 자율 실행 기록(있으면), 보관 문서의 본문(코드 블록·인라인 코드 제외)에 나온 작업 ID가 모두 존재하는지, 검토 항목 ID(`R<n>`)가 검토 대기 목록에 있는지 검사한다. ID 앞뒤가 영문자·숫자·`-`가 아니면 ID로 인식하므로 `M0-T6으로`처럼 한글 조사가 붙어도 찾는다.
-- [main](../../../src/projinit/check_tasks.py#main): 네 문서와 보관 문서, 있으면 검토 대기 목록과 자율 실행 기록을 읽어 기록 보존 검사를 포함한 위 검사를 실행하고 결과를 [1. 실행 방법](#1-실행-방법)의 형식으로 출력한다. 문서가 없으면 그 자체를 문제로 보고한다.
+- [current_milestones](../../../src/projinit/check_tasks.py#current_milestones): 태스크와 진행 중·완료 기록을 받아 [진행 중인 마일스톤](../../procedural/TaskRule.md#414-사건-기록) 번호 집합을 돌려준다. `[~]` 태스크가 있는 마일스톤들이고, 없으면 `시작일`이 가장 늦은 태스크 기록의 마일스톤 하나다(같은 날이면 진행 중 문서, 그다음 완료 문서에서 먼저 나온 기록). 둘 다 없으면 빈 집합이다.
+- [check_decision_events](../../../src/projinit/check_tasks.py#check_decision_events): 진행 중·완료 기록의 `결정 사항` 절에서 `HEAD`의 같은 기록에 없던 줄(링크 대상을 지우고 비교) 가운데 `사용자 결정`이 있는 줄에, 있는 사건 ID(`E<n>`)가 없으면 보고한다.
+- [main](../../../src/projinit/check_tasks.py#main): 네 문서와 보관 문서, 있으면 검토 대기 목록과 자율 실행 기록, 사건 기록을 읽어 기록 보존 검사를 포함한 위 검사를 실행하고 결과를 [1. 실행 방법](#1-실행-방법)의 형식으로 출력한다. 문서가 없으면 그 자체를 문제로 보고한다.
+
+### 6.1 사건 기록 검사
+
+[src/projinit/events.py](../../../src/projinit/events.py)가 [사건 기록](../../procedural/TaskRule.md#610-사건-기록)을 해석하고 검사한다. git을 읽는 일은 [main](../../../src/projinit/check_tasks.py#main)이 하고, 이 모듈은 받은 내용만 본다.
+
+- [EVENTS_GLOB](../../../src/projinit/events.py#EVENTS_GLOB): 사건 기록 이름 `Events-M*.md`. 완료 문서와 같은 폴더에 있다.
+- [EVENT_KINDS](../../../src/projinit/events.py#EVENT_KINDS), [REJECT_CRITERIA](../../../src/projinit/events.py#REJECT_CRITERIA): 사건 종류와 반려 기준 목록.
+- [Event](../../../src/projinit/events.py#Event): 사건 하나. 번호, 종류, 출처 문서, 줄, 필드 사전, 본문 줄 목록(사건 줄과 세부 줄, 줄 끝 공백을 뗀 것)을 가진다. ID는 `E<번호>`다.
+- [parse_events](../../../src/projinit/events.py#parse_events): 사건 기록 하나를 읽는다. 문서 내용을 따로 넘기면 그 내용을 읽는다. 들여쓰지 않은 `- ` 줄이 `- E<n> <종류>: <요약>`이 아니면 형식 오류다.
+- [find_event_files](../../../src/projinit/events.py#find_event_files): 완료 문서 폴더에서 `EVENTS_GLOB`에 맞는 파일 목록.
+- [check_events](../../../src/projinit/events.py#check_events): 문서별 사건, 알려진 작업 ID, 로드맵의 마일스톤 번호를 받아 형식을 검사한다. 문서 이름(`Events-M<n>.md`, 마일스톤이 로드맵에 있음), 종류, `날짜`·`작업`·`주체` 필드, 반려의 `반려 기준`·`고칠 점`, 전체 번호가 1부터 빠짐없이 한 번씩 있는지, 한 문서 안에서 번호가 늘어나는 차례인지를 본다.
+- [check_event_placement](../../../src/projinit/events.py#check_event_placement): 문서별 사건, `HEAD`에 있던 사건 ID 집합, 진행 중인 마일스톤 집합을 받아, 새 사건이 진행 중인 마일스톤의 문서에 없으면 보고한다. 진행 중인 마일스톤이 없으면 건너뛴다.
+- [check_event_preservation](../../../src/projinit/events.py#check_event_preservation): 문서별 사건과 문서별 `HEAD` 내용을 받아, `HEAD`의 사건이 같은 문서에 없거나 줄이 빠졌으면 보고한다. 줄은 링크 대상을 지우고 비교한다.
+
+[tests/unit/test_events.py](../../../tests/unit/test_events.py)가 이 모듈을 확인한다.
 
 ## 7. 코드 분석 모듈
 
@@ -336,7 +353,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [CONFIG_FILE](../../../src/projinit/config.py#CONFIG_FILE): `projinit.toml`.
 - [INDEX_NAME](../../../src/projinit/config.py#INDEX_NAME): `index.md`. 지식 저장소 바로 아래의 인덱스 이름이다.
 - [KNOWLEDGE_KINDS](../../../src/projinit/config.py#KNOWLEDGE_KINDS): 지식 저장소의 메모리 종류 폴더 `procedural`, `semantic`, `episodic`, `prospective`([장기 메모리 설계](Memory.md#3-폴더-구조)).
-- [DOC_KINDS](../../../src/projinit/config.py#DOC_KINDS): 공통 규칙이 이름을 정한 문서 → 메모리 종류. 규칙 문서는 `procedural`, 제품 비전·시스템 구조·자료 목록은 `semantic`, 진행 중·완료·자율 실행 기록은 `episodic`, 로드맵·이슈·검토 대기 목록은 `prospective`다. 완료 보관 문서(`Done-M<n>.md`)는 `episodic`, 상세 설계 폴더 `design`과 여기에 없는 이름은 `semantic`이다. [doc_kind](../../../src/projinit/config.py#doc_kind)가 이 규칙으로 옛 문서 디렉터리 기준 경로(`TaskRule.md`, `design/Package.md`)의 종류를 돌려준다.
+- [DOC_KINDS](../../../src/projinit/config.py#DOC_KINDS): 공통 규칙이 이름을 정한 문서 → 메모리 종류. 규칙 문서는 `procedural`, 제품 비전·시스템 구조·자료 목록은 `semantic`, 진행 중·완료·자율 실행 기록은 `episodic`, 로드맵·이슈·검토 대기 목록은 `prospective`다. 완료 보관 문서(`Done-M<n>.md`)와 사건 기록(`Events-M<n>.md`)은 `episodic`, 상세 설계 폴더 `design`과 여기에 없는 이름은 `semantic`이다. [doc_kind](../../../src/projinit/config.py#doc_kind)가 이 규칙으로 옛 문서 디렉터리 기준 경로(`TaskRule.md`, `design/Package.md`)의 종류를 돌려준다.
 - [AGENTS](../../../src/projinit/config.py#AGENTS): 지원하는 에이전트 이름 `claude`, `codex`. 이 순서가 공통 파일의 순서다.
 - [CODEX_ENTRY](../../../src/projinit/config.py#CODEX_ENTRY): Codex 진입 문서 `AGENTS.md`. 저장소 루트에 있다.
 - [PR_UNITS](../../../src/projinit/config.py#PR_UNITS): PR 단위 `task`, `milestone`.

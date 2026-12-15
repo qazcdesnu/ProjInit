@@ -13,6 +13,15 @@ from pathlib import Path
 
 from projinit.config import ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem, iter_prose_lines, strip_inline_code
+from projinit.events import (
+    Event,
+    check_event_placement,
+    check_event_preservation,
+    EVENTS_GLOB,
+    check_events,
+    find_event_files,
+    parse_events,
+)
 from projinit.migrate import OLD_DOCS, old_doc_path
 
 # @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
@@ -51,6 +60,7 @@ _LINK_TARGET_RE = re.compile(r"(?<!!)(\[[^\]]*\])\([^)\s]+(?:\s+\"[^\"]*\")?\)")
 _REVIEW_RE = re.compile(r"^- \[([ x])\] R(\d+) \S")
 _REVIEW_REF_RE = re.compile(r"(?<![0-9A-Za-z-])(R\d+)(?![0-9A-Za-z-])")
 _REVIEW_RESULT_RE = re.compile(rf"^(\d{{4}}-\d{{2}}-\d{{2}}) (승인|결정|변경, ({_ID}))$")
+_EVENT_REF_RE = re.compile(r"(?<![0-9A-Za-z-])(E\d+)(?![0-9A-Za-z-])")
 _RUN_RANGE_RE = re.compile(r"^(M\d+-T\d+) ~ (M\d+-T\d+|M\d+)$")
 RUN_STATES = ("진행", "멈춤")
 _STATUS_LABELS = {" ": "[ ]", "~": "[~]", "x": "[x]"}
@@ -602,6 +612,18 @@ def _head_archive_paths(project: Project) -> list[Path]:
     return []
 
 
+def _head_event_paths(project: Project) -> list[Path]:
+    folder = project.doc_path(DONE_DOC).parent
+    listed = subprocess.run(
+        ["git", "-C", str(project.root), "ls-tree", "--name-only", "HEAD", f"{folder.relative_to(project.root).as_posix()}/"],
+        capture_output=True,
+        encoding="utf-8",
+    )
+    if listed.returncode != 0:
+        return []
+    return [folder / Path(name).name for name in listed.stdout.splitlines() if Path(name).match(EVENTS_GLOB)]
+
+
 def _missing_lines(old: Record, required: list[str], current: Record, label: str) -> list[Problem]:
     present = {_without_link_targets(line) for _, line in current.lines}
     missing = [line for line in required if _without_link_targets(line) not in present]
@@ -683,6 +705,46 @@ def check_references(paths: list[Path], known: set[str], reviews: set[str] = fro
     return problems
 
 
+
+def current_milestones(tasks: list[WorkItem], records: list[Record]) -> set[int]:
+    """Return the milestones in progress: those with a [~] task, else the one of the latest started task.
+
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
+    """
+    active = {int(match.group(1)) for task in tasks if task.status == "~" and (match := _TASK_ID_RE.fullmatch(task.id))}
+    if active:
+        return active
+    latest: tuple[date, int] | None = None
+    for record in records:
+        match = _TASK_ID_RE.fullmatch(record.id)
+        started = _parse_date(record.fields.get("시작일", ""))
+        if match and started and (latest is None or started > latest[0]):
+            latest = (started, int(match.group(1)))
+    return {latest[1]} if latest else set()
+
+
+def check_decision_events(
+    current: list[Record], head: list[Record], event_ids: set[str]
+) -> list[Problem]:
+    """Report new user decision lines in records that do not name an existing event.
+
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
+    """
+    old_lines = {record.id: {_without_link_targets(line) for _, line in record.lines} for record in head}
+    problems = []
+    for record in current:
+        before = old_lines.get(record.id, set())
+        for section, line in record.lines:
+            if section != "결정 사항" or "사용자 결정" not in line or _without_link_targets(line) in before:
+                continue
+            named = _EVENT_REF_RE.findall(strip_inline_code(line))
+            if not named:
+                problems.append(Problem(record.path, record.line, f"{record.id}: 사용자 결정에 사건 ID(E<n>)가 없음: {line}"))
+            for event in named:
+                if event not in event_ids:
+                    problems.append(Problem(record.path, record.line, f"{record.id}: 없는 사건 ID: {event}"))
+    return problems
+
 def main(argv: list[str] | None = None) -> int:
     """Run every task document check and print problems; return the exit code.
 
@@ -722,8 +784,27 @@ def main(argv: list[str] | None = None) -> int:
         if run_log_path.is_file():
             run, run_problems = parse_run_log(run_log_path)
             review_problems += run_problems + (check_run(run, tasks) if run else [])
+        event_files: dict[Path, list[Event]] = {}
+        event_problems: list[Problem] = []
+        for event_path in find_event_files(project):
+            event_files[event_path], parsed_problems = parse_events(event_path)
+            event_problems += parsed_problems
+        head_event_texts = {path: text for path in _head_event_paths(project) if (text := _head_text(project, path)) is not None}
+        head_event_ids = {event.id for path, text in head_event_texts.items() for event in parse_events(path, text)[0]}
+        milestones = {int(match.group(1)) for task in tasks if (match := _TASK_ID_RE.fullmatch(task.id))}
+        event_ids = {event.id for events in event_files.values() for event in events}
+        head_all = _head_records(project, ongoing_path) + _head_records(project, done_path) + [
+            record for path in _head_archive_paths(project) for record in _head_records(project, path)
+        ]
+        event_problems += (
+            check_events(event_files, {item.id for item in items}, milestones)
+            + check_event_placement(event_files, head_event_ids, current_milestones(tasks, ongoing + all_done))
+            + check_event_preservation(event_files, head_event_texts)
+            + check_decision_events(ongoing + all_done, head_all, event_ids)
+        )
         problems += (
-            issue_problems
+            event_problems
+            + issue_problems
             + ongoing_problems
             + done_problems
             + check_states(items, ongoing, all_done)
@@ -732,7 +813,7 @@ def main(argv: list[str] | None = None) -> int:
             + check_preservation(project, ongoing_path, done_path, ongoing, all_done)
             + review_problems
             + check_references(
-                paths + [path for path in (review_path, run_log_path) if path.is_file()] + list(archives),
+                paths + [path for path in (review_path, run_log_path) if path.is_file()] + list(archives) + list(event_files),
                 {item.id for item in items},
                 {item.id for item in reviews},
             )

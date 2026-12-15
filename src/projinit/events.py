@@ -1,0 +1,185 @@
+"""Event records: interactions between the user, the lead and workers, one document per milestone.
+
+@doc: knowledge/semantic/design/Checkers.md#61-사건-기록-검사
+"""
+
+import re
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+
+from projinit.config import Project
+from projinit.doclib import Problem, iter_prose_lines
+
+# @doc: knowledge/semantic/design/Checkers.md#61-사건-기록-검사
+EVENTS_GLOB = "Events-M*.md"
+
+# @doc: knowledge/semantic/design/Checkers.md#61-사건-기록-검사
+EVENT_KINDS = ("사용자 요청", "사용자 결정", "맡김", "보고", "수락", "반려", "사용자에게 올림")
+
+# @doc: knowledge/semantic/design/Checkers.md#61-사건-기록-검사
+REJECT_CRITERIA = ("보고 충돌", "지나치게 구체적", "지나치게 넓음", "결정 충돌", "근거 없음")
+
+_EVENT_RE = re.compile(r"^- E(\d+) ([^:]+): \S")
+_DETAIL_RE = re.compile(r"^\s+- ([^:]+):\s*(.*)$")
+_NAME_RE = re.compile(r"Events-M(\d+)\.md")
+_ACTORS_RE = re.compile(r"^\S.*\S? → \S.*$")
+_LINK_TARGET_RE = re.compile(r"(?<!!)(\[[^\]]*\])\([^)\s]+(?:\s+\"[^\"]*\")?\)")
+_REQUIRED = ("날짜", "작업", "주체")
+
+
+@dataclass
+class Event:
+    """One event of an event record.
+
+    @doc: knowledge/semantic/design/Checkers.md#61-사건-기록-검사
+    """
+
+    number: int
+    kind: str
+    path: Path
+    line: int
+    fields: dict[str, str] = field(default_factory=dict)
+    lines: list[str] = field(default_factory=list)
+
+    @property
+    def id(self) -> str:
+        return f"E{self.number}"
+
+
+def parse_events(path: Path, text: str | None = None) -> tuple[list[Event], list[Problem]]:
+    """Read the events of one event record and report malformed event lines.
+
+    @doc: knowledge/semantic/design/Checkers.md#61-사건-기록-검사
+    """
+    events: list[Event] = []
+    problems = []
+    source = path.read_text(encoding="utf-8") if text is None else text
+    for number, line in iter_prose_lines(source):
+        line = line.rstrip()
+        if line.startswith("- "):
+            match = _EVENT_RE.match(line)
+            if not match:
+                problems.append(Problem(path, number, "사건 줄 형식 오류: '- E<n> <종류>: <요약>'이어야 함"))
+                continue
+            events.append(Event(int(match.group(1)), match.group(2).strip(), path, number, lines=[line]))
+            continue
+        detail = _DETAIL_RE.match(line)
+        if detail and events:
+            events[-1].fields[detail.group(1).strip()] = detail.group(2).strip()
+            events[-1].lines.append(line)
+    return events, problems
+
+
+def find_event_files(project: Project) -> list[Path]:
+    """Return the event records next to the done document.
+
+    @doc: knowledge/semantic/design/Checkers.md#61-사건-기록-검사
+    """
+    return sorted(project.doc_path("Done.md").parent.glob(EVENTS_GLOB))
+
+
+def check_events(files: dict[Path, list[Event]], known: set[str], milestones: set[int]) -> list[Problem]:
+    """Report bad names, kinds, fields and numbering across the event records.
+
+    @doc: knowledge/semantic/design/Checkers.md#61-사건-기록-검사
+    """
+    problems = []
+    seen: dict[int, Event] = {}
+    for path, events in files.items():
+        name = _NAME_RE.fullmatch(path.name)
+        if name is None:
+            problems.append(Problem(path, 1, "사건 기록 이름은 'Events-M<n>.md'여야 함"))
+        elif int(name.group(1)) not in milestones:
+            problems.append(Problem(path, 1, f"로드맵에 없는 마일스톤 M{name.group(1)}의 사건 기록"))
+        previous = 0
+        for event in events:
+            problems += _check_event(event, known)
+            if event.number in seen:
+                problems.append(Problem(path, event.line, f"{event.id}: 사건 번호가 두 번 쓰임"))
+            seen.setdefault(event.number, event)
+            if event.number <= previous:
+                problems.append(Problem(path, event.line, f"{event.id}: 문서 안에서 사건 번호가 늘어나는 차례가 아님"))
+            previous = event.number
+    missing = [number for number in range(1, max(seen, default=0) + 1) if number not in seen]
+    if missing:
+        last = seen[max(seen)]
+        problems.append(Problem(last.path, last.line, f"빠진 사건 번호: E{missing[0]}" + (f" 외 {len(missing) - 1}개" if len(missing) > 1 else "")))
+    return problems
+
+
+def _check_event(event: Event, known: set[str]) -> list[Problem]:
+    problems = []
+
+    def report(message: str) -> None:
+        problems.append(Problem(event.path, event.line, f"{event.id}: {message}"))
+
+    if event.kind not in EVENT_KINDS:
+        report(f"모르는 사건 종류: {event.kind} ({', '.join(EVENT_KINDS)} 중 하나)")
+    for name in _REQUIRED:
+        if not event.fields.get(name):
+            report(f"'{name}' 필드 없음")
+    day = event.fields.get("날짜")
+    if day:
+        try:
+            date.fromisoformat(day)
+        except ValueError:
+            report(f"날짜 형식 오류: {day}")
+    work = event.fields.get("작업")
+    if work and work not in known:
+        report(f"로드맵·이슈에 없는 작업: {work}")
+    actors = event.fields.get("주체")
+    if actors and not _ACTORS_RE.match(actors):
+        report("주체 형식 오류: '<누가> → <누구에게>'여야 함")
+    if event.kind == "반려":
+        criterion = event.fields.get("반려 기준")
+        if not criterion:
+            report("반려에 '반려 기준' 필드 없음")
+        elif criterion not in REJECT_CRITERIA:
+            report(f"모르는 반려 기준: {criterion} ({', '.join(REJECT_CRITERIA)} 중 하나)")
+        if not event.fields.get("고칠 점"):
+            report("반려에 '고칠 점' 필드 없음")
+    return problems
+
+
+def check_event_placement(files: dict[Path, list[Event]], head_ids: set[str], current: set[int]) -> list[Problem]:
+    """Report new events that are not in the record of a milestone in progress.
+
+    @doc: knowledge/semantic/design/Checkers.md#61-사건-기록-검사
+    """
+    if not current:
+        return []
+    allowed = " 또는 ".join(f"Events-M{milestone}.md" for milestone in sorted(current))
+    problems = []
+    for path, events in files.items():
+        name = _NAME_RE.fullmatch(path.name)
+        if name and int(name.group(1)) in current:
+            continue
+        for event in events:
+            if event.id not in head_ids:
+                problems.append(Problem(path, event.line, f"{event.id}: 새 사건은 진행 중인 마일스톤의 사건 기록({allowed})에 적어야 함"))
+    return problems
+
+
+def check_event_preservation(files: dict[Path, list[Event]], head_texts: dict[Path, str]) -> list[Problem]:
+    """Report events of the last commit that are gone or lost lines.
+
+    @doc: knowledge/semantic/design/Checkers.md#61-사건-기록-검사
+    """
+    problems = []
+    for path, text in head_texts.items():
+        current = {event.id: event for event in files.get(path, [])}
+        for old in parse_events(path, text)[0]:
+            now = current.get(old.id)
+            if now is None:
+                problems.append(Problem(path, 1, f"{old.id}: 마지막 커밋에 있던 사건이 이 문서에서 사라짐"))
+                continue
+            present = {_without_link_targets(line) for line in now.lines}
+            missing = [line for line in old.lines if _without_link_targets(line) not in present]
+            if missing:
+                problems.append(Problem(path, now.line, f"{old.id}: 사건에서 지워지거나 바뀐 줄 {len(missing)}개, 예: {missing[0].strip()}"))
+    return problems
+
+
+def _without_link_targets(line: str) -> str:
+    return _LINK_TARGET_RE.sub(r"\1", line)
