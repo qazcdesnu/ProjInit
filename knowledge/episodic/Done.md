@@ -2,6 +2,43 @@
 
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
+## M9-T5 보고·평가 검사와 리드 검토
+
+- 시작일: 2026-12-15
+- 완료일: 2026-12-15
+- 근거 문서: [팀 운영 설계](../semantic/design/Team.md#6-보고와-검토-i35)
+- 참고 자료: 없음
+- 관련 이슈: I35
+
+### 계획
+- `team-report` hook 명령(`report.py`)으로 작업자 보고와 평가자 평가를 검사하고, 일하는 에이전트를 적어 그동안 리드의 Stop 검사를 건너뛰게 한다.
+- 리드의 `team-review` skill을 팀 공통 파일로 더한다.
+- 검증 도구 18절과 검사기 설계 22절에 적는다.
+
+### 진행 기록
+- 2026-12-15: M9-T4를 마치고 이어 시작했다. 규칙, 설계, skill을 썼다.
+- 2026-12-15: `report.py`를 구현하고 리드의 Claude Code Stop hook이 일하는 작업자나 평가자가 있으면 검사를 건너뛰게 했다. SubagentStop 입력에 마지막 응답 필드가 있는지는 확인하지 못해, 없으면 작업자 대화 기록의 마지막 assistant 글을 읽게 했다. 실제 입력은 M9-T7에서 확인한다.
+- 2026-12-15: 완료 절차의 `facts` 절차: 결정은 모두 설계와 규칙에 있어 사실·결정 목록에 올릴 것이 없었다.
+
+### 결정 사항
+- 일하는 중 표시는 `team-report`가 SubagentStart에서 적고 SubagentStop에서 지운다. 시작과 끝을 같은 명령이 다뤄야 표시가 어긋나지 않는다(리드 판단).
+- 바꾼 파일이 git에서 바뀌었는지는 추적하지 않는 파일까지 포함한 `git status`로 본다. 새로 만든 파일도 바꾼 파일이기 때문이다(리드 판단).
+- 반려 권고의 반려 기준은 사건 기록의 반려 기준 다섯과 같은 말로 쓴다. 리드가 그대로 사건에 옮길 수 있다(리드 판단).
+
+### 변경 파일
+- `src/projinit/templates/.claude/skills/team-review/SKILL.md`(새로 만듦), `src/projinit/templates/knowledge/procedural/VerificationTools.md`(18절), `src/projinit/template.py`, 공통 파일(`init --refresh-common`)
+- `src/projinit/report.py`(새로 만듦), `src/projinit/run_checks.py`, `src/projinit/cli.py`, `tests/unit/test_report.py`(새로 만듦)
+- `knowledge/semantic/design/Checkers.md`(22절)
+- `knowledge/prospective/Roadmap.md`, `knowledge/prospective/Issue.md`, `knowledge/episodic/Ongoing.md`, `knowledge/episodic/Done.md`
+
+### 결과
+- `projinit team-report`가 작업자와 평가자가 끝날 때 보고·평가 형식과 맡긴 일, 범위, 바꾼 파일을 검사해 틀리면 돌려보낸다(I35).
+- 작업자나 평가자가 일하는 동안 리드의 Stop 검사를 건너뛴다.
+- 팀을 켠 프로젝트에 리드가 평가를 받아 수락·반려하는 `team-review` skill이 들어간다.
+
+### 검증
+- `uv run projinit check`: 모든 검사와 테스트 통과.
+
 ## M9-T4 역할 정의와 범위 강제
 
 - 시작일: 2026-12-15
