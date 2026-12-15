@@ -18,6 +18,8 @@ AGENTS = ("claude", "codex")
 CODEX_ENTRY = "AGENTS.md"
 # @doc: docs/design/Checkers.md#11-설정
 PR_UNITS = ("task", "milestone")
+# @doc: docs/design/Checkers.md#11-설정
+QUESTION_MODES = ("now", "batch")
 
 # (table, key) in the settings file -> Config field and whether it holds a list of strings.
 _KEYS = {
@@ -34,6 +36,7 @@ _KEYS = {
     ("check", "commands"): ("check_commands", True),
     ("check", "commit_baseline"): ("commit_baseline", False),
     ("workflow", "pr_unit"): ("pr_unit", False),
+    ("workflow", "questions"): ("questions", False),
 }
 _TOML_LINE_RE = re.compile(r"line (\d+)")
 
@@ -58,6 +61,7 @@ class Config:
     check_commands: tuple[str, ...] = ()
     commit_baseline: str = ""
     pr_unit: str = "task"
+    questions: str = "now"
     template: tuple[tuple[str, str], ...] = ()
 
     @property
@@ -173,6 +177,9 @@ def load_config(root: Path) -> Config:
     pr_unit = values.get("pr_unit", "task")
     if pr_unit not in PR_UNITS:
         raise ConfigError(f"모르는 PR 단위: {pr_unit} ({', '.join(PR_UNITS)} 중에서 고른다)")
+    questions = values.get("questions", "now")
+    if questions not in QUESTION_MODES:
+        raise ConfigError(f"모르는 질문 시점: {questions} ({', '.join(QUESTION_MODES)} 중에서 고른다)")
     return Config(**values)
 
 

@@ -2,6 +2,48 @@
 
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](Roadmap.md)과 [이슈](Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md). 전체 문서 목록은 [문서 인덱스](index.md)에서 확인한다.
 
+## M10-T4 자율 진행 범위와 질문 시점, 자율 실행 기록, Stop hook의 범위 강제
+
+- 시작일: 2026-12-10
+- 완료일: 2026-12-10
+- 근거 문서: [긴 자율 작업 설계](design/LongRun.md#3-자율-진행-범위-i30)
+- 참고 자료: 없음
+- 관련 이슈: I30
+
+### 계획
+- 설계 3절을 사용자와 정한 대로 고친다: 자율 범위 기본값은 PR 단위의 끝, `workflow.autonomy` 대신 질문 시점 `workflow.questions`(`now`, `batch`).
+- 작업 관리 규칙에 4.10 결정 미루기의 조건을 `questions`로 바꾸고, 4.11 자율 실행과 6.9 자율 실행 기록(`docs/AutonomousRunLog.md`) 형식을 더한다. 설정과 Stop hook 설명을 검증 도구에 적는다.
+- 검사기 설계를 쓰고 목업을 만든 뒤 구현한다: 설정 `questions`, 자율 실행 기록 읽기와 검사, 범위 안의 남은 작업, Stop hook의 범위 강제.
+- 단위 테스트와 시나리오 테스트를 더한다.
+
+### 진행 기록
+- 2026-12-10: 사용자가 질문을 PR 단위가 끝날 때까지 미룰지, 생길 때마다 멈추고 물을지도 `/workflow`에서 고르게 하자고 했다. `workflow.questions`(`now`, `batch`)를 더하고, 자율 범위의 기본값은 따로 설정하지 않고 PR 단위의 끝으로 하자고 제안했고 사용자가 받아들였다.
+- 2026-12-10: 설계 3절을 범위 기본값(PR 단위의 끝), 질문 시점, 자율 실행 기록 형식, Stop hook 강제, 멈추는 때로 다시 썼다. 작업 관리 규칙 템플릿에 4.11 자율 실행과 6.9 자율 실행 기록을 더하고 4.10의 미루는 조건을 `workflow.questions`로 바꿨다. 검증 도구 템플릿과 설정 템플릿에 `questions`를 더했다.
+- 2026-12-10: 설정 `questions`는 템플릿에 키를 넣자 설정 검사가 모르는 키로 실패해, 목업 단계에서 바로 구현했다. 자율 실행 기록 읽기·검사와 Stop hook 안내를 목업으로 커밋한 뒤 구현하고 단위·시나리오 테스트를 더했다.
+
+### 결정 사항
+- `workflow.autonomy`는 만들지 않는다. 자율 범위의 기본값은 PR 단위의 끝이고, 사용자가 요청할 때 말한 범위가 그 실행에서만 덮어쓴다(사용자 결정).
+- 질문 시점 `workflow.questions`: `now`(기본, 바로 물음), `batch`(PR 단위가 끝날 때 모아서 물음). 사용자가 그때그때 나중에 보겠다고 하는 경우는 `now`에서도 미룬다(사용자 결정).
+- Stop hook은 검사가 실패하면 실패 요약을 먼저 돌려주고, 검사가 모두 통과했을 때만 자율 실행 안내로 막는다. 두 경우 모두 두 번째 종료는 허용한다.
+- 자율 실행 기록이 형식이 틀리거나 범위가 로드맵에서 풀리지 않으면 Stop hook은 막지 않는다. 그 문제는 작업 관리 검사기가 보고한다.
+
+### 변경 파일
+- `src/projinit/config.py`, `src/projinit/check_tasks.py`, `src/projinit/run_checks.py`
+- `src/projinit/templates/docs/TaskRule.md`, `src/projinit/templates/docs/index.md`, `src/projinit/templates/docs/VerificationTools.md`, `src/projinit/templates/projinit.toml`
+- `docs/TaskRule.md`, `docs/index.md`, `docs/VerificationTools.md`(공통 문서 다시 만듦)
+- `docs/design/LongRun.md`, `docs/design/Checkers.md`, `docs/design/Package.md`
+- `tests/unit/test_config.py`, `tests/unit/test_run_checks.py`, `tests/scenario/test_task_rules.py`
+- `docs/Roadmap.md`, `docs/Issue.md`, `docs/Ongoing.md`, `docs/Done.md`
+
+### 결과
+- `[workflow] questions`로 질문 시점(`now`, `batch`)을 고른다. 자율 범위의 기본값은 PR 단위의 끝이고, 사용자가 맡길 때 말한 범위가 그 실행에서만 덮어쓴다.
+- 범위가 작업 하나보다 길면 `docs/AutonomousRunLog.md`에 지금 실행을 적고, 작업 관리 검사기가 형식을 검사한다.
+- Stop hook이 범위 안에 남은 태스크가 있으면 이어 가라고, 다 끝났으면 기록을 옮기고 PR과 검토를 하라고 한 번 막는다.
+
+### 검증
+- `uv run projinit check`: 모든 검사와 테스트 통과.
+
+
 ## M10-T3 검토 대기 목록과 미룬 결정의 기록 형식, 검사기
 
 - 시작일: 2026-12-10

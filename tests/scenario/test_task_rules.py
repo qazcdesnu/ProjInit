@@ -157,5 +157,59 @@ class ReviewQueueRulesTest(ScenarioCase):
         self.replace("docs/ReviewQueue.md", _QUEUE[_QUEUE.index("- [ ] R2"):], "")
         self.assert_caught("check_tasks", "마지막 커밋에 있던 검토 항목이 사라짐: R2")
 
+
+_RUN_LOG = """# 자율 실행 기록
+
+전체 문서 목록은 [문서 인덱스](index.md)에서 확인한다.
+
+## 지금 실행
+
+- 범위: M0-T2 ~ M0
+- 시작일: 2026-11-02
+- 상태: 진행
+
+## 지난 실행
+
+- 2026-11-01 ~ 2026-11-01, M0-T1 ~ M0-T1: 마침
+"""
+
+
+class AutonomousRunRulesTest(ScenarioCase):
+    """@doc: docs/design/Checkers.md#51-시나리오-테스트"""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("docs/AutonomousRunLog.md", _RUN_LOG)
+
+    def test_valid_log_passes(self) -> None:
+        self.assert_clean()
+
+    def test_stop_hook_keeps_the_run_going(self) -> None:
+        code, output = self.projinit("check", "--hook", "stop", stdin="{}")
+        self.assertEqual(code, 2, output)
+        self.assertIn("끝나지 않은 태스크가 남았습니다: M0-T2", output)
+        code, _ = self.projinit("check", "--hook", "stop", stdin='{"stop_hook_active": true}')
+        self.assertEqual(code, 0)
+
+    def test_stopped_run_needs_a_reason(self) -> None:
+        self.replace("docs/AutonomousRunLog.md", "- 상태: 진행", "- 상태: 멈춤")
+        self.assert_caught("check_tasks", "지금 실행: 상태가 멈춤이면 멈춘 이유 필드가 있어야 함")
+        self.replace("docs/AutonomousRunLog.md", "- 상태: 멈춤", "- 상태: 멈춤\n- 멈춘 이유: 결제 대행사 결정")
+        self.assert_clean()
+        code, output = self.projinit("check", "--hook", "stop", stdin="{}")
+        self.assertEqual(code, 0, output)
+
+    def test_range_outside_the_roadmap(self) -> None:
+        self.replace("docs/AutonomousRunLog.md", "- 범위: M0-T2 ~ M0", "- 범위: M0-T2 ~ M5")
+        self.assert_caught("check_tasks", "범위가 로드맵에 없거나 시작이 끝보다 뒤임: M0-T2 ~ M5")
+
+    def test_missing_current_run_section(self) -> None:
+        self.replace("docs/AutonomousRunLog.md", "## 지금 실행", "## 실행")
+        self.assert_caught("check_tasks", "'## 지금 실행' 절 없음")
+
+    def test_unknown_id_in_past_runs(self) -> None:
+        self.replace("docs/AutonomousRunLog.md", "M0-T1 ~ M0-T1: 마침", "M0-T1 ~ M0-T9: 마침")
+        self.assert_caught("check_tasks", "알 수 없는 작업 ID 참조: M0-T9")
+
 if __name__ == "__main__":
     unittest.main()
