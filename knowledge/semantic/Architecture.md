@@ -7,7 +7,6 @@
 | 경로 | 용도 |
 | --- | --- |
 | `knowledge/` | 모든 문서(지식 저장소). 메모리 종류별 폴더 procedural·semantic·episodic·prospective로 나눈다. 코드 작업의 규칙이다. |
-| `docs_backup/` | M11-T2 이관 전 문서(`docs/`)의 백업. 검사기는 보지 않고 아무도 고치지 않는다. M11이 끝나면 지운다. |
 | `src/` | 제품 코드. `src/projinit/`이 `projinit` 패키지이며, `src/projinit/templates/`가 초기화 템플릿 원본이다([템플릿 구성 설계](design/Templates.md)). |
 | `tests/` | 자동 테스트. |
 | `pyproject.toml`, `.python-version`, `uv.lock` | uv 프로젝트 설정. [2. 언어와 스타일](#2-언어와-스타일)을 따른다. |
