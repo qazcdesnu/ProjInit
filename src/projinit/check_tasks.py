@@ -683,6 +683,26 @@ def check_references(paths: list[Path], known: set[str], reviews: set[str] = fro
     return problems
 
 
+
+def current_milestones(tasks: list[WorkItem], records: list[Record]) -> set[int]:
+    """Return the milestones in progress: those with a [~] task, else the one of the latest started task.
+
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
+    @stub: M11-T3
+    """
+    raise NotImplementedError
+
+
+def check_decision_events(
+    current: list[Record], head: list[Record], event_ids: set[str]
+) -> list[Problem]:
+    """Report new user decision lines in records that do not name an existing event.
+
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
+    @stub: M11-T3
+    """
+    raise NotImplementedError
+
 def main(argv: list[str] | None = None) -> int:
     """Run every task document check and print problems; return the exit code.
 

@@ -61,7 +61,7 @@ _KEYS = {
     ("workflow", "questions"): ("questions", False),
 }
 _TOML_LINE_RE = re.compile(r"line (\d+)")
-_ARCHIVE_RE = re.compile(r"Done-M\d+\.md")
+_ARCHIVE_RE = re.compile(r"(?:Done|Events)-M\d+\.md")
 
 
 def doc_kind(name: str) -> str:
