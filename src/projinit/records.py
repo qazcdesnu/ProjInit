@@ -566,5 +566,68 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+def issue_add(project: Project, title: str, today: str, light: str | None, link: str | None, hotfix: bool) -> Change:
+    """Append the next issue.
+
+    @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
+    @stub: M13-T3
+    """
+    raise NotImplementedError
+
+
+def issue_done(project: Project, issue_id: str, today: str) -> Change:
+    """Close a light issue.
+
+    @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
+    @stub: M13-T3
+    """
+    raise NotImplementedError
+
+
+def event_add(project: Project, kind: str, summary: str, today: str, **options: str | None) -> Change:
+    """Append the next event to the event record of the milestone in progress.
+
+    @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
+    @stub: M13-T3
+    """
+    raise NotImplementedError
+
+
+def fact_add(project: Project, kind: str, content: str, basis: list[str], today: str) -> Change:
+    """Append the next item of the facts list.
+
+    @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
+    @stub: M13-T3
+    """
+    raise NotImplementedError
+
+
+def fact_replace(project: Project, old_id: str, kind: str, content: str, basis: list[str], today: str) -> Change:
+    """Append a new item and mark the old one replaced by it.
+
+    @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
+    @stub: M13-T3
+    """
+    raise NotImplementedError
+
+
+def run_command(project: Project, action: str, today: str, **options: str | None) -> Change:
+    """Start, stop, resume or end the current autonomous run.
+
+    @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
+    @stub: M13-T3
+    """
+    raise NotImplementedError
+
+
+def command_main(group: str, argv: list[str] | None = None) -> int:
+    """Run an issue, event, fact or run command and print the result; return the exit code.
+
+    @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
+    @stub: M13-T3
+    """
+    raise NotImplementedError
+
+
 if __name__ == "__main__":
     sys.exit(main())

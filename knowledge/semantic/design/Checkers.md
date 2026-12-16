@@ -567,11 +567,17 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [append_to_section](../../../src/projinit/records.py#append_to_section): 기록 하나의 줄 목록, 절 이름, 덧붙일 줄을 받아 그 절 끝에 줄을 덧붙인다. 그 절의 자리표시 줄은 지운다. 절이 없으면 [기록 형식](../../procedural/TaskRule.md#5-기록-형식)의 절 차례에서 뒤에 오는 첫 절 앞(없으면 끝)에 만든다.
 - [task_start](../../../src/projinit/records.py#task_start): 로드맵·이슈 줄을 `[~]`로 바꾸고 진행 중 끝에 기록을 만든다. 상태가 `[ ]`가 아니거나 경량 이슈면 멈춘다.
 - [task_append](../../../src/projinit/records.py#task_append): `task log`(진행 기록, 날짜 붙임), `task decide`(결정 사항, `--event`면 사건이 있는지 보고 `(사용자 결정, E<n>)`를 붙임), `task files`(변경 파일)가 쓴다. 진행 중에 기록이 없으면 멈춘다.
-- [changed_files](../../../src/projinit/records.py#changed_files): 기록 제목이 진행 중 문서에 처음 들어간 커밋의 부모부터 작업 트리까지 바뀐 파일과 추적되지 않은 새 파일을 돌려준다. 그 기록이 아직 커밋되지 않았으면 `HEAD`부터다. 작업 관리 문서와 사건 기록, 사실·결정 목록, 자율 실행 기록은 뺀다.
+- [changed_files](../../../src/projinit/records.py#changed_files): 기록 제목이 진행 중 문서에 처음 들어간 커밋의 부모부터 작업 트리까지 바뀐 파일과 추적되지 않은 새 파일을 돌려준다. 그 기록이 아직 커밋되지 않았으면 `HEAD`부터다. 스테이징한 파일이 있으면 스테이징한 것(그 기준에서 인덱스까지 바뀐 파일)만 쓴다. 작업 관리 문서와 사건 기록, 사실·결정 목록, 자율 실행 기록은 뺀다.
 - [task_done](../../../src/projinit/records.py#task_done): [기록 명령 설계 3.2절](Records.md#32-task-done의-순서)의 순서로 완료한다. 일괄 검사는 같은 파이썬으로 `projinit.cli check`를 하위 프로세스로 돌린다.
 - [task_cancel](../../../src/projinit/records.py#task_cancel): 로드맵·이슈 줄에 `(취소)`를 붙여 `[x]`로 바꾸고, 결과에 사유를, 검증에 취소해 검증하지 않았음을 적어 완료로 옮긴다.
 - [archive_milestone](../../../src/projinit/records.py#archive_milestone): 완료 문서와 로드맵 내용, 마일스톤 번호를 받아, 그 마일스톤 태스크와 이슈의 기록을 뺀 완료 문서와 보관 문서 내용을 돌려준다. 완료 머리말에 보관 문서 링크를 더한다(`보관 문서:` 목록이 있으면 끝에, 없으면 새 문장으로).
 - [task_show](../../../src/projinit/records.py#task_show): 진행 중 기록 목록이나 기록 하나의 내용을 돌려준다.
 - [main](../../../src/projinit/records.py#main): `task <start|log|decide|files|done|cancel|show>`를 받아 실행하고, 사람이 읽는 출력이나 `--json` 출력을 낸다. 종료 코드는 0, 1(`RecordError`), 2(사용법 오류)다.
+- [issue_add](../../../src/projinit/records.py#issue_add): 다음 번호의 이슈를 `등록일`과 함께 이슈 문서 끝에 덧붙인다. 경량(`경량`), 연결(`연결 작업`), `H` 접두어를 고를 수 있다.
+- [issue_done](../../../src/projinit/records.py#issue_done): 경량 이슈를 `[x]`로 바꾸고 `완료일`을 그 이슈의 세부 줄 끝에 덧붙인다. 경량이 아니면 멈춘다.
+- [event_add](../../../src/projinit/records.py#event_add): [current_milestones](../../../src/projinit/check_tasks.py#current_milestones)의 가장 큰 마일스톤을 사건 기록으로 고르고, 모든 사건 기록의 가장 큰 번호 다음 번호로 사건을 덧붙인다. 문서가 없으면 제목·목적 문단과 함께 만들고, 인덱스의 마지막 사건 기록 줄(없으면 사건 기록 안내 줄) 뒤에 링크 줄을 넣는다.
+- [fact_add](../../../src/projinit/records.py#fact_add): 다음 번호의 사실 항목을 덧붙인다. 문서가 없으면 만든다. [fact_replace](../../../src/projinit/records.py#fact_replace)는 새 항목을 덧붙이고 옛 항목의 `상태` 줄만 `대체됨, <새 ID>`로 바꾼다.
+- [run_command](../../../src/projinit/records.py#run_command): 자율 실행 기록의 `## 지금 실행` 절을 `start`(범위·시작일·상태 진행), `stop`(상태 멈춤과 멈춘 이유), `resume`(상태 진행, 멈춘 이유 지움), `end`(지난 실행 맨 위에 한 줄, 지금 실행은 `없음`)로 바꾼다. 문서가 없으면 만든다.
+- [command_main](../../../src/projinit/records.py#command_main): `issue`, `event`, `fact`, `run` 하위 명령을 받아 실행하고 `task`와 같은 출력과 종료 코드를 낸다.
 
-[tests/unit/test_records.py](../../../tests/unit/test_records.py)가 시작, 덧붙이기와 자리표시 줄, 완료 이관과 상태, 보관, 취소, 되돌리기, `--json` 출력을 확인한다.
+[tests/unit/test_records.py](../../../tests/unit/test_records.py)가 시작, 덧붙이기와 자리표시 줄, 완료 이관과 상태, 보관, 취소, 되돌리기, `--json` 출력, 이슈·사건·사실·자율 실행 명령을 확인한다.
