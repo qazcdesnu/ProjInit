@@ -66,6 +66,7 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
   - 외부 링크와 코드 파일 링크는 건너뛴다. 코드 파일 링크는 [포인터 검사기](#4-포인터-검사기)가 검사한다.
   - 대상 파일이나 디렉터리가 없으면 문제다.
   - 대상이 `.md` 문서이고 앵커가 있으면, 대상 문서에 그 앵커가 있어야 한다.
+  - 참고 자료 폴더의 마크다운 문서([find_reference_docs](../../../src/projinit/doclib.py#find_reference_docs))도 보되, 대상이 자료 폴더 밖인 링크만 본다(I48). 자료끼리의 링크는 밖에서 가져온 자료의 것일 수 있기 때문이다. 이 문서들은 고아 문서 검사 대상이 아니다.
 - [check_entry](../../../src/projinit/check_docs.py#check_entry): `Project.entry_docs`의 진입 문서마다 존재하고 인덱스로 가는 링크를 가지는지 검사한다.
 - [check_entry_format](../../../src/projinit/check_docs.py#check_entry_format): 진입 문서마다 [진입 문서 형식](../../procedural/DocumentationRule.md#7-진입-문서)을 지키는지 검사한다. 위반한 줄마다 문제를 보고한다.
   - 첫 줄이 `# ` 제목이어야 한다. 그 뒤 빈 줄 다음의 연속된 줄들이 목적 문단이다.
@@ -196,7 +197,7 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 - [check_records](../../../src/projinit/check_tasks.py#check_records): 기록의 필수 필드·절, 날짜 형식, 완료 기록의 순서(`완료일`이 늦은 것부터), 진행 중 문서의 `없음` 규칙을 검사한다.
 - [find_done_archives](../../../src/projinit/check_tasks.py#find_done_archives): 문서 디렉터리에서 `DONE_ARCHIVE_GLOB`에 맞는 파일 목록.
 - [check_archives](../../../src/projinit/check_tasks.py#check_archives): [완료 보관 형식](../../procedural/TaskRule.md#66-완료-보관)을 검사한다. 보관 문서마다 이름과 마일스톤, 기록의 위치, 완료 기록 규칙을 검사하고, 완료 문서와 보관 문서 사이의 중복 기록과, 닫힌 마일스톤인데 완료 문서에 남은 태스크 기록을 보고한다.
-- [check_references](../../../src/projinit/check_tasks.py#check_references): 작업 관리 문서 네 개, 검토 대기 목록과 자율 실행 기록(있으면), 보관 문서의 본문(코드 블록·인라인 코드 제외)에 나온 작업 ID가 모두 존재하는지, 검토 항목 ID(`R<n>`)가 검토 대기 목록에 있는지 검사한다. ID 앞뒤가 영문자·숫자·`-`가 아니면 ID로 인식하므로 `M0-T6으로`처럼 한글 조사가 붙어도 찾는다.
+- [check_references](../../../src/projinit/check_tasks.py#check_references): 작업 관리 문서 네 개, 검토 대기 목록과 자율 실행 기록(있으면), 보관 문서의 본문(코드 블록·인라인 코드 제외)에 나온 작업 ID가 모두 존재하는지, 검토 항목 ID(`R<n>`)가 검토 대기 목록에 있는지 검사한다. `frozen`(문서별 줄 글의 집합)에 든 줄은 검토 항목 ID를 보지 않는다. `main`은 완료 기록과 보관 문서마다 `HEAD`의 줄을 넘긴다. 고칠 수 없는 기록에 다른 뜻으로 쓴 `R<n>`(예: `FHIR R4`)이 커밋을 막지 않게 하기 위해서다(I47). 작업 ID는 그대로 모든 줄에서 본다. ID 앞뒤가 영문자·숫자·`-`가 아니면 ID로 인식하므로 `M0-T6으로`처럼 한글 조사가 붙어도 찾는다.
 - [current_milestones](../../../src/projinit/check_tasks.py#current_milestones): 태스크와 진행 중·완료 기록을 받아 [진행 중인 마일스톤](../../procedural/TaskRule.md#414-사건-기록) 번호 집합을 돌려준다. `[~]` 태스크가 있는 마일스톤들이고, 없으면 `시작일`이 가장 늦은 태스크 기록의 마일스톤 하나다(같은 날이면 진행 중 문서, 그다음 완료 문서에서 먼저 나온 기록). 둘 다 없으면 빈 집합이다.
 - [check_decision_events](../../../src/projinit/check_tasks.py#check_decision_events): 진행 중·완료 기록의 `결정 사항` 절에서 `HEAD`의 같은 기록에 없던 줄(링크 대상을 지우고 비교) 가운데 `사용자 결정`이 있는 줄에, 있는 사건 ID(`E<n>`)가 없으면 보고한다.
 - [main](../../../src/projinit/check_tasks.py#main): 네 문서와 보관 문서, 있으면 검토 대기 목록과 자율 실행 기록, 사건 기록을 읽어 기록 보존 검사를 포함한 위 검사를 실행하고 결과를 [1. 실행 방법](#1-실행-방법)의 형식으로 출력한다. 문서가 없으면 그 자체를 문제로 보고한다.
@@ -448,9 +449,11 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [old_docs_name](../../../src/projinit/migrate.py#old_docs_name): 설정 파일에 `paths.docs`가 남아 있으면 그 값을, 없으면 `docs`를 옛 문서 디렉터리 이름으로 돌려준다.
 - [needs_migration](../../../src/projinit/migrate.py#needs_migration): 설정 파일에 `paths.docs`가 있거나, `docs/`가 있고 `knowledge/`가 없으면 옛 구조로 본다.
 - [plan_moves](../../../src/projinit/migrate.py#plan_moves): 프로젝트 루트와 옛 문서 디렉터리 이름을 받아 그 디렉터리의 모든 파일에 대해 (옛 경로, 새 경로) 목록을 돌려준다.
-- [migrate](../../../src/projinit/migrate.py#migrate): 루트와 방식(`move` 또는 `copy`)을 받아 이관한다. `.md` 파일은 새 위치에 쓰며 링크를 고치고 다른 파일은 그대로 복사하며, 진입 문서·README의 링크와 코드 루트의 `@doc:` 포인터를 고친다. `move`면 옛 파일을 지운다. 설정 파일의 `paths.docs` 키를 `paths.knowledge`로 바꾼다. 바뀐 파일 목록을 돌려준다.
+- [rewrite_plain_paths](../../../src/projinit/migrate.py#rewrite_plain_paths): 글과 옛 문서 디렉터리 이름을 받아, 링크가 아닌 글에 적힌 옛 문서 경로(`docs/VerificationTools.md`)를 새 경로(`knowledge/procedural/VerificationTools.md`)로 바꾼다. 앞에 영문자·숫자·`/`·`.`·`-`·`_`가 붙은 경로는 다른 폴더의 것이라 두지 않는다. 설정 파일의 주석처럼 ProjInit이 만든 글에만 쓴다(I49).
+- [find_old_paths](../../../src/projinit/migrate.py#find_old_paths): 루트와 옛 문서 디렉터리 이름을 받아, git이 추적하는 텍스트 파일에서 옛 문서 경로(`docs/`로 시작하는 경로)가 남은 곳을 (경로, 줄 번호, 줄) 목록으로 돌려준다. 고칠 수 없는 기록(`knowledge/episodic/`)과 기존 프로젝트·로컬 자료 폴더는 보지 않는다. 고치지는 않는다. 내용 해시로 버전을 가리는 파일처럼 주석만 바뀌어도 의미가 달라지는 파일이 있기 때문이다(I49).
+- [migrate](../../../src/projinit/migrate.py#migrate): 루트와 방식(`move` 또는 `copy`)을 받아 이관한다. `.md` 파일은 새 위치에 쓰며 링크를 고치고 다른 파일은 그대로 복사하며, 진입 문서·README·참고 자료 폴더의 마크다운 문서 링크(I48), 설정 파일의 옛 문서 경로(`rewrite_plain_paths`, I49)와 코드 루트의 `@doc:` 포인터를 고친다. `move`면 옛 파일을 지운다. 설정 파일의 `paths.docs` 키를 `paths.knowledge`로 바꾼다. 바뀐 파일 목록을 돌려준다.
 
-[upgrade](../../../src/projinit/upgrade.py#upgrade_project)는 커밋하지 않은 변경과 실행 명령 설정을 먼저 확인한 뒤, 옛 구조면 `move`로 이관하고 나서 버전을 올리고 공통 파일을 다시 쓴다. 이관한 파일도 바뀐 파일로 알린다.
+[upgrade](../../../src/projinit/upgrade.py#upgrade_project)는 커밋하지 않은 변경과 실행 명령 설정을 먼저 확인한 뒤, 옛 구조면 `move`로 이관하고 나서 버전을 올리고 공통 파일을 다시 쓴다. 이관한 파일도 바뀐 파일로 알리고, 이관했으면 `find_old_paths`가 찾은 곳을 알린다.
 
 [tests/unit/test_migrate.py](../../../tests/unit/test_migrate.py)가 경로 대응, 링크·포인터 고치기, 복사·이동 이관, 사용자 지정 옛 디렉터리 이름, `upgrade`의 이관을 확인한다([PathTest](../../../tests/unit/test_migrate.py#PathTest), [MigrateTest](../../../tests/unit/test_migrate.py#MigrateTest), [UpgradeMigrationTest](../../../tests/unit/test_migrate.py#UpgradeMigrationTest)).
 

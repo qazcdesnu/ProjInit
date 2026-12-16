@@ -35,6 +35,17 @@ class CheckDocsTest(RepoTestCase):
         self.write("README.md", "# R\n\n[규칙](knowledge/semantic/Rule.md#1-intro) [없음](knowledge/semantic/Gone.md)\n")
         self.assertEqual([problem.message for problem in check_links(load_project(self.root))], ["링크 대상 없음: knowledge/semantic/Gone.md"])
 
+    def test_reference_docs_are_checked_only_for_links_out_of_the_materials(self) -> None:
+        self.write(
+            "reference/study/note.md",
+            "# N\n\n[규칙](../../knowledge/semantic/Rule.md#1-intro) [옛](../../docs/Rule.md) [앵커](../../knowledge/semantic/Rule.md#9) [자료](missing.md)\n",
+        )
+        self.assertEqual(
+            [problem.message for problem in check_links(load_project(self.root))],
+            ["링크 대상 없음: ../../docs/Rule.md", "앵커 없음: ../../knowledge/semantic/Rule.md#9"],
+        )
+        self.assertEqual(find_orphans(load_project(self.root)), [])
+
     def test_checks_that_code_files_in_material_folders_exist(self) -> None:
         self.write("legacy/old/app.py", "x\n")
         self.write("knowledge/semantic/Rule.md", "# Rule\n\n## 1. Intro\n\n[a](../../legacy/old/app.py#run) [b](../../legacy/old/gone.py) [c](../../src/gone.py)\n")

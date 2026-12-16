@@ -614,6 +614,16 @@ def _head_archive_paths(project: Project) -> list[Path]:
     return []
 
 
+def _head_record_lines(project: Project) -> set[str]:
+    """Return the lines of the done document and its archives as of HEAD."""
+    lines: set[str] = set()
+    for path in [project.doc_path(DONE_DOC), *_head_archive_paths(project)]:
+        text = _head_text(project, path)
+        if text is not None:
+            lines.update(line for _, line in _read_lines(path, text))
+    return lines
+
+
 def _head_event_paths(project: Project) -> list[Path]:
     folder = project.doc_path(DONE_DOC).parent
     listed = subprocess.run(
@@ -689,18 +699,25 @@ def _closed_milestones(tasks: list[WorkItem]) -> set[int]:
     return {milestone for milestone, marks in statuses.items() if all(mark == "x" for mark in marks)}
 
 
-def check_references(paths: list[Path], known: set[str], reviews: set[str] = frozenset()) -> list[Problem]:
+def check_references(
+    paths: list[Path], known: set[str], reviews: set[str] = frozenset(), frozen: dict[Path, set[str]] | None = None
+) -> list[Problem]:
     """Report work IDs mentioned in prose that are not defined in the roadmap or issues, and unknown review IDs.
+
+    Lines listed in frozen for their document are not checked for review IDs.
 
     @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
     problems = []
     for path in paths:
+        kept = (frozen or {}).get(path, set())
         for number, line in _read_lines(path):
             prose = strip_inline_code(line)
             for match in _ID_REF_RE.finditer(prose):
                 if match.group(1) not in known:
                     problems.append(Problem(path, number, f"알 수 없는 작업 ID 참조: {match.group(1)}"))
+            if line in kept:
+                continue
             for match in _REVIEW_REF_RE.finditer(prose):
                 if match.group(1) not in reviews:
                     problems.append(Problem(path, number, f"알 수 없는 검토 항목 참조: {match.group(1)}"))
@@ -835,6 +852,7 @@ def main(argv: list[str] | None = None) -> int:
                 paths + [path for path in (review_path, run_log_path) if path.is_file()] + list(archives) + list(event_files) + [path for path in (facts_path,) if path.is_file()],
                 {item.id for item in items},
                 {item.id for item in reviews},
+                dict.fromkeys([done_path, *archives], _head_record_lines(project)),
             )
         )
     for problem in problems:

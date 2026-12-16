@@ -6,12 +6,13 @@
 import os
 import re
 import shutil
+import subprocess
 import tomllib
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 
 from projinit.config import CONFIG_FILE, INDEX_NAME, Config, doc_kind, load_project
-from projinit.doclib import CODE_SUFFIXES, README_DOC, is_external
+from projinit.doclib import CODE_SUFFIXES, README_DOC, find_reference_docs, is_external
 
 # @doc: knowledge/semantic/design/Checkers.md#17-지식-저장소-이관
 OLD_DOCS = "docs"
@@ -20,6 +21,7 @@ _FENCE_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 _LINK_RE = re.compile(r"(?<!!)(\[[^\]]*\]\()([^)\s]+)((?:\s+\"[^\"]*\")?\))")
 _CODE_SPAN_RE = re.compile(r"(`+)(.+?)\1")
 _POINTER_RE = re.compile(r"(@doc:\s*)" + re.escape(OLD_DOCS) + r"/([^\s#]+)")
+_MAX_SCAN_BYTES = 1_000_000
 _DOCS_KEY_RE = re.compile(r'^(\s*)docs(\s*=\s*)"[^"]*"', re.MULTILINE)
 
 
@@ -97,6 +99,54 @@ def rewrite_pointers(text: str, knowledge: str = Config.knowledge, old_name: str
     return pattern.sub(lambda match: f"{match.group(1)}{knowledge}/{new_doc_path(match.group(2))}", text)
 
 
+def rewrite_plain_paths(text: str, knowledge: str = Config.knowledge, old_name: str = OLD_DOCS) -> str:
+    """Return a text with the old document paths written outside links moved to the knowledge layout.
+
+    @doc: knowledge/semantic/design/Checkers.md#17-지식-저장소-이관
+    """
+    pattern = re.compile(r"(?<![\w./-])" + re.escape(old_name) + r"/([\w./-]*\.md)")
+    return pattern.sub(lambda match: f"{knowledge}/{new_doc_path(match.group(1))}", text)
+
+
+def find_old_paths(root: Path, old_name: str = OLD_DOCS) -> list[tuple[str, int, str]]:
+    """Return where tracked text files still mention the old document folder.
+
+    @doc: knowledge/semantic/design/Checkers.md#17-지식-저장소-이관
+    @doc: knowledge/semantic/design/Templates.md#10-갱신-명령
+    """
+    root = root.resolve()
+    listed = subprocess.run(
+        ["git", "-C", str(root), "-c", "core.quotePath=false", "ls-files", "--cached", "--others", "--exclude-standard"],
+        capture_output=True,
+        encoding="utf-8",
+    )
+    if listed.returncode != 0:
+        return []
+    project = load_project(root)
+    skipped = [
+        project.knowledge_dir / "episodic",
+        project.legacy_dir,
+        project.private_dir,
+        root / old_name,
+    ]
+    pattern = re.compile(r"(?<![\w./-])" + re.escape(old_name) + r"/")
+    found = []
+    for relative in dict.fromkeys(listed.stdout.splitlines()):
+        path = root / relative
+        if not path.is_file() or any(path.is_relative_to(folder) for folder in skipped):
+            continue
+        try:
+            if path.stat().st_size > _MAX_SCAN_BYTES:
+                continue
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        for number, line in enumerate(text.splitlines(), start=1):
+            if pattern.search(line):
+                found.append((relative, number, line.strip()))
+    return found
+
+
 def old_docs_name(root: Path) -> str:
     """Return the old docs folder name: the paths.docs setting if it is still there, else docs.
 
@@ -165,8 +215,15 @@ def migrate(root: Path, mode: str) -> list[Path]:
         else:
             shutil.copy2(old, new)
         changed.append(new)
+    settings = root / CONFIG_FILE
+    if settings.is_file():
+        text = settings.read_text(encoding="utf-8")
+        fixed = rewrite_plain_paths(text, Config.knowledge, old_name)
+        if fixed != text:
+            settings.write_text(fixed, encoding="utf-8")
+            changed.append(settings)
     project = load_project(root)
-    for doc in (*project.entry_docs, root / README_DOC):
+    for doc in (*project.entry_docs, root / README_DOC, *find_reference_docs(project)):
         if doc.is_file():
             text = doc.read_text(encoding="utf-8")
             fixed = rewrite_links(text, doc, doc, mapping)

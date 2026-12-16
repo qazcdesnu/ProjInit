@@ -16,6 +16,7 @@ from projinit.doclib import (
     Problem,
     extract_links,
     find_doc_files,
+    find_reference_docs,
     heading_anchors,
     is_external,
     iter_prose_lines,
@@ -31,13 +32,17 @@ def check_links(project: Project) -> list[Problem]:
     """
     problems = []
     anchor_cache: dict[Path, set[str]] = {}
-    for doc in find_doc_files(project):
+    references = find_reference_docs(project)
+    for doc in find_doc_files(project) + references:
         for link in extract_links(doc, doc.read_text(encoding="utf-8")):
             if is_external(link.target):
                 continue
             path, anchor = resolve_link(link)
             if project.in_private(path):
                 problems.append(Problem(doc, link.line, f"로컬 자료로 링크할 수 없음: {link.target}. 경로는 인라인 코드로 적는다"))
+                continue
+            if doc in references and project.in_materials(path):
+                # Links between materials may come from outside the project.
                 continue
             actual = actual_case(path, project.root)
             if actual is not None:
