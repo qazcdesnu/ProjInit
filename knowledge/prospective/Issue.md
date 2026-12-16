@@ -143,3 +143,7 @@
 - [x] I51 작업자 칸의 역할 정의에 웹 도구(WebSearch, WebFetch)를 넣어 조사 작업도 작업자에게 맡기기
   - 등록일: 2026-12-16
   - 완료일: 2026-12-16
+- [x] I52 이 저장소의 설정 파일 주석에 남은 옛 문서 경로(`docs/…`) 고치기
+  - 등록일: 2026-12-16
+  - 경량: `projinit.toml`의 주석 두 줄의 옛 경로를 `knowledge/semantic/design/Package.md`와 `knowledge/procedural/CommitRule.md`로 고쳤다. 옛 경로 목록에는 기록과 옛 구조를 설명하는 글만 남는다
+  - 완료일: 2026-12-16
