@@ -3,6 +3,39 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## M13-T3 사건·사실·이슈 명령과 skill이 명령을 쓰게 바꾸기
+
+- 시작일: 2026-12-17
+- 완료일: 2026-12-17
+- 근거 문서: [기록 명령 설계](../semantic/design/Records.md#33-이슈-projinit-issue)
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- issue add·done, event add, fact add·replace, run start·stop·resume·end를 records.py에 더하고 projinit issue, event, fact, run으로 연결한다.
+- 작업 관리 규칙(4.6, 4.11, 4.14, 4.15)과 검증 도구 19절에 명령을 적고, events·facts skill이 명령을 쓰게 바꾼다.
+- task done이 고른 변경 파일에 작업과 상관없는 작업 트리 변경이 들어가지 않게, 스테이징한 것이 있으면 그것만 쓴다.
+
+### 진행 기록
+- 2026-12-17: 작업을 시작했다.
+- 2026-12-17: 작업 관리 규칙(4.6, 4.11, 4.14, 4.15), 검증 도구 19절, events·facts skill에 명령을 적고, 검사기 설계 25절에 issue_add, issue_done, event_add, fact_add, fact_replace, run_command, command_main을 적어 목업을 두었다.
+- 2026-12-17: Codex용 events·facts skill 본문도 Claude Code와 같게 맞췄다.
+- 2026-12-17: records.py에 issue add·done, event add, fact add·replace, run start·stop·resume·end를 구현하고 projinit issue, event, fact, run으로 연결했다. 사건 기록이 없으면 만들고 인덱스에 링크하며, 사실·결정 목록과 자율 실행 기록도 없으면 만든다. task done의 변경 파일은 스테이징한 것이 있으면 그것만 쓴다. 테스트 6개를 더했다.
+- 2026-12-17: 완료 절차의 `facts` 절차: 다시 쓸 새 결정이 없어 올리지 않았다. 명령은 검증 도구 19절에 있다.
+
+### 결정 사항
+- 없음
+
+### 변경 파일
+- `.claude/skills/events/SKILL.md`, `.claude/skills/facts/SKILL.md`, `knowledge/procedural/TaskRule.md`, `knowledge/procedural/VerificationTools.md`, `knowledge/semantic/design/Checkers.md`, `src/projinit/cli.py`, `src/projinit/records.py`, `src/projinit/templates/.agents/skills/events/SKILL.md`, `src/projinit/templates/.agents/skills/facts/SKILL.md`, `src/projinit/templates/.claude/skills/events/SKILL.md`, `src/projinit/templates/.claude/skills/facts/SKILL.md`, `src/projinit/templates/knowledge/procedural/TaskRule.md`, `src/projinit/templates/knowledge/procedural/VerificationTools.md`, `tests/unit/test_records.py`
+
+### 결과
+- 이슈, 사건, 사실, 자율 실행 기록도 명령으로 쓴다. events·facts skill은 판단만 하고 쓰는 일은 명령에 맡긴다.
+
+### 검증
+- `projinit check` 통과.
+
+
 ## M13-T2 작업 기록 명령
 
 - 시작일: 2026-12-17

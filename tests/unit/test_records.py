@@ -10,7 +10,7 @@ from contextlib import redirect_stdout
 
 from projinit.check_tasks import main as check_main
 from projinit.config import load_project
-from projinit.records import Change, RecordError, append_to_section, apply_change, archive_milestone, main
+from projinit.records import Change, RecordError, append_to_section, apply_change, archive_milestone, command_main, main
 from tests.support import RepoTestCase
 
 _ROADMAP = """# 로드맵
@@ -250,6 +250,86 @@ class RecordsTest(_RecordsBase):
             append_to_section(block, "진행 기록", "- 했다."),
             ["## M0-T2 일", "", "- 시작일: 2026-10-31", "", "### 계획", "- 아직 없음", "", "### 진행 기록", "- 했다.", "", "### 결과", "- 됨."],
         )
+
+
+class CommandsTest(_RecordsBase):
+    """@doc: knowledge/semantic/design/Checkers.md#25-기록-명령"""
+
+    def run_command(self, group: str, *args: str) -> tuple[int, str]:
+        output = io.StringIO()
+        with redirect_stdout(output):
+            code = command_main(group, [*args, "--root", str(self.root), "--date", "2026-11-01"])
+        return code, output.getvalue()
+
+    def test_issue_add_light_and_done(self) -> None:
+        code, output = self.run_command("issue", "add", "오타 고치기", "--light", "README의 오타를 고쳤다")
+        self.assertEqual(code, 0, output)
+        self.assertTrue(output.startswith("I3: "))
+        code, output = self.run_command("issue", "done", "I3")
+        self.assertEqual(code, 0, output)
+        issue = self.read("knowledge/prospective/Issue.md")
+        self.assertTrue(issue.endswith("- [x] I3 오타 고치기\n  - 등록일: 2026-11-01\n  - 경량: README의 오타를 고쳤다\n  - 완료일: 2026-11-01\n"))
+        self.assert_checks_pass()
+
+    def test_issue_add_linked_follows_task_status(self) -> None:
+        code, output = self.run_command("issue", "add", "둘째 일 중에 받은 지시", "--link", "M0-T2", "--hotfix")
+        self.assertEqual(code, 0, output)
+        self.assertIn("- [~] H1 둘째 일 중에 받은 지시\n  - 등록일: 2026-11-01\n  - 연결 작업: M0-T2\n", self.read("knowledge/prospective/Issue.md"))
+        self.assertEqual(self.run_command("issue", "done", "I2")[0], 1)
+
+    def test_event_add_numbers_and_defaults(self) -> None:
+        code, output = self.run_command("event", "add", "사용자 요청", "둘째 일을 넓힌다", "--task", "M0-T2")
+        self.assertEqual(code, 0, output)
+        self.assertTrue(output.startswith("E2: "))
+        events = self.read("knowledge/episodic/Events-M0.md")
+        self.assertTrue(events.endswith("- E2 사용자 요청: 둘째 일을 넓힌다\n  - 날짜: 2026-11-01\n  - 작업: M0-T2\n  - 주체: 사용자 → 리드\n"))
+        code, output = self.run_command("event", "add", "반려", "검사 결과가 없다", "--task", "M0-T2", "--by", "리드", "--to", "worker-1")
+        self.assertEqual(code, 1)
+        self.assertIn("반려에는 --criterion", output)
+        code, output = self.run_command("event", "add", "반려", "검사 결과가 없다", "--task", "M0-T2", "--by", "리드", "--to", "worker-1", "--criterion", "근거 없음", "--fix", "검사 출력을 붙인다")
+        self.assertEqual(code, 0, output)
+        self.assert_checks_pass()
+
+    def test_event_add_creates_record_of_new_milestone_and_links_index(self) -> None:
+        self.write("knowledge/index.md", "# 문서 인덱스\n\n| 문서 | 설명 |\n| --- | --- |\n| [사건 기록 M0](episodic/Events-M0.md) | M0 진행 중의 사건 |\n| [로드맵](prospective/Roadmap.md) | 할 일 |\n")
+        self.run_task("start", "M1-T1")
+        code, output = self.run_command("event", "add", "사용자 결정", "다음 일을 시작한다", "--task", "M1-T1")
+        self.assertEqual(code, 0, output)
+        events = self.read("knowledge/episodic/Events-M1.md")
+        self.assertTrue(events.startswith("# 사건 기록 M1 다음\n\n이 문서는 마일스톤 M1이"))
+        self.assertIn("[문서 인덱스](../index.md)", events)
+        self.assertIn("- E2 사용자 결정: 다음 일을 시작한다\n", events)
+        self.assertIn("| [사건 기록 M0](episodic/Events-M0.md) | M0 진행 중의 사건 |\n| [사건 기록 M1](episodic/Events-M1.md) | M1 다음 진행 중의 사건 |\n", self.read("knowledge/index.md"))
+
+    def test_fact_add_and_replace(self) -> None:
+        code, output = self.run_command("fact", "add", "결정", "방식 A로 한다", "--basis", "E1", "M0-T2")
+        self.assertEqual(code, 0, output)
+        self.assertTrue(output.startswith("S1: "))
+        facts = self.read("knowledge/semantic/Facts.md")
+        self.assertTrue(facts.startswith("# 사실·결정 목록\n"))
+        self.assertIn("- S1 결정: 방식 A로 한다\n  - 등록일: 2026-11-01\n  - 근거: E1, M0-T2\n  - 상태: 유효\n", facts)
+        self.assertEqual(self.run_command("fact", "add", "선호", "짧게 쓴다", "--basis", "M0-T2")[0], 1)
+        code, output = self.run_command("fact", "replace", "S1", "결정", "방식 B로 한다", "--basis", "E1")
+        self.assertEqual(code, 0, output)
+        facts = self.read("knowledge/semantic/Facts.md")
+        self.assertIn("  - 상태: 대체됨, S2\n- S2 결정: 방식 B로 한다\n", facts)
+        self.assert_checks_pass()
+
+    def test_run_start_stop_resume_end(self) -> None:
+        self.assertEqual(self.run_command("run", "start", "M0-T2", "M1")[0], 0)
+        log = self.read("knowledge/episodic/AutonomousRunLog.md")
+        self.assertIn("## 지금 실행\n\n- 범위: M0-T2 ~ M1\n- 시작일: 2026-11-01\n- 상태: 진행\n", log)
+        self.assertEqual(self.run_command("run", "start", "M0-T2", "M1")[0], 1)
+        self.assertEqual(self.run_command("run", "stop", "--reason", "물을 것이 생겼다")[0], 0)
+        self.assertIn("- 상태: 멈춤\n- 멈춘 이유: 물을 것이 생겼다\n", self.read("knowledge/episodic/AutonomousRunLog.md"))
+        self.assertEqual(self.run_command("run", "resume")[0], 0)
+        self.assertNotIn("멈춘 이유", self.read("knowledge/episodic/AutonomousRunLog.md"))
+        code, output = self.run_command("run", "end", "--note", "멈추지 않았다.")
+        self.assertEqual(code, 0, output)
+        log = self.read("knowledge/episodic/AutonomousRunLog.md")
+        self.assertIn("## 지금 실행\n\n없음\n", log)
+        self.assertTrue(log.endswith("## 지난 실행\n\n- 2026-11-01 ~ 2026-11-01, M0-T2 ~ M1: 마침. 멈추지 않았다.\n"))
+        self.assert_checks_pass()
 
 
 class PlaceholderPreservationTest(_RecordsBase):

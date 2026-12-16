@@ -5,14 +5,18 @@
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
 from projinit.check_tasks import (
+    current_milestones,
+    find_done_archives,
     DONE_ARCHIVE_GLOB,
     DONE_DOC,
     ISSUE_DOC,
@@ -25,10 +29,10 @@ from projinit.check_tasks import (
     parse_records,
     parse_roadmap,
 )
-from projinit.config import ConfigError, Project, load_project, report_config_error
+from projinit.config import INDEX_NAME, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem, display_path
-from projinit.events import EVENTS_GLOB, find_event_files, parse_events
-from projinit.facts import FACTS_DOC
+from projinit.events import EVENT_KINDS, EVENTS_GLOB, REJECT_CRITERIA, find_event_files, parse_events
+from projinit.facts import FACT_KINDS, FACTS_DOC, parse_facts
 
 _SECTION_ORDER = ("계획", "진행 기록", "결정 사항", "변경 파일", "결과", "검증")
 _TASK_ID_RE = re.compile(r"M(\d+)-T\d+")
@@ -265,9 +269,13 @@ def changed_files(project: Project, work_id: str) -> list[str]:
     base = "HEAD"
     if first and _git(project, "rev-parse", "--verify", "--quiet", f"{first}^").returncode == 0:
         base = f"{first}^"
-    diff = _git(project, "diff", "--name-only", base)
-    untracked = _git(project, "ls-files", "--others", "--exclude-standard")
-    names = set(diff.stdout.split("\n") if diff.returncode == 0 else []) | set(untracked.stdout.split("\n"))
+    staged = _git(project, "diff", "--name-only", "--cached", base)
+    if staged.returncode == 0 and staged.stdout.strip():
+        names = set(staged.stdout.split("\n"))
+    else:
+        diff = _git(project, "diff", "--name-only", base)
+        untracked = _git(project, "ls-files", "--others", "--exclude-standard")
+        names = set(diff.stdout.split("\n") if diff.returncode == 0 else []) | set(untracked.stdout.split("\n"))
     return sorted(name for name in names if name and name not in _record_docs(project))
 
 
@@ -570,63 +578,330 @@ def issue_add(project: Project, title: str, today: str, light: str | None, link:
     """Append the next issue.
 
     @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
-    @stub: M13-T3
     """
-    raise NotImplementedError
+    path = project.doc_path(ISSUE_DOC)
+    prefix = "H" if hotfix else "I"
+    items = parse_issues(path)[0] if path.is_file() else []
+    number = max((int(item.id[1:]) for item in items if item.id[0] == prefix), default=0) + 1
+    issue_id = f"{prefix}{number}"
+    status = " "
+    if link:
+        if light:
+            raise _stop(path, "경량 이슈에는 연결 작업을 두지 않는다")
+        status = _find_item(project, link)[1].status
+    lines = [f"- [{status}] {issue_id} {title}", f"  - 등록일: {today}"]
+    if light:
+        lines.append(f"  - 경량: {light}")
+    if link:
+        lines.append(f"  - 연결 작업: {link}")
+    return Change({path: _text(_lines(_read(path)) + lines)}, issue_id)
 
 
 def issue_done(project: Project, issue_id: str, today: str) -> Change:
     """Close a light issue.
 
     @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
-    @stub: M13-T3
     """
-    raise NotImplementedError
+    path, item = _find_item(project, issue_id)
+    if item.light is None:
+        raise _stop(path, f"{issue_id}: 경량 이슈가 아니다. task start와 task done을 쓴다", item.line)
+    if item.status == "x":
+        raise _stop(path, f"{issue_id}: 이미 [x]", item.line)
+    lines = _lines(_set_status(_read(path), issue_id, "x"))
+    at = item.line
+    while at < len(lines) and lines[at].startswith("  "):
+        at += 1
+    return Change({path: _text(lines[:at] + [f"  - 완료일: {today}"] + lines[at:])}, issue_id)
+
+
+def _index_row(index_text: str, row: str) -> str:
+    lines = _lines(index_text)
+    rows = [number for number, line in enumerate(lines) if "](episodic/Events-M" in line]
+    guide = [number for number, line in enumerate(lines) if line.startswith("| 사건 기록 (")]
+    at = (rows or guide or [len(lines) - 1])[-1] + 1
+    return _text(lines[:at] + [row] + lines[at:])
 
 
 def event_add(project: Project, kind: str, summary: str, today: str, **options: str | None) -> Change:
     """Append the next event to the event record of the milestone in progress.
 
     @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
-    @stub: M13-T3
     """
-    raise NotImplementedError
+    roadmap_path = project.doc_path(ROADMAP_DOC)
+    if kind not in EVENT_KINDS:
+        raise _stop(roadmap_path, f"모르는 사건 종류: {kind} ({', '.join(EVENT_KINDS)} 중 하나)")
+    task = options.get("task") or ""
+    _find_item(project, task)
+    tasks = parse_roadmap(roadmap_path)[0]
+    records = parse_records(project.doc_path(ONGOING_DOC))[0] + parse_records(project.doc_path(DONE_DOC))[0]
+    records += [record for path in find_done_archives(project) for record in parse_records(path)[0]]
+    current = current_milestones(tasks, records)
+    if not current:
+        raise _stop(roadmap_path, "진행 중인 마일스톤이 없어 사건을 적을 곳을 정할 수 없음")
+    milestone = max(current)
+    by, to = options.get("by"), options.get("to")
+    if kind in ("사용자 요청", "사용자 결정"):
+        by, to = by or "사용자", to or "리드"
+    if not by or not to:
+        raise _stop(roadmap_path, f"{kind}: --by와 --to가 있어야 함")
+    lines = [f"- E{0} {kind}: {summary}", f"  - 날짜: {today}", f"  - 작업: {task}", f"  - 주체: {by} → {to}"]
+    if options.get("basis"):
+        lines.append(f"  - 근거: {options['basis']}")
+    if kind == "반려":
+        criterion, fix = options.get("criterion"), options.get("fix")
+        if criterion not in REJECT_CRITERIA or not fix:
+            raise _stop(roadmap_path, f"반려에는 --criterion({', '.join(REJECT_CRITERIA)} 중 하나)과 --fix가 있어야 함")
+        lines += [f"  - 반려 기준: {criterion}", f"  - 고칠 점: {fix}"]
+    number = max((event.number for path in find_event_files(project) for event in parse_events(path)[0]), default=0) + 1
+    lines[0] = f"- E{number} {kind}: {summary}"
+    path = project.doc_path(DONE_DOC).parent / f"Events-M{milestone}.md"
+    files: dict[Path, str] = {}
+    if path.is_file():
+        files[path] = _text(_lines(_read(path)) + lines)
+    else:
+        name = _milestone_name(_read(roadmap_path), milestone)
+        index = project.doc_path(INDEX_NAME)
+        back = Path(os.path.relpath(index, path.parent)).as_posix()
+        header = [
+            f"# 사건 기록 M{milestone} {name}",
+            "",
+            f"이 문서는 마일스톤 M{milestone}이 진행 중일 때 생긴 사용자·에이전트 사이의 사건을 적는다. 형식은 [작업 관리 규칙](../procedural/TaskRule.md#610-사건-기록)을 따르며, 덧붙이기만 한다. 전체 문서 목록은 [문서 인덱스]({back})에서 확인한다.",
+            "",
+        ]
+        files[path] = _text(header + lines)
+        if index.is_file():
+            link = Path(os.path.relpath(path, index.parent)).as_posix()
+            files[index] = _index_row(_read(index), f"| [사건 기록 M{milestone}]({link}) | M{milestone} {name} 진행 중의 사건 |")
+    return Change(files, f"E{number}")
+
+
+def _milestone_name(roadmap_text: str, milestone: int) -> str:
+    return next(
+        (match.group(2).strip() for line in _lines(roadmap_text) if (match := _MILESTONE_LINE_RE.match(line)) and int(match.group(1)) == milestone),
+        "",
+    )
+
+
+def _fact_lines(project: Project, kind: str, content: str, basis: list[str], today: str) -> tuple[Path, list[str], str]:
+    path = project.doc_path(FACTS_DOC)
+    if kind not in FACT_KINDS:
+        raise _stop(path, f"모르는 사실 종류: {kind} ({', '.join(FACT_KINDS)} 중 하나)")
+    if not basis:
+        raise _stop(path, "--basis가 있어야 함(작업 ID, 사건 ID, 검토 항목 ID)")
+    if kind == "선호" and not any(_EVENT_ID_RE.fullmatch(item) for item in basis):
+        raise _stop(path, "선호의 근거에는 사건 ID(E<n>)가 있어야 함")
+    if path.is_file():
+        lines = _lines(_read(path))
+        number = max((int(fact.id[1:]) for fact in parse_facts(path)[0]), default=0) + 1
+    else:
+        index = project.doc_path(INDEX_NAME)
+        back = Path(os.path.relpath(index, path.parent)).as_posix()
+        rule = Path(os.path.relpath(project.doc_path("TaskRule.md"), path.parent)).as_posix()
+        lines = [
+            "# 사실·결정 목록",
+            "",
+            f"이 문서는 작업 뒤에도 다시 쓸, 지금 참인 사실·결정·선호를 `S<n>` 항목으로 모은다. 언제 무엇을 올리고 어떻게 바꾸는지는 [작업 관리 규칙]({rule}#415-사실결정-목록)을, 형식은 [6.11절]({rule}#611-사실결정-목록)을 따른다. 규칙과 설계는 각 문서가 정본이며, 전체 문서 목록은 [문서 인덱스]({back})에서 확인한다.",
+            "",
+        ]
+        number = 1
+    fact_id = f"S{number}"
+    lines += [f"- {fact_id} {kind}: {content}", f"  - 등록일: {today}", f"  - 근거: {', '.join(basis)}", "  - 상태: 유효"]
+    return path, lines, fact_id
 
 
 def fact_add(project: Project, kind: str, content: str, basis: list[str], today: str) -> Change:
     """Append the next item of the facts list.
 
     @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
-    @stub: M13-T3
     """
-    raise NotImplementedError
+    path, lines, fact_id = _fact_lines(project, kind, content, basis, today)
+    return Change({path: _text(lines)}, fact_id)
 
 
 def fact_replace(project: Project, old_id: str, kind: str, content: str, basis: list[str], today: str) -> Change:
     """Append a new item and mark the old one replaced by it.
 
     @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
-    @stub: M13-T3
     """
-    raise NotImplementedError
+    path = project.doc_path(FACTS_DOC)
+    old = next((fact for fact in (parse_facts(path)[0] if path.is_file() else []) if fact.id == old_id), None)
+    if old is None:
+        raise _stop(path, f"{old_id}: 사실·결정 목록에 없음")
+    path, lines, fact_id = _fact_lines(project, kind, content, basis, today)
+    at = old.line
+    while at < len(lines) and lines[at].startswith("  "):
+        if lines[at].strip().startswith("- 상태:"):
+            if lines[at].strip() != "- 상태: 유효":
+                raise _stop(path, f"{old_id}: 상태가 유효가 아니라 대체할 수 없음", at + 1)
+            lines[at] = f"  - 상태: 대체됨, {fact_id}"
+        at += 1
+    return Change({path: _text(lines)}, fact_id)
+
+
+def _run_sections(lines: list[str]) -> tuple[int, int, int]:
+    """Return the indexes of the current run heading, the end of its body and the past runs heading."""
+    current = next((number for number, line in enumerate(lines) if line.strip() == "## 지금 실행"), None)
+    if current is None:
+        raise RecordError([Problem(Path(RUN_LOG_DOC), 1, "'## 지금 실행' 절 없음")])
+    end = next((number for number in range(current + 1, len(lines)) if lines[number].startswith("## ")), len(lines))
+    past = next((number for number, line in enumerate(lines) if line.strip() == "## 지난 실행"), len(lines))
+    return current, end, past
 
 
 def run_command(project: Project, action: str, today: str, **options: str | None) -> Change:
     """Start, stop, resume or end the current autonomous run.
 
     @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
-    @stub: M13-T3
     """
-    raise NotImplementedError
+    path = project.doc_path(RUN_LOG_DOC)
+    if path.is_file():
+        lines = _lines(_read(path))
+    else:
+        index = project.doc_path(INDEX_NAME)
+        back = Path(os.path.relpath(index, path.parent)).as_posix()
+        rule = Path(os.path.relpath(project.doc_path("TaskRule.md"), path.parent)).as_posix()
+        lines = [
+            "# 자율 실행 기록",
+            "",
+            f"작업 하나보다 긴 범위를 맡았을 때 그 범위와 상태를 적는다. 형식은 [작업 관리 규칙]({rule}#69-자율-실행-기록)에 있다. 전체 문서 목록은 [문서 인덱스]({back})에서 확인한다.",
+            "",
+            "## 지금 실행",
+            "",
+            "없음",
+            "",
+            "## 지난 실행",
+        ]
+    current, end, past = _run_sections(lines)
+    body = [line for line in lines[current + 1 : end] if line.strip()]
+    fields = {line[2:].split(":", 1)[0]: line.split(":", 1)[1].strip() for line in body if line.startswith("- ") and ":" in line}
+    running = body != ["없음"] and bool(body)
+    if action == "start":
+        if running:
+            raise _stop(path, "이미 지금 실행이 있음. run end로 마치거나 run resume으로 잇는다", current + 1)
+        new_body = [f"- 범위: {options.get('start')} ~ {options.get('end')}", f"- 시작일: {today}", "- 상태: 진행"]
+    elif not running:
+        raise _stop(path, "지금 실행이 없음. run start로 시작한다", current + 1)
+    elif action == "stop":
+        if fields.get("상태") != "진행":
+            raise _stop(path, "지금 실행이 진행 상태가 아님", current + 1)
+        new_body = [line for line in body if not line.startswith(("- 상태:", "- 멈춘 이유:"))] + ["- 상태: 멈춤", f"- 멈춘 이유: {options.get('reason')}"]
+    elif action == "resume":
+        if fields.get("상태") != "멈춤":
+            raise _stop(path, "지금 실행이 멈춤 상태가 아님", current + 1)
+        new_body = [line for line in body if not line.startswith(("- 상태:", "- 멈춘 이유:"))] + ["- 상태: 진행"]
+    else:
+        note = f" {options['note']}" if options.get("note") else ""
+        summary = f"- {fields.get('시작일', today)} ~ {today}, {fields.get('범위', '')}: 마침.{note}"
+        new_lines = lines[: current + 1] + ["", "없음", ""] + lines[end:]
+        _, _, past = _run_sections(new_lines)
+        if past >= len(new_lines):
+            new_lines += ["## 지난 실행"]
+            past = len(new_lines) - 1
+        rest = new_lines[past + 1 :]
+        while rest and not rest[0].strip():
+            rest.pop(0)
+        new_lines = new_lines[: past + 1] + ["", summary] + rest
+        return Change({path: _text(new_lines)}, "")
+    return Change({path: _text(lines[: current + 1] + [""] + new_body + [""] + lines[end:])}, "")
+
+
+def _command_parser(group: str) -> argparse.ArgumentParser:
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--root", type=Path, default=Path("."))
+    common.add_argument("--date", default=None, help="기록에 쓸 날짜(YYYY-MM-DD), 기본은 오늘")
+    common.add_argument("--json", action="store_true", help="기계가 읽는 JSON으로 출력")
+    titles = {"issue": "이슈를 등록하고 경량 이슈를 닫는다", "event": "사건 기록에 사건을 적는다", "fact": "사실·결정 목록에 항목을 올린다", "run": "자율 실행 기록을 쓴다"}
+    parser = argparse.ArgumentParser(prog=f"projinit {group}", description=titles[group])
+    commands = parser.add_subparsers(dest="command", required=True)
+    if group == "issue":
+        add = commands.add_parser("add", parents=[common], help="다음 번호의 이슈를 등록한다")
+        add.add_argument("title")
+        add.add_argument("--light", help="경량 이슈의 결과 한 줄")
+        add.add_argument("--link", help="연결 작업 ID")
+        add.add_argument("--hotfix", action="store_true", help="H 이슈로 등록한다")
+        done = commands.add_parser("done", parents=[common], help="경량 이슈를 닫는다")
+        done.add_argument("id")
+    elif group == "event":
+        add = commands.add_parser("add", parents=[common], help="다음 번호의 사건을 적는다")
+        add.add_argument("kind", help=", ".join(EVENT_KINDS))
+        add.add_argument("summary")
+        add.add_argument("--task", required=True, help="관련 작업 ID")
+        add.add_argument("--by", help="누가(사용자 요청·결정은 기본 사용자)")
+        add.add_argument("--to", help="누구에게(사용자 요청·결정은 기본 리드)")
+        add.add_argument("--basis", help="근거 링크")
+        add.add_argument("--criterion", help="반려 기준")
+        add.add_argument("--fix", help="반려의 고칠 점")
+    elif group == "fact":
+        add = commands.add_parser("add", parents=[common], help="다음 번호의 항목을 올린다")
+        add.add_argument("kind", help=", ".join(FACT_KINDS))
+        add.add_argument("content")
+        add.add_argument("--basis", nargs="+", required=True, help="작업 ID, 사건 ID, 검토 항목 ID")
+        replace = commands.add_parser("replace", parents=[common], help="새 항목을 올리고 옛 항목을 대체됨으로 바꾼다")
+        replace.add_argument("old")
+        replace.add_argument("kind", help=", ".join(FACT_KINDS))
+        replace.add_argument("content")
+        replace.add_argument("--basis", nargs="+", required=True)
+    else:
+        start = commands.add_parser("start", parents=[common], help="지금 실행을 적는다")
+        start.add_argument("start")
+        start.add_argument("end")
+        stop = commands.add_parser("stop", parents=[common], help="지금 실행을 멈춘다")
+        stop.add_argument("--reason", required=True)
+        commands.add_parser("resume", parents=[common], help="멈춘 실행을 다시 진행한다")
+        end = commands.add_parser("end", parents=[common], help="지금 실행을 지난 실행으로 옮긴다")
+        end.add_argument("--note")
+    return parser
+
+
+def _build_command(project: Project, group: str, args: argparse.Namespace, today: str) -> Change:
+    if group == "issue":
+        if args.command == "add":
+            return issue_add(project, args.title, today, args.light, args.link, args.hotfix)
+        return issue_done(project, args.id, today)
+    if group == "event":
+        return event_add(project, args.kind, args.summary, today, task=args.task, by=args.by, to=args.to, basis=args.basis, criterion=args.criterion, fix=args.fix)
+    if group == "fact":
+        if args.command == "add":
+            return fact_add(project, args.kind, args.content, args.basis, today)
+        return fact_replace(project, args.old, args.kind, args.content, args.basis, today)
+    return run_command(project, args.command, today, start=getattr(args, "start", None), end=getattr(args, "end", None), reason=getattr(args, "reason", None), note=getattr(args, "note", None))
+
+
+def _report(project_root: Path, args: argparse.Namespace, run: Callable[[], Change], label: str) -> int:
+    try:
+        change = run()
+        changed = apply_change(load_project(project_root), change)
+    except RecordError as error:
+        if args.json:
+            problems = [{"path": display_path(problem.path, project_root), "line": problem.line, "message": problem.message} for problem in error.problems]
+            print(json.dumps({"ok": False, "problems": problems}, ensure_ascii=False))
+        else:
+            for problem in error.problems:
+                print(problem.format(project_root))
+            print(f"{label}: 쓰지 않았다")
+        return 1
+    if args.json:
+        print(json.dumps({"ok": True, "result": {"id": change.id, "changed": changed, "notes": change.notes}}, ensure_ascii=False))
+    else:
+        print(f"{change.id + ': ' if change.id else ''}{', '.join(changed)}")
+        for note in change.notes:
+            print(note)
+    return 0
 
 
 def command_main(group: str, argv: list[str] | None = None) -> int:
     """Run an issue, event, fact or run command and print the result; return the exit code.
 
     @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
-    @stub: M13-T3
     """
-    raise NotImplementedError
+    args = _command_parser(group).parse_args(argv)
+    root = args.root.resolve()
+    try:
+        project = load_project(root)
+    except ConfigError as error:
+        return report_config_error(error)
+    today = args.date or date.today().isoformat()
+    return _report(root, args, lambda: _build_command(project, group, args, today), group)
 
 
 if __name__ == "__main__":
