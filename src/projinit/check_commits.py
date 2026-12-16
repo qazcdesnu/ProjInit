@@ -4,6 +4,7 @@
 """
 
 import argparse
+import fnmatch
 import re
 import subprocess
 import sys
@@ -107,16 +108,17 @@ def is_host_branch(name: str, patterns: tuple[str, ...]) -> bool:
     """Tell whether a branch was named by the environment, by the configured host branch patterns.
 
     @doc: knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기
-    @stub: I45
     """
-    raise NotImplementedError
+    return any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)
 
 
-def check_branch(name: str, statuses: dict[str, str], pr_unit: str = "task") -> list[str]:
+def check_branch(name: str, statuses: dict[str, str], pr_unit: str = "task", host_branches: tuple[str, ...] = ()) -> list[str]:
     """Return the convention violations of a work branch name under the PR unit.
 
     @doc: knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기
     """
+    if is_host_branch(name, host_branches):
+        return []
     milestone = _milestone_of_branch(name)
     if milestone is not None:
         if pr_unit != "milestone":
@@ -156,12 +158,19 @@ def _branch_milestone(name: str, statuses: dict[str, str]) -> str | None:
     return None
 
 
-def check_pr_title(subject: str, branch: str | None, statuses: dict[str, str], pr_unit: str) -> list[str]:
+def check_pr_title(
+    subject: str, branch: str | None, statuses: dict[str, str], pr_unit: str, host_branches: tuple[str, ...] = ()
+) -> list[str]:
     """Return the convention violations of a pull request title, given its branch and the PR unit.
 
     @doc: knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기
     """
     milestone = _branch_milestone(branch, statuses) if branch is not None and pr_unit == "milestone" else None
+    if branch is not None and pr_unit == "milestone" and is_host_branch(branch, host_branches):
+        titled = _MILESTONE_TITLE_RE.match(subject.strip())
+        milestone = titled.group(1) if titled else None
+        if milestone is not None and not any(work_id.startswith(f"{milestone}-T") for work_id in statuses):
+            return [f"로드맵에 없는 마일스톤의 PR 제목: {milestone}"]
     if milestone is None:
         return check_message(subject, statuses, True, is_pr_title=True)
     subject = subject.strip()
@@ -220,10 +229,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.subject is not None or args.branch is not None:
         texts = []
         if args.subject is not None:
-            pr_title = check_pr_title(args.subject, args.branch, statuses, project.config.pr_unit)
+            pr_title = check_pr_title(args.subject, args.branch, statuses, project.config.pr_unit, project.config.host_branches)
             texts += [f"PR 제목: {text}" for text in pr_title]
         if args.branch is not None:
-            texts += check_branch(args.branch, statuses, project.config.pr_unit)
+            texts += check_branch(args.branch, statuses, project.config.pr_unit, project.config.host_branches)
         problems = [Problem(Path("PR"), 1, text) for text in texts]
         checked = 1
     elif args.message_file is not None:

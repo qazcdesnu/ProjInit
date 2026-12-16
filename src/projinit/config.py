@@ -61,6 +61,7 @@ _KEYS = {
     ("check", "commit_baseline"): ("commit_baseline", False),
     ("workflow", "pr_unit"): ("pr_unit", False),
     ("workflow", "questions"): ("questions", False),
+    ("workflow", "host_branches"): ("host_branches", True),
 }
 _TOML_LINE_RE = re.compile(r"line (\d+)")
 _ARCHIVE_RE = re.compile(r"(?:Done|Events)-M\d+\.md")
@@ -149,6 +150,7 @@ class Config:
     commit_baseline: str = ""
     pr_unit: str = "task"
     questions: str = "now"
+    host_branches: tuple[str, ...] = ("claude/*",)
     template: tuple[tuple[str, str], ...] = ()
     team: TeamConfig = TeamConfig()
 

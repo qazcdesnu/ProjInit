@@ -9,7 +9,7 @@ import unittest
 from contextlib import redirect_stdout
 
 from tests.support import RepoTestCase
-from projinit.check_commits import check_branch, check_message, check_pr_title, main
+from projinit.check_commits import check_branch, check_message, check_pr_title, is_host_branch, main
 
 _STATUSES = {"M0-T6": "x", "M0-T8": "~", "I1": "x", "H2": "~", "I9": " "}
 
@@ -80,6 +80,21 @@ class CheckMessageTest(unittest.TestCase):
         )
         self.assertEqual(check_pr_title("M0-T8: 태스크", "m0-t8-switch", _STATUSES, "task"), [])
         self.assertTrue(check_branch("feature/x", _STATUSES, "milestone")[0].startswith("브랜치 이름 형식 오류"))
+
+    def test_host_branches_skip_the_name_and_use_the_title(self) -> None:
+        hosts = ("claude/*",)
+        self.assertTrue(is_host_branch("claude/sharp-galileo-un26de", hosts))
+        self.assertFalse(is_host_branch("claude", hosts))
+        self.assertFalse(is_host_branch("claude/x", ()))
+        self.assertEqual(check_branch("claude/sharp-galileo-un26de", _STATUSES, "task", hosts), [])
+        self.assertEqual(check_branch("claude/sharp-galileo-un26de", _STATUSES, "milestone", hosts), [])
+        self.assertTrue(check_branch("claude/x", _STATUSES)[0].startswith("브랜치 이름 형식 오류"))
+        self.assertEqual(check_pr_title("M0-T6, I1: 둘", "claude/x", _STATUSES, "task", hosts), [])
+        self.assertEqual(check_pr_title("M0: 결제", "claude/x", _STATUSES, "milestone", hosts), [])
+        self.assertEqual(check_pr_title("M0-T6, I1: 둘", "claude/x", _STATUSES, "milestone", hosts), [])
+        self.assertEqual(check_pr_title("M0: 끝.", "claude/x", _STATUSES, "milestone", hosts), ["요약은 마침표로 끝내지 않음"])
+        self.assertEqual(check_pr_title("M4: 나중", "claude/x", _STATUSES, "milestone", hosts), ["로드맵에 없는 마일스톤의 PR 제목: M4"])
+        self.assertTrue(check_pr_title("M0: 결제", "claude/x", _STATUSES, "task", hosts)[0].startswith("제목 형식 오류"))
 
     def test_pull_request_titles_by_pr_unit(self) -> None:
         self.assertEqual(check_pr_title("M0: 결제 흐름", "m0-checkout", _STATUSES, "milestone"), [])

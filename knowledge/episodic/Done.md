@@ -3,6 +3,46 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## I45 팀의 PR 단위와 실행 환경이 정한 브랜치
+
+- 시작일: 2026-12-16
+- 완료일: 2026-12-16
+- 근거 문서: [팀 운영 설계](../semantic/design/Team.md#7-검사-커밋-브랜치)
+- 참고 자료: 없음
+- 관련 이슈: I45
+
+### 계획
+- 팀을 켜면 PR 단위를 마일스톤으로 하고, I44의 대표 작업 브랜치 규칙을 마일스톤 브랜치로 바꾼다.
+- 설정에 실행 환경이 정한 브랜치 패턴(예: `claude/*`)을 두고, 그 브랜치는 이름 검사를 건너뛰고 PR 제목으로 작업 ID를 본다.
+- Claude Code를 클라우드 환경에서 실행할 때 ProjInit의 다른 가정(git hook 설정, `gh` 로그인, `uvx` 네트워크)이 깨지는지 확인하고 함께 고친다.
+- 버전을 0.6.3으로 올리고 릴리스한다(E27).
+
+### 진행 기록
+- 2026-12-16: 다른 프로젝트의 클라우드 세션이 정해진 브랜치(`claude/…`)에만 push할 수 있어 브랜치 이름 검사와 부딪혔고, 팀에서 함께 시작한 작업(M1-T1, I2)이 대표 작업 브랜치에 들어가 브랜치 이름과 PR 내용이 어긋났다(E26). 고쳐서 v0.6.3으로 내기로 했다(E27).
+
+- 2026-12-16: 클라우드 세션의 공식 문서를 조사했다. 새로 클론해 `core.hooksPath`가 없고, GitHub 프록시가 GraphQL과 태그 push를 막아 `gh pr create`가 403이며, 저장소 hook은 저장소 하나로 연 세션에서만 실린다. github.com과 PyPI는 기본 네트워크에서 열려 있고 `uv`가 깔려 있어 `uvx`로 ProjInit을 받는 데는 문제가 없다. 팀 운영 설계 7·13절, 검사기 설계 10·11·16·23절, PR 규칙, 작업 관리 규칙, 팀 규칙, 검증 도구, `team-assign`을 고치고 `is_host_branch`, `ensure_hooks_path`를 목업으로 두었다.
+- 2026-12-16: 구현했다. `is_host_branch`와 `check_branch`·`check_pr_title`의 실행 환경 브랜치 처리, 설정 `workflow.host_branches`(기본 `claude/*`), `ensure_hooks_path`(세션 시작 안내가 먼저 부름), `team on`이 PR 단위를 `milestone`으로 바꾸기(태스크 브랜치에서는 바꾸지 않고 알림)를 더하고 테스트를 썼다. README에 클라우드에서 쓰기 절을 더하고 버전을 0.6.3으로 올렸다.
+- 2026-12-16: 이 저장소를 새로 클론해 `projinit context`를 돌리자 비어 있던 `core.hooksPath`가 `.githooks`로 설정되었고, `projinit commits --branch claude/sharp-galileo-un26de`가 작업 ID 제목(`I44, I45: …`)과 마일스톤 제목(`M9: …`)을 모두 통과시켰다.
+- 2026-12-16: 완료 절차의 `facts` 절차: 다시 쓸 새 결정이 없어 올리지 않았다. 팀의 PR 단위와 실행 환경 브랜치는 PR 규칙과 팀 규칙에 있다.
+
+### 결정 사항
+- 팀이면 PR 단위를 마일스톤으로 하고 I44의 대표 작업 브랜치 규칙은 없앤다(사용자 결정, E27).
+- `host_branches`의 기본값을 `claude/*`로 둔다. 클라우드 세션을 따로 설정하지 않고 쓸 수 있게 하기 위해서다(리드 판단).
+- 팀을 켤 때만 PR 단위를 바꾸고, 팀이 켜진 채 `task`로 바꾸는 것은 막지 않는다. 사용자가 원하면 작업 하나씩 맡기면 되기 때문이다(리드 판단).
+
+### 변경 파일
+- `src/projinit/check_commits.py`, `src/projinit/config.py`, `src/projinit/session_context.py`, `src/projinit/team.py`, 테스트
+- `src/projinit/templates/knowledge/procedural/`(`TeamRule.md`, `PullRequestRule.md`, `TaskRule.md`, `VerificationTools.md`), `src/projinit/templates/.claude/skills/team-assign/SKILL.md`, 공통 파일
+- `knowledge/semantic/design/Team.md`, `knowledge/semantic/design/Checkers.md`, `README.md`
+
+### 결과
+- 팀을 켜면 PR 단위가 마일스톤이 되어 함께 맡긴 작업이 마일스톤 브랜치 하나에 들어간다. 실행 환경이 정한 브랜치(`claude/*`)는 이름 검사를 건너뛰고 PR 제목으로 ID를 본다. 세션 시작 때 비어 있는 `core.hooksPath`를 설정하고, PR 규칙에 클라우드의 PR 만들기와 태그 제약을 적었다. 버전 0.6.3.
+
+### 검증
+- `uv run projinit check` 통과(모든 검사와 테스트).
+- 새 클론에서 `core.hooksPath` 설정과 `claude/…` 브랜치의 PR 검사를 확인했다.
+
+
 ## I44 팀에서 독립 작업을 함께 맡기고 보고의 절대 경로를 바로 읽기
 
 - 시작일: 2026-12-16

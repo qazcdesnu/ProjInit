@@ -5,13 +5,14 @@
 
 import contextlib
 import io
+import subprocess
 import unittest
 from unittest import mock
 
 from tests.support import RepoTestCase
 from projinit import session_context
 from projinit.config import load_project
-from projinit.session_context import private_context, reference_context
+from projinit.session_context import ensure_hooks_path, private_context, reference_context
 
 
 class ReferenceContextTest(RepoTestCase):
@@ -73,6 +74,35 @@ class ReferenceContextTest(RepoTestCase):
         self.write("projinit.toml", "not toml [")
         self.write("reference/notes.md", "x")
         self.assertEqual(self.run_main(), (0, ""))
+
+
+class HooksPathTest(RepoTestCase):
+    """@doc: knowledge/semantic/design/Checkers.md#16-세션-시작-안내"""
+
+    def hooks_path(self) -> str:
+        return subprocess.run(["git", "-C", str(self.root), "config", "--get", "core.hooksPath"], capture_output=True, text=True).stdout.strip()
+
+    def test_sets_an_unset_hooks_path_in_a_fresh_clone(self) -> None:
+        self.assertEqual(ensure_hooks_path(self.root), "")
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        self.assertEqual(ensure_hooks_path(self.root), "")
+        self.write(".githooks/pre-commit", "#!/bin/sh\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(session_context.main(["--root", str(self.root)]), 0)
+        self.assertIn("core.hooksPath가 비어 있어 .githooks로 설정했다", out.getvalue())
+        self.assertEqual(self.hooks_path(), ".githooks")
+        self.assertEqual(ensure_hooks_path(self.root), "")
+
+    def test_keeps_another_hooks_path_and_subfolders(self) -> None:
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        self.write(".githooks/pre-commit", "#!/bin/sh\n")
+        self.write("sub/.githooks/pre-commit", "#!/bin/sh\n")
+        self.assertEqual(ensure_hooks_path(self.root / "sub"), "")
+        self.assertEqual(self.hooks_path(), "")
+        subprocess.run(["git", "-C", str(self.root), "config", "core.hooksPath", "other"], check=True)
+        self.assertEqual(ensure_hooks_path(self.root), "")
+        self.assertEqual(self.hooks_path(), "other")
 
 
 if __name__ == "__main__":

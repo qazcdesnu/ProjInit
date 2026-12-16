@@ -83,6 +83,13 @@ class AgentsTest(RepoTestCase):
         self.write("projinit.toml", '[projinit]\nagents = ["codex"]\n[paths]\nentry = "AGENTS.md"\n')
         self.assertEqual(load_project(self.root).entry_docs, (self.root / "AGENTS.md",))
 
+    def test_host_branches(self) -> None:
+        self.assertEqual(load_config(self.root).host_branches, ("claude/*",))
+        self.write("projinit.toml", '[workflow]\nhost_branches = ["claude/*", "agent/*"]\n')
+        self.assertEqual(load_config(self.root).host_branches, ("claude/*", "agent/*"))
+        self.write("projinit.toml", "[workflow]\nhost_branches = []\n")
+        self.assertEqual(load_config(self.root).host_branches, ())
+
     def test_pr_unit(self) -> None:
         self.assertEqual(load_config(self.root).pr_unit, "task")
         self.write("projinit.toml", '[workflow]\npr_unit = "milestone"\n')
