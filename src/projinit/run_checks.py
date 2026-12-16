@@ -32,6 +32,20 @@ CHECKS = (
 
 _SUMMARY_LINES = 40
 
+# @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
+FIX_HINTS = {
+    "check_docs": "깨진 링크는 대상 경로나 앵커를 고치고, 고아 문서는 인덱스(knowledge/index.md)나 상위 문서에서 링크한다.",
+    "check_pointers": "줄마다 적힌 대로 문서 링크나 @doc 포인터를 고친다. 문서가 기준이다(포인터 규약 9절).",
+    "check_tasks": "기록은 projinit task, issue, event, fact, run 명령으로 쓰면 형식이 맞는다. 커밋된 기록 줄은 고치거나 지우지 않는다.",
+    "check_hooks": "projinit init --refresh-common으로 hook을 다시 만들고, 클론한 저장소면 git config core.hooksPath .githooks를 실행한다.",
+    "check_commits": "커밋 제목은 '<작업 ID>[(진행 중)]: 요약'이다(커밋 규칙 3절). push한 커밋은 고치지 말고 사용자에게 알린다.",
+    "check_template": "공통 파일은 손으로 고치지 않는다. projinit init --refresh-common으로 다시 만든다.",
+    "check_materials": "legacy/는 고치지 않고 private/는 커밋하지 않는다(자료 폴더 규칙).",
+}
+_COMMAND_HINT = "출력을 보고 코드나 테스트를 고친다."
+_DELEGATE = "사람이 커밋하다 막혔으면 Claude에게 \"검사 실패를 고쳐 줘\"라고 맡길 수 있다."
+_POST_EDIT_CHECKS = ("check_docs", "check_tasks")
+
 
 @dataclass(frozen=True)
 class CheckResult:
@@ -147,8 +161,34 @@ def summarize(results: list[CheckResult]) -> str:
         if result.returncode == 0:
             continue
         tail = "\n".join(result.output.rstrip().splitlines()[-_SUMMARY_LINES:])
-        sections.append(f"[{result.name}] 실패 (종료 코드 {result.returncode})\n{tail}")
+        hint = FIX_HINTS.get(result.name, _COMMAND_HINT)
+        sections.append(f"[{result.name}] 실패 (종료 코드 {result.returncode})\n{tail}\n고치는 법: {hint}")
+    if sections:
+        sections.append(_DELEGATE)
     return "\n\n".join(sections)
+
+
+def post_edit_response(project: Project, payload: object) -> HookResponse:
+    """Run the quick checks after Claude edits a document and report failures back to it.
+
+    @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
+    """
+    tool_input = payload.get("tool_input") if isinstance(payload, dict) else None
+    file_path = tool_input.get("file_path") if isinstance(tool_input, dict) else None
+    if not isinstance(file_path, str) or not file_path.endswith(".md"):
+        return HookResponse(0)
+    try:
+        Path(file_path).resolve().relative_to(project.root)
+    except ValueError:
+        return HookResponse(0)
+    results = []
+    for name, module in CHECKS:
+        if name in _POST_EDIT_CHECKS:
+            completed = subprocess.run([sys.executable, "-m", module, "--root", str(project.root)], cwd=project.root, capture_output=True, text=True)
+            results.append(CheckResult(name, completed.returncode, completed.stdout + completed.stderr))
+    if all(result.returncode == 0 for result in results):
+        return HookResponse(0)
+    return HookResponse(2, stderr=f"편집 뒤 빠른 검사가 실패했다. 편집 중이면 계속해도 된다.\n\n{summarize(results)}")
 
 
 def autonomous_run_reminder(project: Project) -> str | None:
@@ -220,7 +260,7 @@ def main(argv: list[str] | None = None) -> int:
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))
-    parser.add_argument("--hook", choices=("stop", "pre-commit"))
+    parser.add_argument("--hook", choices=("stop", "pre-commit", "post-edit"))
     parser.add_argument("--agent", choices=AGENTS, default="claude")
     parser.add_argument("--staged", action="store_true", help="스테이징한 내용의 스냅숏을 검사한다(프로젝트 명령 제외)")
     args = parser.parse_args(argv)
@@ -229,6 +269,15 @@ def main(argv: list[str] | None = None) -> int:
         project = load_project(root)
     except ConfigError as error:
         return report_config_error(error)
+    if args.hook == "post-edit":
+        try:
+            payload = json.loads(sys.stdin.read() or "{}")
+        except json.JSONDecodeError:
+            payload = {}
+        response = post_edit_response(project, payload)
+        if response.stderr:
+            print(response.stderr, file=sys.stderr)
+        return response.exit_code
     if args.hook == "stop":
         if args.agent == "claude" and project.config.team.enabled and running_agents(project):
             # Workers and the evaluator are editing the tree; the lead checks once they report.

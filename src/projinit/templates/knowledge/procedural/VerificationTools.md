@@ -92,7 +92,7 @@
 [9. 일괄 실행과 자동 실행](#9-일괄-실행과-자동-실행)의 장치가 설치되어 있는지 검사한다. 장치가 빠지면 검사기가 자동으로 돌지 않는데, 그 사실을 아무도 모르게 되는 것을 막는다.
 
 - 설정의 `agents`로 켠 에이전트의 hook만 검사한다.
-- Claude Code: `.claude/settings.json`에 Stop 명령과 SessionStart 명령을 실행하는 command hook이 있어야 한다.
+- Claude Code: `.claude/settings.json`에 Stop 명령, SessionStart 명령, 편집 뒤 검사 명령(PostToolUse)을 실행하는 command hook이 있어야 한다.
 - Codex: `.codex/hooks.json`에 Codex Stop 명령과 Codex SessionStart 명령을 실행하는 command hook이 있어야 한다.
 - `.githooks/pre-commit`, `.githooks/commit-msg`가 있고, 실행 권한이 있으며, 각 명령을 담고 있어야 한다.
 - git 설정 `core.hooksPath`가 `.githooks`여야 한다. 이 설정은 저장소에 포함되지 않아 클론할 때마다 한 번 해 줘야 하므로, 빠뜨리면 이 검사가 알려 준다.
@@ -103,6 +103,7 @@
 | --- | --- |
 | Stop hook | `cd "$CLAUDE_PROJECT_DIR" && <projinit> check --hook stop` |
 | SessionStart hook | `cd "$CLAUDE_PROJECT_DIR" && <projinit> context` |
+| 편집 뒤 검사(PostToolUse) | `cd "$CLAUDE_PROJECT_DIR" && <projinit> check --hook post-edit` |
 | Codex Stop hook | `cd "$(git rev-parse --show-toplevel)" && <projinit> check --hook stop --agent codex` |
 | Codex SessionStart hook | `cd "$(git rev-parse --show-toplevel)" && <projinit> context` |
 | pre-commit | `<projinit> check --hook pre-commit` |
@@ -112,23 +113,24 @@
 
 ## 9. 일괄 실행과 자동 실행
 
-검사기를 작업자의 기억에 맡기지 않고 자동으로 실행한다. 장치는 다섯 가지(Codex를 쓰면 Codex의 Stop과 SessionStart hook이 더해진다)이며 서로 다른 구멍을 막는다.
+검사기를 작업자의 기억에 맡기지 않고 자동으로 실행한다. 장치마다 다른 구멍을 막는다(Codex를 쓰면 Codex의 Stop과 SessionStart hook이 더해진다).
 
 | 장치 | 실행 시점 | 실패하면 |
 | --- | --- | --- |
 | Claude Code Stop hook | Claude가 턴을 끝내려 할 때 | 첫 시도에서는 턴 종료를 막고 실패 요약을 Claude에게 돌려준다. 이미 한 번 막힌 뒤의 종료(`stop_hook_active`)는 허용하고, 남은 실패를 사용자에게 경고로 보여 준다. |
 | git pre-commit | 사람이든 Claude든 커밋하려 할 때 | 커밋을 거부한다. |
+| Claude Code PostToolUse hook | Claude가 `.md`를 편집한 직후 | 문서 링크·작업 관리 검사만 돌려 실패를 Claude에게 알린다. 막지는 않는다. |
 | Claude Code SessionStart hook | 세션이 시작될 때(새 세션, 재개, 지우기, 맥락 압축 뒤) | 검사가 아니라 [세션 시작 안내](#16-세션-시작-안내)를 맥락에 넣는다. 실패해도 세션을 막지 않는다. |
 | git commit-msg | 커밋 메시지를 확정할 때 | [커밋 메시지 형식](CommitRule.md#3-메시지-형식)을 어기면 커밋을 거부한다. |
 | [CI](#12-ci) | PR을 열거나 갱신할 때, `main`에 push될 때 | 검사가 실패한 PR은 병합하지 않는다([PR 규칙](PullRequestRule.md#4-병합)). |
 
-- Stop hook이 두 번째 종료를 허용하는 이유: [코드 작업 규칙](CodeRule.md#1-문서-우선-작업-절차)상 작업 중에 사용자에게 질문하며 턴을 끝내야 할 때가 있기 때문이다. 이때 Claude는 실패를 고치거나, 남긴 이유를 사용자에게 보고해야 한다.
+- Stop hook이 두 번째 종료를 허용하는 것은 작업 중에 사용자에게 질문하며 턴을 끝내야 할 때가 있기 때문이다([코드 작업 규칙](CodeRule.md#1-문서-우선-작업-절차)). 이때 Claude는 실패를 고치거나 남긴 이유를 보고한다.
 - Codex의 Stop hook도 같다. 막으면 실패 요약이 Codex에게 이어서 할 일로 돌아가고, 이미 한 번 이어 간 뒤(`stop_hook_active`)에는 경고와 함께 허용한다. Codex는 종료 코드 0일 때 표준 출력이 JSON이어야 하므로, `--agent codex`면 통과할 때 `{}`를 출력한다.
-- Codex는 프로젝트의 `.codex/` hook을 사용자가 신뢰해야 실행한다. 처음 열 때 프로젝트를 신뢰하고 `/hooks`에서 hook을 신뢰한다. 갱신으로 hook 명령(버전)이 바뀌면 다시 신뢰해야 한다. 신뢰하지 않으면 Codex의 Stop hook은 돌지 않지만, git hook과 CI는 그대로 검사한다.
+- Codex는 프로젝트와 `.codex/` hook을 사용자가 신뢰해야(`/hooks`) 실행하고, 갱신으로 hook 명령이 바뀌면 다시 신뢰해야 한다. 신뢰하지 않아도 git hook과 CI는 검사한다.
 - Stop hook은 검사가 모두 통과하면 [자율 실행 기록](TaskRule.md#69-자율-실행-기록)을 본다. 지금 실행이 `진행`인데 범위 안에 끝나지 않은 태스크가 남았으면 남은 태스크를, 모두 끝났는데 기록을 옮기지 않았으면 마무리할 일을 알려 주며 한 번 막는다([자율 실행](TaskRule.md#411-자율-실행)). 두 번째 종료는 허용한다. 자율 실행 기록이 없거나 형식이 틀리면(작업 관리 검사기가 보고한다) 막지 않는다.
-- 실패 요약에는 실패한 검사마다 이름과 출력의 마지막 40줄을 담는다.
+- 실패 요약은 검사마다 이름, 출력의 마지막 40줄, 고치는 법을 담고 끝에 Claude에게 맡기는 말을 둔다.
 - pre-commit은 스테이징한 내용이 아니라 작업 트리를 검사한다. 다만 팀의 작업자나 평가자가 일하는 중이면(`.git/projinit/team/running/`) 스테이징한 내용의 스냅숏을 검사한다(`check --staged`와 같다). 다른 작업자가 고치는 중인 파일 때문에 리드의 커밋이 막히지 않게 하기 위해서다([팀 규칙의 커밋과 검사](TeamRule.md#7-커밋과-검사)).
-- 스냅숏 검사는 HEAD를 임시 git 작업 폴더(worktree)로 꺼내고 그 위에 스테이징한 내용을 올려 검사기를 돌린 뒤 작업 폴더를 지운다. 프로젝트 명령(`check.commands`)은 돌리지 않는다. 임시 작업 폴더에는 무시된 파일(가상 환경, 의존성)이 없기 때문이다.
+- 스냅숏 검사는 HEAD를 임시 worktree로 꺼내 스테이징한 내용을 올려 검사기를 돌린 뒤 지운다. 무시된 파일(가상 환경, 의존성)이 없어 프로젝트 명령(`check.commands`)은 돌리지 않는다.
 
 ## 10. 커밋 메시지 검사기
 
@@ -284,3 +286,25 @@ gh pr list --state open --json number,headRefName,headRefOid > open-prs.json
 - `<projinit> team-report`: SubagentStart와 SubagentStop에서 부른다. 시작할 때는 그 작업자나 평가자를 일하는 중으로 적는다(git 폴더 안 `.git/projinit/team/running/<agent_id>`). 끝날 때는 마지막 응답을 검사해 틀리면 종료 코드 2로 막고 이유를 돌려준다. 작업자는 [보고](TeamRule.md#4-보고)의 여섯 필드, `결과` 값, blackboard에 그 역할로 맡긴 작업 ID, 바꾼 파일이 자기 `paths` 안이고 실제로 바뀌었는지, `완료`인데 검사가 비었는지를 본다. 평가자는 [평가](TeamRule.md#5-평가)의 여섯 필드(`올릴 결정`은 넣지 않아도 된다), `판정` 값, 작업자가 역할인지, 반려 권고면 반려 기준과 고칠 점을 본다. 통과하거나 `stop_hook_active`면 일하는 중 표시를 지운다.
 - 일하는 작업자나 평가자가 있으면(한 시간 넘게 바뀌지 않은 표시는 빼고) 리드의 Stop 검사는 검사를 건너뛰고 통과한다.
 
+## 19. 기록 명령
+
+작업 관리 기록을 [작업 관리 규칙](TaskRule.md#6-문서-형식)의 형식대로 쓰는 명령이다. 손으로 써도 [작업 관리 검사기](#6-작업-관리-검사기)가 같은 형식을 검사한다. 명령은 쓰기 전 검사가 실패하면 쓰지 않고, 쓴 뒤 검사가 실패하면 되돌린다.
+
+```sh
+<projinit> task start|log|decide|files|done|cancel|show <작업 ID> …
+<projinit> issue add|done …
+<projinit> event add <종류> <요약> --task <작업 ID> …
+<projinit> fact add|replace …
+<projinit> run start|stop|resume|end …
+```
+
+옵션은 `<projinit> <명령> --help`로 본다.
+
+- `task start <작업 ID> [--basis] [--refs] [--issue] [--plan]…`는 로드맵·이슈 줄을 `[~]`로 바꾸고 진행 중 기록(필드, `계획`, `진행 기록`의 시작 줄)을 만든다. 경량 이슈는 시작하지 않는다.
+- `task log`, `decide`, `files`는 진행 중 기록의 그 절에 줄을 덧붙이고 그 절의 자리표시 줄을 지운다. `--from-git`은 그 기록이 처음 커밋된 뒤 바뀐 파일(작업 관리 문서 제외)을 넣는다.
+- `task done <작업 ID> --result <글> --facts <글> [--verify <글>]`은 `--verify`가 없으면 일괄 검사를 통과해야 한다. 사실·결정 목록 절차 줄, 빈 절의 `- 없음`, 변경 파일(비어 있으면 위의 파일, 스테이징한 것이 있으면 그것만), 결과, 검증, `완료일`을 채워 완료 맨 위로 옮기고, 그 작업과 연결된 이슈를 `[x]`로 바꾸며, 마일스톤이 닫히면 [보관](TaskRule.md#47-완료-기록-보관)한다. `task cancel`은 줄 끝에 `(취소)`를 붙여 `[x]`로 바꾸고 사유를 결과에 적어 옮긴다. `task show`는 진행 중 목록이나 기록 하나를 보여 준다.
+
+- `issue add`는 다음 번호(`--hotfix`면 `H`)의 이슈를 덧붙인다(`--light` 경량, `--link` 연결 작업). `issue done`은 경량 이슈를 닫는다.
+- `event add`는 [진행 중인 마일스톤](TaskRule.md#414-사건-기록)의 사건 기록에 다음 번호로 적고, 문서가 없으면 만들어 인덱스에 링크한다. `사용자 요청`·`사용자 결정`이 아니면 `--by`와 `--to`, `반려`면 `--criterion`과 `--fix`가 있어야 한다.
+- `fact add`는 다음 번호 항목을, `fact replace`는 새 항목과 옛 항목의 `대체됨`을 쓴다. `run`은 [자율 실행 기록](TaskRule.md#69-자율-실행-기록)의 지금 실행을 시작·멈춤·재개하고, `end`로 지난 실행의 한 줄로 옮긴다.
+- 모든 명령은 `--root`, `--date YYYY-MM-DD`, `--json`을 받는다. `--json`이면 `{"ok": true, "result": {"id", "changed"}}`나 `{"ok": false, "problems": [{"path", "line", "message"}]}`를 낸다. 종료 코드는 0(썼다), 1(쓰지 않았다), 2(사용법 오류)다.

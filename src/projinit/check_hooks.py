@@ -35,6 +35,7 @@ class HookCommands:
 
     stop: str
     session_start: str
+    post_edit: str
     pre_commit: str
     commit_msg: str
     codex_stop: str
@@ -64,6 +65,7 @@ def hook_commands(config: Config) -> HookCommands | None:
     return HookCommands(
         stop=f'cd "$CLAUDE_PROJECT_DIR" && {command} check --hook stop',
         session_start=f'cd "$CLAUDE_PROJECT_DIR" && {command} context',
+        post_edit=f'cd "$CLAUDE_PROJECT_DIR" && {command} check --hook post-edit',
         pre_commit=f"{command} check --hook pre-commit",
         commit_msg=f'{command} commit-msg "$1"',
         codex_stop=f'cd "$(git rev-parse --show-toplevel)" && {command} check --hook stop --agent codex',
@@ -100,6 +102,21 @@ def check_session_start_hook(project: Project, expected: str) -> list[Problem]:
         return []
     if expected not in _hook_commands(settings, "SessionStart"):
         return [Problem(path, 1, f"SessionStart hook에 안내 명령 없음: {expected}")]
+    return []
+
+
+def check_post_edit_hook(project: Project, expected: str) -> list[Problem]:
+    """Report a missing Claude Code PostToolUse hook that runs the quick checks after edits.
+
+    @doc: knowledge/semantic/design/Checkers.md#8-강제-장치-검사기
+    """
+    path = project.root / CLAUDE_SETTINGS
+    try:
+        settings = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    if expected not in _hook_commands(settings, "PostToolUse"):
+        return [Problem(path, 1, f"PostToolUse hook에 편집 뒤 검사 명령 없음: {expected}")]
     return []
 
 
@@ -206,7 +223,11 @@ def main(argv: list[str] | None = None) -> int:
     else:
         problems = []
         if "claude" in project.config.agents:
-            problems += check_stop_hook(project, commands.stop) + check_session_start_hook(project, commands.session_start)
+            problems += (
+                check_stop_hook(project, commands.stop)
+                + check_session_start_hook(project, commands.session_start)
+                + check_post_edit_hook(project, commands.post_edit)
+            )
         if "codex" in project.config.agents:
             problems += check_codex_hooks(project, commands)
         problems += check_pre_commit(project, commands.pre_commit) + check_commit_msg_hook(project, commands.commit_msg)

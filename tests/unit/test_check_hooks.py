@@ -16,6 +16,7 @@ from projinit.check_hooks import (
     check_codex_hooks,
     check_commit_msg_hook,
     check_hooks_path,
+    check_post_edit_hook,
     check_pre_commit,
     check_session_start_hook,
     check_stop_hook,
@@ -34,6 +35,7 @@ class HookCommandsTest(unittest.TestCase):
     def test_commands_come_from_the_settings(self) -> None:
         self.assertEqual(_COMMANDS.stop, 'cd "$CLAUDE_PROJECT_DIR" && uv run projinit check --hook stop')
         self.assertEqual(_COMMANDS.session_start, 'cd "$CLAUDE_PROJECT_DIR" && uv run projinit context')
+        self.assertEqual(_COMMANDS.post_edit, 'cd "$CLAUDE_PROJECT_DIR" && uv run projinit check --hook post-edit')
         self.assertEqual(_COMMANDS.codex_stop, 'cd "$(git rev-parse --show-toplevel)" && uv run projinit check --hook stop --agent codex')
         self.assertEqual(_COMMANDS.codex_session_start, 'cd "$(git rev-parse --show-toplevel)" && uv run projinit context')
         self.assertEqual(_COMMANDS.pre_commit, "uv run projinit check --hook pre-commit")
@@ -101,6 +103,17 @@ class CheckHooksTest(RepoTestCase):
     def test_reports_missing_session_start_hook(self) -> None:
         self.write_settings({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": _COMMANDS.stop}]}]}})
         self.assertEqual(self.messages(), [f"SessionStart hook에 안내 명령 없음: {_COMMANDS.session_start}"])
+
+    def test_reports_missing_post_edit_hook(self) -> None:
+        project = load_project(self.root)
+        self.assertEqual(
+            [problem.message for problem in check_post_edit_hook(project, _COMMANDS.post_edit)],
+            [f"PostToolUse hook에 편집 뒤 검사 명령 없음: {_COMMANDS.post_edit}"],
+        )
+        settings = self.settings(_COMMANDS.stop, _COMMANDS.session_start)
+        settings["hooks"]["PostToolUse"] = [{"matcher": "Edit|Write|MultiEdit", "hooks": [{"type": "command", "command": _COMMANDS.post_edit}]}]
+        self.write_settings(settings)
+        self.assertEqual(check_post_edit_hook(project, _COMMANDS.post_edit), [])
 
     def test_reports_pre_commit_problems(self) -> None:
         hook = self.root / ".githooks/pre-commit"

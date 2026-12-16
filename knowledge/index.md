@@ -36,6 +36,7 @@ ProjInit이 무엇을 만드는지 이해할 때 읽는다. 제품 기능에 관
 | [사건 기록 M9](episodic/Events-M9.md) | M9 리드·작업자 팀 진행 중의 사건 |
 | [사건 기록 M11](episodic/Events-M11.md) | M11 진행 중에 생긴 사용자·에이전트 사이의 결정, 요청, 맡김, 보고, 수락, 반려 |
 | [사건 기록 M12](episodic/Events-M12.md) | M12 v1.0 비전 진행 중의 사건 |
+| [사건 기록 M13](episodic/Events-M13.md) | M13 기록 명령과 가벼운 규칙 진행 중의 사건 |
 | [팀 규칙](procedural/TeamRule.md) | 리드·작업자·평가자 팀을 켰을 때의 구성, 범위, 보고·평가 형식, 수락과 반려, 커밋 |
 | [커밋 규칙](procedural/CommitRule.md) | 작업 ID 기준 커밋 단위·시점·메시지 형식, `commit-msg` hook |
 | [PR 규칙](procedural/PullRequestRule.md) | 쌓는 작업 브랜치, 커밋 후 push, PR 제목·본문, 번호 순서 merge commit, CI |
@@ -52,6 +53,7 @@ ProjInit이 무엇을 만드는지 이해할 때 읽는다. 제품 기능에 관
 | [검사기 설계](semantic/design/Checkers.md) | 검사기(`projinit` 패키지)의 모듈·함수·상수와 테스트 구성. 이 저장소에만 있다. | M1-T4 |
 | [긴 자율 작업 설계](semantic/design/LongRun.md) | PR 단위(태스크·마일스톤), 자율 진행 범위와 자율 실행 기록, 미룰 수 있는 결정, 검토 대기 문서와 모아서 검토 | M10-T1~T6 |
 | [팀 운영 설계](semantic/design/Team.md) | 리드·작업자 팀의 역할과 설정, 범위 강제, blackboard, 보고와 검토, 검사·커밋, 켜고 끄기, 팀과 혼자 비교 | M9-T2~T7, I42 |
+| [기록 명령 설계](semantic/design/Records.md) | 작업 관리 기록(작업 시작·완료, 이슈, 사건, 사실, 자율 실행)을 쓰는 `projinit` 명령, 자리표시 줄, 출력과 종료 코드 | M13 |
 | [장기 메모리 설계](semantic/design/Memory.md) | procedural·semantic·episodic·prospective 메모리, 지식 저장소 `knowledge/`로 옮기기, 문서 정본과 로컬 검색 색인, 팀 검토와의 연결 | M11-T1~T7 |
 
 ### 문서 작업

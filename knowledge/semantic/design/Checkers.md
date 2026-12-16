@@ -288,9 +288,9 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 
 hook이 실행할 명령은 고정하지 않고 [설정](#11-설정)에서 만든다([패키지 구성 설계](Package.md#5-hook-명령)).
 
-- [HookCommands](../../../src/projinit/check_hooks.py#HookCommands): hook의 명령. `stop`, `session_start`, `pre_commit`, `commit_msg`, `codex_stop`, `codex_session_start`를 가진다.
+- [HookCommands](../../../src/projinit/check_hooks.py#HookCommands): hook의 명령. `stop`, `session_start`, `post_edit`, `pre_commit`, `commit_msg`, `codex_stop`, `codex_session_start`를 가진다.
 - [projinit_command](../../../src/projinit/check_hooks.py#projinit_command): 설정의 `projinit.command`를 돌려준다. 비어 있으면 `uvx --from <source>@v<version> projinit`을 만든다. 이때 `source`나 `version`이 비어 있으면 `None`이다.
-- [hook_commands](../../../src/projinit/check_hooks.py#hook_commands): `projinit_command`의 결과 `<command>`로 `HookCommands`를 만든다. `stop`은 `cd "$CLAUDE_PROJECT_DIR" && <command> check --hook stop`, `session_start`는 `cd "$CLAUDE_PROJECT_DIR" && <command> context`, `codex_stop`은 `cd "$(git rev-parse --show-toplevel)" && <command> check --hook stop --agent codex`, `codex_session_start`는 `cd "$(git rev-parse --show-toplevel)" && <command> context`, `pre_commit`은 `<command> check --hook pre-commit`, `commit_msg`는 `<command> commit-msg "$1"`이다. `projinit_command`가 `None`이면 `None`이다.
+- [hook_commands](../../../src/projinit/check_hooks.py#hook_commands): `projinit_command`의 결과 `<command>`로 `HookCommands`를 만든다. `stop`은 `cd "$CLAUDE_PROJECT_DIR" && <command> check --hook stop`, `session_start`는 `cd "$CLAUDE_PROJECT_DIR" && <command> context`, `post_edit`는 `cd "$CLAUDE_PROJECT_DIR" && <command> check --hook post-edit`, `codex_stop`은 `cd "$(git rev-parse --show-toplevel)" && <command> check --hook stop --agent codex`, `codex_session_start`는 `cd "$(git rev-parse --show-toplevel)" && <command> context`, `pre_commit`은 `<command> check --hook pre-commit`, `commit_msg`는 `<command> commit-msg "$1"`이다. `projinit_command`가 `None`이면 `None`이다.
 
 **함수**
 
@@ -298,11 +298,12 @@ hook이 실행할 명령은 고정하지 않고 [설정](#11-설정)에서 만�
 
 - [check_stop_hook](../../../src/projinit/check_hooks.py#check_stop_hook): `CLAUDE_SETTINGS`가 있고 JSON으로 읽히며, `hooks.Stop` 아래에 명령이 정확히 기대하는 Stop 명령인 command hook이 있는지 검사한다.
 - [check_session_start_hook](../../../src/projinit/check_hooks.py#check_session_start_hook): `check_stop_hook`과 같은 검사를 `hooks.SessionStart`와 기대하는 SessionStart 명령으로 한다. 설정 파일이 없거나 JSON 형식 오류면 `check_stop_hook`이 이미 보고하므로 빈 목록이다.
+- [check_post_edit_hook](../../../src/projinit/check_hooks.py#check_post_edit_hook): 같은 검사를 `hooks.PostToolUse`와 기대하는 편집 뒤 검사 명령으로 한다.
 - [check_codex_hooks](../../../src/projinit/check_hooks.py#check_codex_hooks): `CODEX_HOOKS`가 있고 JSON으로 읽히며, `hooks.Stop`과 `hooks.SessionStart` 아래에 각각 기대하는 Codex 명령인 command hook이 있는지 검사한다. 설정 형식이 Claude Code와 같아 같은 해석 함수를 쓴다.
 - [check_pre_commit](../../../src/projinit/check_hooks.py#check_pre_commit): `PRE_COMMIT_HOOK`이 있고, 실행 권한이 있으며, 기대하는 pre-commit 명령을 담고 있는지 검사한다.
 - [check_commit_msg_hook](../../../src/projinit/check_hooks.py#check_commit_msg_hook): `COMMIT_MSG_HOOK`에 대해 `check_pre_commit`과 같은 검사를 기대하는 commit-msg 명령으로 한다.
 - [check_hooks_path](../../../src/projinit/check_hooks.py#check_hooks_path): 루트가 git 저장소이고, git 설정 `core.hooksPath`가 `HOOKS_PATH`인지 검사한다. 이 설정은 저장소에 포함되지 않으므로 클론할 때마다 한 번 해 줘야 하며, 이 검사가 빠뜨린 것을 알려 준다.
-- [main](../../../src/projinit/check_hooks.py#main): 설정의 `agents`에 `claude`가 있으면 `check_stop_hook`과 `check_session_start_hook`을, `codex`가 있으면 `check_codex_hooks`를, 그리고 언제나 git hook 검사 세 가지를 실행하고 결과를 [1. 실행 방법](#1-실행-방법)의 형식으로 출력한다.
+- [main](../../../src/projinit/check_hooks.py#main): 설정의 `agents`에 `claude`가 있으면 `check_stop_hook`, `check_session_start_hook`, `check_post_edit_hook`을, `codex`가 있으면 `check_codex_hooks`를, 그리고 언제나 git hook 검사 세 가지를 실행하고 결과를 [1. 실행 방법](#1-실행-방법)의 형식으로 출력한다.
 
 ## 9. 일괄 실행과 자동 실행
 
@@ -318,7 +319,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 
 **설치**
 
-- `.claude/settings.json`에 `hooks.Stop` command hook으로 [hook_commands](../../../src/projinit/check_hooks.py#hook_commands)의 Stop 명령을, `hooks.SessionStart` command hook으로 SessionStart 명령을 둔다. SessionStart는 `matcher` 없이 두어 새 세션, 재개, 지우기, 맥락 압축 뒤 모두에서 실행한다.
+- `.claude/settings.json`에 `hooks.Stop` command hook으로 [hook_commands](../../../src/projinit/check_hooks.py#hook_commands)의 Stop 명령을, `hooks.SessionStart` command hook으로 SessionStart 명령을, `hooks.PostToolUse` command hook(`matcher` `Edit|Write|MultiEdit`)으로 편집 뒤 검사 명령을 둔다. SessionStart는 `matcher` 없이 두어 새 세션, 재개, 지우기, 맥락 압축 뒤 모두에서 실행한다.
 - `.githooks/pre-commit`에 pre-commit 명령을, `.githooks/commit-msg`에 commit-msg 명령을 실행하는 셸 스크립트를 두고 실행 권한을 준다.
 - 이 저장소는 설정의 `projinit.command`가 `uv run projinit`이므로 Stop 명령은 `cd "$CLAUDE_PROJECT_DIR" && uv run projinit check --hook stop`이다.
 - 클론한 뒤 한 번 `git config core.hooksPath .githooks`를 실행한다. 빠뜨리면 [강제 장치 검사기](#8-강제-장치-검사기)가 Stop hook에서 알려 준다.
@@ -337,13 +338,15 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [run_all](../../../src/projinit/run_checks.py#run_all): `Project`를 받아 `CHECKS`를 차례로 현재 Python 인터프리터의 하위 프로세스로, 이어서 `check.commands`를 셸로 실행해 `CheckResult` 목록을 돌려준다. 하나가 실패해도 나머지를 실행한다.
 - [staged_snapshot](../../../src/projinit/run_checks.py#staged_snapshot): 루트를 받아 스테이징한 내용의 스냅숏을 담은 임시 git 작업 폴더(worktree)를 여는 context manager다. 루트에서 `git write-tree`로 인덱스의 트리를 만들고, 임시 폴더에 `git worktree add --detach`로 HEAD를 꺼낸 뒤 `git read-tree --reset -u <트리>`로 그 트리를 올린다. 그래서 스냅숏의 인덱스와 파일이 커밋될 내용과 같고, HEAD와 이력은 원래 저장소의 것이다. 끝나면 `git worktree remove --force`로 지운다. HEAD가 없거나 인덱스에 충돌이 있어 트리를 만들 수 없으면 None을 준다. git hook이 넘기는 `GIT_INDEX_FILE`은 루트의 `write-tree`에만 쓰고, 임시 폴더의 git 명령과 검사기에서는 `GIT_DIR`, `GIT_WORK_TREE`와 함께 뺀다.
 - [run_staged](../../../src/projinit/run_checks.py#run_staged): `Project`를 받아 `staged_snapshot` 안에서 그 폴더를 루트로 `CHECKS`만 돌린 `CheckResult` 목록을 돌려준다. 프로젝트 명령은 돌리지 않는다. 스냅숏을 만들 수 없으면 None이다.
-- [summarize](../../../src/projinit/run_checks.py#summarize): 실패한 검사마다 이름과 출력의 마지막 40줄을 모은 요약 문자열을 만든다.
+- [FIX_HINTS](../../../src/projinit/run_checks.py#FIX_HINTS): 검사기 이름마다 고치는 법 한 줄. 프로젝트 명령에는 공통 안내를 쓴다.
+- [summarize](../../../src/projinit/run_checks.py#summarize): 실패한 검사마다 이름, 출력의 마지막 40줄, `고치는 법:` 한 줄을 모으고, 끝에 사람이 Claude에게 맡기는 말("검사 실패를 고쳐 줘")을 붙인 요약 문자열을 만든다.
+- [post_edit_response](../../../src/projinit/run_checks.py#post_edit_response): PostToolUse 입력(JSON)의 `tool_input.file_path`가 저장소 안의 `.md` 파일이면 `check_docs`와 `check_tasks`만 돌린다. 실패하면 요약과 "편집 중이면 계속해도 된다"를 담아 종료 코드 2(표준 오류는 Claude에게 전달된다)를, 그 밖에는 출력 없이 0을 돌려준다.
 - [autonomous_run_reminder](../../../src/projinit/run_checks.py#autonomous_run_reminder): 자율 실행 기록이 있고 지금 실행이 `진행`이면, 범위 안에서 끝나지 않은 태스크가 남았을 때 그 목록과 다음 태스크를 이어 가라는 안내를, 모두 끝났을 때 실행을 지난 실행으로 옮기고 PR과 (`questions`가 `batch`면) 모아 둔 검토를 하라는 안내를 돌려준다. 기록이 없거나, 실행이 없거나 `멈춤`이거나, 범위가 풀리지 않으면 `None`이다.
 - [stop_hook_response](../../../src/projinit/run_checks.py#stop_hook_response): Stop hook 응답을 만든다. 검사가 모두 통과하고 `autonomous_run_reminder`가 안내를 돌려주면, 첫 시도는 그 안내로 막고(종료 코드 2) 두 번째 시도는 허용한다. 에이전트(`claude` 또는 `codex`)를 받는다. 통과하면 Claude는 출력 없이, Codex는 `{}`를 출력하고 종료 코드 0이다. 실패를 막는 응답(종료 코드 2와 표준 오류)과 이미 막힌 뒤 허용하는 응답(종료 코드 0과 `systemMessage` JSON)은 두 에이전트가 같다. `main`은 `--agent`(기본 `claude`)를 받는다.
   - 모두 통과: 종료 코드 0, 출력 없음.
   - 실패, `stop_hook_active`가 거짓: 종료 코드 2, 표준 오류에 요약과 "고치거나, 진행 중인 작업이라 남기는 실패면 그 이유를 사용자에게 보고하라"는 안내.
   - 실패, `stop_hook_active`가 참: 종료 코드 0, 표준 출력에 `systemMessage`로 실패한 검사 이름을 담은 JSON.
-- [main](../../../src/projinit/run_checks.py#main): `--root`와 `--hook`(`stop` 또는 `pre-commit`), `--staged` 옵션을 받는다.
+- [main](../../../src/projinit/run_checks.py#main): `--root`와 `--hook`(`stop`, `pre-commit`, `post-edit`), `--staged` 옵션을 받는다.
   - `--staged`, 또는 `--hook pre-commit`이고 팀이 켜져 있으며 일하는 작업자·평가자가 있으면: `run_staged`의 결과를 `스테이징한 내용을 검사한다` 줄과 함께 출력한다. 스냅숏을 만들 수 없으면 그렇다고 알리고 작업 트리를 검사한다.
   - `--hook`이 없거나 `pre-commit`: 각 검사의 결과를 한 줄씩 출력하고, 실패가 있으면 요약을 출력한 뒤 종료 코드 1로 끝난다.
   - `--hook stop`: 표준 입력의 JSON에서 `stop_hook_active`를 읽고 `stop_hook_response`의 응답대로 출력하고 끝난다. 입력이 비었거나 JSON이 아니면 `stop_hook_active`를 거짓으로 본다.
@@ -554,3 +557,30 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [sync_team_spec](../../../src/projinit/board.py#sync_team_spec): PostToolUse 입력이 편집 도구로 `projinit.toml`을 고친 것이면 [refresh_common](../../../src/projinit/init.py#refresh_common)으로 공통 파일과 역할 정의를 다시 만든다. 칸을 적지 않은 역할이 있으면 배정된 칸을 `[team]` 표에 적어 고정한다. 나중에 역할을 앞에 끼워 넣어도 일하는 작업자의 칸이 바뀌지 않게 하기 위해서다. [team_board_main](../../../src/projinit/board.py#team_board_main)이 부른다.
 
 [tests/unit/test_team.py](../../../tests/unit/test_team.py)가 칸 설정과 오류, 칸 배정, 스펙 동기화를 확인한다.
+
+## 25. 기록 명령
+
+[src/projinit/records.py](../../../src/projinit/records.py)는 [검증 도구의 기록 명령](../../procedural/VerificationTools.md#19-기록-명령)을 구현한다. 설계는 [기록 명령 설계](Records.md)다. 문서를 해석하는 일은 [작업 관리 검사기](#6-작업-관리-검사기)의 해석 함수를 쓰고, 쓰는 일은 줄 단위로 넣고 바꾼다.
+
+- [collect_problems](../../../src/projinit/check_tasks.py#collect_problems): `Project`를 받아 작업 관리 검사기의 모든 검사를 돌려 문제 목록을 돌려준다. `check_tasks`의 `main`과 기록 명령이 함께 쓴다.
+- [PLACEHOLDER_LINES](../../../src/projinit/check_tasks.py#PLACEHOLDER_LINES): 자리표시 줄 `- 아직 없음`, `- 없음`. 기록 보존 검사가 비교하지 않는다([기록 명령 설계 4절](Records.md#4-자리표시-줄)).
+- [RecordError](../../../src/projinit/records.py#RecordError): 명령이 쓰지 않고 멈출 때의 예외. 문제 목록(`Problem`)을 담는다.
+- [Change](../../../src/projinit/records.py#Change): 명령 하나가 바꿀 파일과 새 내용의 묶음. 모두 만든 뒤 [apply_change](../../../src/projinit/records.py#apply_change)가 쓴다.
+- [apply_change](../../../src/projinit/records.py#apply_change): 쓰기 전에 [collect_problems](../../../src/projinit/check_tasks.py#collect_problems)가 비어 있는지 보고, 파일을 쓴 뒤 다시 검사해 문제가 생기면 옛 내용으로 되돌리고 `RecordError`를 낸다. 바뀐 파일의 상대 경로 목록을 돌려준다.
+- [append_to_section](../../../src/projinit/records.py#append_to_section): 기록 하나의 줄 목록, 절 이름, 덧붙일 줄을 받아 그 절 끝에 줄을 덧붙인다. 그 절의 자리표시 줄은 지운다. 절이 없으면 [기록 형식](../../procedural/TaskRule.md#5-기록-형식)의 절 차례에서 뒤에 오는 첫 절 앞(없으면 끝)에 만든다.
+- [task_start](../../../src/projinit/records.py#task_start): 로드맵·이슈 줄을 `[~]`로 바꾸고 진행 중 끝에 기록을 만든다. 상태가 `[ ]`가 아니거나 경량 이슈면 멈춘다.
+- [task_append](../../../src/projinit/records.py#task_append): `task log`(진행 기록, 날짜 붙임), `task decide`(결정 사항, `--event`면 사건이 있는지 보고 `(사용자 결정, E<n>)`를 붙임), `task files`(변경 파일)가 쓴다. 진행 중에 기록이 없으면 멈춘다.
+- [changed_files](../../../src/projinit/records.py#changed_files): 기록 제목이 진행 중 문서에 처음 들어간 커밋의 부모부터 작업 트리까지 바뀐 파일과 추적되지 않은 새 파일을 돌려준다. 그 기록이 아직 커밋되지 않았으면 `HEAD`부터다. 스테이징한 파일이 있으면 스테이징한 것(그 기준에서 인덱스까지 바뀐 파일)만 쓴다. 작업 관리 문서와 사건 기록, 사실·결정 목록, 자율 실행 기록은 뺀다.
+- [task_done](../../../src/projinit/records.py#task_done): [기록 명령 설계 3.2절](Records.md#32-task-done의-순서)의 순서로 완료한다. 일괄 검사는 같은 파이썬으로 `projinit.cli check`를 하위 프로세스로 돌린다.
+- [task_cancel](../../../src/projinit/records.py#task_cancel): 로드맵·이슈 줄에 `(취소)`를 붙여 `[x]`로 바꾸고, 결과에 사유를, 검증에 취소해 검증하지 않았음을 적어 완료로 옮긴다.
+- [archive_milestone](../../../src/projinit/records.py#archive_milestone): 완료 문서와 로드맵 내용, 마일스톤 번호를 받아, 그 마일스톤 태스크와 이슈의 기록을 뺀 완료 문서와 보관 문서 내용을 돌려준다. 완료 머리말에 보관 문서 링크를 더한다(`보관 문서:` 목록이 있으면 끝에, 없으면 새 문장으로).
+- [task_show](../../../src/projinit/records.py#task_show): 진행 중 기록 목록이나 기록 하나의 내용을 돌려준다.
+- [main](../../../src/projinit/records.py#main): `task <start|log|decide|files|done|cancel|show>`를 받아 실행하고, 사람이 읽는 출력이나 `--json` 출력을 낸다. 종료 코드는 0, 1(`RecordError`), 2(사용법 오류)다.
+- [issue_add](../../../src/projinit/records.py#issue_add): 다음 번호의 이슈를 `등록일`과 함께 이슈 문서 끝에 덧붙인다. 경량(`경량`), 연결(`연결 작업`), `H` 접두어를 고를 수 있다.
+- [issue_done](../../../src/projinit/records.py#issue_done): 경량 이슈를 `[x]`로 바꾸고 `완료일`을 그 이슈의 세부 줄 끝에 덧붙인다. 경량이 아니면 멈춘다.
+- [event_add](../../../src/projinit/records.py#event_add): [current_milestones](../../../src/projinit/check_tasks.py#current_milestones)의 가장 큰 마일스톤을 사건 기록으로 고르고, 모든 사건 기록의 가장 큰 번호 다음 번호로 사건을 덧붙인다. 문서가 없으면 제목·목적 문단과 함께 만들고, 인덱스의 마지막 사건 기록 줄(없으면 사건 기록 안내 줄) 뒤에 링크 줄을 넣는다.
+- [fact_add](../../../src/projinit/records.py#fact_add): 다음 번호의 사실 항목을 덧붙인다. 문서가 없으면 만든다. [fact_replace](../../../src/projinit/records.py#fact_replace)는 새 항목을 덧붙이고 옛 항목의 `상태` 줄만 `대체됨, <새 ID>`로 바꾼다.
+- [run_command](../../../src/projinit/records.py#run_command): 자율 실행 기록의 `## 지금 실행` 절을 `start`(범위·시작일·상태 진행), `stop`(상태 멈춤과 멈춘 이유), `resume`(상태 진행, 멈춘 이유 지움), `end`(지난 실행 맨 위에 한 줄, 지금 실행은 `없음`)로 바꾼다. 문서가 없으면 만든다.
+- [command_main](../../../src/projinit/records.py#command_main): `issue`, `event`, `fact`, `run` 하위 명령을 받아 실행하고 `task`와 같은 출력과 종료 코드를 낸다.
+
+[tests/unit/test_records.py](../../../tests/unit/test_records.py)가 시작, 덧붙이기와 자리표시 줄, 완료 이관과 상태, 보관, 취소, 되돌리기, `--json` 출력, 이슈·사건·사실·자율 실행 명령을 확인한다.
