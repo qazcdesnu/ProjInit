@@ -16,6 +16,7 @@ from projinit.run_checks import (
     CHECKS,
     CheckResult,
     autonomous_run_reminder,
+    post_edit_response,
     run_all,
     run_staged,
     staged_snapshot,
@@ -65,6 +66,13 @@ class RunChecksTest(unittest.TestCase):
         self.assertIn("line 99", summary)
         self.assertNotIn("line 59\n", summary)
         self.assertIn("line 60", summary)
+
+    def test_summary_has_a_fix_hint_per_check_and_a_delegation_line(self) -> None:
+        summary = summarize([_PASS, _FAIL, CheckResult("uv run pytest", 1, "boom\n")])
+        self.assertIn("고치는 법: 줄마다 적힌 대로 문서 링크나 @doc 포인터를 고친다.", summary)
+        self.assertIn("[uv run pytest] 실패 (종료 코드 1)\nboom\n고치는 법: 출력을 보고 코드나 테스트를 고친다.", summary)
+        self.assertTrue(summary.endswith('Claude에게 "검사 실패를 고쳐 줘"라고 맡길 수 있다.'))
+        self.assertEqual(summarize([_PASS]), "")
 
 
 
@@ -188,3 +196,31 @@ class StagedSnapshotTest(RepoTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PostEditTest(RepoTestCase):
+    """@doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행"""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("knowledge/index.md", "# 문서 인덱스\n\n- [가](a.md)\n")
+        self.write("knowledge/a.md", "# 가\n\n[인덱스](index.md)\n")
+        for name, text in (("prospective/Roadmap.md", "# 로드맵\n"), ("prospective/Issue.md", "# 이슈\n"), ("episodic/Ongoing.md", "# 진행 중\n\n없음\n"), ("episodic/Done.md", "# 완료\n")):
+            self.write(f"knowledge/{name}", text)
+
+    def respond(self, path: str):
+        return post_edit_response(load_project(self.root), {"tool_input": {"file_path": str(self.root / path)}})
+
+    def test_ignores_code_and_outside_files(self) -> None:
+        self.assertEqual(self.respond("src/a.py").exit_code, 0)
+        self.assertEqual(post_edit_response(load_project(self.root), {"tool_input": {"file_path": "/tmp/x.md"}}).exit_code, 0)
+        self.assertEqual(post_edit_response(load_project(self.root), {}).exit_code, 0)
+
+    def test_reports_a_broken_link_after_a_document_edit(self) -> None:
+        self.write("knowledge/a.md", "# 가\n\n[인덱스](index.md), [없음](missing.md)\n")
+        response = self.respond("knowledge/a.md")
+        self.assertEqual(response.exit_code, 2)
+        self.assertIn("편집 중이면 계속해도 된다", response.stderr)
+        self.assertIn("[check_docs] 실패", response.stderr)
+        self.assertIn("missing.md", response.stderr)
+

@@ -3,6 +3,37 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## M13-T5 검사 실패 메시지에 고치는 법과 Claude에게 맡기는 말 넣기, 빠른 검사를 편집 직후로
+
+- 시작일: 2026-12-17
+- 완료일: 2026-12-17
+- 근거 문서: [v1.0 비전 초안 5.1절](../semantic/vision/VisionV1.md#51-강제되는-일하는-방식)
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 검사 실패 요약에 검사기마다 고치는 법과, 사람이 Claude에게 맡기는 말을 넣는다.
+- 문서를 고친 직후 빠른 검사(문서 링크, 작업 관리)를 돌려 실패를 바로 알려 주는 Claude Code PostToolUse hook을 더하고, 강제 장치 검사기가 그 hook을 확인한다.
+
+### 진행 기록
+- 2026-12-17: 작업을 시작했다.
+- 2026-12-17: 검사 실패 요약에 검사기마다 고치는 법(FIX_HINTS)과, 사람이 Claude에게 맡기는 말을 넣었다. 문서(.md)를 편집한 직후 문서 링크·작업 관리 검사만 돌려 실패를 Claude에게 알리는 PostToolUse hook(check --hook post-edit)을 더하고, 강제 장치 검사기가 그 hook을 확인한다. 테스트 4개를 더했다.
+- 2026-12-17: 더한 설명 때문에 공통 규칙 문서가 크기 예산을 444바이트 넘었고, 예산 테스트가 이를 잡았다. 검증 도구의 다른 설명을 줄여 예산 안으로 맞췄다.
+- 2026-12-17: 완료 절차의 `facts` 절차: 다시 쓸 새 결정이 없어 올리지 않았다. 동작은 검증 도구 8·9절에 있다.
+
+### 결정 사항
+- 편집 뒤 검사는 문서만 대상으로 하고 문서 링크·작업 관리 검사만 돌린다. 코드는 문서 우선 단계에서 포인터 검사가 일부러 실패하는 일이 잦고, 모든 검사를 편집마다 돌리면 느리기 때문이다. Codex의 편집 뒤 검사는 두 에이전트를 맞추는 M15에서 한다.
+
+### 변경 파일
+- `.claude/settings.json`, `knowledge/procedural/TaskRule.md`, `knowledge/procedural/VerificationTools.md`, `knowledge/semantic/design/Checkers.md`, `src/projinit/check_hooks.py`, `src/projinit/run_checks.py`, `src/projinit/templates/.claude/settings.json`, `src/projinit/templates/knowledge/procedural/TaskRule.md`, `src/projinit/templates/knowledge/procedural/VerificationTools.md`, `tests/unit/test_check_hooks.py`, `tests/unit/test_run_checks.py`
+
+### 결과
+- 검사 실패에 고치는 법이 함께 나오고, 문서를 고친 직후 링크와 기록 형식 오류를 바로 안다.
+
+### 검증
+- `projinit check` 통과.
+
+
 ## M13-T4 작은 일의 짧은 길 넓히기와 공통 규칙 문서 줄이기, 크기 예산 검사
 
 - 시작일: 2026-12-17
