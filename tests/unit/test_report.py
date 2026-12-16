@@ -14,7 +14,7 @@ from unittest import mock
 
 from tests.support import RepoTestCase
 from projinit.config import load_project
-from projinit.report import check_evaluation, check_worker_report, last_message, parse_section, running_agents, team_report_main
+from projinit.report import check_evaluation, check_worker_report, report_path, last_message, parse_section, running_agents, team_report_main
 from projinit.run_checks import main as run_checks_main
 
 SETTINGS = '[projinit]\nagents = ["claude"]\n\n[team]\nenabled = true\n\n[team.roles.api]\npaths = ["src/api/**"]\n'
@@ -57,6 +57,20 @@ class ReportTest(RepoTestCase):
             check_worker_report(self.project, self.role, REPORT.replace("`python -m unittest` 통과", "없음")),
             ["결과가 완료면 검사에 실행한 명령과 결과를 적어야 함"],
         )
+
+    def test_report_paths_are_read_from_the_project_root(self) -> None:
+        link = self.root.parent / f"{self.root.name}-link"
+        link.symlink_to(self.root)
+        self.addCleanup(link.unlink)
+        self.assertEqual(report_path(self.project, f"{self.root}/src/api/a.py"), "src/api/a.py")
+        self.assertEqual(report_path(self.project, f"{link}/src/api/a.py"), "src/api/a.py")
+        self.assertEqual(report_path(self.project, " ./src//api/a.py "), "src/api/a.py")
+        self.assertEqual(report_path(self.project, "/src/api/a.py/"), "src/api/a.py")
+        self.assertEqual(report_path(self.project, "/elsewhere/src/api/a.py"), "elsewhere/src/api/a.py")
+        absolute = REPORT.replace("`src/api/a.py`", f"`{link}/src/api/a.py`")
+        self.assertEqual(check_worker_report(self.project, self.role, absolute), [])
+        outside = REPORT.replace("`src/api/a.py`", "`/elsewhere/src/api/a.py`")
+        self.assertEqual(check_worker_report(self.project, self.role, outside), ["바꾼 파일이 범위 밖: elsewhere/src/api/a.py"])
 
     def test_evaluation(self) -> None:
         self.assertEqual(check_evaluation(self.project, EVALUATION), [])
