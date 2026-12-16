@@ -4,6 +4,8 @@
 """
 
 import json
+import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -69,7 +71,7 @@ def check_worker_report(project: Project, role: Role, text: str) -> list[str]:
     if changed_text and changed_text != "없음":
         changed = _changed_files(project)
         for path in _CODE_PATH_RE.findall(changed_text) or [part.strip() for part in changed_text.split(",")]:
-            path = path.strip().strip("/")
+            path = report_path(project, path)
             if not matches(path, role.paths):
                 problems.append(f"바꾼 파일이 범위 밖: {path}")
             elif changed is not None and path not in changed:
@@ -83,9 +85,17 @@ def report_path(project: Project, raw: str) -> str:
     """Return a path from a report relative to the project root.
 
     @doc: knowledge/semantic/design/Checkers.md#22-보고와-평가-검사
-    @stub: I44
     """
-    raise NotImplementedError
+    text = raw.strip()
+    path = Path(text)
+    if path.is_absolute():
+        roots = (project.root, project.root.resolve())
+        for candidate in (Path(os.path.normpath(path)), path.resolve()):
+            for root in roots:
+                if candidate.is_relative_to(root):
+                    return candidate.relative_to(root).as_posix() or "."
+    inner = text.replace("\\", "/").strip("/")
+    return posixpath.normpath(inner) if inner else text
 
 
 def _changed_files(project: Project) -> set[str] | None:

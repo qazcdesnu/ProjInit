@@ -2,7 +2,7 @@
 
 ProjInit은 **Claude Code 프로젝트 초기화 CLI**다. 빈 폴더에 문서와 코드 두 축의 규칙 체계를 깔아 주고, 그 폴더에서 Claude Code를 열어 `/start`를 입력하면 Claude가 만들 프로젝트를 물어보며 첫 작업을 시작한다. 어떤 프로젝트에서든 같은 방식으로 일하는 것이 목적이다.
 
-> 상태: 최신 릴리스는 `v0.6.1`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
+> 상태: 최신 릴리스는 `v0.6.2`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
 
 ## 무엇을 해 주나
 
@@ -27,7 +27,7 @@ ProjInit은 **Claude Code 프로젝트 초기화 CLI**다. 빈 폴더에 문서�
 ### 새 프로젝트 시작하기
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.1 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.2 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -45,7 +45,7 @@ Claude Code가 열리면 `/start`를 입력한다. Claude가 어떤 걸 만들�
 ```sh
 mkdir -p ~/my-project/reference
 cp ~/Downloads/payment-api.pdf ~/notes/research.md ~/my-project/reference/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.1 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.2 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -83,7 +83,7 @@ ProjInit 없이 작업하던 프로젝트가 있으면, 새 폴더의 `legacy/<�
 ```sh
 mkdir -p ~/my-project/legacy
 rsync -a --exclude .git --exclude node_modules ~/old-project/ ~/my-project/legacy/old-project/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.1 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.2 projinit init --root ~/my-project
 ```
 
 `/start`를 입력하면 Claude가 기존 프로젝트를 먼저 읽고, 이해한 내용에서 출발해 제품 비전과 첫 로드맵을 함께 쓴다. 기존 프로젝트는 그 뒤로 아카이브가 되어 고치지 않는다. 참고 자료와 함께 넣어도 되며, 그러면 둘 다 먼저 읽는다. 규칙은 [자료 폴더 규칙](knowledge/procedural/MaterialRule.md)에 있다.
@@ -109,8 +109,8 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.1 projinit init --root
 **터미널에서 바꾸기.** Claude 없이 바꾸려면 프로젝트 폴더에서 `workflow` 명령을 쓴다. 값 없이 실행하면 지금 값을 보여 준다. `projinit.toml`을 손으로 고치지 말고 이 명령을 쓴다. 명령은 값과 브랜치가 맞는지 확인한다.
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.1 projinit workflow
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.1 projinit workflow --pr-unit milestone --questions batch
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.2 projinit workflow
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.2 projinit workflow --pr-unit milestone --questions batch
 ```
 
 PR 단위는 새 단위에 맞는 작업 브랜치에서만 바뀐다. 맞지 않는 브랜치에서는 명령이 거부하고 이유를 알려 준다. 바꾼 설정은 커밋해야 하니 Claude에게 "작업 방식 바꾼 거 커밋해 줘"라고 맡기면 된다.
@@ -132,6 +132,7 @@ Claude Code에서 "팀으로 일하자"라고 하면 된다(`/team-setup`). 리�
 
 - **팀 구성은 리드가 바꾼다.** 팀 스펙의 정본은 `projinit.toml`의 `[team]`이고 리드가 직접 고친다. `.claude/` 안의 파일은 스펙에 맞춰 자동으로 다시 만들어진다. 일하다가 맡길 역할이 없거나 범위가 맞지 않으면 리드가 역할을 더하거나 범위를 바꾸고, 무엇을 왜 바꿨는지 알린다(사건 기록에 `사용자에게 알림`으로 남는다). 답을 기다리지 않는다.
 - **세션을 다시 열지 않아도 된다.** 작업자는 미리 만든 작업자 칸(기본 `worker-1` ~ `worker-4`)에 역할을 배정해 띄운다. 범위 강제와 보고 검사 hook이 부를 때마다 스펙을 읽으므로, 세션 중에 역할을 더하거나 바꿔도 바로 쓴다. 칸 수(`slots`)를 늘린 것만 다음 세션부터 적용된다.
+- **독립인 작업은 함께 맡긴다.** 리드는 맡길 때마다 서로 기대지 않고 쓰기 범위가 겹치지 않는 작업을 함께 골라 작업자를 동시에 띄운다. 함께 시작한 작업은 PR 단위가 작업이어도 대표 작업의 브랜치 하나에서 하고 PR 하나로 연다. 로드맵의 태스크가 앞 태스크에 기대게 쓰여 있으면 차례로 한다.
 - **바꾸고 싶으면 말로 시킨다.** "프론트엔드를 화면과 스타일 둘로 나눠", "backend가 docs도 쓰게 해"처럼 말하면 리드가 그대로 바꾼다.
 
 직접 바꿀 때는 명령을 쓰거나 `projinit.toml`의 `[team]`을 고친다.
