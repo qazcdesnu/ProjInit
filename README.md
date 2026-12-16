@@ -2,7 +2,7 @@
 
 ProjInit은 **Claude Code 프로젝트 초기화 CLI**다. 빈 폴더에 문서와 코드 두 축의 규칙 체계를 깔아 주고, 그 폴더에서 Claude Code를 열어 `/start`를 입력하면 Claude가 만들 프로젝트를 물어보며 첫 작업을 시작한다. 어떤 프로젝트에서든 같은 방식으로 일하는 것이 목적이다.
 
-> 상태: 최신 릴리스는 `v0.6.4`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
+> 상태: 최신 릴리스는 `v0.6.5`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
 
 ## 무엇을 해 주나
 
@@ -27,7 +27,7 @@ ProjInit은 **Claude Code 프로젝트 초기화 CLI**다. 빈 폴더에 문서�
 ### 새 프로젝트 시작하기
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.4 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.5 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -45,7 +45,7 @@ Claude Code가 열리면 `/start`를 입력한다. Claude가 어떤 걸 만들�
 ```sh
 mkdir -p ~/my-project/reference
 cp ~/Downloads/payment-api.pdf ~/notes/research.md ~/my-project/reference/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.4 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.5 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -83,7 +83,7 @@ ProjInit 없이 작업하던 프로젝트가 있으면, 새 폴더의 `legacy/<�
 ```sh
 mkdir -p ~/my-project/legacy
 rsync -a --exclude .git --exclude node_modules ~/old-project/ ~/my-project/legacy/old-project/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.4 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.5 projinit init --root ~/my-project
 ```
 
 `/start`를 입력하면 Claude가 기존 프로젝트를 먼저 읽고, 이해한 내용에서 출발해 제품 비전과 첫 로드맵을 함께 쓴다. 기존 프로젝트는 그 뒤로 아카이브가 되어 고치지 않는다. 참고 자료와 함께 넣어도 되며, 그러면 둘 다 먼저 읽는다. 규칙은 [자료 폴더 규칙](knowledge/procedural/MaterialRule.md)에 있다.
@@ -109,8 +109,8 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.4 projinit init --root
 **터미널에서 바꾸기.** Claude 없이 바꾸려면 프로젝트 폴더에서 `workflow` 명령을 쓴다. 값 없이 실행하면 지금 값을 보여 준다. `projinit.toml`을 손으로 고치지 말고 이 명령을 쓴다. 명령은 값과 브랜치가 맞는지 확인한다.
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.4 projinit workflow
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.4 projinit workflow --pr-unit milestone --questions batch
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.5 projinit workflow
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.5 projinit workflow --pr-unit milestone --questions batch
 ```
 
 PR 단위는 새 단위에 맞는 작업 브랜치에서만 바뀐다. 맞지 않는 브랜치에서는 명령이 거부하고 이유를 알려 준다. 바꾼 설정은 커밋해야 하니 Claude에게 "작업 방식 바꾼 거 커밋해 줘"라고 맡기면 된다.
@@ -195,7 +195,9 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v<새 버전> projinit upgr
 
 설정의 버전을 바꾸고 공통 규칙 문서와 자동 검사 장치를 새 버전으로 다시 만든다. 커밋하지 않은 변경이 있으면 진행 중인 작업과 섞이지 않도록 거부한다. 검사 때문에 그 변경을 커밋할 수 없으면 `git stash -u`로 치워 두고 갱신한 뒤, 갱신을 커밋하고 `git stash pop`으로 되돌린다. 이 명령은 커밋하지 않으므로, 끝나면 Claude Code에서 "ProjInit 업데이트를 작업으로 등록해 커밋해 줘"라고 맡긴다. Claude가 바뀐 규칙을 알려 주고 커밋한다. Claude에게 갱신 자체를 맡겨도 된다.
 
-0.4.0 이하에서 올리면 문서 폴더 `docs/`를 지식 저장소 `knowledge/`의 네 폴더(`procedural/` 규칙, `semantic/` 사실·설계, `episodic/` 작업 기록, `prospective/` 로드맵·이슈)로 먼저 옮긴다. 문서 안의 링크, 진입 문서·README의 링크, 코드의 `@doc:` 포인터, 설정의 `paths.docs` 키도 함께 고친다. 옮긴 파일도 바뀐 파일로 알린다.
+0.4.0 이하에서 올리면 문서 폴더 `docs/`를 지식 저장소 `knowledge/`의 네 폴더(`procedural/` 규칙, `semantic/` 사실·설계, `episodic/` 작업 기록, `prospective/` 로드맵·이슈)로 먼저 옮긴다. 문서 안의 링크, 진입 문서·README·`reference/` 문서의 링크, 코드의 `@doc:` 포인터, 설정의 `paths.docs` 키와 주석의 옛 경로도 함께 고친다. 옮긴 파일도 바뀐 파일로 알린다. 그 밖의 파일(주석, 설정 파일 등)에 남은 옛 경로 `docs/…`는 고치지 않고 파일과 줄을 알려 준다.
+
+갱신은 프로젝트의 문서 인덱스(`knowledge/index.md`)를 고치지 않는다. 새 버전에 생긴 문서(예: 팀 규칙, 사실·결정 목록)를 인덱스가 링크하지 않으면 붙일 줄을 알려 준다.
 
 ### 초기화가 만드는 것
 

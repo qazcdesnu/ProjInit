@@ -11,7 +11,16 @@ from pathlib import Path
 from tests.support import RepoTestCase
 from projinit.config import load_config
 from projinit.init import init_project, package_version
-from projinit.migrate import migrate, needs_migration, new_doc_path, old_doc_path, rewrite_links, rewrite_pointers
+from projinit.migrate import (
+    find_old_paths,
+    migrate,
+    needs_migration,
+    new_doc_path,
+    old_doc_path,
+    rewrite_links,
+    rewrite_plain_paths,
+    rewrite_pointers,
+)
 from projinit.upgrade import main as upgrade_main
 
 
@@ -64,6 +73,13 @@ class PathTest(RepoTestCase):
             "# @doc: knowledge/semantic/design/Feature.md#1-기능\n# @doc: knowledge/procedural/CodeRule.md\n# docs/Roadmap.md\n",
         )
 
+    def test_rewrite_plain_paths_moves_paths_outside_links(self) -> None:
+        text = "# 형식은 docs/VerificationTools.md 11절과 docs/design/Feature.md에 있다. src/docs/a.md는 그대로.\n"
+        self.assertEqual(
+            rewrite_plain_paths(text),
+            "# 형식은 knowledge/procedural/VerificationTools.md 11절과 knowledge/semantic/design/Feature.md에 있다. src/docs/a.md는 그대로.\n",
+        )
+
 
 class MigrateTest(RepoTestCase):
     """@doc: knowledge/semantic/design/Checkers.md#17-지식-저장소-이관"""
@@ -95,6 +111,26 @@ class MigrateTest(RepoTestCase):
         self.assertIn("@doc: knowledge/semantic/design/Feature.md", (self.root / "src/app.py").read_text())
         self.assertEqual(load_config(self.root).knowledge, "knowledge")
         self.assertFalse(needs_migration(self.root))
+
+    def test_reference_links_and_settings_comment_are_moved(self) -> None:
+        self.write("projinit.toml", '# 형식은 docs/VerificationTools.md 11절에 있다.\n[paths]\ndocs = "docs"\ncode_roots = ["src"]\n')
+        self.write("reference/notes/study.md", "# S\n\n[설계](../../docs/design/Feature.md#f) [자료](other.md)\n")
+        migrate(self.root, "move")
+        self.assertEqual(
+            (self.root / "reference/notes/study.md").read_text(),
+            "# S\n\n[설계](../../knowledge/semantic/design/Feature.md#f) [자료](other.md)\n",
+        )
+        self.assertTrue((self.root / "projinit.toml").read_text().startswith("# 형식은 knowledge/procedural/VerificationTools.md 11절"))
+
+    def test_find_old_paths_lists_without_fixing(self) -> None:
+        self.write("deploy/compose.yaml", "# docs/design/Feature.md 참고\nimage: app\n")
+        self.write("legacy/old/a.md", "docs/x.md\n")
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        migrate(self.root, "move")
+        self.write("knowledge/episodic/Done.md", "- docs/를 옮겼다.\n")
+        found = find_old_paths(self.root)
+        self.assertEqual(found, [("deploy/compose.yaml", 1, "# docs/design/Feature.md 참고")])
+        self.assertIn("docs/design", (self.root / "deploy/compose.yaml").read_text())
 
     def test_move_removes_the_old_folder(self) -> None:
         self.assertTrue(needs_migration(self.root))
@@ -136,3 +172,26 @@ class UpgradeMigrationTest(RepoTestCase):
         self.assertTrue((self.root / "knowledge/prospective/Roadmap.md").is_file())
         self.assertIn("바뀜: knowledge/prospective/Roadmap.md", output.getvalue())
         self.assertEqual(load_config(self.root).version, package_version())
+
+    def test_upgrade_reports_index_rows_and_old_paths(self) -> None:
+        init_project(self.root, None)
+        index = self.root / "knowledge/index.md"
+        index.write_text("\n".join(line for line in index.read_text().splitlines() if "TeamRule.md" not in line and "Facts.md" not in line) + "\n")
+        config = self.root / "projinit.toml"
+        config.write_text(config.read_text().replace(f'version = "{package_version()}"', 'version = "0.4.0"'))
+        self.write("tools/run.sh", "# see docs/index.md\n")
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=/dev/null"]
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        subprocess.run([*git, "add", "-A"], cwd=self.root, check=True)
+        subprocess.run([*git, "commit", "-q", "-m", "M0-T1: 이전"], cwd=self.root, check=True)
+        output = io.StringIO()
+        with redirect_stdout(output):
+            code = upgrade_main(["--root", str(self.root)])
+        text = output.getvalue()
+        self.assertEqual(code, 0, text)
+        self.assertIn("knowledge/index.md에 링크가 없는 문서가 있다", text)
+        self.assertIn("| [팀 규칙](procedural/TeamRule.md) |", text)
+        self.assertIn("| [사실·결정 목록](semantic/Facts.md \"선택\") |", text)
+        self.assertNotIn("| [로드맵](prospective/Roadmap.md) |", text)
+        self.assertNotIn("옛 문서 경로", text)
+        self.assertNotIn("TeamRule.md", index.read_text())

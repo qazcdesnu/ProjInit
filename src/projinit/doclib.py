@@ -135,9 +135,11 @@ def find_reference_docs(project: Project) -> list[Path]:
     """Return the markdown files under the reference folder.
 
     @doc: knowledge/semantic/design/Checkers.md#3-문서-링크-검사기
-    @stub: I48
     """
-    raise NotImplementedError
+    folder = project.reference_dir
+    if not folder.is_dir():
+        return []
+    return sorted(path for path in folder.rglob("*.md") if path.is_file() and ".git" not in path.relative_to(folder).parts)
 
 
 def find_code_files(project: Project) -> list[Path]:

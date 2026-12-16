@@ -3,6 +3,142 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## I50 갱신할 때 인덱스에 빠진 문서 알리기
+
+- 시작일: 2026-12-16
+- 완료일: 2026-12-16
+- 근거 문서: [설계](../semantic/design/Templates.md#10-갱신-명령)
+- 참고 자료: 없음
+- 관련 이슈: I50
+
+### 계획
+- `upgrade`가 끝날 때 템플릿 인덱스에 링크가 있는데 프로젝트 인덱스에 없는 문서의 줄을 알려 준다. 인덱스는 고치지 않는다.
+
+### 진행 기록
+- 2026-12-16: 다른 프로젝트를 v0.6.4로 올리다 나온 문제 넷(I47~I50)을 받았다(E30). 고쳐서 v0.6.5로 내기로 했다(E31).
+- 원인: 인덱스는 프로젝트 파일이라 `upgrade`가 손대지 않고, 새 버전의 템플릿 인덱스에 생긴 줄과 비교하지도 않는다.
+- 2026-12-16: 템플릿 설계 10절에 인덱스에 빠진 줄 알리기를 적고 `missing_index_lines`를 목업으로 두었다.
+- 2026-12-16: 구현했다. `missing_index_lines`로 `upgrade`가 템플릿 인덱스의 줄 가운데 프로젝트 인덱스가 링크하지 않는 문서의 줄을 알리게 했다. 인덱스는 고치지 않는다. 팀 규칙과 사실·결정 목록 줄을 지운 인덱스로 확인하는 테스트를 더했다.
+- 2026-12-16: 완료 절차의 `facts` 절차: 다시 쓸 새 결정이 없어 올리지 않았다. 바뀐 동작은 작업 관리 규칙, 검증 도구, 검사기·템플릿 설계에 있다.
+
+### 결정 사항
+- 인덱스는 고치지 않고 붙일 줄을 알려만 준다. 프로젝트마다 인덱스의 표와 설명을 바꿔 쓰기 때문이다(사용자 결정, E31).
+
+### 변경 파일
+- 아직 없음
+- `src/projinit/upgrade.py`, `tests/unit/test_migrate.py`
+- `src/projinit/templates/knowledge/procedural/`(`TaskRule.md`, `VerificationTools.md`), 공통 파일, `knowledge/semantic/design/Checkers.md`, `knowledge/semantic/design/Templates.md`, `README.md`, `pyproject.toml`, `uv.lock`
+
+### 결과
+- 갱신할 때 인덱스에 빠진 새 문서의 줄을 알려 준다. 버전 0.6.5.
+
+### 검증
+- `uv run projinit check` 통과(모든 검사와 테스트).
+
+
+## I49 이관 뒤 남은 옛 문서 경로 알리기
+
+- 시작일: 2026-12-16
+- 완료일: 2026-12-16
+- 근거 문서: [설계](../semantic/design/Checkers.md#17-지식-저장소-이관)
+- 참고 자료: 없음
+- 관련 이슈: I49
+
+### 계획
+- 이관이 설정 파일(`projinit.toml`)의 주석에 남은 옛 문서 경로를 고친다. ProjInit이 만든 문구이기 때문이다.
+- `upgrade`가 이관한 뒤 git이 추적하는 텍스트 파일에서 옛 문서 경로가 남은 곳(파일과 줄)을 목록으로 알려 준다. 고치지는 않는다.
+
+### 진행 기록
+- 2026-12-16: 다른 프로젝트를 v0.6.4로 올리다 나온 문제 넷(I47~I50)을 받았다(E30). 고쳐서 v0.6.5로 내기로 했다(E31).
+- 원인: 이관은 마크다운 링크와 `@doc:` 포인터만 고치고, 그 밖의 주석이나 설정에 남은 `docs/…`는 알리지도 않는다.
+- 2026-12-16: 검사기 설계 17절에 설정 파일의 옛 경로 고치기와 남은 곳 알리기를 적고 `rewrite_plain_paths`, `find_old_paths`를 목업으로 두었다.
+- 2026-12-16: 구현했다. `rewrite_plain_paths`로 이관이 설정 파일 주석의 옛 문서 경로를 고치고, `find_old_paths`로 `upgrade`가 이관 뒤 남은 옛 경로를 파일과 줄로 알리게 했다(50곳까지). 고칠 수 없는 기록과 기존 프로젝트·로컬 자료 폴더는 보지 않는다.
+- 2026-12-16: 완료 절차의 `facts` 절차: 다시 쓸 새 결정이 없어 올리지 않았다. 바뀐 동작은 작업 관리 규칙, 검증 도구, 검사기·템플릿 설계에 있다.
+
+### 결정 사항
+- 옛 경로는 자동으로 고치지 않고 알려만 준다. 내용 해시로 버전을 가리는 파일처럼 주석만 바뀌어도 의미가 달라지는 파일이 있기 때문이다(사용자 결정, E31).
+
+### 변경 파일
+- 아직 없음
+- `src/projinit/migrate.py`, `src/projinit/upgrade.py`, `tests/unit/test_migrate.py`
+- `src/projinit/templates/knowledge/procedural/`(`TaskRule.md`, `VerificationTools.md`), 공통 파일, `knowledge/semantic/design/Checkers.md`, `knowledge/semantic/design/Templates.md`, `README.md`, `pyproject.toml`, `uv.lock`
+
+### 결과
+- 이관 뒤 옛 문서 경로가 남은 곳을 알려 준다. 고치지는 않는다. 설정 파일 첫 줄의 옛 경로는 고친다. 버전 0.6.5.
+
+### 검증
+- `uv run projinit check` 통과(모든 검사와 테스트).
+
+
+## I48 이관 때 `reference/` 링크 고치기와 검사
+
+- 시작일: 2026-12-16
+- 완료일: 2026-12-16
+- 근거 문서: [설계](../semantic/design/Checkers.md#17-지식-저장소-이관)
+- 참고 자료: 없음
+- 관련 이슈: I48
+
+### 계획
+- 이관이 `reference/`의 마크다운 링크도 고친다.
+- 링크 검사가 `reference/` 문서에서 자료 폴더 밖(프로젝트 문서)으로 가는 링크를 본다.
+
+### 진행 기록
+- 2026-12-16: 다른 프로젝트를 v0.6.4로 올리다 나온 문제 넷(I47~I50)을 받았다(E30). 고쳐서 v0.6.5로 내기로 했다(E31).
+- 원인: 이관은 옮긴 문서·진입 문서·README의 링크만 고치고, 링크 검사는 지식 저장소·진입 문서·README만 본다.
+- 2026-12-16: 검증 도구 3절과 검사기 설계 3·17절에 `reference/` 링크 고치기와 검사를 적고 `find_reference_docs`를 목업으로 두었다.
+- 2026-12-16: 구현했다. `find_reference_docs`를 더해 이관이 `reference/` 문서의 링크도 고치고, 링크 검사가 `reference/` 문서에서 자료 폴더 밖으로 가는 링크를 보게 했다. 고아 문서 검사에는 넣지 않았다.
+- 2026-12-16: 완료 절차의 `facts` 절차: 다시 쓸 새 결정이 없어 올리지 않았다. 바뀐 동작은 작업 관리 규칙, 검증 도구, 검사기·템플릿 설계에 있다.
+
+### 결정 사항
+- `reference/` 문서의 링크는 자료 폴더 밖을 가리키는 것만 검사한다. 자료끼리의 링크는 밖에서 가져온 자료의 것일 수 있기 때문이다(리드 판단).
+
+### 변경 파일
+- 아직 없음
+- `src/projinit/doclib.py`, `src/projinit/check_docs.py`, `src/projinit/migrate.py`, `tests/unit/test_check_docs.py`, `tests/unit/test_migrate.py`
+- `src/projinit/templates/knowledge/procedural/`(`TaskRule.md`, `VerificationTools.md`), 공통 파일, `knowledge/semantic/design/Checkers.md`, `knowledge/semantic/design/Templates.md`, `README.md`, `pyproject.toml`, `uv.lock`
+
+### 결과
+- 이관이 `reference/` 문서의 링크를 고치고, 링크 검사가 `reference/`에서 프로젝트 문서로 가는 깨진 링크를 잡는다. 버전 0.6.5.
+
+### 검증
+- `uv run projinit check` 통과(모든 검사와 테스트).
+
+
+## I47 완료·보관 기록의 다른 뜻의 `R<n>`을 검토 항목 참조로 보지 않기
+
+- 시작일: 2026-12-16
+- 완료일: 2026-12-16
+- 근거 문서: [설계](../semantic/design/Checkers.md#6-작업-관리-검사기)
+- 참고 자료: 없음
+- 관련 이슈: I47
+
+### 계획
+- 검토 항목 참조 검사에서 완료 기록과 보관 기록 가운데 `HEAD`에 이미 있던 줄은 뺀다. 고칠 수 없는 기록의 다른 뜻의 `R<n>`(예: `FHIR R4`)이 커밋을 막지 않게 한다.
+- 버전을 0.6.5로 올리고 릴리스한다(E31).
+
+### 진행 기록
+- 2026-12-16: 다른 프로젝트를 v0.6.4로 올리다 나온 문제 넷(I47~I50)을 받았다(E30). 고쳐서 v0.6.5로 내기로 했다(E31).
+- 원인: 검토 항목 참조 검사가 완료·보관 기록의 모든 줄에서 문맥 없이 `R<숫자>`를 찾는다. 완료 기록은 고칠 수 없어 인라인 코드로 감쌀 수도 없다.
+- 2026-12-16: 작업 관리 규칙과 검사기 설계 6절에 완료·보관 기록의 `HEAD` 줄을 검토 항목 참조 검사에서 빼는 것을 적었다.
+- 2026-12-16: 구현했다. `check_references`가 문서별로 고정된 줄(`frozen`)을 받아 검토 항목 ID를 보지 않게 하고, `main`이 완료 기록과 보관 문서에 `HEAD`의 완료·보관 기록 줄을 넘기게 했다. 커밋된 완료 기록의 `FHIR R4`는 통과하고 새로 쓴 줄의 `R5`는 잡히는 테스트를 더했다.
+- 2026-12-16: 완료 절차의 `facts` 절차: 다시 쓸 새 결정이 없어 올리지 않았다. 바뀐 동작은 작업 관리 규칙, 검증 도구, 검사기·템플릿 설계에 있다.
+
+### 결정 사항
+- 네 문제를 고쳐 v0.6.5로 낸다(사용자 결정, E31).
+- 작업 ID 참조는 지금처럼 모든 줄에서 본다. 제보된 것은 검토 항목 ID뿐이고, 작업 ID(`M1-T1`, `I3`)는 다른 뜻의 글과 겹치기 어렵기 때문이다(리드 판단).
+
+### 변경 파일
+- 아직 없음
+- `src/projinit/check_tasks.py`, `tests/unit/test_check_tasks.py`
+- `src/projinit/templates/knowledge/procedural/`(`TaskRule.md`, `VerificationTools.md`), 공통 파일, `knowledge/semantic/design/Checkers.md`, `knowledge/semantic/design/Templates.md`, `README.md`, `pyproject.toml`, `uv.lock`
+
+### 결과
+- 완료·보관 기록에서 `HEAD`에 있던 줄은 검토 항목 참조 검사를 받지 않는다. 고칠 수 없는 기록의 다른 뜻의 `R<n>`이 커밋을 막지 않는다. 버전 0.6.5.
+
+### 검증
+- `uv run projinit check` 통과(모든 검사와 테스트).
+
+
 ## I46 팀 실제 사용 기록에서 드러난 리드 쪽 문제 막기
 
 - 시작일: 2026-12-16

@@ -275,6 +275,16 @@ class PreservationTest(_TaskDocsTestCase):
         self.write("knowledge/episodic/Ongoing.md", _ONGOING[: _ONGOING.index("## H1")])
         self.assert_reports("H1: 진행 중 기록이 완료로 옮겨지지 않고 사라짐")
 
+    def test_committed_record_lines_are_not_review_references(self) -> None:
+        self.write("knowledge/prospective/ReviewQueue.md", "# 검토 대기 목록\n\n없음\n")
+        self.write("knowledge/episodic/Done.md", _DONE.replace("- 됨. I1을 함께 처리했다.", "- 됨. FHIR R4로 받는다."))
+        self.git("add", "-A")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "fhir")
+        code, output = self.run_checker()
+        self.assertNotIn("검토 항목 참조", output)
+        self.write("knowledge/episodic/Done.md", _DONE.replace("- 됨. I1을 함께 처리했다.", "- 됨. FHIR R4로 받고 R5도 본다."))
+        self.assert_reports("알 수 없는 검토 항목 참조: R5")
+
     def test_records_moved_to_archive_are_preserved(self) -> None:
         roadmap = _ROADMAP.replace("- [~] M0-T2", "- [x] M0-T2")
         self.write("knowledge/prospective/Roadmap.md", roadmap)

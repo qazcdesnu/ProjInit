@@ -12,14 +12,18 @@ from pathlib import Path
 
 from projinit.config import CONFIG_FILE, ConfigError, Project, load_project, report_config_error
 from projinit.init import package_version, refresh_common
-from projinit.migrate import migrate, needs_migration
-from projinit.template import TemplateError
+from projinit.migrate import find_old_paths, migrate, needs_migration, old_docs_name
+from projinit.doclib import extract_links, is_external, resolve_link
+from projinit.template import TemplateError, render, render_values
 
 # @doc: knowledge/semantic/design/Templates.md#10-갱신-명령
 NEXT_STEP = (
     "바뀐 파일은 아직 커밋하지 않았습니다. Claude Code에서 "
     "\"ProjInit 업데이트를 작업으로 등록해 커밋해 줘\"라고 맡기세요(작업 관리 규칙 4.9절)."
 )
+
+INDEX_TEMPLATE = "knowledge/index.md"
+_NOTE_LIMIT = 50
 
 _VERSION_LINE_RE = re.compile(r'^version\s*=\s*"[^"]*"\s*$', re.MULTILINE)
 _TABLE_RE = re.compile(r"^\[(.+)\]\s*$")
@@ -60,13 +64,29 @@ def missing_index_lines(project: Project) -> list[str]:
     """Return the template index rows whose documents the project's index does not link.
 
     @doc: knowledge/semantic/design/Templates.md#10-갱신-명령
-    @stub: I50
     """
-    raise NotImplementedError
+    index = project.index_doc
+    if not index.is_file():
+        return []
+    try:
+        text = render(INDEX_TEMPLATE, render_values(project.config))
+    except TemplateError:
+        return []
+    linked = {resolve_link(link)[0] for link in extract_links(index, index.read_text(encoding="utf-8"))}
+    rows: dict[int, list[Path]] = {}
+    for link in extract_links(index, text):
+        if not is_external(link.target):
+            rows.setdefault(link.line, []).append(resolve_link(link)[0])
+    lines = text.splitlines()
+    return [
+        lines[number - 1]
+        for number, targets in rows.items()
+        if lines[number - 1].startswith(("|", "- ")) and any(target not in linked for target in targets)
+    ]
 
 
-def upgrade_project(root: Path) -> tuple[str, str, list[str]]:
-    """Move a project to the running version and return (old, new, rewritten files).
+def upgrade_project(root: Path) -> tuple[str, str, list[str], list[str]]:
+    """Move a project to the running version and return (old, new, rewritten files, notes).
 
     An older project with the docs/ layout is first moved to the knowledge/ layout.
 
@@ -85,14 +105,32 @@ def upgrade_project(root: Path) -> tuple[str, str, list[str]]:
     if raw.get("projinit", {}).get("command"):
         raise UpgradeError("설정에 실행 명령(projinit.command)이 있어 버전을 고정하지 않는 프로젝트다. init --refresh-common을 쓴다.")
     moved: list[str] = []
+    notes: list[str] = []
     if needs_migration(root):
+        old_name = old_docs_name(root)
         moved = [path.relative_to(root).as_posix() for path in migrate(root, "move")]
+        notes += _old_path_notes(find_old_paths(root, old_name), old_name)
     project = load_project(root)
     old, new = project.config.version, package_version()
     path = project.root / CONFIG_FILE
     path.write_text(set_version(path.read_text(encoding="utf-8"), new), encoding="utf-8")
-    changed = refresh_common(load_project(project.root))
-    return old, new, list(dict.fromkeys([*moved, *changed]))
+    refreshed = load_project(project.root)
+    changed = refresh_common(refreshed)
+    rows = missing_index_lines(refreshed)
+    if rows:
+        index = refreshed.index_doc.relative_to(refreshed.root).as_posix()
+        notes += [f"{index}에 링크가 없는 문서가 있다. 고치지 않았다. 필요한 줄을 알맞은 표에 붙인다:", *rows]
+    return old, new, list(dict.fromkeys([*moved, *changed])), notes
+
+
+def _old_path_notes(found: list[tuple[str, int, str]], old_name: str) -> list[str]:
+    if not found:
+        return []
+    notes = [f"옛 문서 경로({old_name}/)가 남은 곳이 {len(found)}곳 있다. 고치지 않았다. 필요하면 knowledge/ 경로로 고친다:"]
+    notes += [f"{path}:{number}: {line}" for path, number, line in found[:_NOTE_LIMIT]]
+    if len(found) > _NOTE_LIMIT:
+        notes.append(f"… 외 {len(found) - _NOTE_LIMIT}곳")
+    return notes
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -104,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=Path("."))
     args = parser.parse_args(argv)
     try:
-        old, new, changed = upgrade_project(args.root)
+        old, new, changed, notes = upgrade_project(args.root)
     except ConfigError as error:
         return report_config_error(error)
     except (UpgradeError, TemplateError) as error:
@@ -113,6 +151,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"upgrade: {old or '(없음)'} → {new}")
     for relative in [CONFIG_FILE, *changed]:
         print(f"바뀜: {relative}")
+    for note in notes:
+        print(note)
     print(NEXT_STEP)
     return 0
 
