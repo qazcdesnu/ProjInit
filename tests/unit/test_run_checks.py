@@ -4,12 +4,24 @@
 """
 
 import json
+import os
+import subprocess
 import unittest
+from unittest import mock
 
 from tests.support import RepoTestCase
 from projinit.config import load_project
 
-from projinit.run_checks import CHECKS, CheckResult, autonomous_run_reminder, run_all, stop_hook_response, summarize
+from projinit.run_checks import (
+    CHECKS,
+    CheckResult,
+    autonomous_run_reminder,
+    run_all,
+    run_staged,
+    staged_snapshot,
+    stop_hook_response,
+    summarize,
+)
 
 _PASS = CheckResult("check_docs", 0, "check_docs: 통과\n")
 _FAIL = CheckResult("check_pointers", 1, "".join(f"line {n}\n" for n in range(100)))
@@ -116,6 +128,62 @@ class ProjectCommandsTest(RepoTestCase):
         self.assertEqual([result.name for result in results][len(CHECKS) :], ["echo hi", "exit 3"])
         self.assertEqual((results[-2].returncode, results[-2].output), (0, "hi\n"))
         self.assertEqual(results[-1].returncode, 3)
+
+
+class StagedSnapshotTest(RepoTestCase):
+    """@doc: knowledge/semantic/design/Checkers.md#5-테스트"""
+
+    def git(self, *args: str) -> None:
+        subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True)
+
+    def setUp(self) -> None:
+        super().setUp()
+        # A git hook running these tests passes its own index; keep it away from the test repository.
+        clean = {key: value for key, value in os.environ.items() if key not in ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE")}
+        patcher = mock.patch.dict(os.environ, clean, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.git("init", "-q")
+        self.git("config", "user.email", "t@example.com")
+        self.git("config", "user.name", "t")
+        self.write("a.txt", "one\n")
+        self.write("gone.txt", "x\n")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "first")
+
+    def test_snapshot_holds_the_staged_content_only(self) -> None:
+        self.write("a.txt", "staged\n")
+        self.write("new.txt", "staged new\n")
+        self.git("add", "a.txt", "new.txt")
+        self.git("rm", "-q", "gone.txt")
+        self.write("a.txt", "unstaged\n")
+        self.write("draft.txt", "a worker is still writing\n")
+        with staged_snapshot(self.root) as snapshot:
+            self.assertIsNotNone(snapshot)
+            self.assertEqual((snapshot / "a.txt").read_text(encoding="utf-8"), "staged\n")
+            self.assertTrue((snapshot / "new.txt").is_file())
+            self.assertFalse((snapshot / "gone.txt").exists())
+            self.assertFalse((snapshot / "draft.txt").exists())
+            listed = subprocess.run(["git", "-C", str(snapshot), "status", "--porcelain"], capture_output=True, text=True)
+            self.assertEqual(listed.stdout, "M  a.txt\nD  gone.txt\nA  new.txt\n")
+        self.assertFalse(snapshot.exists())
+        worktrees = subprocess.run(["git", "-C", str(self.root), "worktree", "list"], capture_output=True, text=True)
+        self.assertEqual(len(worktrees.stdout.splitlines()), 1)
+        self.assertEqual((self.root / "a.txt").read_text(encoding="utf-8"), "unstaged\n")
+
+    def test_no_snapshot_without_a_commit(self) -> None:
+        fresh = self.root / "fresh"
+        fresh.mkdir()
+        subprocess.run(["git", "init", "-q", str(fresh)], check=True)
+        with staged_snapshot(fresh) as snapshot:
+            self.assertIsNone(snapshot)
+
+    def test_staged_run_skips_the_project_commands(self) -> None:
+        self.write("projinit.toml", '[check]\ncommands = ["exit 3"]\n')
+        self.git("add", "projinit.toml")
+        results = run_staged(load_project(self.root))
+        self.assertEqual([result.name for result in results], [name for name, _ in CHECKS])
+        self.assertNotIn("projinit-staged-", "".join(result.output for result in results))
 
 
 if __name__ == "__main__":

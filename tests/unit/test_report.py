@@ -84,6 +84,8 @@ class ReportTest(RepoTestCase):
             ],
         )
         self.assertEqual(check_evaluation(self.project, EVALUATION.replace("반려 권고", "좋음")), ["판정은 수락 권고 또는 반려 권고여야 함: 좋음"])
+        incomplete = EVALUATION.replace("근거 없음", "완료 조건 미달").replace("- 확인한 것:", "- 올릴 결정: 비중의 범위\n- 확인한 것:")
+        self.assertEqual(check_evaluation(self.project, incomplete), [])
 
     def test_last_message_from_transcript(self) -> None:
         self.assertEqual(last_message({"last_assistant_message": "끝"}), "끝")

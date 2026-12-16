@@ -5,8 +5,13 @@
 
 import argparse
 import json
+import os
+import shutil
 import subprocess
 import sys
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -69,22 +74,67 @@ def run_all(project: Project) -> list[CheckResult]:
     return results
 
 
-def staged_snapshot(root: Path):
+_GIT_ENV = ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE")
+
+
+def _clean_env() -> dict[str, str]:
+    return {key: value for key, value in os.environ.items() if key not in _GIT_ENV}
+
+
+@contextmanager
+def staged_snapshot(root: Path) -> Iterator[Path | None]:
     """Open a temporary git worktree that holds the staged content, or yield None.
 
     @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
-    @stub: I46
     """
-    raise NotImplementedError
+    # The hook's own index (GIT_INDEX_FILE) is what will be committed, so write-tree reads it.
+    tree = subprocess.run(["git", "-C", str(root), "write-tree"], capture_output=True, encoding="utf-8")
+    head = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--verify", "-q", "HEAD"], capture_output=True, env=_clean_env()
+    )
+    if tree.returncode != 0 or head.returncode != 0:
+        yield None
+        return
+    env = _clean_env()
+    folder = Path(tempfile.mkdtemp(prefix="projinit-staged-"))
+    snapshot = folder / "snapshot"
+    added = subprocess.run(
+        ["git", "-C", str(root), "worktree", "add", "--detach", "-q", str(snapshot), "HEAD"],
+        capture_output=True,
+        env=env,
+    )
+    try:
+        if added.returncode != 0:
+            yield None
+            return
+        loaded = subprocess.run(
+            ["git", "-C", str(snapshot), "read-tree", "--reset", "-u", tree.stdout.strip()], capture_output=True, env=env
+        )
+        yield snapshot if loaded.returncode == 0 else None
+    finally:
+        if added.returncode == 0:
+            subprocess.run(
+                ["git", "-C", str(root), "worktree", "remove", "--force", str(snapshot)], capture_output=True, env=env
+            )
+        shutil.rmtree(folder, ignore_errors=True)
+        subprocess.run(["git", "-C", str(root), "worktree", "prune"], capture_output=True, env=env)
 
 
 def run_staged(project: Project) -> list[CheckResult] | None:
     """Run the checkers on the staged content, without the project's commands.
 
     @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
-    @stub: I46
     """
-    raise NotImplementedError
+    with staged_snapshot(project.root) as snapshot:
+        if snapshot is None:
+            return None
+        results = []
+        for name, module in CHECKS:
+            command = [sys.executable, "-m", module, "--root", str(snapshot)]
+            completed = subprocess.run(command, cwd=snapshot, capture_output=True, text=True, env=_clean_env())
+            output = (completed.stdout + completed.stderr).replace(str(snapshot), str(project.root))
+            results.append(CheckResult(name, completed.returncode, output))
+        return results
 
 
 def summarize(results: list[CheckResult]) -> str:
@@ -172,6 +222,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--hook", choices=("stop", "pre-commit"))
     parser.add_argument("--agent", choices=AGENTS, default="claude")
+    parser.add_argument("--staged", action="store_true", help="스테이징한 내용의 스냅숏을 검사한다(프로젝트 명령 제외)")
     args = parser.parse_args(argv)
     root = args.root.resolve()
     try:
@@ -191,7 +242,18 @@ def main(argv: list[str] | None = None) -> int:
         if response.stderr:
             print(response.stderr, file=sys.stderr)
         return response.exit_code
-    results = run_all(project)
+    staged = args.staged or (
+        args.hook == "pre-commit" and project.config.team.enabled and bool(running_agents(project))
+    )
+    results = None
+    if staged:
+        results = run_staged(project)
+        if results is None:
+            print("스테이징한 내용의 스냅숏을 만들 수 없어 작업 트리를 검사한다")
+        else:
+            print("스테이징한 내용을 검사한다 (프로젝트 명령 제외)")
+    if results is None:
+        results = run_all(project)
     for result in results:
         print(f"{result.name}: {'통과' if result.returncode == 0 else '실패'}")
     if any(result.returncode != 0 for result in results):
