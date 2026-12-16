@@ -2,7 +2,7 @@
 
 ProjInit은 **Claude Code 프로젝트 초기화 CLI**다. 빈 폴더에 문서와 코드 두 축의 규칙 체계를 깔아 주고, 그 폴더에서 Claude Code를 열어 `/start`를 입력하면 Claude가 만들 프로젝트를 물어보며 첫 작업을 시작한다. 어떤 프로젝트에서든 같은 방식으로 일하는 것이 목적이다.
 
-> 상태: 최신 릴리스는 `v0.6.6`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
+> 상태: 최신 릴리스는 `v0.7.0`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
 
 ## 무엇을 해 주나
 
@@ -13,7 +13,8 @@ ProjInit은 **Claude Code 프로젝트 초기화 CLI**다. 빈 폴더에 문서�
 - **작업 ID와 기록**: 모든 작업이 로드맵·이슈의 ID로 시작하고 끝나며, 진행 중·완료 기록이 남는다.
 - **커밋과 PR 규칙**: 커밋 제목은 작업 ID로 시작하고, 작업마다 브랜치를 만들어 PR로 합친다. 긴 작업을 맡길 때는 `/workflow`(Codex는 `$workflow`)로 PR 단위를 `milestone`으로, 질문 시점을 `batch`로 바꿔 마일스톤 끝까지 혼자 진행하고 질문은 끝에서 모아 받을 수 있다.
 - **자료 폴더**: 개발 중 참고하는 자료는 `reference/`에, ProjInit 없이 작업하던 기존 프로젝트는 `legacy/`에, 저장소에 올리면 안 되는 자료는 `private/`에 둔다. 세션을 시작할 때마다 참고 자료를 Claude에게 알려 주고, 기존 프로젝트는 넣은 뒤 고치지 못하게, 로컬 자료는 커밋되지 않게 검사한다.
-- **자동 검사**: Claude가 턴을 끝낼 때(Stop hook), 커밋할 때(pre-commit, commit-msg), PR을 열 때(GitHub Actions) 규칙을 검사한다. 사람이 검사를 기억할 필요가 없다.
+- **자동 검사**: Claude가 문서를 고친 직후(빠른 검사), 턴을 끝낼 때(Stop hook), 커밋할 때(pre-commit, commit-msg), PR을 열 때(GitHub Actions) 규칙을 검사한다. 실패하면 고치는 법을 함께 알려 준다. 사람이 검사를 기억할 필요가 없다.
+- **기록 명령**: 작업 기록, 이슈, 사건, 사실·결정을 에이전트가 `projinit task`·`issue`·`event`·`fact` 명령으로 쓴다. 번호나 형식을 외우지 않아도 되고, 틀리게 쓰면 명령이 되돌린다.
 
 ## 필요한 것
 
@@ -27,7 +28,7 @@ ProjInit은 **Claude Code 프로젝트 초기화 CLI**다. 빈 폴더에 문서�
 ### 새 프로젝트 시작하기
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.6 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.7.0 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -45,7 +46,7 @@ Claude Code가 열리면 `/start`를 입력한다. Claude가 어떤 걸 만들�
 ```sh
 mkdir -p ~/my-project/reference
 cp ~/Downloads/payment-api.pdf ~/notes/research.md ~/my-project/reference/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.6 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.7.0 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -83,7 +84,7 @@ ProjInit 없이 작업하던 프로젝트가 있으면, 새 폴더의 `legacy/<�
 ```sh
 mkdir -p ~/my-project/legacy
 rsync -a --exclude .git --exclude node_modules ~/old-project/ ~/my-project/legacy/old-project/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.6 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.7.0 projinit init --root ~/my-project
 ```
 
 `/start`를 입력하면 Claude가 기존 프로젝트를 먼저 읽고, 이해한 내용에서 출발해 제품 비전과 첫 로드맵을 함께 쓴다. 기존 프로젝트는 그 뒤로 아카이브가 되어 고치지 않는다. 참고 자료와 함께 넣어도 되며, 그러면 둘 다 먼저 읽는다. 규칙은 [자료 폴더 규칙](knowledge/procedural/MaterialRule.md)에 있다.
@@ -109,8 +110,8 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.6 projinit init --root
 **터미널에서 바꾸기.** Claude 없이 바꾸려면 프로젝트 폴더에서 `workflow` 명령을 쓴다. 값 없이 실행하면 지금 값을 보여 준다. `projinit.toml`을 손으로 고치지 말고 이 명령을 쓴다. 명령은 값과 브랜치가 맞는지 확인한다.
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.6 projinit workflow
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.6 projinit workflow --pr-unit milestone --questions batch
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.7.0 projinit workflow
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.7.0 projinit workflow --pr-unit milestone --questions batch
 ```
 
 PR 단위는 새 단위에 맞는 작업 브랜치에서만 바뀐다. 맞지 않는 브랜치에서는 명령이 거부하고 이유를 알려 준다. 바꾼 설정은 커밋해야 하니 Claude에게 "작업 방식 바꾼 거 커밋해 줘"라고 맡기면 된다.
@@ -218,7 +219,7 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v<새 버전> projinit upgr
 
 ### 명령
 
-사람이 직접 쓰는 명령은 `init`, `upgrade`, `workflow`, `memory`, `team`이다. 나머지는 hook과 CI가 부른다.
+사람이 직접 쓰는 명령은 `init`, `upgrade`, `workflow`, `memory`, `team`이다. 기록 명령(`task`, `issue`, `event`, `fact`, `run`)은 주로 에이전트가 쓰고, 나머지는 hook과 CI가 부른다.
 
 | 명령 | 하는 일 |
 | --- | --- |
@@ -229,6 +230,7 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v<새 버전> projinit upgr
 | `projinit check` | 모든 검사와 프로젝트 테스트를 한 번에 실행한다. 작업을 마치기 전에 직접 실행해도 된다. |
 | `projinit memory search "<검색어>" [--kind semantic\|episodic] [--limit <n>] [--all]` | 지난 결정과 사건, 작업 기록을 찾는다. `--all`이면 대체된 사실도 넣는다. `recall` skill이 이 명령을 쓴다. |
 | `projinit team [on\|off]`, `team role add <이름> --paths <glob>… [--slot worker-<k>]`, `team role remove <이름>`, `team set [--slots <수>] …` | 리드·작업자 팀의 스펙을 보거나, 켜고 끄거나, 역할과 칸을 바꾼다. 리드가 이 명령을 쓰거나 `projinit.toml`의 `[team]`을 직접 고친다. |
+| `projinit task start\|log\|decide\|files\|done\|cancel\|show`, `issue add\|done`, `event add`, `fact add\|replace`, `run start\|stop\|resume\|end` | 작업 관리 기록(진행 중·완료, 이슈, 사건, 사실·결정, 자율 실행)을 형식대로 쓴다. 번호와 진행 중인 마일스톤, 완료 이관과 보관을 명령이 정하고, 쓴 뒤 검사가 실패하면 되돌린다. 에이전트가 쓰는 명령이며 `--json`을 받는다. |
 | `projinit context` | 세션 시작 안내(참고 자료 목록)를 출력한다(SessionStart hook용). |
 | `projinit commit-msg`, `commits`, `pr-order` | 커밋 메시지, PR 제목·브랜치, PR 순서를 검사한다(hook과 CI용). |
 
