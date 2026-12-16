@@ -3,6 +3,37 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## M12-T1 v1.0 비전 조사 설계
+
+- 시작일: 2026-12-16
+- 완료일: 2026-12-16
+- 근거 문서: [v1.0 비전 조사](../semantic/vision/Survey.md)
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 조사 질문, 비교할 오픈소스의 범주와 선정 기준, 비교 축, 결과 문서 구조, 조사 방법을 정한다.
+
+### 진행 기록
+- 2026-12-16: 사용자가 ProjInit과 공통점이 있는 오픈소스를 모두 모아 v1.0 비전을 설계하는 마일스톤 하나를 요청했다(E35). 로드맵에 M12를 만들고, 작업 방식(`milestone`, `batch`)에 따라 M12-T1 ~ M12-T5를 자율 실행 범위로 잡았다. 비전을 정하는 M12-T6은 사용자 검토가 필요해 범위에서 뺐다.
+- 2026-12-16: 조사 설계 문서에 조사 질문 열 가지, 범주 일곱 가지와 처음 살펴볼 후보, 선정 기준, 비교 축 열두 가지, 결과 문서, 조사 방법을 적었다. 범주별 조사 문서의 틀을 두었다.
+- 2026-12-16: 완료 절차의 `facts` 절차: 다시 쓸 새 결정이 없어 올리지 않았다. 조사 설계는 조사 문서에 있다.
+
+### 결정 사항
+- 조사 대상은 명세·방법론 프레임워크, 규칙 파일·초기화, 하네스·hook·skill, 자기개선 구조, 기억·LLM 위키, 멀티에이전트·작업 관리, 문서-코드 추적성의 일곱 범주로 나눈다. 범주끼리 기대지 않아 나눠 함께 조사할 수 있기 때문이다.
+- 결과 문서는 `knowledge/semantic/vision/`에 둔다. 비전이 확정되면 제품 비전이 정본이 되고 이 폴더는 근거로 남는다.
+
+### 변경 파일
+- `knowledge/semantic/vision/Survey.md`, `knowledge/semantic/vision/survey/`(범주 문서 일곱 개의 틀)
+- `knowledge/prospective/Roadmap.md`, `knowledge/episodic/Events-M12.md`, `knowledge/episodic/AutonomousRunLog.md`, `knowledge/index.md`
+
+### 결과
+- v1.0 비전 조사의 설계와 결과 문서 구조가 정해졌다.
+
+### 검증
+- `uv run projinit check` 통과.
+
+
 ## I51 작업자에게 웹 도구 주기
 
 - 시작일: 2026-12-16

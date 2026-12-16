@@ -15,6 +15,7 @@ ProjInit이 무엇을 만드는지 이해할 때 읽는다. 제품 기능에 관
 | 문서 | 설명 |
 | --- | --- |
 | [제품 비전](semantic/ProductVision.md) | 목적, 출발점(AgentVis), 핵심 요구사항, 구성 초안, 알려진 약점, 미결정 사항 |
+| [v1.0 비전 조사](semantic/vision/Survey.md) | v1.0 비전을 정하려고 ProjInit과 공통점이 있는 오픈소스를 모아 비교하는 조사의 설계와 결과, 자기 진단, 비교 분석, 비전 초안 (M12) |
 | [시스템 구조](semantic/Architecture.md) | 디렉터리 구조, 개발 언어와 스타일, 테스트 방식 |
 | [README](../README.md) | 저장소 소개, 설치·사용법, 명령 목록. 사용법이 바뀌거나 릴리스하면 함께 고친다. |
 
@@ -34,6 +35,7 @@ ProjInit이 무엇을 만드는지 이해할 때 읽는다. 제품 기능에 관
 | [사실·결정 목록](semantic/Facts.md) | 작업 뒤에도 다시 쓸, 지금 참인 사실·결정·선호. 작업을 시작할 때 유효한 항목을 읽는다. |
 | [사건 기록 M9](episodic/Events-M9.md) | M9 리드·작업자 팀 진행 중의 사건 |
 | [사건 기록 M11](episodic/Events-M11.md) | M11 진행 중에 생긴 사용자·에이전트 사이의 결정, 요청, 맡김, 보고, 수락, 반려 |
+| [사건 기록 M12](episodic/Events-M12.md) | M12 v1.0 비전 진행 중의 사건 |
 | [팀 규칙](procedural/TeamRule.md) | 리드·작업자·평가자 팀을 켰을 때의 구성, 범위, 보고·평가 형식, 수락과 반려, 커밋 |
 | [커밋 규칙](procedural/CommitRule.md) | 작업 ID 기준 커밋 단위·시점·메시지 형식, `commit-msg` hook |
 | [PR 규칙](procedural/PullRequestRule.md) | 쌓는 작업 브랜치, 커밋 후 push, PR 제목·본문, 번호 순서 merge commit, CI |
