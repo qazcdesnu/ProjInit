@@ -554,3 +554,24 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [sync_team_spec](../../../src/projinit/board.py#sync_team_spec): PostToolUse 입력이 편집 도구로 `projinit.toml`을 고친 것이면 [refresh_common](../../../src/projinit/init.py#refresh_common)으로 공통 파일과 역할 정의를 다시 만든다. 칸을 적지 않은 역할이 있으면 배정된 칸을 `[team]` 표에 적어 고정한다. 나중에 역할을 앞에 끼워 넣어도 일하는 작업자의 칸이 바뀌지 않게 하기 위해서다. [team_board_main](../../../src/projinit/board.py#team_board_main)이 부른다.
 
 [tests/unit/test_team.py](../../../tests/unit/test_team.py)가 칸 설정과 오류, 칸 배정, 스펙 동기화를 확인한다.
+
+## 25. 기록 명령
+
+[src/projinit/records.py](../../../src/projinit/records.py)는 [검증 도구의 기록 명령](../../procedural/VerificationTools.md#19-기록-명령)을 구현한다. 설계는 [기록 명령 설계](Records.md)다. 문서를 해석하는 일은 [작업 관리 검사기](#6-작업-관리-검사기)의 해석 함수를 쓰고, 쓰는 일은 줄 단위로 넣고 바꾼다.
+
+- [collect_problems](../../../src/projinit/check_tasks.py#collect_problems): `Project`를 받아 작업 관리 검사기의 모든 검사를 돌려 문제 목록을 돌려준다. `check_tasks`의 `main`과 기록 명령이 함께 쓴다.
+- [PLACEHOLDER_LINES](../../../src/projinit/check_tasks.py#PLACEHOLDER_LINES): 자리표시 줄 `- 아직 없음`, `- 없음`. 기록 보존 검사가 비교하지 않는다([기록 명령 설계 4절](Records.md#4-자리표시-줄)).
+- [RecordError](../../../src/projinit/records.py#RecordError): 명령이 쓰지 않고 멈출 때의 예외. 문제 목록(`Problem`)을 담는다.
+- [Change](../../../src/projinit/records.py#Change): 명령 하나가 바꿀 파일과 새 내용의 묶음. 모두 만든 뒤 [apply_change](../../../src/projinit/records.py#apply_change)가 쓴다.
+- [apply_change](../../../src/projinit/records.py#apply_change): 쓰기 전에 [collect_problems](../../../src/projinit/check_tasks.py#collect_problems)가 비어 있는지 보고, 파일을 쓴 뒤 다시 검사해 문제가 생기면 옛 내용으로 되돌리고 `RecordError`를 낸다. 바뀐 파일의 상대 경로 목록을 돌려준다.
+- [append_to_section](../../../src/projinit/records.py#append_to_section): 기록 하나의 줄 목록, 절 이름, 덧붙일 줄을 받아 그 절 끝에 줄을 덧붙인다. 그 절의 자리표시 줄은 지운다. 절이 없으면 [기록 형식](../../procedural/TaskRule.md#5-기록-형식)의 절 차례에서 뒤에 오는 첫 절 앞(없으면 끝)에 만든다.
+- [task_start](../../../src/projinit/records.py#task_start): 로드맵·이슈 줄을 `[~]`로 바꾸고 진행 중 끝에 기록을 만든다. 상태가 `[ ]`가 아니거나 경량 이슈면 멈춘다.
+- [task_append](../../../src/projinit/records.py#task_append): `task log`(진행 기록, 날짜 붙임), `task decide`(결정 사항, `--event`면 사건이 있는지 보고 `(사용자 결정, E<n>)`를 붙임), `task files`(변경 파일)가 쓴다. 진행 중에 기록이 없으면 멈춘다.
+- [changed_files](../../../src/projinit/records.py#changed_files): 기록 제목이 진행 중 문서에 처음 들어간 커밋의 부모부터 작업 트리까지 바뀐 파일과 추적되지 않은 새 파일을 돌려준다. 그 기록이 아직 커밋되지 않았으면 `HEAD`부터다. 작업 관리 문서와 사건 기록, 사실·결정 목록, 자율 실행 기록은 뺀다.
+- [task_done](../../../src/projinit/records.py#task_done): [기록 명령 설계 3.2절](Records.md#32-task-done의-순서)의 순서로 완료한다. 일괄 검사는 같은 파이썬으로 `projinit.cli check`를 하위 프로세스로 돌린다.
+- [task_cancel](../../../src/projinit/records.py#task_cancel): 로드맵·이슈 줄에 `(취소)`를 붙여 `[x]`로 바꾸고, 결과에 사유를, 검증에 취소해 검증하지 않았음을 적어 완료로 옮긴다.
+- [archive_milestone](../../../src/projinit/records.py#archive_milestone): 완료 문서와 로드맵 내용, 마일스톤 번호를 받아, 그 마일스톤 태스크와 이슈의 기록을 뺀 완료 문서와 보관 문서 내용을 돌려준다. 완료 머리말에 보관 문서 링크를 더한다(`보관 문서:` 목록이 있으면 끝에, 없으면 새 문장으로).
+- [task_show](../../../src/projinit/records.py#task_show): 진행 중 기록 목록이나 기록 하나의 내용을 돌려준다.
+- [main](../../../src/projinit/records.py#main): `task <start|log|decide|files|done|cancel|show>`를 받아 실행하고, 사람이 읽는 출력이나 `--json` 출력을 낸다. 종료 코드는 0, 1(`RecordError`), 2(사용법 오류)다.
+
+[tests/unit/test_records.py](../../../tests/unit/test_records.py)가 시작, 덧붙이기와 자리표시 줄, 완료 이관과 상태, 보관, 취소, 되돌리기, `--json` 출력을 확인한다.

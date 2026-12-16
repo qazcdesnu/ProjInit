@@ -54,6 +54,8 @@ _FIELD_RE = re.compile(r"^- ([^:]+): (.*)$")
 _SECTION_RE = re.compile(r"^### (.+?)\s*$")
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _DONE_SECTIONS = ("계획", "진행 기록", "결정 사항", "변경 파일", "결과", "검증")
+# @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
+PLACEHOLDER_LINES = ("- 아직 없음", "- 없음")
 _APPEND_ONLY_SECTIONS = ("진행 기록", "결정 사항")
 _ARCHIVE_NAME_RE = re.compile(r"Done-M(\d+)\.md")
 _TASK_ID_RE = re.compile(r"M(\d+)-T\d+")
@@ -767,18 +769,12 @@ def check_decision_events(
                     problems.append(Problem(record.path, record.line, f"{record.id}: 없는 사건 ID: {event}"))
     return problems
 
-def main(argv: list[str] | None = None) -> int:
-    """Run every task document check and print problems; return the exit code.
+def collect_problems(project: Project) -> list[Problem]:
+    """Run every task document check on a project and return the problems.
 
     @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
     """
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--root", type=Path, default=Path("."))
-    root = parser.parse_args(argv).root.resolve()
-    try:
-        project = load_project(root)
-    except ConfigError as error:
-        return report_config_error(error)
     paths = [project.doc_path(doc) for doc in (ROADMAP_DOC, ISSUE_DOC, ONGOING_DOC, DONE_DOC)]
     missing = [Problem(path, 1, "작업 관리 문서 없음") for path in paths if not path.is_file()]
     if missing:
@@ -855,14 +851,32 @@ def main(argv: list[str] | None = None) -> int:
                 dict.fromkeys([done_path, *archives], _head_record_lines(project)),
             )
         )
+    return problems
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run every task document check and print problems; return the exit code.
+
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
+    """
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--root", type=Path, default=Path("."))
+    root = parser.parse_args(argv).root.resolve()
+    try:
+        project = load_project(root)
+    except ConfigError as error:
+        return report_config_error(error)
+    problems = collect_problems(project)
     for problem in problems:
         print(problem.format(root))
     if problems:
         print(f"check_tasks: 문제 {len(problems)}건")
         return 1
+    items = parse_roadmap(project.doc_path(ROADMAP_DOC))[0] + parse_issues(project.doc_path(ISSUE_DOC))[0]
+    ongoing = parse_records(project.doc_path(ONGOING_DOC))[0]
+    done = parse_records(project.doc_path(DONE_DOC))[0]
     print(f"check_tasks: 통과 (작업 {len(items)}개, 진행 중 {len(ongoing)}개, 완료 {len(done)}개)")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())
