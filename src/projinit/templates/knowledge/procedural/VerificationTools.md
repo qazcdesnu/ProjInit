@@ -145,9 +145,10 @@
 - `Merge `, `Revert `, `fixup! `, `squash! `로 시작하는 제목은 통과한다.
 - 제목 형식(`<작업 ID>[, <작업 ID>…][(진행 중)]: <요약>`), 72자를 넘는 제목, 마침표로 끝나는 요약, 제목 다음 줄이 비어 있지 않음, 제목 안의 중복 ID, 로드맵·이슈에 없는 ID를 보고한다.
 - PR 제목에 `(진행 중)`이 있으면 문제다.
-- 브랜치 이름은 `<작업 ID 소문자>-<설명>`(설명은 영문 소문자·숫자를 `-`로 이음)이어야 하고, 그 작업 ID가 로드맵·이슈에 있어야 한다.
+- 브랜치 이름은 `<작업 ID 소문자>-<설명>`(설명은 영문 소문자·숫자를 `-`로 이음)이어야 하고, 그 작업 ID가 로드맵·이슈에 있어야 한다. 설정의 `workflow.host_branches` 패턴에 맞는 브랜치(실행 환경이 정한 브랜치)는 이름을 검사하지 않는다.
 - [PR 단위](PullRequestRule.md#6-pr-단위)(설정의 `workflow.pr_unit`)가 `milestone`이면 태스크 브랜치 대신 마일스톤 브랜치 `<마일스톤 ID 소문자>-<설명>`을 쓰고, 그 마일스톤이 로드맵에 있어야 한다. 이슈 브랜치는 두 단위 모두에서 쓴다. `task`에서는 마일스톤 브랜치가 문제다. `milestone`에서 태스크 브랜치는 같은 마일스톤에 그 태스크보다 앞선 완료 태스크가 있을 때(마일스톤 중간에 단위를 바꿔 이어 쓰는 브랜치)만 허용하고, 그 밖에는 문제다.
 - 마일스톤 브랜치와, `milestone`에서 이어 쓰는 태스크 브랜치의 PR 제목은 `<마일스톤 ID>: <요약>`이어야 하고, 그 ID가 브랜치의 마일스톤과 같아야 한다. 길이와 마침표 검사는 다른 제목과 같다.
+- `workflow.host_branches`에 맞는 브랜치의 PR 제목은, PR 단위가 `milestone`이면 `<마일스톤 ID>: <요약>`(로드맵에 있는 마일스톤)이나 작업 ID 제목이고, `task`면 작업 ID 제목이다.
 
 ## 11. 설정
 
@@ -175,6 +176,7 @@ commit_baseline = ""     # 커밋 이력 검사의 기준 커밋. 비우면 모�
 [workflow]
 pr_unit = "task"         # PR 단위: task(작업마다) 또는 milestone(마일스톤마다). PR 규칙 6절
 questions = "now"        # 질문 시점: now(바로 물음) 또는 batch(PR 단위가 끝날 때 모아서 물음). 작업 관리 규칙 4.10
+host_branches = ["claude/*"]   # 실행 환경이 정해 주는 작업 브랜치의 패턴. 이름 검사를 건너뛴다. PR 규칙 1절
 
 [team]
 enabled = false          # 리드·작업자 팀을 켠다. 팀 규칙
@@ -194,7 +196,7 @@ slot = "worker-1"        # 이 역할을 맡는 작업자 칸. 비우면 빈 칸
 repository = "git@github.com:me/my-project.git"   # 공통 문서의 빈 자리 repository에 들어갈 값
 ```
 
-- `workflow.pr_unit`은 `task`나 `milestone`, `workflow.questions`는 `now`나 `batch`여야 한다. 다른 값은 설정 오류다.
+- `workflow.pr_unit`은 `task`나 `milestone`, `workflow.questions`는 `now`나 `batch`여야 한다. 다른 값은 설정 오류다. `workflow.host_branches`는 fnmatch 패턴 목록이고, 없으면 `["claude/*"]`이다.
 - `[workflow]` 표는 손으로 고치지 않고 `<projinit> workflow`로 바꾼다([작업 방식 바꾸기](TaskRule.md#412-작업-방식-바꾸기)). 값 없이 실행하면 지금 값을 보여 주고, `--pr-unit <값>`, `--questions <값>`을 주면 그 줄만 바꾼다. 다른 줄과 주석은 그대로 둔다. PR 단위를 바꿀 때 지금 브랜치가 새 단위의 [브랜치 규칙](PullRequestRule.md#6-pr-단위)과 맞지 않는 작업 브랜치면 거부한다. 마일스톤 중간의 태스크 브랜치는 `milestone`의 브랜치 규칙에 맞으므로 바꿀 수 있다.
 - `[team]` 표는 팀 스펙의 정본이다. 리드가 직접 고치거나 `<projinit> team`으로 바꾸며, 편집 도구로 고치면 hook이 역할 정의를 다시 만든다([팀 규칙](TeamRule.md#2-설정과-범위)). 값 없이 실행하면 설정과 칸마다 배정된 역할, 어느 역할에도 속하지 않는 추적 파일 수를 보여 준다. `team role add <이름> --paths <glob>… [--description <설명>] [--read <glob>…] [--model <모델>] [--slot worker-<k>]`은 역할을 더하거나 바꾸고(칸을 주지 않은 새 역할은 빈 칸을 받는다), `team role remove <이름>`은 지운다. `team set [--lead-paths <glob>…] [--shared-read <glob>…] [--evaluator-model <모델>] [--slots <수>]`은 리드 쓰기 범위, 공통 읽기, 평가자 모델, 칸 수를 바꾸며, 목록을 비워 주면 기본값으로 돌아간다. `team on`, `team off`는 팀을 켜고 끈 뒤 공통 파일을 다시 만든다. 처음 초기화할 때는 `init --team`으로 켠다. 바꿀 때는 `[team]` 표와 그 아래 역할 표를 다시 쓰고 다른 표는 그대로 둔다.
 - 팀 설정 오류: `team.enabled`가 참·거짓이 아님, 팀을 켰는데 `agents`에 `claude`가 없음, 역할 이름 형식이 틀림, 역할 이름이 평가자나 칸의 이름(`evaluator`, `worker-<숫자>`)임, 역할의 `paths`가 비었음, 역할 표에 모르는 키가 있음, `slots`가 1 이상의 정수가 아님, 역할의 `slot`이 칸 이름이 아니거나 칸 수를 넘거나 다른 역할과 겹침, 역할이 칸보다 많음.
@@ -248,7 +250,7 @@ gh pr list --state open --json number,headRefName,headRefOid > open-prs.json
 
 ## 16. 세션 시작 안내
 
-`<projinit> context`는 검사가 아니라, Claude Code SessionStart hook이 에이전트의 맥락에 넣을 안내를 출력한다([자료 폴더 규칙의 세션 시작 안내](MaterialRule.md#6-세션-시작-안내)).
+`<projinit> context`는 검사가 아니라, Claude Code SessionStart hook이 에이전트의 맥락에 넣을 안내를 출력한다([자료 폴더 규칙의 세션 시작 안내](MaterialRule.md#6-세션-시작-안내)). 또 git 설정 `core.hooksPath`가 비어 있고 `.githooks/`가 있으면 `.githooks`로 설정하고 그렇게 했다고 출력한다. 클라우드 세션처럼 저장소를 새로 클론해 시작하면 이 설정이 없어 git hook이 돌지 않기 때문이다. 다른 값이 이미 있으면 바꾸지 않는다.
 
 - `reference/`와 `private/`에 파일이 없으면 아무것도 출력하지 않는다.
 - `private/`에 파일이 있으면 로컬 자료의 수와 경로, 그리고 커밋하지 않고 링크하지 않으며 공개해도 되는 결정만 문서에 옮긴다는 주의를 출력한다.

@@ -170,10 +170,23 @@ def set_team_enabled(project: Project, enabled: bool) -> list[str]:
     """
     from projinit.init import refresh_common
 
+    from projinit.workflow import branch_problem, set_workflow_value
+
     code = _write(project.root, replace(project.config.team, enabled=enabled))
     if code:
         raise ConfigError("팀 설정을 쓰지 못함")
-    return refresh_common(load_project(project.root))
+    changed = []
+    if enabled and project.config.pr_unit == "task":
+        problem = branch_problem(project.root, "milestone")
+        if problem:
+            print(f"team: PR 단위를 milestone으로 바꾸지 못했다: {problem}")
+            print("team: 마일스톤 브랜치에서 `projinit workflow --pr-unit milestone`으로 바꾼다 (팀 규칙 2절).")
+        else:
+            path = project.root / CONFIG_FILE
+            path.write_text(set_workflow_value(path.read_text(encoding="utf-8"), "pr_unit", "milestone"), encoding="utf-8")
+            print("team: 여러 작업을 함께 맡기도록 PR 단위를 milestone으로 바꿨다 (팀 규칙 2절).")
+            changed.append(CONFIG_FILE)
+    return changed + refresh_common(load_project(project.root))
 
 
 def main(argv: list[str] | None = None) -> int:

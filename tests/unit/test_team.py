@@ -160,6 +160,8 @@ class TeamSwitchTest(RepoTestCase):
             self.assertEqual(main(["--root", str(self.root), "role", "add", "api", "--paths", "src/api/**"]), 0)
             self.assertEqual(main(["--root", str(self.root), "on"]), 0)
         self.assertIn("다시 씀: .claude/settings.json", output.getvalue())
+        self.assertIn("team: 여러 작업을 함께 맡기도록 PR 단위를 milestone으로 바꿨다", output.getvalue())
+        self.assertEqual(load_project(self.root).config.pr_unit, "milestone")
         hooks = json_module.loads(settings.read_text())["hooks"]
         self.assertEqual(sorted(hooks), ["PostToolUse", "PreToolUse", "SessionStart", "Stop", "SubagentStart", "SubagentStop"])
         guard_command = hooks["PreToolUse"][0]["hooks"][0]["command"]
@@ -177,6 +179,17 @@ class TeamSwitchTest(RepoTestCase):
             self.assertFalse((self.root / relative).exists(), relative)
         self.assertTrue((self.root / ".claude/skills/team-setup/SKILL.md").is_file())
         self.assertEqual(load_config(self.root).team.roles[0].name, "api")
+
+    def test_turning_on_keeps_the_pr_unit_on_a_task_branch(self) -> None:
+        from projinit.init import init_project
+
+        subprocess.run(["git", "init", "-q", "-b", "m0-t1-start", str(self.root)], check=True)
+        init_project(self.root, "git@github.com:me/demo.git")
+        output = io.StringIO()
+        with redirect_stdout(output):
+            self.assertEqual(main(["--root", str(self.root), "on"]), 0)
+        self.assertIn("team: PR 단위를 milestone으로 바꾸지 못했다: PR 단위가 milestone이면 태스크 브랜치 대신", output.getvalue())
+        self.assertEqual(load_project(self.root).config.pr_unit, "task")
 
     def test_init_with_team(self) -> None:
         from projinit.init import main as init_main

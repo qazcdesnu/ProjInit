@@ -4,9 +4,11 @@
 """
 
 import argparse
+import subprocess
 import sys
 from pathlib import Path
 
+from projinit.check_hooks import HOOKS_PATH
 from projinit.check_materials import REFERENCE_DOC, material_files, unlisted_files
 from projinit.config import Project, load_project
 from projinit.doclib import display_path, iter_prose_lines
@@ -69,6 +71,26 @@ def private_context(project: Project) -> str:
     return "\n".join(lines + _capped([f"- {display_path(path, project.root)}" for path in files]))
 
 
+def ensure_hooks_path(root: Path) -> str:
+    """Point an unset core.hooksPath at .githooks and say so, or return an empty string.
+
+    @doc: knowledge/semantic/design/Checkers.md#16-세션-시작-안내
+    """
+    try:
+        current = subprocess.run(["git", "-C", str(root), "config", "--get", "core.hooksPath"], capture_output=True, encoding="utf-8")
+        if current.returncode not in (0, 1) or current.stdout.strip() or not (root / HOOKS_PATH).is_dir():
+            return ""
+        top = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"], capture_output=True, encoding="utf-8")
+        if top.returncode != 0 or Path(top.stdout.strip()).resolve() != root.resolve():
+            return ""
+        done = subprocess.run(["git", "-C", str(root), "config", "core.hooksPath", HOOKS_PATH], capture_output=True)
+    except OSError:
+        return ""
+    if done.returncode != 0:
+        return ""
+    return f"git hook: core.hooksPath가 비어 있어 {HOOKS_PATH}로 설정했다. 저장소를 새로 클론하면 이 설정이 없어 커밋 검사가 돌지 않기 때문이다."
+
+
 def main(argv: list[str] | None = None) -> int:
     """Print the session context and return 0 even when something goes wrong.
 
@@ -77,11 +99,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))
     root = parser.parse_args(argv).root.resolve()
+    parts = [ensure_hooks_path(root)]
     try:
         project = load_project(root)
-        text = "\n\n".join(part for part in (reference_context(project), private_context(project)) if part)
+        parts += [reference_context(project), private_context(project)]
     except Exception:  # noqa: BLE001 - the session must start even when the context cannot be built
-        return 0
+        pass
+    text = "\n\n".join(part for part in parts if part)
     if text:
         print(text)
     return 0
