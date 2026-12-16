@@ -67,6 +67,13 @@ class BoardTest(RepoTestCase):
         _, problems = self.board("# blackboard\n\n## 공유 요약\n\n없음\n")
         self.assertEqual(self.messages(problems), [(3, "blackboard의 절은 차례로 맡긴 일, 공유 요약여야 함 (지금: 공유 요약)")])
 
+    def test_review_field_is_optional_and_only_light(self) -> None:
+        light = GOOD.replace("- 참고: S1\n", "- 참고: S1\n- 평가: 간단\n")
+        assignments, problems = self.board(light)
+        self.assertEqual((problems, assignments[0].fields["평가"]), ([], "간단"))
+        _, problems = self.board(GOOD.replace("- 참고: S1\n", "- 참고: S1\n- 평가: 꼼꼼\n"))
+        self.assertEqual(self.messages(problems), [(5, "맡긴 일 M1-T3 → api의 평가는 '간단'이어야 함: 꼼꼼")])
+
     def test_checks_ids_and_roles(self) -> None:
         assignments, _ = self.board(GOOD + "\n")
         path = self.root / "knowledge/episodic/Board.md"

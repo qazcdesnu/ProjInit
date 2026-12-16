@@ -2,7 +2,7 @@
 
 ProjInit은 **Claude Code 프로젝트 초기화 CLI**다. 빈 폴더에 문서와 코드 두 축의 규칙 체계를 깔아 주고, 그 폴더에서 Claude Code를 열어 `/start`를 입력하면 Claude가 만들 프로젝트를 물어보며 첫 작업을 시작한다. 어떤 프로젝트에서든 같은 방식으로 일하는 것이 목적이다.
 
-> 상태: 최신 릴리스는 `v0.6.3`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
+> 상태: 최신 릴리스는 `v0.6.4`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
 
 ## 무엇을 해 주나
 
@@ -27,7 +27,7 @@ ProjInit은 **Claude Code 프로젝트 초기화 CLI**다. 빈 폴더에 문서�
 ### 새 프로젝트 시작하기
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.3 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.4 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -45,7 +45,7 @@ Claude Code가 열리면 `/start`를 입력한다. Claude가 어떤 걸 만들�
 ```sh
 mkdir -p ~/my-project/reference
 cp ~/Downloads/payment-api.pdf ~/notes/research.md ~/my-project/reference/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.3 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.4 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -83,7 +83,7 @@ ProjInit 없이 작업하던 프로젝트가 있으면, 새 폴더의 `legacy/<�
 ```sh
 mkdir -p ~/my-project/legacy
 rsync -a --exclude .git --exclude node_modules ~/old-project/ ~/my-project/legacy/old-project/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.3 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.4 projinit init --root ~/my-project
 ```
 
 `/start`를 입력하면 Claude가 기존 프로젝트를 먼저 읽고, 이해한 내용에서 출발해 제품 비전과 첫 로드맵을 함께 쓴다. 기존 프로젝트는 그 뒤로 아카이브가 되어 고치지 않는다. 참고 자료와 함께 넣어도 되며, 그러면 둘 다 먼저 읽는다. 규칙은 [자료 폴더 규칙](knowledge/procedural/MaterialRule.md)에 있다.
@@ -109,8 +109,8 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.3 projinit init --root
 **터미널에서 바꾸기.** Claude 없이 바꾸려면 프로젝트 폴더에서 `workflow` 명령을 쓴다. 값 없이 실행하면 지금 값을 보여 준다. `projinit.toml`을 손으로 고치지 말고 이 명령을 쓴다. 명령은 값과 브랜치가 맞는지 확인한다.
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.3 projinit workflow
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.3 projinit workflow --pr-unit milestone --questions batch
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.4 projinit workflow
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.6.4 projinit workflow --pr-unit milestone --questions batch
 ```
 
 PR 단위는 새 단위에 맞는 작업 브랜치에서만 바뀐다. 맞지 않는 브랜치에서는 명령이 거부하고 이유를 알려 준다. 바꾼 설정은 커밋해야 하니 Claude에게 "작업 방식 바꾼 거 커밋해 줘"라고 맡기면 된다.
@@ -157,10 +157,10 @@ slot = "worker-2"   # 비우면 빈 칸을 받고, 리드가 고친 뒤 hook이 
 
 켜면 이렇게 동작한다.
 
-- **맡기기:** 리드는 `knowledge/episodic/Board.md`(blackboard)에 맡긴 일을 적고 작업자를 띄운다. 쓰는 곳이 겹치지 않는 작업자는 함께 일한다.
+- **맡기기:** 리드는 마일스톤을 시작할 때 역할을 정하고, `knowledge/episodic/Board.md`(blackboard)에 맡긴 일을 적고 작업자를 띄운다. 맡긴 일의 범위는 역할의 쓰는 곳 안에서 할 일로 적는다. 쓰는 곳이 겹치지 않는 작업자는 함께 일한다. 사용자와 이야기하는 중인 주제에 걸린 일은 답이 정해진 뒤에 맡긴다.
 - **범위:** 작업자는 blackboard와 규칙, 자기 범위만 읽고 쓴다. 범위 밖 읽기·쓰기와 git 쓰기는 hook이 막는다.
-- **보고와 평가:** 작업자의 보고는 hook이 형식을 검사하고, 평가자가 반려 기준으로 검토한다. 리드는 평가를 받아 수락해 커밋하거나 반려해 고치게 하고, 그 과정을 사건 기록에 남긴다.
-- **커밋:** 리드만 한다.
+- **보고와 평가:** 작업자의 보고는 hook이 형식을 검사하고, 평가자가 반려 기준으로 검토한다. 완료 조건을 다 채우지 못한 보고는 반려한다. 문서 몇 줄 같은 작은 변경은 간단히 평가한다. 평가자는 보고에 사용자에게 묻지 않고 들어간 공개 인터페이스 같은 결정을 찾아 올리고, 리드는 받아들이기 전에 사용자에게 묻는다. 리드는 평가를 받아 수락해 커밋하거나 반려해 고치게 하고, 그 과정을 사건 기록에 남긴다.
+- **커밋:** 리드만 하고, 수락하면 바로 한다. 다른 작업자가 일하는 중이면 커밋 검사가 스테이징한 내용만 보므로 그 작업자를 기다리지 않는다.
 
 규칙은 [팀 규칙](knowledge/procedural/TeamRule.md)에 있다.
 

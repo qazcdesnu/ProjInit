@@ -79,11 +79,13 @@ class ReportTest(RepoTestCase):
             check_evaluation(self.project, bad),
             [
                 "작업자가 설정의 역할이 아님: web",
-                "반려 권고면 반려 기준을 보고 충돌, 지나치게 구체적, 지나치게 넓음, 결정 충돌, 근거 없음 가운데서 적어야 함",
+                "반려 권고면 반려 기준을 보고 충돌, 지나치게 구체적, 지나치게 넓음, 결정 충돌, 근거 없음, 완료 조건 미달 가운데서 적어야 함",
                 "반려 권고면 고칠 점을 적어야 함",
             ],
         )
         self.assertEqual(check_evaluation(self.project, EVALUATION.replace("반려 권고", "좋음")), ["판정은 수락 권고 또는 반려 권고여야 함: 좋음"])
+        incomplete = EVALUATION.replace("근거 없음", "완료 조건 미달").replace("- 확인한 것:", "- 올릴 결정: 비중의 범위\n- 확인한 것:")
+        self.assertEqual(check_evaluation(self.project, incomplete), [])
 
     def test_last_message_from_transcript(self) -> None:
         self.assertEqual(last_message({"last_assistant_message": "끝"}), "끝")

@@ -20,6 +20,7 @@ BOARD_DOC = "Board.md"
 
 _SECTIONS = ("맡긴 일", "공유 요약")
 _FIELDS = ("목표", "범위", "완료 조건", "참고")
+_REVIEW_VALUES = ("간단",)
 _ASSIGN_RE = re.compile(r"^### (\S+) → (\S+)\s*$")
 _FIELD_RE = re.compile(r"^- ([^:]+): (.*)$")
 _FENCE_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
@@ -96,6 +97,9 @@ def _assignments(path: Path, content: list[tuple[int, str]]) -> tuple[list[Assig
         missing = [field for field in _FIELDS if not assignment.fields.get(field)]
         if missing:
             problems.append(Problem(path, assignment.line, f"맡긴 일 {assignment.id} → {assignment.role}에 필드 없음: {', '.join(missing)}"))
+        review = assignment.fields.get("평가")
+        if review is not None and review not in _REVIEW_VALUES:
+            problems.append(Problem(path, assignment.line, f"맡긴 일 {assignment.id} → {assignment.role}의 평가는 {' 또는 '.join(repr(value) for value in _REVIEW_VALUES)}이어야 함: {review or '빈 값'}"))
     return assignments, problems
 
 

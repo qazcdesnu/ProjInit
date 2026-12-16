@@ -18,7 +18,8 @@ EVENTS_GLOB = "Events-M*.md"
 EVENT_KINDS = ("사용자 요청", "사용자 결정", "맡김", "보고", "수락", "반려", "사용자에게 올림", "사용자에게 알림")
 
 # @doc: knowledge/semantic/design/Checkers.md#61-사건-기록-검사
-REJECT_CRITERIA = ("보고 충돌", "지나치게 구체적", "지나치게 넓음", "결정 충돌", "근거 없음")
+# @doc: knowledge/semantic/design/Team.md#14-실제-사용-기록에서-고친-것-i46
+REJECT_CRITERIA = ("보고 충돌", "지나치게 구체적", "지나치게 넓음", "결정 충돌", "근거 없음", "완료 조건 미달")
 
 _EVENT_RE = re.compile(r"^- E(\d+) ([^:]+): \S")
 _DETAIL_RE = re.compile(r"^\s+- ([^:]+):\s*(.*)$")

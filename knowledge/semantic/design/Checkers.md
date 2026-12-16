@@ -206,7 +206,7 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 [src/projinit/events.py](../../../src/projinit/events.py)가 [사건 기록](../../procedural/TaskRule.md#610-사건-기록)을 해석하고 검사한다. git을 읽는 일은 [main](../../../src/projinit/check_tasks.py#main)이 하고, 이 모듈은 받은 내용만 본다.
 
 - [EVENTS_GLOB](../../../src/projinit/events.py#EVENTS_GLOB): 사건 기록 이름 `Events-M*.md`. 완료 문서와 같은 폴더에 있다.
-- [EVENT_KINDS](../../../src/projinit/events.py#EVENT_KINDS), [REJECT_CRITERIA](../../../src/projinit/events.py#REJECT_CRITERIA): 사건 종류와 반려 기준 목록.
+- [EVENT_KINDS](../../../src/projinit/events.py#EVENT_KINDS), [REJECT_CRITERIA](../../../src/projinit/events.py#REJECT_CRITERIA): 사건 종류와 반려 기준 목록. 반려 기준은 `보고 충돌`, `지나치게 구체적`, `지나치게 넓음`, `결정 충돌`, `근거 없음`, `완료 조건 미달`(I46)이다.
 - [Event](../../../src/projinit/events.py#Event): 사건 하나. 번호, 종류, 출처 문서, 줄, 필드 사전, 본문 줄 목록(사건 줄과 세부 줄, 줄 끝 공백을 뗀 것)을 가진다. ID는 `E<번호>`다.
 - [parse_events](../../../src/projinit/events.py#parse_events): 사건 기록 하나를 읽는다. 문서 내용을 따로 넘기면 그 내용을 읽는다. 들여쓰지 않은 `- ` 줄이 `- E<n> <종류>: <요약>`이 아니면 형식 오류다.
 - [find_event_files](../../../src/projinit/events.py#find_event_files): 완료 문서 폴더에서 `EVENTS_GLOB`에 맞는 파일 목록.
@@ -321,7 +321,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - `.githooks/pre-commit`에 pre-commit 명령을, `.githooks/commit-msg`에 commit-msg 명령을 실행하는 셸 스크립트를 두고 실행 권한을 준다.
 - 이 저장소는 설정의 `projinit.command`가 `uv run projinit`이므로 Stop 명령은 `cd "$CLAUDE_PROJECT_DIR" && uv run projinit check --hook stop`이다.
 - 클론한 뒤 한 번 `git config core.hooksPath .githooks`를 실행한다. 빠뜨리면 [강제 장치 검사기](#8-강제-장치-검사기)가 Stop hook에서 알려 준다.
-- pre-commit은 스테이징한 내용이 아니라 작업 트리를 검사한다.
+- pre-commit은 스테이징한 내용이 아니라 작업 트리를 검사한다. 다만 팀의 작업자나 평가자가 일하는 중이면([running_agents](../../../src/projinit/report.py#running_agents)) 스테이징한 내용의 스냅숏을 검사한다([팀 운영 설계 14절](Team.md#14-실제-사용-기록에서-고친-것-i46)).
 
 [src/projinit/run_checks.py](../../../src/projinit/run_checks.py)는 모든 검사를 한 번에 실행하고, hook으로 불렸을 때의 응답을 만든다.
 
@@ -334,13 +334,16 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 **함수**
 
 - [run_all](../../../src/projinit/run_checks.py#run_all): `Project`를 받아 `CHECKS`를 차례로 현재 Python 인터프리터의 하위 프로세스로, 이어서 `check.commands`를 셸로 실행해 `CheckResult` 목록을 돌려준다. 하나가 실패해도 나머지를 실행한다.
+- [staged_snapshot](../../../src/projinit/run_checks.py#staged_snapshot): 루트를 받아 스테이징한 내용의 스냅숏을 담은 임시 git 작업 폴더(worktree)를 여는 context manager다. 루트에서 `git write-tree`로 인덱스의 트리를 만들고, 임시 폴더에 `git worktree add --detach`로 HEAD를 꺼낸 뒤 `git read-tree --reset -u <트리>`로 그 트리를 올린다. 그래서 스냅숏의 인덱스와 파일이 커밋될 내용과 같고, HEAD와 이력은 원래 저장소의 것이다. 끝나면 `git worktree remove --force`로 지운다. HEAD가 없거나 인덱스에 충돌이 있어 트리를 만들 수 없으면 None을 준다. git hook이 넘기는 `GIT_INDEX_FILE`은 루트의 `write-tree`에만 쓰고, 임시 폴더의 git 명령과 검사기에서는 `GIT_DIR`, `GIT_WORK_TREE`와 함께 뺀다.
+- [run_staged](../../../src/projinit/run_checks.py#run_staged): `Project`를 받아 `staged_snapshot` 안에서 그 폴더를 루트로 `CHECKS`만 돌린 `CheckResult` 목록을 돌려준다. 프로젝트 명령은 돌리지 않는다. 스냅숏을 만들 수 없으면 None이다.
 - [summarize](../../../src/projinit/run_checks.py#summarize): 실패한 검사마다 이름과 출력의 마지막 40줄을 모은 요약 문자열을 만든다.
 - [autonomous_run_reminder](../../../src/projinit/run_checks.py#autonomous_run_reminder): 자율 실행 기록이 있고 지금 실행이 `진행`이면, 범위 안에서 끝나지 않은 태스크가 남았을 때 그 목록과 다음 태스크를 이어 가라는 안내를, 모두 끝났을 때 실행을 지난 실행으로 옮기고 PR과 (`questions`가 `batch`면) 모아 둔 검토를 하라는 안내를 돌려준다. 기록이 없거나, 실행이 없거나 `멈춤`이거나, 범위가 풀리지 않으면 `None`이다.
 - [stop_hook_response](../../../src/projinit/run_checks.py#stop_hook_response): Stop hook 응답을 만든다. 검사가 모두 통과하고 `autonomous_run_reminder`가 안내를 돌려주면, 첫 시도는 그 안내로 막고(종료 코드 2) 두 번째 시도는 허용한다. 에이전트(`claude` 또는 `codex`)를 받는다. 통과하면 Claude는 출력 없이, Codex는 `{}`를 출력하고 종료 코드 0이다. 실패를 막는 응답(종료 코드 2와 표준 오류)과 이미 막힌 뒤 허용하는 응답(종료 코드 0과 `systemMessage` JSON)은 두 에이전트가 같다. `main`은 `--agent`(기본 `claude`)를 받는다.
   - 모두 통과: 종료 코드 0, 출력 없음.
   - 실패, `stop_hook_active`가 거짓: 종료 코드 2, 표준 오류에 요약과 "고치거나, 진행 중인 작업이라 남기는 실패면 그 이유를 사용자에게 보고하라"는 안내.
   - 실패, `stop_hook_active`가 참: 종료 코드 0, 표준 출력에 `systemMessage`로 실패한 검사 이름을 담은 JSON.
-- [main](../../../src/projinit/run_checks.py#main): `--root`와 `--hook`(`stop` 또는 `pre-commit`) 옵션을 받는다.
+- [main](../../../src/projinit/run_checks.py#main): `--root`와 `--hook`(`stop` 또는 `pre-commit`), `--staged` 옵션을 받는다.
+  - `--staged`, 또는 `--hook pre-commit`이고 팀이 켜져 있으며 일하는 작업자·평가자가 있으면: `run_staged`의 결과를 `스테이징한 내용을 검사한다` 줄과 함께 출력한다. 스냅숏을 만들 수 없으면 그렇다고 알리고 작업 트리를 검사한다.
   - `--hook`이 없거나 `pre-commit`: 각 검사의 결과를 한 줄씩 출력하고, 실패가 있으면 요약을 출력한 뒤 종료 코드 1로 끝난다.
   - `--hook stop`: 표준 입력의 JSON에서 `stop_hook_active`를 읽고 `stop_hook_response`의 응답대로 출력하고 끝난다. 입력이 비었거나 JSON이 아니면 `stop_hook_active`를 거짓으로 본다.
 
@@ -489,7 +492,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 
 - [BOARD_DOC](../../../src/projinit/board.py#BOARD_DOC): `Board.md`. 위치는 `doc_kind`가 정한다(episodic).
 - [Assignment](../../../src/projinit/board.py#Assignment): 맡긴 일 하나. 작업 ID, 역할, 줄, 필드.
-- [parse_board](../../../src/projinit/board.py#parse_board): 파일을 읽어 맡긴 일 목록과 형식 문제를 돌려준다. 첫 줄 `# blackboard`, 두 절이 차례로 있는지, 절이 비었으면 `없음` 한 줄인지, 맡긴 일 제목이 `### <ID> → <역할>`인지, 네 필드가 있는지 본다. 코드 블록 안은 보지 않는다.
+- [parse_board](../../../src/projinit/board.py#parse_board): 파일을 읽어 맡긴 일 목록과 형식 문제를 돌려준다. 첫 줄 `# blackboard`, 두 절이 차례로 있는지, 절이 비었으면 `없음` 한 줄인지, 맡긴 일 제목이 `### <ID> → <역할>`인지, 네 필드가 있는지, 선택 필드 `평가`가 있으면 값이 `간단`인지 본다. 코드 블록 안은 보지 않는다.
 - [check_board](../../../src/projinit/board.py#check_board): 맡긴 일의 작업 ID가 알려진 ID인지, 역할이 설정의 역할인지, 같은 작업 ID와 역할이 두 번 나오지 않는지 본다. [check_tasks.main](../../../src/projinit/check_tasks.py#main)이 blackboard가 있으면 부른다.
 - [board_context](../../../src/projinit/board.py#board_context): hook 입력과 `Project`를 받아, 그 에이전트에게 넣을 blackboard 글(또는 None)을 돌려주고 본 해시를 적는다. 팀이 꺼짐, 빈 `agent_type`, 작업자 칸·평가자가 아님, blackboard 없음, 이미 본 내용이면 None이다. SubagentStart면 늘 넣고, 작업자 칸이면 배정된 역할도 넣는다(24절).
 - [team_state_dir](../../../src/projinit/board.py#team_state_dir): 팀 hook이 상태를 두는 git 폴더 안의 `projinit/team/`을 돌려준다.
@@ -517,7 +520,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [parse_section](../../../src/projinit/report.py#parse_section): 응답 글에서 마지막 `## <제목>` 절의 `- 이름: 값` 필드를 돌려준다. 절이 없으면 None이다.
 - [check_worker_report](../../../src/projinit/report.py#check_worker_report): `Project`, 역할, 응답 글을 받아 [팀 규칙의 보고](../../procedural/TeamRule.md#4-보고) 문제 목록을 돌려준다. 맡긴 일은 [parse_board](../../../src/projinit/board.py#parse_board)로, 바뀐 파일은 `git status --porcelain`으로 본다. 바꾼 파일의 경로는 [report_path](../../../src/projinit/report.py#report_path)로 프로젝트 기준 경로로 바꿔 본다.
 - [report_path](../../../src/projinit/report.py#report_path): 보고에 적힌 경로 하나를 프로젝트 기준 POSIX 경로로 돌려준다. 프로젝트 안의 절대 경로(심볼릭 링크를 따라간 경로 포함, 예: macOS의 `/tmp`와 `/private/tmp`)는 상대 경로로 바꾸고, 그 밖의 경로는 앞뒤 `/`와 `./`를 떼어 정규화한다. 그래서 `/src/a.py`처럼 앞에 `/`를 붙인 프로젝트 기준 경로도 그대로 읽고, 프로젝트 밖의 절대 경로는 범위 밖으로 잡힌다(I44).
-- [check_evaluation](../../../src/projinit/report.py#check_evaluation): `Project`와 응답 글을 받아 [평가](../../procedural/TeamRule.md#5-평가) 문제 목록을 돌려준다. 반려 기준은 [REJECT_CRITERIA](../../../src/projinit/events.py#REJECT_CRITERIA)다.
+- [check_evaluation](../../../src/projinit/report.py#check_evaluation): `Project`와 응답 글을 받아 [평가](../../procedural/TeamRule.md#5-평가) 문제 목록을 돌려준다. 반려 기준은 [REJECT_CRITERIA](../../../src/projinit/events.py#REJECT_CRITERIA)다. `올릴 결정`은 넣지 않아도 되는 필드라 보지 않는다.
 - [last_message](../../../src/projinit/report.py#last_message): SubagentStop 입력의 `last_assistant_message`, 없으면 `agent_transcript_path`(JSON 줄)의 마지막 assistant 글을 돌려준다.
 - [running_agents](../../../src/projinit/report.py#running_agents): 일하는 중 표시 가운데 한 시간 안에 바뀐 것의 `agent_id`를 돌려준다. [run_checks.main](../../../src/projinit/run_checks.py#main)의 Claude Code Stop hook이 이것이 비어 있지 않으면 검사를 건너뛴다.
 - [team_report_main](../../../src/projinit/report.py#team_report_main): stdin의 JSON으로 SubagentStart면 표시를 적고, SubagentStop이면 검사해 문제가 있고 `stop_hook_active`가 아니면 stderr에 쓰고 2로 끝난다. 아니면 표시를 지우고 0이다. 팀이 꺼짐, 빈 `agent_type`, 역할·평가자가 아님, 입력 오류면 아무것도 하지 않고 0이다.
