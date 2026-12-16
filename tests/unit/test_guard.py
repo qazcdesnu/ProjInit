@@ -46,7 +46,7 @@ class GuardTest(RepoTestCase):
         self.assertFalse((self.root / ".claude/agents/api.md").exists())
         worker = (self.root / ".claude/agents/worker-1.md").read_text()
         self.assertTrue(worker.startswith("---\nname: worker-1\ndescription: \"리드·작업자 팀의 작업자 칸."))
-        self.assertIn("tools: Read, Grep, Glob, Edit, Write, Bash, Skill\n---\n\n<!--", worker)
+        self.assertIn("tools: Read, Grep, Glob, Edit, Write, Bash, Skill, WebSearch, WebFetch\n---\n\n<!--", worker)
         self.assertNotIn("model:", worker)
         self.assertIn("작업자 칸 `worker-1`", worker)
         self.assertIn("`knowledge/procedural/**`", worker)
