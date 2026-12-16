@@ -69,6 +69,24 @@ def run_all(project: Project) -> list[CheckResult]:
     return results
 
 
+def staged_snapshot(root: Path):
+    """Open a temporary git worktree that holds the staged content, or yield None.
+
+    @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
+    @stub: I46
+    """
+    raise NotImplementedError
+
+
+def run_staged(project: Project) -> list[CheckResult] | None:
+    """Run the checkers on the staged content, without the project's commands.
+
+    @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
+    @stub: I46
+    """
+    raise NotImplementedError
+
+
 def summarize(results: list[CheckResult]) -> str:
     """Describe the failed checks with the tail of their output.
 

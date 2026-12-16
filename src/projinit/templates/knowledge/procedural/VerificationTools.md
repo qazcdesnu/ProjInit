@@ -8,6 +8,7 @@
 
 ```sh
 <projinit> check                         # 모든 검사와 설정의 프로젝트 명령(테스트 등)을 한 번에 실행
+<projinit> check --staged                # 스테이징한 내용의 스냅숏을 검사(프로젝트 명령 제외)
 <projinit> check --hook stop             # Claude Code Stop hook이 실행
 <projinit> check --hook stop --agent codex   # Codex Stop hook이 실행
 <projinit> context                       # Claude Code와 Codex의 SessionStart hook이 실행
@@ -125,7 +126,8 @@
 - Codex는 프로젝트의 `.codex/` hook을 사용자가 신뢰해야 실행한다. 처음 열 때 프로젝트를 신뢰하고 `/hooks`에서 hook을 신뢰한다. 갱신으로 hook 명령(버전)이 바뀌면 다시 신뢰해야 한다. 신뢰하지 않으면 Codex의 Stop hook은 돌지 않지만, git hook과 CI는 그대로 검사한다.
 - Stop hook은 검사가 모두 통과하면 [자율 실행 기록](TaskRule.md#69-자율-실행-기록)을 본다. 지금 실행이 `진행`인데 범위 안에 끝나지 않은 태스크가 남았으면 남은 태스크를, 모두 끝났는데 기록을 옮기지 않았으면 마무리할 일을 알려 주며 한 번 막는다([자율 실행](TaskRule.md#411-자율-실행)). 두 번째 종료는 허용한다. 자율 실행 기록이 없거나 형식이 틀리면(작업 관리 검사기가 보고한다) 막지 않는다.
 - 실패 요약에는 실패한 검사마다 이름과 출력의 마지막 40줄을 담는다.
-- pre-commit은 스테이징한 내용이 아니라 작업 트리를 검사한다.
+- pre-commit은 스테이징한 내용이 아니라 작업 트리를 검사한다. 다만 팀의 작업자나 평가자가 일하는 중이면(`.git/projinit/team/running/`) 스테이징한 내용의 스냅숏을 검사한다(`check --staged`와 같다). 다른 작업자가 고치는 중인 파일 때문에 리드의 커밋이 막히지 않게 하기 위해서다([팀 규칙의 커밋과 검사](TeamRule.md#7-커밋과-검사)).
+- 스냅숏 검사는 HEAD를 임시 git 작업 폴더(worktree)로 꺼내고 그 위에 스테이징한 내용을 올려 검사기를 돌린 뒤 작업 폴더를 지운다. 프로젝트 명령(`check.commands`)은 돌리지 않는다. 임시 작업 폴더에는 무시된 파일(가상 환경, 의존성)이 없기 때문이다.
 
 ## 10. 커밋 메시지 검사기
 
@@ -278,6 +280,6 @@ gh pr list --state open --json number,headRefName,headRefOid > open-prs.json
 
 - `<projinit> team-board`: SubagentStart와 PostToolUse에서 부른다. blackboard 내용이 그 에이전트가 마지막으로 받은 것과 다르면(시작할 때는 늘) blackboard 전문을 그 에이전트의 맥락에 넣는다. 받은 내용의 해시는 git 폴더 안(`.git/projinit/team/seen/<agent_id>`)에 두어 커밋되지 않는다. blackboard가 없으면 넣지 않는다. 작업자 칸에는 시작할 때 그 칸에 배정된 역할과 범위를 함께 넣는다. 리드가 편집 도구로 `projinit.toml`을 고치면 공통 파일과 역할 정의를 스펙에 맞게 다시 만든다.
 - `<projinit> team-guard`: PreToolUse에서 부른다. [팀 규칙의 범위](TeamRule.md#2-설정과-범위)를 강제한다. 리드는 Edit·Write·NotebookEdit을 리드 쓰기 범위 안에서만 한다. 작업자(칸 `worker-<k>`, 스펙에서 칸에 배정된 역할로 본다)는 Read·Grep·Glob을 공통 읽기와 자기 범위 안에서만, Edit·Write·NotebookEdit을 자기 `paths` 안에서만 하고, 평가자는 `private/`을 빼고 무엇이든 읽되 쓰지 못한다. 작업자와 평가자의 git 쓰기 명령(`commit`, `push`, `checkout`, `switch`, `reset`, `rebase`, `merge`, `stash`, `add`)을 막는다. 역할이 배정되지 않은 칸과 칸·평가자가 아닌 서브에이전트는 쓰지 못한다. 막으면 종료 코드 2와 이유를 낸다. 경로가 없는 Grep·Glob은 프로젝트 루트 전체로 본다.
-- `<projinit> team-report`: SubagentStart와 SubagentStop에서 부른다. 시작할 때는 그 작업자나 평가자를 일하는 중으로 적는다(git 폴더 안 `.git/projinit/team/running/<agent_id>`). 끝날 때는 마지막 응답을 검사해 틀리면 종료 코드 2로 막고 이유를 돌려준다. 작업자는 [보고](TeamRule.md#4-보고)의 여섯 필드, `결과` 값, blackboard에 그 역할로 맡긴 작업 ID, 바꾼 파일이 자기 `paths` 안이고 실제로 바뀌었는지, `완료`인데 검사가 비었는지를 본다. 평가자는 [평가](TeamRule.md#5-평가)의 여섯 필드, `판정` 값, 작업자가 역할인지, 반려 권고면 반려 기준과 고칠 점을 본다. 통과하거나 `stop_hook_active`면 일하는 중 표시를 지운다.
+- `<projinit> team-report`: SubagentStart와 SubagentStop에서 부른다. 시작할 때는 그 작업자나 평가자를 일하는 중으로 적는다(git 폴더 안 `.git/projinit/team/running/<agent_id>`). 끝날 때는 마지막 응답을 검사해 틀리면 종료 코드 2로 막고 이유를 돌려준다. 작업자는 [보고](TeamRule.md#4-보고)의 여섯 필드, `결과` 값, blackboard에 그 역할로 맡긴 작업 ID, 바꾼 파일이 자기 `paths` 안이고 실제로 바뀌었는지, `완료`인데 검사가 비었는지를 본다. 평가자는 [평가](TeamRule.md#5-평가)의 여섯 필드(`올릴 결정`은 넣지 않아도 된다), `판정` 값, 작업자가 역할인지, 반려 권고면 반려 기준과 고칠 점을 본다. 통과하거나 `stop_hook_active`면 일하는 중 표시를 지운다.
 - 일하는 작업자나 평가자가 있으면(한 시간 넘게 바뀌지 않은 표시는 빼고) 리드의 Stop 검사는 검사를 건너뛰고 통과한다.
 
