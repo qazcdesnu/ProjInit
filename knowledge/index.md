@@ -36,6 +36,7 @@ ProjInit이 무엇을 만드는지 이해할 때 읽는다. 제품 기능에 관
 | [사건 기록 M9](episodic/Events-M9.md) | M9 리드·작업자 팀 진행 중의 사건 |
 | [사건 기록 M11](episodic/Events-M11.md) | M11 진행 중에 생긴 사용자·에이전트 사이의 결정, 요청, 맡김, 보고, 수락, 반려 |
 | [사건 기록 M12](episodic/Events-M12.md) | M12 v1.0 비전 진행 중의 사건 |
+| [사건 기록 M13](episodic/Events-M13.md) | M13 기록 명령과 가벼운 규칙 진행 중의 사건 |
 | [팀 규칙](procedural/TeamRule.md) | 리드·작업자·평가자 팀을 켰을 때의 구성, 범위, 보고·평가 형식, 수락과 반려, 커밋 |
 | [커밋 규칙](procedural/CommitRule.md) | 작업 ID 기준 커밋 단위·시점·메시지 형식, `commit-msg` hook |
 | [PR 규칙](procedural/PullRequestRule.md) | 쌓는 작업 브랜치, 커밋 후 push, PR 제목·본문, 번호 순서 merge commit, CI |
