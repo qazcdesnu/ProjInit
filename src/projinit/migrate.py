@@ -97,6 +97,25 @@ def rewrite_pointers(text: str, knowledge: str = Config.knowledge, old_name: str
     return pattern.sub(lambda match: f"{match.group(1)}{knowledge}/{new_doc_path(match.group(2))}", text)
 
 
+def rewrite_plain_paths(text: str, knowledge: str = Config.knowledge, old_name: str = OLD_DOCS) -> str:
+    """Return a text with the old document paths written outside links moved to the knowledge layout.
+
+    @doc: knowledge/semantic/design/Checkers.md#17-지식-저장소-이관
+    @stub: I49
+    """
+    raise NotImplementedError
+
+
+def find_old_paths(root: Path, old_name: str = OLD_DOCS) -> list[tuple[str, int, str]]:
+    """Return where tracked text files still mention the old document folder.
+
+    @doc: knowledge/semantic/design/Checkers.md#17-지식-저장소-이관
+    @doc: knowledge/semantic/design/Templates.md#10-갱신-명령
+    @stub: I49
+    """
+    raise NotImplementedError
+
+
 def old_docs_name(root: Path) -> str:
     """Return the old docs folder name: the paths.docs setting if it is still there, else docs.
 

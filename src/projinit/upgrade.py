@@ -10,7 +10,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from projinit.config import CONFIG_FILE, ConfigError, load_project, report_config_error
+from projinit.config import CONFIG_FILE, ConfigError, Project, load_project, report_config_error
 from projinit.init import package_version, refresh_common
 from projinit.migrate import migrate, needs_migration
 from projinit.template import TemplateError
@@ -54,6 +54,15 @@ def set_version(text: str, version: str) -> str:
         return f'[projinit]\nversion = "{version}"\n\n' + text
     lines.insert(header + 1, f'version = "{version}"\n')
     return "".join(lines)
+
+
+def missing_index_lines(project: Project) -> list[str]:
+    """Return the template index rows whose documents the project's index does not link.
+
+    @doc: knowledge/semantic/design/Templates.md#10-갱신-명령
+    @stub: I50
+    """
+    raise NotImplementedError
 
 
 def upgrade_project(root: Path) -> tuple[str, str, list[str]]:

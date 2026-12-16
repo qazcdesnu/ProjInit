@@ -131,6 +131,15 @@ def find_doc_files(project: Project) -> list[Path]:
     return docs
 
 
+def find_reference_docs(project: Project) -> list[Path]:
+    """Return the markdown files under the reference folder.
+
+    @doc: knowledge/semantic/design/Checkers.md#3-문서-링크-검사기
+    @stub: I48
+    """
+    raise NotImplementedError
+
+
 def find_code_files(project: Project) -> list[Path]:
     """Return every code file under the code roots, skipping missing roots.
 
