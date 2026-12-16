@@ -513,7 +513,8 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 [src/projinit/report.py](../../../src/projinit/report.py)는 `team-report` hook([검증 도구의 팀 hook](../../procedural/VerificationTools.md#18-팀-hook))과 일하는 에이전트 표시를 구현한다([팀 운영 설계 6·7절](Team.md#6-보고와-검토-i35)).
 
 - [parse_section](../../../src/projinit/report.py#parse_section): 응답 글에서 마지막 `## <제목>` 절의 `- 이름: 값` 필드를 돌려준다. 절이 없으면 None이다.
-- [check_worker_report](../../../src/projinit/report.py#check_worker_report): `Project`, 역할, 응답 글을 받아 [팀 규칙의 보고](../../procedural/TeamRule.md#4-보고) 문제 목록을 돌려준다. 맡긴 일은 [parse_board](../../../src/projinit/board.py#parse_board)로, 바뀐 파일은 `git status --porcelain`으로 본다.
+- [check_worker_report](../../../src/projinit/report.py#check_worker_report): `Project`, 역할, 응답 글을 받아 [팀 규칙의 보고](../../procedural/TeamRule.md#4-보고) 문제 목록을 돌려준다. 맡긴 일은 [parse_board](../../../src/projinit/board.py#parse_board)로, 바뀐 파일은 `git status --porcelain`으로 본다. 바꾼 파일의 경로는 [report_path](../../../src/projinit/report.py#report_path)로 프로젝트 기준 경로로 바꿔 본다.
+- [report_path](../../../src/projinit/report.py#report_path): 보고에 적힌 경로 하나를 프로젝트 기준 POSIX 경로로 돌려준다. 프로젝트 안의 절대 경로(심볼릭 링크를 따라간 경로 포함, 예: macOS의 `/tmp`와 `/private/tmp`)는 상대 경로로 바꾸고, 상대 경로는 앞뒤 `/`와 `./`를 떼어 정규화한다. 프로젝트 밖의 절대 경로는 그대로 돌려주어 범위 밖으로 잡히게 한다(I44).
 - [check_evaluation](../../../src/projinit/report.py#check_evaluation): `Project`와 응답 글을 받아 [평가](../../procedural/TeamRule.md#5-평가) 문제 목록을 돌려준다. 반려 기준은 [REJECT_CRITERIA](../../../src/projinit/events.py#REJECT_CRITERIA)다.
 - [last_message](../../../src/projinit/report.py#last_message): SubagentStop 입력의 `last_assistant_message`, 없으면 `agent_transcript_path`(JSON 줄)의 마지막 assistant 글을 돌려준다.
 - [running_agents](../../../src/projinit/report.py#running_agents): 일하는 중 표시 가운데 한 시간 안에 바뀐 것의 `agent_id`를 돌려준다. [run_checks.main](../../../src/projinit/run_checks.py#main)의 Claude Code Stop hook이 이것이 비어 있지 않으면 검사를 건너뛴다.

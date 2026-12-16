@@ -79,6 +79,15 @@ def check_worker_report(project: Project, role: Role, text: str) -> list[str]:
     return problems
 
 
+def report_path(project: Project, raw: str) -> str:
+    """Return a path from a report relative to the project root.
+
+    @doc: knowledge/semantic/design/Checkers.md#22-보고와-평가-검사
+    @stub: I44
+    """
+    raise NotImplementedError
+
+
 def _changed_files(project: Project) -> set[str] | None:
     listed = subprocess.run(
         ["git", "-C", str(project.root), "status", "--porcelain", "--untracked-files=all"],
