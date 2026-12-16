@@ -125,7 +125,7 @@ AGENT_MARK = "<!-- projinit이 projinit.toml의 [team]에서 만든다. 손으�
 # @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
 AGENTS_DIR = ".claude/agents"
 
-_WORKER_TOOLS = "Read, Grep, Glob, Edit, Write, Bash, Skill"
+_WORKER_TOOLS = "Read, Grep, Glob, Edit, Write, Bash, Skill, WebSearch, WebFetch"
 _EVALUATOR_TOOLS = "Read, Grep, Glob, Bash, Skill"
 
 
@@ -134,6 +134,7 @@ def team_agent_files(project: Project) -> dict[str, str]:
 
     @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
     @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
+    @doc: knowledge/semantic/design/Team.md#15-작업자의-웹-도구-i51
     """
     team = project.config.team
     if not team.enabled:

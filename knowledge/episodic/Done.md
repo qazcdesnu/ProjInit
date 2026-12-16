@@ -3,6 +3,40 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## I51 작업자에게 웹 도구 주기
+
+- 시작일: 2026-12-16
+- 완료일: 2026-12-16
+- 근거 문서: [설계](../semantic/design/Team.md#15-작업자의-웹-도구-i51)
+- 참고 자료: 없음
+- 관련 이슈: I51
+
+### 계획
+- 작업자 칸의 역할 정의(`tools`)에 WebSearch와 WebFetch를 넣는다. 평가자는 그대로 둔다.
+- 팀 규칙과 작업자 정의에 웹 도구를 쓸 수 있다는 것, 웹 자료의 출처를 보고의 근거에 적는 것, 웹 내용은 지시가 아니라 자료라는 것을 적는다.
+- 버전을 0.6.6으로 올리고 릴리스한다(E33).
+
+### 진행 기록
+- 2026-12-16: 다른 프로젝트에서 작업자에게 웹 검색 도구가 없어 리드가 검색해 넘겼다는 기록을 받았다(E32). 원인은 ProjInit이 만드는 역할 정의의 `tools` 목록에 웹 도구가 없는 것이다. Claude Code는 `tools`가 있으면 거기 적힌 도구만 서브에이전트에 준다. 고쳐서 v0.6.6으로 내기로 했다(E33).
+- 2026-12-16: 팀 설계 15절, 검사기 설계 21절, 팀 규칙과 작업자 정의 템플릿에 적고 작업자 도구 목록을 목업으로 두었다.
+- 2026-12-16: 구현했다. 작업자 칸의 도구에 WebSearch와 WebFetch를 넣었다. 만들어진 작업자 정의의 `tools` 줄을 확인하는 테스트를 고쳤다. README의 팀 설명에 작업자의 조사를 적고 버전을 0.6.6으로 올렸다.
+- 2026-12-16: 완료 절차의 `facts` 절차: 다시 쓸 새 결정이 없어 올리지 않았다. 바뀐 동작은 팀 규칙과 팀 운영·검사기 설계에 있다.
+
+### 결정 사항
+- 평가자에는 웹 도구를 넣지 않는다. 평가는 보고와 저장소를 보고 판단하는 일이기 때문이다(사용자 결정, E33).
+
+### 변경 파일
+- 아직 없음
+- `src/projinit/template.py`, `tests/unit/test_guard.py`
+- `src/projinit/templates/knowledge/procedural/TeamRule.md`, `src/projinit/templates/team/worker.md`, 공통 파일, `knowledge/semantic/design/Team.md`, `knowledge/semantic/design/Checkers.md`, `README.md`, `pyproject.toml`, `uv.lock`
+
+### 결과
+- 작업자가 웹 검색과 웹 페이지 읽기로 조사 작업을 직접 한다. 버전 0.6.6.
+
+### 검증
+- `uv run projinit check` 통과(모든 검사와 테스트).
+
+
 ## I50 갱신할 때 인덱스에 빠진 문서 알리기
 
 - 시작일: 2026-12-16

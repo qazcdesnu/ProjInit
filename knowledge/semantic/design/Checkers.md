@@ -507,7 +507,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 
 역할 정의 파일은 [src/projinit/template.py](../../../src/projinit/template.py)가 설정에서 만들고, 범위 강제 hook은 [src/projinit/guard.py](../../../src/projinit/guard.py)가 구현한다([팀 운영 설계 4절](Team.md#4-범위-강제)).
 
-- [team_agent_files](../../../src/projinit/template.py#team_agent_files): `Project`를 받아 팀이 켜져 있으면 `.claude/agents/evaluator.md`와 작업자 칸마다 `.claude/agents/worker-<k>.md`의 내용을 돌려준다(24절). frontmatter(`name`, `description`, `tools`, 평가자 모델이 있으면 `model`) 뒤에 템플릿 `team/worker.md`(칸 이름 `slot`, 공통 읽기 `reads`로 채운다)나 `team/evaluator.md`의 본문을 붙인다. 작업자 도구는 Read, Grep, Glob, Edit, Write, Bash, Skill이고 평가자는 Edit·Write가 없다.
+- [team_agent_files](../../../src/projinit/template.py#team_agent_files): `Project`를 받아 팀이 켜져 있으면 `.claude/agents/evaluator.md`와 작업자 칸마다 `.claude/agents/worker-<k>.md`의 내용을 돌려준다(24절). frontmatter(`name`, `description`, `tools`, 평가자 모델이 있으면 `model`) 뒤에 템플릿 `team/worker.md`(칸 이름 `slot`, 공통 읽기 `reads`로 채운다)나 `team/evaluator.md`의 본문을 붙인다. 작업자 도구는 Read, Grep, Glob, Edit, Write, Bash, Skill, WebSearch, WebFetch이고 평가자는 Read, Grep, Glob, Bash, Skill이다(Edit·Write와 웹 도구가 없다, [팀 운영 설계 15절](Team.md#15-작업자의-웹-도구-i51)).
 - [AGENT_MARK](../../../src/projinit/template.py#AGENT_MARK): projinit이 만든 역할 정의의 본문 첫 줄. 이 표시가 있는 파일만 다시 만들고 지운다. 사용자가 직접 쓴 서브에이전트는 건드리지 않는다.
 - [write_team_agents](../../../src/projinit/init.py#write_team_agents): 역할 정의를 쓰고, 표시가 있는데 지금 설정에 없는 역할 정의를 지운 뒤 바뀐 경로를 돌려준다. [refresh_common](../../../src/projinit/init.py#refresh_common)과, 역할을 바꾼 뒤의 [team.main](../../../src/projinit/team.py#main)이 부른다.
 - [check_team_agents](../../../src/projinit/check_template.py#check_team_agents): 역할 정의가 없거나 설정에서 만든 내용과 다르거나, 표시가 있는데 설정에 없는 역할이면 문제다. 템플릿 일치 검사기의 `main`이 부른다.
