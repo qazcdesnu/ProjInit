@@ -3,6 +3,38 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## M13-T2 작업 기록 명령
+
+- 시작일: 2026-12-17
+- 완료일: 2026-12-17
+- 근거 문서: [기록 명령 설계](../semantic/design/Records.md#31-작업-projinit-task)
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- `task start|log|decide|files|done|cancel|show`를 `records.py`로 구현하고 `projinit task`로 연결한다.
+- 자리표시 줄을 기록 보존 검사에서 빼고, `check_tasks`의 검사를 `collect_problems`로 꺼내 명령이 쓰기 전후에 쓴다.
+- 작업 관리 규칙과 검증 도구에 명령을 적는다.
+
+### 진행 기록
+- 2026-12-17: 작업 관리 규칙(4.1, 4.2, 4.3, 4.4의 명령, 4.5와 6.5의 자리표시 줄), 검증 도구 19절 기록 명령, 검사기 설계 25절을 적고 `records.py` 목업을 두었다. `check_tasks`의 `main`에서 검사를 `collect_problems`로 꺼냈다.
+- 2026-12-17: records.py에 task start, log, decide, files, done, cancel, show를 구현하고 projinit task로 연결했다. 명령은 쓰기 전과 뒤에 collect_problems를 돌려, 뒤에서 문제가 생기면 쓴 파일을 되돌린다. 기록 보존 검사는 자리표시 줄을 비교하지 않는다. 시작, 덧붙이기와 자리표시 줄, 완료 이관·연결 이슈·보관, 취소, 되돌리기, JSON, git의 변경 파일을 확인하는 테스트 16개를 더했다.
+- 2026-12-17: 이 작업의 진행 기록, 결정 사항, 완료를 새 명령으로 적었다.
+- 2026-12-17: 완료 절차의 `facts` 절차: 다시 쓸 새 결정이 없어 올리지 않았다. 명령의 동작은 기록 명령 설계와 검증 도구 19절에 있다.
+
+### 결정 사항
+- 명령이 Done.md 전체를 다시 쓸 때 기록 사이 빈 줄을 두 줄로 맞춘다. 보존 검사는 빈 줄을 보지 않고, 기록 안의 내용은 그대로라서다.
+
+### 변경 파일
+- `knowledge/procedural/TaskRule.md`, `knowledge/procedural/VerificationTools.md`, `knowledge/semantic/design/Checkers.md`, `src/projinit/check_tasks.py`, `src/projinit/cli.py`, `src/projinit/records.py`, `src/projinit/templates/knowledge/procedural/TaskRule.md`, `src/projinit/templates/knowledge/procedural/VerificationTools.md`, `tests/unit/test_records.py`
+
+### 결과
+- 작업 기록을 projinit task 명령으로 시작, 기록, 완료, 취소, 보관할 수 있다. 자리표시 줄은 내용이 생기면 지울 수 있다.
+
+### 검증
+- `projinit check` 통과.
+
+
 ## M13-T1 기록 명령 설계
 
 - 시작일: 2026-12-16

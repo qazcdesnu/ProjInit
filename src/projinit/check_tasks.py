@@ -640,7 +640,9 @@ def _head_event_paths(project: Project) -> list[Path]:
 
 def _missing_lines(old: Record, required: list[str], current: Record, label: str) -> list[Problem]:
     present = {_without_link_targets(line) for _, line in current.lines}
-    missing = [line for line in required if _without_link_targets(line) not in present]
+    missing = [
+        line for line in required if line.rstrip() not in PLACEHOLDER_LINES and _without_link_targets(line) not in present
+    ]
     if not missing:
         return []
     return [Problem(current.path, current.line, f"{old.id}: {label} {len(missing)}개, 예: {missing[0]}")]
