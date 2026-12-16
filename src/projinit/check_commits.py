@@ -103,6 +103,15 @@ def _milestone_of_branch(name: str) -> str | None:
     return match.group(1).upper() if match else None
 
 
+def is_host_branch(name: str, patterns: tuple[str, ...]) -> bool:
+    """Tell whether a branch was named by the environment, by the configured host branch patterns.
+
+    @doc: knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기
+    @stub: I45
+    """
+    raise NotImplementedError
+
+
 def check_branch(name: str, statuses: dict[str, str], pr_unit: str = "task") -> list[str]:
     """Return the convention violations of a work branch name under the PR unit.
 

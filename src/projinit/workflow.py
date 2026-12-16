@@ -49,6 +49,7 @@ def branch_problem(root: Path, pr_unit: str) -> str | None:
     """Say why the current work branch does not fit a new PR unit, or None when it does or is no work branch.
 
     @doc: knowledge/semantic/design/LongRun.md#71-cli
+    @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
     """
     shown = subprocess.run(
         ["git", "-C", str(root), "branch", "--show-current"], capture_output=True, encoding="utf-8"

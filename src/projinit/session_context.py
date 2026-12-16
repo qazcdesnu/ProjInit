@@ -69,6 +69,15 @@ def private_context(project: Project) -> str:
     return "\n".join(lines + _capped([f"- {display_path(path, project.root)}" for path in files]))
 
 
+def ensure_hooks_path(root: Path) -> str:
+    """Point an unset core.hooksPath at .githooks and say so, or return an empty string.
+
+    @doc: knowledge/semantic/design/Checkers.md#16-세션-시작-안내
+    @stub: I45
+    """
+    raise NotImplementedError
+
+
 def main(argv: list[str] | None = None) -> int:
     """Print the session context and return 0 even when something goes wrong.
 
