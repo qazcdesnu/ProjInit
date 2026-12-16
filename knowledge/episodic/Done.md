@@ -3,6 +3,38 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## M13-T4 작은 일의 짧은 길 넓히기와 공통 규칙 문서 줄이기, 크기 예산 검사
+
+- 시작일: 2026-12-17
+- 완료일: 2026-12-17
+- 근거 문서: [v1.0 비전 초안 5.1절](../semantic/vision/VisionV1.md#51-강제되는-일하는-방식)
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 경량 이슈의 조건을 넓힌다: 문서가 정한 동작대로 코드를 되돌리는 결함 수정도 경량으로 처리한다.
+- 명령이 하게 된 절차의 손 설명을 줄여 공통 규칙 문서를 v0.6.6보다 작게 한다.
+- 공통 규칙 문서의 크기 예산을 상수로 두고 테스트로 검사한다.
+
+### 진행 기록
+- 2026-12-17: 작업을 시작했다.
+- 2026-12-17: 경량 이슈의 조건에 '설계 문서에 적힌 동작대로 코드를 되돌리는 결함 수정'을 더했다. 기록 명령이 하게 된 손 절차(4.4, 4.7, 4.14, 4.15)와 4.1, 4.8~4.13, 4.16의 중복 설명, 팀 규칙 2.1, 검증 도구 19절을 줄였다. 공통 규칙 템플릿은 M13-T3 뒤 158,849바이트에서 153,104바이트로 줄어 v0.6.6(153,113바이트)과 거의 같다. 새 기록 명령 설명을 더하고도 늘지 않은 것이지, 크게 줄인 것은 아니다.
+- 2026-12-17: 템플릿 설계 11절에 규칙 문서 크기 예산을 적고, RULE_DOCS_BUDGET(153,113바이트)과 템플릿 합계가 예산 이하인지 보는 테스트를 더했다.
+- 2026-12-17: 완료 절차의 `facts` 절차: 다시 쓸 새 결정이 없어 올리지 않았다. 예산은 템플릿 설계 11절에 있다.
+
+### 결정 사항
+- 크기 예산의 첫 값은 v0.6.6 합계로 한다. 지금보다 늘지 않게 막는 것이 먼저이고, 크게 줄이는 일은 도움말(M20)에서 설명을 도움말로 옮길 때와 언어 분리(M21) 때 다시 본다.
+
+### 변경 파일
+- `knowledge/procedural/TaskRule.md`, `knowledge/procedural/TeamRule.md`, `knowledge/procedural/VerificationTools.md`, `knowledge/semantic/design/Templates.md`, `src/projinit/template.py`, `src/projinit/templates/knowledge/procedural/TaskRule.md`, `src/projinit/templates/knowledge/procedural/TeamRule.md`, `src/projinit/templates/knowledge/procedural/VerificationTools.md`, `tests/unit/test_template.py`
+
+### 결과
+- 판단이 필요 없는 결함 수정도 경량 이슈로 처리하고, 공통 규칙 문서는 크기 예산 테스트로 더 늘지 않는다.
+
+### 검증
+- `projinit check` 통과.
+
+
 ## M13-T3 사건·사실·이슈 명령과 skill이 명령을 쓰게 바꾸기
 
 - 시작일: 2026-12-17

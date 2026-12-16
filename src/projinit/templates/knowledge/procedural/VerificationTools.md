@@ -286,38 +286,23 @@ gh pr list --state open --json number,headRefName,headRefOid > open-prs.json
 
 ## 19. 기록 명령
 
-검사가 아니라, 작업 관리 기록을 [작업 관리 규칙](TaskRule.md#6-문서-형식)의 형식대로 쓰는 명령이다. 손으로 써도 되고, 어느 쪽이든 [작업 관리 검사기](#6-작업-관리-검사기)가 같은 형식을 검사한다. 명령은 쓰기 전에 작업 관리 검사를 돌려 통과하지 않으면 아무것도 쓰지 않고, 쓴 뒤 다시 검사해 새 문제가 생기면 쓴 것을 되돌린다.
+작업 관리 기록을 [작업 관리 규칙](TaskRule.md#6-문서-형식)의 형식대로 쓰는 명령이다. 손으로 써도 [작업 관리 검사기](#6-작업-관리-검사기)가 같은 형식을 검사한다. 명령은 쓰기 전 검사가 실패하면 쓰지 않고, 쓴 뒤 검사가 실패하면 되돌린다.
 
 ```sh
-<projinit> task start <작업 ID> [--title <제목>] [--basis <링크>] [--refs <글>] [--issue <ID>]… [--plan <글>]…
-<projinit> task log <작업 ID> <글>
-<projinit> task decide <작업 ID> <글> [--event E<n>]
-<projinit> task files <작업 ID> [<경로>…] [--from-git]
-<projinit> task done <작업 ID> --result <글> --facts <글> [--verify <글>]
-<projinit> task cancel <작업 ID> --reason <글>
-<projinit> task show [<작업 ID>]
+<projinit> task start|log|decide|files|done|cancel|show <작업 ID> …
+<projinit> issue add|done …
+<projinit> event add <종류> <요약> --task <작업 ID> …
+<projinit> fact add|replace …
+<projinit> run start|stop|resume|end …
 ```
 
-- `task start`: 로드맵·이슈 줄을 `[~]`로 바꾸고 진행 중에 기록(필드, `계획`, `진행 기록`의 시작 줄)을 만든다. 경량 이슈는 시작하지 않는다.
-- `task log`, `task decide`, `task files`: 진행 중 기록의 그 절에 줄을 덧붙이고 그 절의 자리표시 줄을 지운다. 절이 없으면 [기록 형식](TaskRule.md#5-기록-형식)의 차례에 맞는 자리에 만든다. `--from-git`은 그 기록이 처음 커밋된 뒤 바뀐 파일(작업 관리 문서 제외)을 넣는다.
-- `task done`: `--verify`가 없으면 일괄 검사를 돌려 통과해야 한다. 변경 파일 절이 비어 있으면 그 기록이 처음 커밋된 뒤 바뀐 파일을 넣는데, 스테이징한 것이 있으면 스테이징한 것만 넣는다. 사실·결정 목록 절차 줄, 빈 절의 `- 없음`, 결과, 검증, `완료일`을 채워 기록을 완료 맨 위로 옮기고, 로드맵·이슈 줄과 그 작업에 연결된 이슈를 `[x]`로 바꾼다. 그 마일스톤의 태스크가 모두 `[x]`가 되면 [완료 보관](TaskRule.md#47-완료-기록-보관)을 한다.
-- `task cancel`: 로드맵·이슈 줄 끝에 `(취소)`를 붙여 `[x]`로 바꾸고, 기록의 결과에 사유를 적어 완료로 옮긴다.
-- `task show`: 진행 중인 작업 목록, ID를 주면 그 기록을 보여 준다.
-```sh
-<projinit> issue add <제목> [--light <결과>] [--link <작업 ID>] [--hotfix]
-<projinit> issue done <이슈 ID>
-<projinit> event add <종류> <요약> --task <작업 ID> [--by <누가>] [--to <누구에게>] [--basis <링크>] [--criterion <반려 기준> --fix <고칠 점>]
-<projinit> fact add <종류> <내용> --basis <ID>…
-<projinit> fact replace <S ID> <종류> <내용> --basis <ID>…
-<projinit> run start <시작 태스크> <끝 태스크나 마일스톤>
-<projinit> run stop --reason <이유>
-<projinit> run resume
-<projinit> run end [--note <글>]
-```
+옵션은 `<projinit> <명령> --help`로 본다.
 
-- `issue add`: 다음 번호(`I`, `--hotfix`면 `H`)의 이슈를 `등록일`과 함께 덧붙인다. `--light`면 경량 이슈, `--link`면 연결 작업이다. `issue done`은 경량 이슈를 `[x]`로 바꾸고 `완료일`을 덧붙인다.
-- `event add`: [진행 중인 마일스톤](TaskRule.md#414-사건-기록)의 사건 기록에 다음 번호의 사건을 덧붙이고, 그 문서가 없으면 만들어 인덱스에 링크한다. `사용자 요청`·`사용자 결정`의 주체 기본값은 `사용자 → 리드`이고, 다른 종류는 `--by`와 `--to`가 있어야 한다. `반려`는 `--criterion`과 `--fix`가 있어야 한다.
-- `fact add`: 다음 번호의 항목을 `상태: 유효`로 덧붙인다. `fact replace`는 새 항목을 덧붙이고 옛 항목의 상태를 `대체됨, <새 ID>`로 바꾼다.
-- `run start`, `run stop`, `run resume`, `run end`: [자율 실행 기록](TaskRule.md#69-자율-실행-기록)의 지금 실행을 적고, 멈추고, 다시 진행하고, 지난 실행의 한 줄로 옮긴다.
+- `task start <작업 ID> [--basis] [--refs] [--issue] [--plan]…`는 로드맵·이슈 줄을 `[~]`로 바꾸고 진행 중 기록(필드, `계획`, `진행 기록`의 시작 줄)을 만든다. 경량 이슈는 시작하지 않는다.
+- `task log`, `decide`, `files`는 진행 중 기록의 그 절에 줄을 덧붙이고 그 절의 자리표시 줄을 지운다. `--from-git`은 그 기록이 처음 커밋된 뒤 바뀐 파일(작업 관리 문서 제외)을 넣는다.
+- `task done <작업 ID> --result <글> --facts <글> [--verify <글>]`은 `--verify`가 없으면 일괄 검사를 통과해야 한다. 사실·결정 목록 절차 줄, 빈 절의 `- 없음`, 변경 파일(비어 있으면 위의 파일, 스테이징한 것이 있으면 그것만), 결과, 검증, `완료일`을 채워 완료 맨 위로 옮기고, 그 작업과 연결된 이슈를 `[x]`로 바꾸며, 마일스톤이 닫히면 [보관](TaskRule.md#47-완료-기록-보관)한다. `task cancel`은 줄 끝에 `(취소)`를 붙여 `[x]`로 바꾸고 사유를 결과에 적어 옮긴다. `task show`는 진행 중 목록이나 기록 하나를 보여 준다.
 
-- 모든 명령은 `--root`, `--date YYYY-MM-DD`, `--json`을 받는다. `--json`이면 `{"ok": true, "result": {"id": …, "changed": […]}}`나 `{"ok": false, "problems": [{"path": …, "line": …, "message": …}]}`를 출력한다. 종료 코드는 0(썼다), 1(쓰지 않았다), 2(사용법 오류)다.
+- `issue add`는 다음 번호(`--hotfix`면 `H`)의 이슈를 덧붙인다(`--light` 경량, `--link` 연결 작업). `issue done`은 경량 이슈를 닫는다.
+- `event add`는 [진행 중인 마일스톤](TaskRule.md#414-사건-기록)의 사건 기록에 다음 번호로 적고, 문서가 없으면 만들어 인덱스에 링크한다. `사용자 요청`·`사용자 결정`이 아니면 `--by`와 `--to`, `반려`면 `--criterion`과 `--fix`가 있어야 한다.
+- `fact add`는 다음 번호 항목을, `fact replace`는 새 항목과 옛 항목의 `대체됨`을 쓴다. `run`은 [자율 실행 기록](TaskRule.md#69-자율-실행-기록)의 지금 실행을 시작·멈춤·재개하고, `end`로 지난 실행의 한 줄로 옮긴다.
+- 모든 명령은 `--root`, `--date YYYY-MM-DD`, `--json`을 받는다. `--json`이면 `{"ok": true, "result": {"id", "changed"}}`나 `{"ok": false, "problems": [{"path", "line", "message"}]}`를 낸다. 종료 코드는 0(썼다), 1(쓰지 않았다), 2(사용법 오류)다.

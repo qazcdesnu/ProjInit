@@ -6,9 +6,10 @@
 import io
 import unittest
 from contextlib import redirect_stdout
+from pathlib import Path
 
 from tests.support import RepoTestCase
-from projinit import check_docs, check_tasks
+from projinit import check_docs, check_tasks, template
 from projinit.doclib import extract_links, is_external, resolve_link
 from projinit.config import Config
 from projinit.template import AGENT_FILES, COMMON_FILES, INITIAL_FILES, TemplateError, common_files, render
@@ -113,3 +114,13 @@ class RenderedProjectTest(RepoTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RuleBudgetTest(unittest.TestCase):
+    """@doc: knowledge/semantic/design/Templates.md#11-규칙-문서-크기-예산"""
+
+    def test_rule_documents_stay_within_budget(self) -> None:
+        folder = Path(template.__file__).parent / "templates" / "knowledge" / "procedural"
+        total = sum(path.stat().st_size for path in folder.glob("*.md"))
+        self.assertLessEqual(total, template.RULE_DOCS_BUDGET, f"공통 규칙 문서 {total}바이트가 예산 {template.RULE_DOCS_BUDGET}바이트를 넘음")
+

@@ -125,6 +125,9 @@ AGENT_MARK = "<!-- projinit이 projinit.toml의 [team]에서 만든다. 손으�
 # @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
 AGENTS_DIR = ".claude/agents"
 
+# @doc: knowledge/semantic/design/Templates.md#11-규칙-문서-크기-예산
+RULE_DOCS_BUDGET = 153_113
+
 _WORKER_TOOLS = "Read, Grep, Glob, Edit, Write, Bash, Skill, WebSearch, WebFetch"
 _EVALUATOR_TOOLS = "Read, Grep, Glob, Bash, Skill"
 
