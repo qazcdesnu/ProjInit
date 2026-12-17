@@ -183,7 +183,7 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 - [BASE_ENV](../../../src/projinit/check_tasks.py#BASE_ENV): 고정 기준을 받는 환경 변수 `PROJINIT_BASE`. `check --base <ref>`가 검사기 프로세스에 넘긴다.
 - [frozen_ref](../../../src/projinit/check_tasks.py#frozen_ref): 고정 기준 커밋. `BASE_ENV`가 있으면 그 ref와 `HEAD`의 merge base, 없거나 구할 수 없으면 `HEAD`다.
 - [frozen_lines](../../../src/projinit/check_tasks.py#frozen_lines): 문서 목록을 받아 문서마다 고정 기준 커밋의 줄 집합을 돌려준다(줄 끝 공백을 뗀 줄). 기준 커밋에 없는 문서는 빈 집합이다. 지식 저장소 이관 전 커밋이면 옛 `docs/`의 같은 문서를 읽는다.
-- 고정 판단은 줄 단위다. 문제가 보고된 줄(기록이면 제목 줄, 사건이면 사건 줄)이 그 문서의 고정 줄 집합에 있으면 그 문제를 뺀다. 빼는 문제는 완료·보관 문서의 읽기 형식 오류, 완료 기록의 필드·절 검사, 사건의 필드 검사(종류, 필수 필드, 날짜, 작업, 주체, 반려 필드), 완료·보관 문서의 검토 항목 ID다. 완료일 차례, 상태 일관성, 번호 차례와 중복, 보존 검사는 빼지 않는다.
+- 고정 판단은 줄 단위다. 문제가 보고된 줄(기록이면 제목 줄, 사건이면 사건 줄)이 그 문서의 고정 줄 집합에 있으면 그 문제를 뺀다. 빼는 문제는 완료·보관 기록의 필드·절 검사([check_records](../../../src/projinit/check_tasks.py#check_records), [check_archives](../../../src/projinit/check_tasks.py#check_archives)), 사건의 필드 검사(종류, 필수 필드, 날짜, 작업, 주체, 반려 필드, [check_events](../../../src/projinit/events.py#check_events)), 완료·보관 문서의 검토 항목 ID([check_references](../../../src/projinit/check_tasks.py#check_references))다. 읽기 형식 오류(기록으로 읽을 수 없는 줄, 중복 기록), 완료일 차례, 상태 일관성, 번호 차례와 중복, 보존 검사는 빼지 않는다. 이것들은 기록의 모양이 아니라 문서 전체의 사실이라, 옛 기록이 새 규칙에 걸릴 일이 없기 때문이다.
 - 보존 검사와 사건 위치 검사는 지금처럼 `HEAD`와 비교한다. 고정 기준만 CI에서 PR의 merge base로 넓힌다. 그래서 `--no-verify`로 들어온 기록도 CI에서는 형식 검사를 받는다.
 
 **함수**

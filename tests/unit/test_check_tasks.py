@@ -6,6 +6,7 @@
 import io
 import subprocess
 import unittest
+import unittest.mock
 from contextlib import redirect_stdout
 
 from tests.support import RepoTestCase
@@ -318,3 +319,37 @@ class PreservationTest(_TaskDocsTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FrozenRecordTest(PreservationTest):
+    """@doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기"""
+
+    _OLD_DONE = _DONE.replace("\n### 검증\n- 통과\n", "")
+    _EVENTS = "# 사건 기록 M0\n\n- E1 사용자 요청: 시작한다\n  - 날짜: 2026-10-30\n  - 작업: M0-T1\n"
+
+    def commit(self, message: str) -> str:
+        self.git("add", "-A")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", message)
+        return subprocess.run(["git", "-C", str(self.root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+
+    def test_committed_records_skip_format_checks_that_new_ones_get(self) -> None:
+        self.write("knowledge/episodic/Done.md", self._OLD_DONE)
+        self.write("knowledge/episodic/Events-M0.md", self._EVENTS)
+        self.commit("old format")
+        code, output = self.run_checker()
+        self.assertEqual(code, 0, output)
+        self.write("knowledge/episodic/Events-M0.md", self._EVENTS + "- E2 사용자 결정: 정한다\n  - 날짜: 2026-10-31\n  - 작업: M0-T2\n")
+        self.assert_reports("E2: '주체' 필드 없음")
+        self.assertNotIn("E1:", self.run_checker()[1])
+
+    def test_new_record_in_old_format_is_reported(self) -> None:
+        self.finish_m0_t2(self.moved_record().replace("\n### 검증\n- 통과\n", ""))
+        self.assert_reports("M0-T2: '검증' 절 없음")
+
+    def test_base_from_the_environment_unfreezes_later_records(self) -> None:
+        base = subprocess.run(["git", "-C", str(self.root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        self.finish_m0_t2(self.moved_record().replace("\n### 검증\n- 통과\n", ""))
+        self.commit("old format after base")
+        self.assertEqual(self.run_checker()[0], 0)
+        with unittest.mock.patch.dict("os.environ", {"PROJINIT_BASE": base}):
+            self.assert_reports("M0-T2: '검증' 절 없음")

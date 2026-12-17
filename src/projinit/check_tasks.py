@@ -4,6 +4,7 @@
 """
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -489,7 +490,9 @@ def _check_linked(item: WorkItem, by_id: dict[str, WorkItem], has_record: bool) 
     return problems
 
 
-def check_records(ongoing_path: Path, ongoing: list[Record], done: list[Record]) -> list[Problem]:
+def check_records(
+    ongoing_path: Path, ongoing: list[Record], done: list[Record], frozen: dict[Path, set[str]] | None = None
+) -> list[Problem]:
     """Report missing fields and sections, bad dates, done order and the ongoing placeholder rule.
 
     @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
@@ -497,7 +500,7 @@ def check_records(ongoing_path: Path, ongoing: list[Record], done: list[Record])
     problems = []
     for record in ongoing:
         problems.extend(_check_record(record, ("시작일",), ("계획",)))
-    problems.extend(_check_done(done))
+    problems.extend(_check_done(done, frozen or {}))
     placeholders = [number for number, line in _read_lines(ongoing_path) if line.strip() == "없음"]
     if not ongoing and not placeholders:
         problems.append(Problem(ongoing_path, 1, "진행 중 기록이 없으면 '없음'을 적어야 함"))
@@ -506,11 +509,12 @@ def check_records(ongoing_path: Path, ongoing: list[Record], done: list[Record])
     return problems
 
 
-def _check_done(done: list[Record]) -> list[Problem]:
+def _check_done(done: list[Record], frozen: dict[Path, set[str]]) -> list[Problem]:
     problems = []
     previous: date | None = None
     for record in done:
-        problems.extend(_check_record(record, ("시작일", "완료일"), _DONE_SECTIONS))
+        if not record.lines or record.lines[0][1] not in frozen.get(record.path, set()):
+            problems.extend(_check_record(record, ("시작일", "완료일"), _DONE_SECTIONS))
         finished = _parse_date(record.fields.get("완료일", ""))
         if finished is None:
             continue
@@ -576,7 +580,6 @@ def check_preservation(
 
 
 # @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
-# @stub: M14-T5
 BASE_ENV = "PROJINIT_BASE"
 
 
@@ -584,22 +587,32 @@ def frozen_ref(project: Project) -> str:
     """Return the commit whose done, archive and event lines are frozen.
 
     @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
-    @stub: M14-T5
     """
-    raise NotImplementedError
+    base = os.environ.get(BASE_ENV, "").strip()
+    if base:
+        merged = subprocess.run(
+            ["git", "-C", str(project.root), "merge-base", base, "HEAD"], capture_output=True, encoding="utf-8"
+        )
+        if merged.returncode == 0 and merged.stdout.strip():
+            return merged.stdout.strip()
+    return "HEAD"
 
 
 def frozen_lines(project: Project, paths: list[Path]) -> dict[Path, set[str]]:
     """Return, for each document, its lines as of the frozen commit.
 
     @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
-    @stub: M14-T5
     """
-    raise NotImplementedError
+    ref = frozen_ref(project)
+    result = {}
+    for path in paths:
+        text = _head_text(project, path, ref)
+        result[path] = set() if text is None else {line.rstrip() for _, line in _read_lines(path, text)}
+    return result
 
 
-def _head_text(project: Project, path: Path) -> str | None:
-    """Return a document as of HEAD, or its old docs/ copy when HEAD predates the knowledge layout."""
+def _head_text(project: Project, path: Path, ref: str = "HEAD") -> str | None:
+    """Return a document as of a commit (HEAD by default), or its old docs/ copy when the commit predates the knowledge layout."""
     try:
         relative = path.resolve().relative_to(project.root).as_posix()
     except ValueError:
@@ -608,7 +621,7 @@ def _head_text(project: Project, path: Path) -> str | None:
         if candidate is None:
             continue
         shown = subprocess.run(
-            ["git", "-C", str(project.root), "show", f"HEAD:{candidate}"], capture_output=True, encoding="utf-8"
+            ["git", "-C", str(project.root), "show", f"{ref}:{candidate}"], capture_output=True, encoding="utf-8"
         )
         if shown.returncode == 0:
             return shown.stdout
@@ -624,12 +637,12 @@ def _without_link_targets(line: str) -> str:
     return _LINK_TARGET_RE.sub(r"\1", line)
 
 
-def _head_archive_paths(project: Project) -> list[Path]:
+def _head_archive_paths(project: Project, ref: str = "HEAD") -> list[Path]:
     root = project.root
     folder = project.doc_path(DONE_DOC).parent
     for listed_dir in (folder.relative_to(root).as_posix(), OLD_DOCS):
         listed = subprocess.run(
-            ["git", "-C", str(root), "ls-tree", "--name-only", "HEAD", f"{listed_dir}/"],
+            ["git", "-C", str(root), "ls-tree", "--name-only", ref, f"{listed_dir}/"],
             capture_output=True,
             encoding="utf-8",
         )
@@ -637,16 +650,6 @@ def _head_archive_paths(project: Project) -> list[Path]:
         if listed.returncode == 0 and names:
             return [folder / name for name in names]
     return []
-
-
-def _head_record_lines(project: Project) -> set[str]:
-    """Return the lines of the done document and its archives as of HEAD."""
-    lines: set[str] = set()
-    for path in [project.doc_path(DONE_DOC), *_head_archive_paths(project)]:
-        text = _head_text(project, path)
-        if text is not None:
-            lines.update(line for _, line in _read_lines(path, text))
-    return lines
 
 
 def _head_event_paths(project: Project) -> list[Path]:
@@ -680,7 +683,10 @@ def find_done_archives(project: Project) -> list[Path]:
 
 
 def check_archives(
-    tasks: list[WorkItem], done: list[Record], archives: dict[Path, list[Record]]
+    tasks: list[WorkItem],
+    done: list[Record],
+    archives: dict[Path, list[Record]],
+    frozen: dict[Path, set[str]] | None = None,
 ) -> list[Problem]:
     """Report misplaced, duplicate or malformed records across the done document and its archives.
 
@@ -696,7 +702,7 @@ def check_archives(
             problems.append(Problem(path, 1, "보관 문서 이름은 'Done-M<n>.md'여야 함"))
         elif milestone not in closed:
             problems.append(Problem(path, 1, f"닫히지 않은 마일스톤 M{milestone}의 보관 문서"))
-        problems.extend(_check_done(records))
+        problems.extend(_check_done(records, frozen or {}))
         for record in records:
             if record.id in placed:
                 problems.append(Problem(path, record.line, f"{record.id}: 완료 기록이 두 곳 이상에 있음"))
@@ -743,7 +749,7 @@ def check_references(
             for match in _ID_REF_RE.finditer(prose):
                 if match.group(1) not in known:
                     problems.append(Problem(path, number, f"알 수 없는 작업 ID 참조: {match.group(1)}"))
-            if line in kept:
+            if line.rstrip() in kept:
                 continue
             for match in _REVIEW_REF_RE.finditer(prose):
                 if match.group(1) not in reviews:
@@ -832,6 +838,7 @@ def collect_problems(project: Project) -> list[Problem]:
         for event_path in find_event_files(project):
             event_files[event_path], parsed_problems = parse_events(event_path)
             event_problems += parsed_problems
+        frozen = frozen_lines(project, [done_path, *archives, *event_files])
         head_event_texts = {path: text for path in _head_event_paths(project) if (text := _head_text(project, path)) is not None}
         head_event_ids = {event.id for path, text in head_event_texts.items() for event in parse_events(path, text)[0]}
         milestones = {int(match.group(1)) for task in tasks if (match := _TASK_ID_RE.fullmatch(task.id))}
@@ -848,7 +855,7 @@ def collect_problems(project: Project) -> list[Problem]:
             if head_facts is not None:
                 event_problems += check_fact_preservation(facts, facts_path, head_facts)
         event_problems += (
-            check_events(event_files, {item.id for item in items}, milestones)
+            check_events(event_files, {item.id for item in items}, milestones, frozen)
             + check_event_placement(event_files, head_event_ids, current_milestones(tasks, ongoing + all_done))
             + check_event_preservation(event_files, head_event_texts)
             + check_decision_events(ongoing + all_done, head_all, event_ids)
@@ -865,15 +872,15 @@ def collect_problems(project: Project) -> list[Problem]:
             + ongoing_problems
             + done_problems
             + check_states(items, ongoing, all_done)
-            + check_records(ongoing_path, ongoing, done)
-            + check_archives(tasks, done, archives)
+            + check_records(ongoing_path, ongoing, done, frozen)
+            + check_archives(tasks, done, archives, frozen)
             + check_preservation(project, ongoing_path, done_path, ongoing, all_done)
             + review_problems
             + check_references(
                 paths + [path for path in (review_path, run_log_path) if path.is_file()] + list(archives) + list(event_files) + [path for path in (facts_path,) if path.is_file()],
                 {item.id for item in items},
                 {item.id for item in reviews},
-                dict.fromkeys([done_path, *archives], _head_record_lines(project)),
+                {path: set().union(*(frozen.get(other, set()) for other in [done_path, *archives])) for path in [done_path, *archives]},
             )
         )
     return problems

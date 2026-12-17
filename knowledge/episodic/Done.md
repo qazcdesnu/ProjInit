@@ -3,6 +3,38 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md), [M13 기록 명령과 가벼운 규칙](Done-M13.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## M14-T5 새 검사를 그 뒤의 기록에만 적용하는 기록 형식 버전
+
+- 시작일: 2026-12-17
+- 완료일: 2026-12-17
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-17: 작업을 시작했다.
+- 2026-12-17: 설계(작업 관리 규칙 6.4·6.5절의 고정된 기록, 검사기 설계 6·9절)와 CI 템플릿의 `--base`를 적고, 고정 기준 심볼의 목업을 만들었다. 규칙 문서 크기 예산에 맞추려고 6.10·6.11절 문구를 줄였다.
+- 2026-12-17: 구현했다: `check_tasks`의 BASE_ENV, frozen_ref, frozen_lines와 완료·보관 기록 필드·절 검사, 사건 필드 검사, 검토 항목 참조에서 고정된 기록 빼기, `check --base`. 커밋된 옛 형식 기록은 통과하고 새 기록은 잡히며, 기준을 앞 커밋으로 주면 그 뒤 기록이 다시 검사되는 테스트를 더했다.
+- 2026-12-17: 완료 절차의 `facts` 절차: 올리지 않음: R4가 아직 사용자 검토 전이다
+
+### 결정 사항
+- 읽기 형식 오류, 완료일 차례, 번호 중복·차례는 고정된 기록에서도 검사한다. 문서 전체의 사실이고, 줄로 거르면 새 기록이 일으킨 문제가 옛 줄에 보고될 때 놓치기 때문이다(리드 판단).
+- 보존 검사와 사건 위치 검사는 계속 `HEAD`와 비교하고, CI의 merge base는 고정 판단에만 쓴다. PR 전체 범위로 넓히면 마일스톤이 바뀐 뒤의 사건 위치에서 오탐할 수 있기 때문이다(리드 판단).
+- 기록 형식 버전 번호는 두지 않는다(R4 잠정 결정).
+
+### 변경 파일
+- `.github/workflows/verify.yml`, `knowledge/procedural/TaskRule.md`, `knowledge/semantic/design/Checkers.md`, `knowledge/semantic/design/Upgrade.md`, `src/projinit/check_tasks.py`, `src/projinit/events.py`, `src/projinit/run_checks.py`, `src/projinit/templates/.github/workflows/verify.yml`, `src/projinit/templates/knowledge/procedural/TaskRule.md`, `tests/unit/test_check_tasks.py`
+
+### 결과
+- 완료·보관·사건 기록에서 비교 기준에 이미 있던 기록은 형식 검사를 받지 않게 하고, CI의 PR은 check --base로 대상 브랜치와의 merge base를 기준으로 삼게 했다.
+
+### 검증
+- uv run projinit check --base origin/main 통과(테스트 포함)
+
+
 ## M14-T3 이전 목록으로 지금의 이관 코드 옮기기와 `upgrade --dry-run`
 
 - 시작일: 2026-12-17
