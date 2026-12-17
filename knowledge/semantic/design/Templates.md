@@ -168,7 +168,7 @@ projinit upgrade [--root <폴더>] [--dry-run]
 
 - [FileAction](../../../src/projinit/init.py#FileAction): 파일 하나의 동작. 경로와 동작 이름(`쓰기`, `병합`, `질문`, `지움`, `이전`)이다.
 - [refresh_actions](../../../src/projinit/init.py#refresh_actions): `refresh_common`과 같은 일을 하고 파일마다의 동작을 돌려준다. `refresh_common`은 이것의 경로만 돌려준다.
-- [in_scratch_copy](../../../src/projinit/init.py#in_scratch_copy): 루트와 함수를 받아, git이 추적하거나 무시하지 않는 파일만 임시 폴더에 복사하고 그 사본을 git 저장소로 만든 뒤, 사본 경로로 함수를 불러 결과를 돌려준다. 임시 폴더는 지운다. 미리 보기가 실제 갱신과 같은 코드를 쓰게 한다.
+- [in_scratch_copy](../../../src/projinit/init.py#in_scratch_copy): 루트와 함수를 받아, 임시 폴더에 `HEAD`의 git worktree를 만들고 git이 추적하거나 무시하지 않는 작업 파일을 그 위에 덮어쓴 뒤(작업 트리에서 지운 추적 파일은 지운다), 사본 경로로 함수를 불러 결과를 돌려준다. worktree라 이력이 있어 [written_by_projinit](../../../src/projinit/managed.py#written_by_projinit)이 실제 갱신과 같게 판단한다. 커밋이 없는 저장소면 빈 git 저장소에 복사한다. 끝나면 worktree를 지운다. 미리 보기가 실제 갱신과 같은 코드를 쓰게 한다.
 - `init --refresh-common --dry-run`도 같은 방법으로 사본에서 `refresh_actions`를 돌려 동작만 출력한다.
 
 ### 10.3 관리 파일과 기준본
@@ -181,6 +181,7 @@ projinit upgrade [--root <폴더>] [--dry-run]
 - [managed_texts](../../../src/projinit/managed.py#managed_texts): `Project`를 받아 관리 파일마다 새 판(설정으로 채운 템플릿과 팀 역할 정의)을 돌려준다.
 - [read_base](../../../src/projinit/managed.py#read_base), [write_base](../../../src/projinit/managed.py#write_base), [remove_base](../../../src/projinit/managed.py#remove_base): 관리 파일 하나의 기준본을 읽고(없으면 None), 쓰고, 지운다.
 - [written_by_projinit](../../../src/projinit/managed.py#written_by_projinit): 기준본이 없을 때 지금 파일을 ProjInit이 쓴 것으로 볼지 정한다([안전한 갱신 설계 11절](Upgrade.md#11-기준본이-없을-때)). 파일이 `HEAD`와 같아야 하고, `strict`(갱신)면 그 파일을 마지막으로 바꾼 커밋이 설정 파일도 바꿨어야 한다.
+- [git_env](../../../src/projinit/managed.py#git_env): git hook이 자기 저장소를 위해 넣는 환경 변수(`GIT_INDEX_FILE`, `GIT_DIR`, `GIT_WORK_TREE`)를 뺀 환경. 관리 파일과 미리 보기 사본이 부르는 git은 이 환경으로 돈다. hook 안에서 돌 때(테스트를 포함한 검사) 바깥 저장소의 인덱스를 쓰지 않게 한다.
 - [has_conflict_markers](../../../src/projinit/managed.py#has_conflict_markers): 글에 git 충돌 표시 줄(`<<<<<<< `, `=======`, `>>>>>>> `로 시작하는 줄)이 있는지.
 - [merge_texts](../../../src/projinit/managed.py#merge_texts): 사용자 판, 기준본, 새 판, 경로를 받아 `git merge-file -p`로 3-way 병합하고 (결과, 충돌 여부)를 돌려준다. 충돌이면 결과에 충돌 표시가 있다. `.json` 파일은 결과를 JSON으로 읽을 수 없으면 충돌로 본다.
 - [Question](../../../src/projinit/managed.py#Question): 갱신 질문 하나. 경로, 종류(`충돌`, `고친 고정 파일`, `고친 채 빠진 파일`, `출처 모름`), 고를 것이다.

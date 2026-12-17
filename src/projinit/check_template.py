@@ -10,13 +10,14 @@ from pathlib import Path
 from projinit.config import CONFIG_FILE, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem
 from projinit.init import package_version
+from projinit.managed import QUESTIONS_DOC, has_conflict_markers, is_fixed, read_base, read_questions
 from projinit.template import AGENT_MARK, AGENTS_DIR, CLAUDE_ONLY_SKILLS, TemplateError, common_files, render_common, render_values, team_agent_files
 
 _SKILL_DIRS = {"claude": ".claude/skills", "codex": ".agents/skills"}
 
 
 def check_common_files(project: Project) -> list[Problem]:
-    """Report common files that are missing or differ from their filled templates.
+    """Report common files that are missing, conflicted or differ from their filled templates without a matching base, and open questions.
 
     @doc: knowledge/semantic/design/Checkers.md#14-템플릿-일치-검사기
     """
@@ -31,8 +32,21 @@ def check_common_files(project: Project) -> list[Problem]:
             continue
         if not path.is_file():
             problems.append(Problem(path, 1, "공통 파일 없음"))
-        elif path.read_text(encoding="utf-8") != expected:
+            continue
+        text = path.read_text(encoding="utf-8")
+        if text == expected:
+            continue
+        base = read_base(project.root, relative)
+        if has_conflict_markers(text):
+            problems.append(Problem(path, 1, "충돌 표시가 남아 있음 (.projinit/questions.md의 질문대로 사용자에게 묻고 정리한다)"))
+        elif is_fixed(relative):
+            problems.append(Problem(path, 1, "고정 파일은 템플릿과 같아야 함 (init --refresh-common으로 다시 만든다)"))
+        elif base is None:
             problems.append(Problem(path, 1, "템플릿과 다름 (init --refresh-common으로 다시 만든다)"))
+        elif base != expected:
+            problems.append(Problem(path, 1, "기준본이 지금 템플릿과 다름 (upgrade나 init --refresh-common으로 다시 만든다)"))
+    for number, question in read_questions(project.root):
+        problems.append(Problem(project.root / QUESTIONS_DOC, number, f"갱신 질문이 남아 있음: {question.path} ({question.kind})"))
     return problems
 
 
@@ -40,9 +54,20 @@ def user_modified(project: Project) -> list[str]:
     """Return the editable managed files that the user changed.
 
     @doc: knowledge/semantic/design/Checkers.md#14-템플릿-일치-검사기
-    @stub: M14-T2
     """
-    raise NotImplementedError
+    values = render_values(project.config)
+    changed = []
+    for relative in common_files(project.config):
+        path = project.root / relative
+        if is_fixed(relative) or not path.is_file():
+            continue
+        try:
+            expected = render_common(relative, project.config, values)
+        except TemplateError:
+            continue
+        if path.read_text(encoding="utf-8") != expected and read_base(project.root, relative) == expected:
+            changed.append(relative)
+    return changed
 
 
 def check_team_agents(project: Project) -> list[Problem]:
@@ -150,7 +175,9 @@ def main(argv: list[str] | None = None) -> int:
     if problems:
         print(f"check_template: 문제 {len(problems)}건")
         return 1
-    print(f"check_template: 통과 (공통 파일 {len(common_files(project.config))}개, 버전 {project.config.version or running})")
+    modified = len(user_modified(project))
+    extra = f", 사용자 수정 {modified}개" if modified else ""
+    print(f"check_template: 통과 (공통 파일 {len(common_files(project.config))}개{extra}, 버전 {project.config.version or running})")
     return 0
 
 

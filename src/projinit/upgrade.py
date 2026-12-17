@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from projinit.config import CONFIG_FILE, ConfigError, Project, load_project, report_config_error
-from projinit.init import MIGRATE, WRITE, FileAction, InitError, in_scratch_copy, package_version, refresh_actions
+from projinit.init import MIGRATE, WRITE, question_notes, FileAction, InitError, in_scratch_copy, package_version, refresh_actions
 from projinit.migrations import pending_migrations
 from projinit.doclib import extract_links, is_external, resolve_link
 from projinit.template import TemplateError, render, render_values
@@ -145,11 +145,12 @@ def _upgrade(root: Path) -> UpgradeReport:
     path.write_text(set_version(path.read_text(encoding="utf-8"), new), encoding="utf-8")
     files.append(FileAction(WRITE, CONFIG_FILE))
     refreshed = load_project(project.root)
-    files += refresh_actions(refreshed)
+    files += refresh_actions(refreshed, strict_origin=True)
     rows = missing_index_lines(refreshed)
     if rows:
         index = refreshed.index_doc.relative_to(refreshed.root).as_posix()
         notes += [f"{index}에 링크가 없는 문서가 있다. 고치지 않았다. 필요한 줄을 알맞은 표에 붙인다:", *rows]
+    notes += question_notes(files)
     unique: dict[str, FileAction] = {}
     for action in files:
         unique.setdefault(action.path, action)

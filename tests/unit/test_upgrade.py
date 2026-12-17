@@ -22,6 +22,8 @@ class UpgradeTest(RepoTestCase):
         config = self.root / "projinit.toml"
         config.write_text(config.read_text().replace(f'version = "{package_version()}"', 'version = "0.0.9"'))
         self.write("knowledge/procedural/CodeRule.md", "이전 버전의 규칙\n")
+        # A project from before base copies: the common files are what that version wrote.
+        subprocess.run(["rm", "-rf", str(self.root / ".projinit")], check=True)
         self.commit_all()
 
     def commit_all(self) -> None:

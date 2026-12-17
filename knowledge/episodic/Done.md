@@ -3,6 +3,70 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md), [M13 기록 명령과 가벼운 규칙](Done-M13.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## M14-T4 공통 문서 3-way 병합과 충돌 표시
+
+- 시작일: 2026-12-17
+- 완료일: 2026-12-17
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-17: 작업을 시작했다.
+- 2026-12-17: 설계(템플릿 구성 10.3절의 merge_texts, has_conflict_markers)를 적고 목업을 만들었다. 갱신 계획 코드를 T2와 함께 고치므로 함께 구현한다.
+- 2026-12-17: 구현했다: `merge_texts`(git merge-file, JSON 확인), `has_conflict_markers`, 갱신 계획의 병합·충돌 질문. 깨끗한 병합, 충돌 표시와 질문, JSON이 깨지는 병합을 테스트했다.
+- 2026-12-17: 완료 절차의 `facts` 절차: 올리지 않음: 바뀐 동작은 안전한 갱신 설계 7절과 템플릿 구성 10.3절에 있다
+
+### 결정 사항
+- 없음
+
+### 변경 파일
+- `.projinit/base/.claude/commands/review.md`, `.projinit/base/.claude/commands/start.md`, `.projinit/base/.claude/commands/workflow.md`, `.projinit/base/.claude/settings.json`, `.projinit/base/.claude/skills/events/SKILL.md`, `.projinit/base/.claude/skills/facts/SKILL.md`, `.projinit/base/.claude/skills/recall/SKILL.md`, `.projinit/base/.claude/skills/team-setup/SKILL.md`, `.projinit/base/.githooks/commit-msg`, `.projinit/base/.githooks/pre-commit`, `.projinit/base/.github/pull_request_template.md`, `.projinit/base/.github/workflows/verify.yml`, `.projinit/base/CLAUDE.md`, `.projinit/base/knowledge/procedural/CodeRule.md`, `.projinit/base/knowledge/procedural/CommitRule.md`, `.projinit/base/knowledge/procedural/DocumentationRule.md`, `.projinit/base/knowledge/procedural/MaterialRule.md`, `.projinit/base/knowledge/procedural/PullRequestRule.md`, `.projinit/base/knowledge/procedural/TaskRule.md`, `.projinit/base/knowledge/procedural/TeamRule.md`, `.projinit/base/knowledge/procedural/Traceability.md`, `.projinit/base/knowledge/procedural/VerificationTools.md`, `knowledge/procedural/TaskRule.md`, `knowledge/procedural/VerificationTools.md`, `knowledge/semantic/design/Checkers.md`, `knowledge/semantic/design/Templates.md`, `knowledge/semantic/design/Upgrade.md`, `knowledge/semantic/vision/VisionV1.md`, `src/projinit/check_template.py`, `src/projinit/init.py`, `src/projinit/managed.py`, `src/projinit/template.py`, `src/projinit/templates/knowledge/procedural/TaskRule.md`, `src/projinit/templates/knowledge/procedural/VerificationTools.md`, `src/projinit/upgrade.py`, `tests/scenario/test_agent_rules.py`, `tests/scenario/test_device_rules.py`, `tests/unit/test_check_template.py`, `tests/unit/test_init.py`, `tests/unit/test_managed.py`, `tests/unit/test_upgrade.py`
+
+### 결과
+- 사용자가 고친 공통 문서를 새 템플릿과 3-way 병합하고, 충돌이면 충돌 표시와 질문을 남긴다.
+
+### 검증
+- M14-T2 완료 때 돌린 uv run projinit check 통과(같은 작업 트리)
+
+
+## M14-T2 해시 매니페스트와 사용자가 고친 관리 파일 구별
+
+- 시작일: 2026-12-17
+- 완료일: 2026-12-17
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-17: 작업을 시작했다.
+- 2026-12-17: 설계(템플릿 구성 10.3절, 검사기 설계 14절, 안전한 갱신 설계 11절의 기준본 없을 때)와 규칙 문서(작업 관리 규칙 4.9절의 고정 파일과 갱신 질문, 검증 도구 14절)를 적고 목업을 만들었다.
+- 2026-12-17: 구현했다: `managed.py`(기준본 사본, 고정 파일, 출처 확인, 질문 문서), `refresh_actions`의 파일별 동작 표, `check_template`의 사용자 수정·고정 파일·기준본·충돌 표시·질문 검사. 이 저장소에 `.projinit/base/`를 만들었다.
+- 2026-12-17: 미리 보기 사본을 `HEAD` worktree로 바꿨다. 빈 git 저장소 사본에서는 출처 확인이 늘 실패해 미리 보기와 실제 갱신이 달랐다.
+- 2026-12-17: 실제 확인: v0.6.6 프로젝트에서 검사를 건너뛰고 규칙 문서를 고쳐 커밋한 뒤 올리자, 그 파일은 그대로 두고 `출처 모름` 질문을 남겼고 검사가 막았다. 질문을 지우자(유지로 답함) 통과했다.
+- 2026-12-17: 완료 절차의 `facts` 절차: 올리지 않음: 결정은 사건 기록(E43, E44)과 안전한 갱신 설계에 있다
+
+### 결정 사항
+- 규칙 문서 크기 예산을 153,113에서 153,922바이트로 올린다. 사용자 수정을 지키고 고치기 전에 묻는 절차(E41, E44)는 새 규칙이라 다른 규칙을 깎아 맞추지 않는다(리드 판단).
+- 기준본 폴더를 만드는 이전 항목을 두지 않고, 기준본이 없는 파일은 ProjInit이 쓴 것으로 확인되면 기준본으로 삼는다. 갱신은 마지막으로 바꾼 커밋이 설정 파일도 바꿨는지까지 본다(리드 판단).
+- 템플릿이 바뀌지 않았으면 사용자가 고친 파일은 병합 없이 그대로 둔다(리드 판단).
+
+### 변경 파일
+- `.projinit/base/.claude/commands/review.md`, `.projinit/base/.claude/commands/start.md`, `.projinit/base/.claude/commands/workflow.md`, `.projinit/base/.claude/settings.json`, `.projinit/base/.claude/skills/events/SKILL.md`, `.projinit/base/.claude/skills/facts/SKILL.md`, `.projinit/base/.claude/skills/recall/SKILL.md`, `.projinit/base/.claude/skills/team-setup/SKILL.md`, `.projinit/base/.githooks/commit-msg`, `.projinit/base/.githooks/pre-commit`, `.projinit/base/.github/pull_request_template.md`, `.projinit/base/.github/workflows/verify.yml`, `.projinit/base/CLAUDE.md`, `.projinit/base/knowledge/procedural/CodeRule.md`, `.projinit/base/knowledge/procedural/CommitRule.md`, `.projinit/base/knowledge/procedural/DocumentationRule.md`, `.projinit/base/knowledge/procedural/MaterialRule.md`, `.projinit/base/knowledge/procedural/PullRequestRule.md`, `.projinit/base/knowledge/procedural/TaskRule.md`, `.projinit/base/knowledge/procedural/TeamRule.md`, `.projinit/base/knowledge/procedural/Traceability.md`, `.projinit/base/knowledge/procedural/VerificationTools.md`, `knowledge/procedural/TaskRule.md`, `knowledge/procedural/VerificationTools.md`, `knowledge/semantic/design/Checkers.md`, `knowledge/semantic/design/Templates.md`, `knowledge/semantic/design/Upgrade.md`, `knowledge/semantic/vision/VisionV1.md`, `src/projinit/check_template.py`, `src/projinit/init.py`, `src/projinit/managed.py`, `src/projinit/template.py`, `src/projinit/templates/knowledge/procedural/TaskRule.md`, `src/projinit/templates/knowledge/procedural/VerificationTools.md`, `src/projinit/upgrade.py`, `tests/scenario/test_agent_rules.py`, `tests/scenario/test_device_rules.py`, `tests/unit/test_check_template.py`, `tests/unit/test_init.py`, `tests/unit/test_managed.py`, `tests/unit/test_upgrade.py`
+
+### 결과
+- 관리 파일의 기준본 사본을 두고, 고칠 수 있는 파일의 사용자 수정은 검사가 받아들이며, 갱신이 사용자 수정을 바꾸거나 지우기 전에는 질문을 남기게 했다.
+
+### 검증
+- `projinit check` 통과.
+
+
 ## M14-T5 새 검사를 그 뒤의 기록에만 적용하는 기록 형식 버전
 
 - 시작일: 2026-12-17
