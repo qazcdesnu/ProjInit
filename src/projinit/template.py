@@ -7,7 +7,7 @@ import json
 import re
 from pathlib import Path
 
-from projinit.check_hooks import projinit_command
+from projinit.check_hooks import agent_hooks, projinit_command
 from projinit.config import AGENTS, Config, Project, slot_names
 from projinit.team import EVALUATOR, shared_read
 
@@ -65,6 +65,8 @@ CLAUDE_SKILL_FIELDS = {
     "start": ("disable-model-invocation: true",),
     "workflow": ('argument-hint: "[--pr-unit task|milestone] [--questions now|batch] [--upgrade-pr on|off]"',),
 }
+# @doc: knowledge/semantic/design/Templates.md#8-구현
+HOOK_FILES = {".claude/settings.json": "claude", ".codex/hooks.json": "codex"}
 # @doc: knowledge/semantic/design/Templates.md#8-구현
 UPGRADE_FILES = (".github/workflows/projinit-upgrade.yml",)
 # @doc: knowledge/semantic/design/Templates.md#8-구현
@@ -215,10 +217,15 @@ def render_common(relative: str, config: Config, values: dict[str, str]) -> str:
             head, _, body = text[4:].partition("\n---\n")
             text = "---\n" + head + "\n" + "\n".join(extra) + "\n---\n" + body
         return text
-    text = render(relative, values)
-    if relative == ".claude/settings.json" and config.team.enabled and "projinit" in values:
-        text = with_team_hooks(text, values["projinit"])
-    return text
+    agent = HOOK_FILES.get(relative)
+    if agent is not None:
+        if "projinit" not in values:
+            raise TemplateError(f"{relative}: 값이 없는 빈 자리: projinit")
+        text = json.dumps({"hooks": agent_hooks(agent, values["projinit"])}, ensure_ascii=False, indent=2) + "\n"
+        if agent == "claude" and config.team.enabled:
+            text = with_team_hooks(text, values["projinit"])
+        return text
+    return render(relative, values)
 
 
 def with_team_hooks(text: str, command: str) -> str:

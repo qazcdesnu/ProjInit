@@ -5,6 +5,7 @@
 
 import argparse
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -45,6 +46,7 @@ FIX_HINTS = {
 _COMMAND_HINT = "출력을 보고 코드나 테스트를 고친다."
 _DELEGATE = "사람이 커밋하다 막혔으면 Claude에게 \"검사 실패를 고쳐 줘\"라고 맡길 수 있다."
 _POST_EDIT_CHECKS = ("check_docs", "check_tasks")
+_PATCH_PATH_RE = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -168,26 +170,47 @@ def summarize(results: list[CheckResult]) -> str:
     return "\n\n".join(sections)
 
 
-def post_edit_response(project: Project, payload: object) -> HookResponse:
-    """Run the quick checks after Claude edits a document and report failures back to it.
+def edited_paths(payload: object) -> list[str]:
+    """Return the files an edit tool touched: Claude Code's file_path, or the paths named in a Codex apply_patch.
+
+    @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
+    @doc: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘
+    """
+    tool_input = payload.get("tool_input") if isinstance(payload, dict) else None
+    if not isinstance(tool_input, dict):
+        return []
+    file_path = tool_input.get("file_path")
+    if isinstance(file_path, str):
+        return [file_path]
+    patch = tool_input.get("command")
+    if isinstance(patch, list):
+        patch = "\n".join(str(part) for part in patch)
+    if not isinstance(patch, str):
+        return []
+    return [match.group(1).strip() for match in _PATCH_PATH_RE.finditer(patch)]
+
+
+def post_edit_response(project: Project, payload: object, agent: str = "claude") -> HookResponse:
+    """Run the quick checks after the agent edits a document and report failures back to it.
 
     @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
     """
-    tool_input = payload.get("tool_input") if isinstance(payload, dict) else None
-    file_path = tool_input.get("file_path") if isinstance(tool_input, dict) else None
-    if not isinstance(file_path, str) or not file_path.endswith(".md"):
-        return HookResponse(0)
-    try:
-        Path(file_path).resolve().relative_to(project.root)
-    except ValueError:
-        return HookResponse(0)
+    quiet = HookResponse(0, stdout="{}" if agent == "codex" else "")
+    cwd = payload.get("cwd") if isinstance(payload, dict) and isinstance(payload.get("cwd"), str) else str(project.root)
+    documents = []
+    for name in edited_paths(payload):
+        path = (Path(cwd) / name).resolve()
+        if path.suffix == ".md" and path.is_relative_to(project.root):
+            documents.append(path)
+    if not documents:
+        return quiet
     results = []
     for name, module in CHECKS:
         if name in _POST_EDIT_CHECKS:
             completed = subprocess.run([sys.executable, "-m", module, "--root", str(project.root)], cwd=project.root, capture_output=True, text=True)
             results.append(CheckResult(name, completed.returncode, completed.stdout + completed.stderr))
     if all(result.returncode == 0 for result in results):
-        return HookResponse(0)
+        return quiet
     return HookResponse(2, stderr=f"편집 뒤 빠른 검사가 실패했다. 편집 중이면 계속해도 된다.\n\n{summarize(results)}")
 
 
@@ -278,7 +301,9 @@ def main(argv: list[str] | None = None) -> int:
             payload = json.loads(sys.stdin.read() or "{}")
         except json.JSONDecodeError:
             payload = {}
-        response = post_edit_response(project, payload)
+        response = post_edit_response(project, payload, args.agent)
+        if response.stdout:
+            print(response.stdout)
         if response.stderr:
             print(response.stderr, file=sys.stderr)
         return response.exit_code

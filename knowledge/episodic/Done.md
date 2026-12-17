@@ -3,6 +3,37 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md), [M13 기록 명령과 가벼운 규칙](Done-M13.md), [M14 안전한 갱신](Done-M14.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## M15-T4 정규 hook 이벤트에서 Claude Code와 Codex hook 만들기, Codex에서 같은 검사가 막는지 확인
+
+- 시작일: 2026-12-17
+- 완료일: 2026-12-17
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-17: 작업을 시작했다.
+- 2026-12-17: 구현했다: `check_hooks`의 정규 hook 목록(`HookSpec`, `HOOK_SPECS`, `HOOK_EVENTS`, `HOOK_ROOTS`, `agent_hook_command`, `agent_hooks`), 두 hook 설정 파일을 템플릿 대신 목록에서 만들기(`HOOK_FILES`, Claude 쪽은 이전과 글자까지 같음), Codex PostToolUse(`apply_patch`) 편집 뒤 검사, 패치에서 경로 읽기(`edited_paths`), 강제 장치 검사의 Codex PostToolUse.
+- 2026-12-17: 규칙 문서는 Codex hook 셋을 한 줄로 줄여 적어 크기 예산 안에 두었다.
+- 2026-12-17: 실제 확인: Codex CLI 0.175.0(`codex exec --trust --dangerously-bypass-hook-trust`, 임시 프로젝트)에서 `apply_patch`로 깨진 링크가 있는 문서를 만들게 하자, 편집 직후 PostToolUse hook이 "링크 대상 없음: Missing.md", "고아 문서"를 Codex에게 돌려주었고 Codex가 그대로 인용했다. 끝에서는 Stop hook을 거쳐 의도된 실패라고 보고했다. 임시 폴더의 프로젝트 신뢰가 사용자 Codex 설정에 한 줄 더해졌다.
+- 2026-12-17: 완료 절차의 `facts` 절차: 올리지 않음: 바뀐 동작은 에이전트 지원 설계 8.3절과 검증 도구 8·9절에 있다
+
+### 결정 사항
+- Codex 실제 확인은 사용자 hook 신뢰 설정을 바꾸지 않도록 `--dangerously-bypass-hook-trust`로 그 실행에서만 hook을 돌린다(리드 판단).
+
+### 변경 파일
+- `.projinit/base/knowledge/procedural/VerificationTools.md`, `knowledge/procedural/VerificationTools.md`, `knowledge/semantic/design/Agents.md`, `knowledge/semantic/design/Checkers.md`, `knowledge/semantic/design/Templates.md`, `src/projinit/check_hooks.py`, `src/projinit/run_checks.py`, `src/projinit/template.py`, `src/projinit/templates/.claude/settings.json`, `src/projinit/templates/.codex/hooks.json`, `src/projinit/templates/knowledge/procedural/VerificationTools.md`, `tests/unit/test_check_hooks.py`, `tests/unit/test_run_checks.py`
+
+### 결과
+- hook을 에이전트와 무관한 목록 하나에서 Claude Code와 Codex 형식으로 만들고, Codex에도 편집 뒤 검사를 더해 실제 Codex에서 동작을 확인했다.
+
+### 검증
+- `projinit check` 통과.
+
+
 ## M15-T3 skill을 Agent Skills 표준 한 벌로 두고 표준 검증기 검사
 
 - 시작일: 2026-12-17

@@ -98,7 +98,7 @@
 
 ### 8.3 hook: 정규 이벤트 하나, 어댑터 둘
 
-hook을 에이전트와 무관한 목록으로 한 번 정하고, 에이전트별 형식으로 만든다. 검사 엔진(`projinit check`)은 하나다.
+hook을 에이전트와 무관한 목록([HOOK_SPECS](../../../src/projinit/check_hooks.py#HOOK_SPECS), 항목은 [HookSpec](../../../src/projinit/check_hooks.py#HookSpec))으로 한 번 정하고, [agent_hooks](../../../src/projinit/check_hooks.py#agent_hooks)가 에이전트별 형식으로 만든다. 이벤트 이름은 [HOOK_EVENTS](../../../src/projinit/check_hooks.py#HOOK_EVENTS), 루트로 가는 방법은 [HOOK_ROOTS](../../../src/projinit/check_hooks.py#HOOK_ROOTS), 명령 한 줄은 [agent_hook_command](../../../src/projinit/check_hooks.py#agent_hook_command)다. 검사 엔진(`projinit check`)은 하나다.
 
 | 정규 이벤트 | 하는 일 | Claude Code | Codex |
 | --- | --- | --- | --- |
@@ -107,7 +107,7 @@ hook을 에이전트와 무관한 목록으로 한 번 정하고, 에이전트�
 | `stop` | 끝내기 전 일괄 검사(`check --hook stop`) | `Stop` | `Stop` |
 
 - 루트로 가는 방법만 다르다: Claude는 `cd "$CLAUDE_PROJECT_DIR"`, Codex는 `cd "$(git rev-parse --show-toplevel)"`. 명령에 `--agent codex`를 붙여 출력 형식(종료 코드 0이면 JSON)을 맞춘다.
-- `post_edit`의 Codex 입력은 파일 경로 대신 패치 글이다. `*** Add File: `, `*** Update File: `, `*** Delete File: `, `*** Move to: ` 줄에서 경로를 읽는다.
+- `post_edit`의 Codex 입력은 파일 경로 대신 패치 글이다([edited_paths](../../../src/projinit/run_checks.py#edited_paths)). 경로는 hook 입력의 `cwd` 기준이다. `*** Add File: `, `*** Update File: `, `*** Delete File: `, `*** Move to: ` 줄에서 경로를 읽는다.
 - 팀 hook(`team-guard`, `team-board`, `team-report`)은 팀이 Claude Code에만 있으므로 Claude 어댑터에만 붙는다.
 - 강제 장치 검사기는 켠 에이전트마다 정규 목록의 hook이 다 있는지 본다.
 

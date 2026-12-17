@@ -125,8 +125,10 @@ class CheckHooksTest(RepoTestCase):
         hook.unlink()
         self.assertIn("pre-commit hook 없음: .githooks/pre-commit", self.messages())
 
-    def write_codex_hooks(self, stop: str, session_start: str) -> None:
-        self.write(CODEX_HOOKS, json.dumps(self.settings(stop, session_start)))
+    def write_codex_hooks(self, stop: str, session_start: str, post_edit: str = _COMMANDS.codex_post_edit) -> None:
+        settings = self.settings(stop, session_start)
+        settings["hooks"]["PostToolUse"] = [{"matcher": "apply_patch", "hooks": [{"type": "command", "command": post_edit}]}]
+        self.write(CODEX_HOOKS, json.dumps(settings))
 
     def test_codex_hooks(self) -> None:
         project = load_project(self.root)
@@ -135,8 +137,19 @@ class CheckHooksTest(RepoTestCase):
         self.assertTrue(check_codex_hooks(project, _COMMANDS)[0].message.startswith("JSON 형식 오류"))
         self.write_codex_hooks(_COMMANDS.stop, _COMMANDS.codex_session_start)
         self.assertEqual([p.message for p in check_codex_hooks(project, _COMMANDS)], [f"Codex Stop hook에 명령 없음: {_COMMANDS.codex_stop}"])
+        self.write_codex_hooks(_COMMANDS.codex_stop, _COMMANDS.codex_session_start, "echo")
+        self.assertEqual([p.message for p in check_codex_hooks(project, _COMMANDS)], [f"Codex PostToolUse hook에 명령 없음: {_COMMANDS.codex_post_edit}"])
         self.write_codex_hooks(_COMMANDS.codex_stop, _COMMANDS.codex_session_start)
         self.assertEqual(check_codex_hooks(project, _COMMANDS), [])
+
+    def test_both_agents_hooks_come_from_one_list(self) -> None:
+        from projinit.check_hooks import agent_hooks
+
+        claude, codex = agent_hooks("claude", "uv run projinit"), agent_hooks("codex", "uv run projinit")
+        self.assertEqual(list(claude), list(codex))
+        self.assertEqual((claude["PostToolUse"][0]["matcher"], codex["PostToolUse"][0]["matcher"]), ("Edit|Write|MultiEdit", "apply_patch"))
+        self.assertEqual(codex["PostToolUse"][0]["hooks"][0]["command"], _COMMANDS.codex_post_edit)
+        self.assertTrue(_COMMANDS.codex_post_edit.endswith("check --hook post-edit --agent codex"))
 
     def test_main_checks_only_the_enabled_agents(self) -> None:
         self.write("projinit.toml", '[projinit]\ncommand = "uv run projinit"\nagents = ["codex"]\n')

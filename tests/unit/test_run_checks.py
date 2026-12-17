@@ -15,6 +15,7 @@ from projinit.config import load_project
 from projinit.run_checks import (
     CHECKS,
     CheckResult,
+    HookResponse,
     autonomous_run_reminder,
     post_edit_response,
     run_all,
@@ -223,4 +224,14 @@ class PostEditTest(RepoTestCase):
         self.assertIn("편집 중이면 계속해도 된다", response.stderr)
         self.assertIn("[check_docs] 실패", response.stderr)
         self.assertIn("missing.md", response.stderr)
+
+    def test_codex_patch_paths_are_checked_with_json_on_success(self) -> None:
+        patch = "*** Begin Patch\n*** Update File: knowledge/a.md\n@@\n-x\n+y\n*** End Patch\n"
+        payload = {"cwd": str(self.root), "tool_name": "apply_patch", "tool_input": {"command": patch}}
+        self.write("knowledge/a.md", "# 가\n\n[인덱스](index.md), [없음](missing.md)\n")
+        response = post_edit_response(load_project(self.root), payload, "codex")
+        self.assertEqual(response.exit_code, 2)
+        self.assertIn("missing.md", response.stderr)
+        code_patch = {"cwd": str(self.root), "tool_input": {"command": "*** Begin Patch\n*** Add File: src/b.py\n+x\n*** End Patch\n"}}
+        self.assertEqual(post_edit_response(load_project(self.root), code_patch, "codex"), HookResponse(0, stdout="{}"))
 
