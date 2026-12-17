@@ -36,6 +36,7 @@ class Definition:
     top_level: bool
     public: bool
     docstring: tuple[int, str] | None = None
+    end: int = 0
 
 
 @dataclass(frozen=True)
@@ -71,6 +72,10 @@ def _text(node: Node) -> str:
 
 def _line(node: Node) -> int:
     return node.start_point.row + 1
+
+
+def _end(node: Node) -> int:
+    return node.end_point.row + 1
 
 
 def _join(prefix: str, name: str) -> str:
@@ -113,7 +118,7 @@ def _python_body(body: Node, prefix: str, scope: str, out: list[Definition]) -> 
             out.append(
                 Definition(
                     qualname, start, DEFINITION, scope == "module", not name.startswith("_"),
-                    _python_docstring(block),
+                    _python_docstring(block), _end(node),
                 )
             )
             inner = "class" if node.type == "class_definition" else "function"
@@ -122,7 +127,7 @@ def _python_body(body: Node, prefix: str, scope: str, out: list[Definition]) -> 
             for target in _python_assigned_names(node):
                 name = _text(target)
                 out.append(
-                    Definition(_join(prefix, name), start, VALUE, scope == "module", not name.startswith("_"))
+                    Definition(_join(prefix, name), start, VALUE, scope == "module", not name.startswith("_"), end=_end(node))
                 )
 
 
@@ -200,7 +205,7 @@ def _js_statement(node: Node, start: int, prefix: str, exported: bool, out: list
                 continue
             value = declarator.child_by_field_name("value")
             kind = DEFINITION if value is not None and value.type in _JS_CALLABLE_VALUES else VALUE
-            out.append(Definition(_join(prefix, _text(name)), start, kind, True, exported))
+            out.append(Definition(_join(prefix, _text(name)), start, kind, True, exported, end=_end(declarator)))
         return
     name = node.child_by_field_name("name")
     if name is None:
@@ -208,12 +213,12 @@ def _js_statement(node: Node, start: int, prefix: str, exported: bool, out: list
     body = node.child_by_field_name("body")
     if node.type in _JS_NAMESPACES:
         qualname = _join(prefix, _text(name).strip("'\""))
-        out.append(Definition(qualname, start, NAMESPACE, True, exported))
+        out.append(Definition(qualname, start, NAMESPACE, True, exported, end=_end(node)))
         if body is not None:
             _js_statements(body, qualname, out)
     elif node.type in _JS_DEFINITIONS:
         qualname = _join(prefix, _text(name))
-        out.append(Definition(qualname, start, DEFINITION, True, exported))
+        out.append(Definition(qualname, start, DEFINITION, True, exported, end=_end(node)))
         if body is None:
             return
         if node.type == "enum_declaration":
@@ -228,16 +233,16 @@ def _js_members(body: Node, prefix: str, out: list[Definition]) -> None:
         if name is None:
             continue
         if member.type in _JS_MEMBER_DEFINITIONS:
-            out.append(Definition(_join(prefix, _text(name)), start, DEFINITION, False, False))
+            out.append(Definition(_join(prefix, _text(name)), start, DEFINITION, False, False, end=_end(member)))
         elif member.type in _JS_MEMBER_VALUES:
-            out.append(Definition(_join(prefix, _text(name)), start, VALUE, False, False))
+            out.append(Definition(_join(prefix, _text(name)), start, VALUE, False, False, end=_end(member)))
 
 
 def _js_enum_members(body: Node, prefix: str, out: list[Definition]) -> None:
     for member in body.named_children:
         name = member if member.type == "property_identifier" else member.child_by_field_name("name")
         if member.type in ("property_identifier", "enum_assignment") and name is not None:
-            out.append(Definition(_join(prefix, _text(name)), _line(member), VALUE, False, False))
+            out.append(Definition(_join(prefix, _text(name)), _line(member), VALUE, False, False, end=_end(member)))
 
 
 # Rust
@@ -283,7 +288,7 @@ def _rust_items(parent: Node, prefix: str, top_level: bool, out: list[Definition
             continue
         qualname = _join(prefix, _text(name))
         public = any(child.type == "visibility_modifier" for child in item.named_children)
-        out.append(Definition(qualname, start, kind, top_level, public))
+        out.append(Definition(qualname, start, kind, top_level, public, end=_end(item)))
         if body is None:
             continue
         if item.type == "mod_item":
@@ -298,7 +303,7 @@ def _rust_fields(body: Node, prefix: str, out: list[Definition]) -> None:
     for field, start in _preambled(body.named_children, _RUST_PREAMBLE, _RUST_COMMENTS):
         name = field.child_by_field_name("name")
         if field.type in ("field_declaration", "enum_variant") and name is not None:
-            out.append(Definition(_join(prefix, _text(name)), start, VALUE, False, False))
+            out.append(Definition(_join(prefix, _text(name)), start, VALUE, False, False, end=_end(field)))
 
 
 def _rust_type_name(node: Node) -> str:

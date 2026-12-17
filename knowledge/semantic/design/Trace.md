@@ -21,7 +21,9 @@
 비전은 포인터마다 문서 절과 심볼 본문의 지문을 저장해 두고, 한쪽만 바뀌면 "다시 보라"로 알리는 것이었다. 지문을 저장하면 새 데이터 파일과 그것을 갱신하는 명령이 필요하다. 같은 일을 git 비교로 한다(잠정 결정, 검토 대기 R7).
 
 - 비교 기준은 [고정된 기록](../../procedural/TaskRule.md#65-기록-보존-검사)과 같다: 로컬은 `HEAD`, CI의 PR은 대상 브랜치와의 merge base(`check --base`).
-- 기준과 지금(작업 트리)의 심볼 본문과 문서 절을 각각 비교한다. 공백만 바뀐 것과 `@doc:`·`@stub:` 줄만 바뀐 것은 바뀌지 않은 것으로 본다.
+- 기준과 지금(작업 트리)의 심볼 본문과 문서 쪽을 각각 비교한다. 문서 쪽은 그 절에서 심볼을 링크하는 줄들이고, 그런 줄이 없으면(`@doc:`만 있는 쌍) 절 전체다. 큰 절의 한 줄만 바뀌어도 그 절의 모든 심볼이 의심이 되는 것을 막기 위해서다.
+- 모듈을 가리키는 쌍(심볼 이름이 빈 것)은 보지 않는다. 파일의 어디가 바뀌어도 모듈은 바뀌므로 알림만 늘어난다.
+- 공백만 바뀐 것과 `@doc:`·`@stub:` 줄만 바뀐 것은 바뀌지 않은 것으로 본다.
 - 한쪽만 바뀐 쌍이 **의심 포인터**다. 심볼만 바뀌었으면 "문서 절이 아직 맞는지 다시 본다", 절만 바뀌었으면 "구현이 아직 맞는지 다시 본다"다.
 - 새로 생긴 쌍과 사라진 쌍은 의심이 아니다(포인터 확인 규칙과 존재 검사가 맡는다).
 - 의심 포인터는 **막지 않고 알린다.** 본문을 바꿔도 문서가 그대로 맞는 경우(리팩터링, 결함 수정)가 흔해서 막으면 확인 줄만 늘어난다. 알리는 곳은 작업 완료(`task done`의 출력과 완료 기록, 4절)와 `projinit trace --suspects`다.
@@ -69,7 +71,21 @@ projinit trace --all --json
 - 못 찾은 질문을 보고 검색을 고친다(예: 한국어 조사 떼기, ID 정확 일치 가산점). 임베딩이나 외부 서비스는 쓰지 않는다(S1, S5).
 - `recall` skill에 점검 단계를 더한다: 찾은 결정이 대체됐으면 대체한 결정을 읽고, 문서와 결정이 어긋나 보이면 사용자에게 알린다.
 
-## 8. 작업 나누기
+## 8. 구현
+
+[src/projinit/trace.py](../../../src/projinit/trace.py)가 포인터 쌍과 의심 포인터를 계산한다.
+
+- [PointerPair](../../../src/projinit/trace.py#PointerPair): 문서, 앵커, 심볼, 방향([DOC_TO_CODE](../../../src/projinit/trace.py#DOC_TO_CODE), [CODE_TO_DOC](../../../src/projinit/trace.py#CODE_TO_DOC), [BOTH](../../../src/projinit/trace.py#BOTH)). `describe`는 `문서#앵커 ↔ 파일#심볼`이다.
+- [pointer_pairs](../../../src/projinit/trace.py#pointer_pairs): 문서 → 코드 포인터(포인터 검사기의 `collect_code_pointers`)는 링크 줄이 속한 절([section_of_line](../../../src/projinit/trace.py#section_of_line))로, 코드 → 문서 포인터는 `@doc:`의 앵커로 쌍을 만들고 합친다.
+- [section_text](../../../src/projinit/trace.py#section_text): 앵커의 절(제목부터 같거나 높은 단계의 다음 제목 앞까지). 빈 앵커는 첫 제목 앞이다.
+- [symbol_text](../../../src/projinit/trace.py#symbol_text): 정의의 시작 줄부터 끝 줄까지(언어 모듈 `Definition`의 `end`). 빈 이름은 파일 전체다.
+- [pointer_lines](../../../src/projinit/trace.py#pointer_lines): 절에서 그 심볼을 링크하는 줄들, 없으면 절 전체.
+- [normalize](../../../src/projinit/trace.py#normalize): 공백과 `@doc:`·`@stub:` 줄을 뺀 비교용 글.
+- [Suspect](../../../src/projinit/trace.py#Suspect), [suspects](../../../src/projinit/trace.py#suspects): 기준 커밋(`git show <기준>:<경로>`)과 지금을 비교해 한쪽만 바뀐 쌍을 돌려준다. 모듈 쌍과 기준이나 지금에 없는 쌍은 뺀다.
+
+테스트는 [tests/unit/test_trace.py](../../../tests/unit/test_trace.py)다.
+
+## 9. 작업 나누기
 
 | 작업 | 내용 |
 | --- | --- |
