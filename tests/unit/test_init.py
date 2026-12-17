@@ -118,14 +118,24 @@ class InitTest(RepoTestCase):
         self.assertFalse((self.root / "CLAUDE.md").exists())
         self.assertEqual((self.root / "knowledge/index.md").read_text(), "# 내 인덱스\n")
 
-    def test_refresh_common_restores_common_files_only(self) -> None:
+    def test_refresh_common_restores_missing_files_and_keeps_user_changes(self) -> None:
         code, output = self.run_main()
         self.assertEqual((code, output.splitlines()[-1]), (0, START_HINT))
         self.write("knowledge/procedural/CodeRule.md", "손으로 고침\n")
+        (self.root / ".githooks/pre-commit").unlink()
         self.write("knowledge/prospective/Roadmap.md", self.root.joinpath("knowledge/prospective/Roadmap.md").read_text() + "- [ ] M0-T2 더함\n")
-        self.assertEqual(refresh_common(load_project(self.root)), ["knowledge/procedural/CodeRule.md"])
-        self.assertNotEqual((self.root / "knowledge/procedural/CodeRule.md").read_text(), "손으로 고침\n")
+        self.assertEqual(refresh_common(load_project(self.root)), [".githooks/pre-commit"])
+        self.assertEqual((self.root / "knowledge/procedural/CodeRule.md").read_text(), "손으로 고침\n")
         self.assertIn("M0-T2 더함", (self.root / "knowledge/prospective/Roadmap.md").read_text())
         self.assertTrue((self.root / ".claude/commands/start.md").is_file())
         code, output = self.run_main("--refresh-common")
         self.assertEqual((code, output.splitlines()[-1]), (0, "init: 공통 문서 0개를 다시 씀"))
+
+    def test_refresh_common_dry_run_reports_without_writing(self) -> None:
+        self.assertEqual(self.run_main()[0], 0)
+        (self.root / "knowledge/procedural/CodeRule.md").unlink()
+        code, output = self.run_main("--refresh-common", "--dry-run")
+        self.assertEqual(code, 0, output)
+        self.assertIn("쓰기: knowledge/procedural/CodeRule.md", output)
+        self.assertIn("미리 보기", output.splitlines()[-1])
+        self.assertFalse((self.root / "knowledge/procedural/CodeRule.md").exists())

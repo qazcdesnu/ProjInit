@@ -48,13 +48,23 @@ class DeviceRulesTest(ScenarioCase):
         self.write(".claude/settings.json", "{oops")
         self.assert_caught("check_hooks", "JSON 형식 오류")
 
-    def test_common_rule_edited_by_hand(self) -> None:
+    def test_common_rule_edited_by_hand_is_a_user_change(self) -> None:
         self.append("knowledge/procedural/TaskRule.md", "\n손으로 더한 줄.\n")
-        self.assert_caught("check_template", "knowledge/procedural/TaskRule.md:1: 템플릿과 다름")
+        code, output = self.checks()["check_template"]
+        self.assertEqual(code, 0, output)
+        self.assertIn("사용자 수정 1개", output)
+
+    def test_common_rule_with_conflict_markers(self) -> None:
+        self.append("knowledge/procedural/TaskRule.md", "\n<<<<<<< 프로젝트\n가\n=======\n나\n>>>>>>> 새 템플릿\n")
+        self.assert_caught("check_template", "knowledge/procedural/TaskRule.md:1: 충돌 표시가 남아 있음")
 
     def test_device_file_edited_by_hand(self) -> None:
         self.append(".github/workflows/verify.yml", "\n# 손으로\n")
-        self.assert_caught("check_template", ".github/workflows/verify.yml:1: 템플릿과 다름")
+        self.assert_caught("check_template", ".github/workflows/verify.yml:1: 고정 파일은 템플릿과 같아야 함")
+
+    def test_open_upgrade_question(self) -> None:
+        self.write(".projinit/questions.md", "# 갱신 질문\n\n- `.githooks/pre-commit`: 고친 고정 파일. 고를 것: 바꾸기\n")
+        self.assert_caught("check_template", ".projinit/questions.md:3: 갱신 질문이 남아 있음: .githooks/pre-commit (고친 고정 파일)")
 
     def test_common_rule_removed(self) -> None:
         self.remove("knowledge/procedural/CommitRule.md")

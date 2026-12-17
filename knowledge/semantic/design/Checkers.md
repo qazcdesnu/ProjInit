@@ -176,6 +176,16 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 - [AutonomousRun](../../../src/projinit/check_tasks.py#AutonomousRun): 자율 실행 기록의 지금 실행. 출처 문서, 줄(`## 지금 실행` 제목), 범위의 시작과 끝 ID, 필드 사전(`범위`, `시작일`, `상태`, `멈춘 이유` 등)을 가진다. 범위를 읽지 못하면 시작과 끝은 빈 문자열이다.
 - [Record](../../../src/projinit/check_tasks.py#Record): 진행 중·완료 문서의 기록 하나. ID, 출처 문서, 줄, 필드 사전, 절 이름 집합, 본문 줄 목록을 가진다. 본문 줄은 제목 줄을 포함한 빈 줄이 아닌 줄을 (속한 절 이름, 줄 끝 공백을 뗀 줄)로 담으며, 절 앞의 줄은 절 이름이 빈 문자열이다.
 
+**고정된 기록**
+
+[고정된 기록](../../procedural/TaskRule.md#65-기록-보존-검사)은 형식 검사를 받지 않는다(M14-T5, [안전한 갱신 설계 9절](Upgrade.md#9-기록-형식)). 기록은 쓸 때의 규칙으로 이미 검사받았고 고칠 수 없으므로, 나중에 생긴 규칙이 옛 기록을 막지 않게 한다.
+
+- [BASE_ENV](../../../src/projinit/check_tasks.py#BASE_ENV): 고정 기준을 받는 환경 변수 `PROJINIT_BASE`. `check --base <ref>`가 검사기 프로세스에 넘긴다.
+- [frozen_ref](../../../src/projinit/check_tasks.py#frozen_ref): 고정 기준 커밋. `BASE_ENV`가 있으면 그 ref와 `HEAD`의 merge base, 없거나 구할 수 없으면 `HEAD`다.
+- [frozen_lines](../../../src/projinit/check_tasks.py#frozen_lines): 문서 목록을 받아 문서마다 고정 기준 커밋의 줄 집합을 돌려준다(줄 끝 공백을 뗀 줄). 기준 커밋에 없는 문서는 빈 집합이다. 지식 저장소 이관 전 커밋이면 옛 `docs/`의 같은 문서를 읽는다.
+- 고정 판단은 줄 단위다. 문제가 보고된 줄(기록이면 제목 줄, 사건이면 사건 줄)이 그 문서의 고정 줄 집합에 있으면 그 문제를 뺀다. 빼는 문제는 완료·보관 기록의 필드·절 검사([check_records](../../../src/projinit/check_tasks.py#check_records), [check_archives](../../../src/projinit/check_tasks.py#check_archives)), 사건의 필드 검사(종류, 필수 필드, 날짜, 작업, 주체, 반려 필드, [check_events](../../../src/projinit/events.py#check_events)), 완료·보관 문서의 검토 항목 ID([check_references](../../../src/projinit/check_tasks.py#check_references))다. 읽기 형식 오류(기록으로 읽을 수 없는 줄, 중복 기록), 완료일 차례, 상태 일관성, 번호 차례와 중복, 보존 검사는 빼지 않는다. 이것들은 기록의 모양이 아니라 문서 전체의 사실이라, 옛 기록이 새 규칙에 걸릴 일이 없기 때문이다.
+- 보존 검사와 사건 위치 검사는 지금처럼 `HEAD`와 비교한다. 고정 기준만 CI에서 PR의 merge base로 넓힌다. 그래서 `--no-verify`로 들어온 기록도 CI에서는 형식 검사를 받는다.
+
 **함수**
 
 - [parse_roadmap](../../../src/projinit/check_tasks.py#parse_roadmap): 로드맵에서 태스크를 읽는다. 형식에 맞지 않는 `- [` 줄과 `##` 제목, 마일스톤 밖이나 다른 마일스톤 아래의 태스크, 차례가 맞지 않는 마일스톤·태스크 번호를 문제로 보고한다.
@@ -346,7 +356,8 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
   - 모두 통과: 종료 코드 0, 출력 없음.
   - 실패, `stop_hook_active`가 거짓: 종료 코드 2, 표준 오류에 요약과 "고치거나, 진행 중인 작업이라 남기는 실패면 그 이유를 사용자에게 보고하라"는 안내.
   - 실패, `stop_hook_active`가 참: 종료 코드 0, 표준 출력에 `systemMessage`로 실패한 검사 이름을 담은 JSON.
-- [main](../../../src/projinit/run_checks.py#main): `--root`와 `--hook`(`stop`, `pre-commit`, `post-edit`), `--staged` 옵션을 받는다.
+- [main](../../../src/projinit/run_checks.py#main): `--root`와 `--hook`(`stop`, `pre-commit`, `post-edit`), `--staged`, `--base <ref>` 옵션을 받는다.
+  - `--base`가 있으면 검사기 프로세스의 환경에 [BASE_ENV](../../../src/projinit/check_tasks.py#BASE_ENV)로 넘겨 [고정된 기록](#6-작업-관리-검사기)의 기준으로 쓰게 한다. CI가 PR을 검사할 때 대상 브랜치를 넘긴다.
   - `--staged`, 또는 `--hook pre-commit`이고 팀이 켜져 있으며 일하는 작업자·평가자가 있으면: `run_staged`의 결과를 `스테이징한 내용을 검사한다` 줄과 함께 출력한다. 스냅숏을 만들 수 없으면 그렇다고 알리고 작업 트리를 검사한다.
   - `--hook`이 없거나 `pre-commit`: 각 검사의 결과를 한 줄씩 출력하고, 실패가 있으면 요약을 출력한 뒤 종료 코드 1로 끝난다.
   - `--hook stop`: 표준 입력의 JSON에서 `stop_hook_active`를 읽고 `stop_hook_response`의 응답대로 출력하고 끝난다. 입력이 비었거나 JSON이 아니면 `stop_hook_active`를 거짓으로 본다.
@@ -378,7 +389,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [CODEX_ENTRY](../../../src/projinit/config.py#CODEX_ENTRY): Codex 진입 문서 `AGENTS.md`. 저장소 루트에 있다.
 - [PR_UNITS](../../../src/projinit/config.py#PR_UNITS): PR 단위 `task`, `milestone`.
 - [QUESTION_MODES](../../../src/projinit/config.py#QUESTION_MODES): 질문 시점 `now`, `batch`.
-- [Config](../../../src/projinit/config.py#Config): 설정 값. `version`, `source`, `command`, `agents`(기본 `claude` 하나), `knowledge`(기본 `knowledge`), `entry`(기본 `CLAUDE.md`), `code_roots`(기본 `src`, `tests`), `reference`(기본 `reference`), `legacy`(기본 `legacy`), `private`(기본 `private`), `check_commands`(기본 없음), `commit_baseline`(기본 빈 문자열), `pr_unit`(`workflow.pr_unit`, 기본 `task`), `questions`(`workflow.questions`, 기본 `now`), `host_branches`(`workflow.host_branches`, 기본 `claude/*` 하나), `template`(`[template]` 표의 (키, 값) 목록, 기본 없음)을 가진다. [Config.template_values](../../../src/projinit/config.py#Config.template_values)는 그것을 사전으로 돌려준다.
+- [Config](../../../src/projinit/config.py#Config): 설정 값. `version`, `source`, `command`, `agents`(기본 `claude` 하나), `knowledge`(기본 `knowledge`), `entry`(기본 `CLAUDE.md`), `code_roots`(기본 `src`, `tests`), `reference`(기본 `reference`), `legacy`(기본 `legacy`), `private`(기본 `private`), `check_commands`(기본 없음), `commit_baseline`(기본 빈 문자열), `pr_unit`(`workflow.pr_unit`, 기본 `task`), `questions`(`workflow.questions`, 기본 `now`), `host_branches`(`workflow.host_branches`, 기본 `claude/*` 하나), `upgrade_pr`(`workflow.upgrade_pr`, 참·거짓, 기본 참), `template`(`[template]` 표의 (키, 값) 목록, 기본 없음)을 가진다. [Config.template_values](../../../src/projinit/config.py#Config.template_values)는 그것을 사전으로 돌려준다.
 - [Project](../../../src/projinit/config.py#Project): 검사할 프로젝트. 루트 절대 경로와 `Config`를 가지며, [Project.knowledge_dir](../../../src/projinit/config.py#Project.knowledge_dir), [Project.entry_doc](../../../src/projinit/config.py#Project.entry_doc), [Project.index_doc](../../../src/projinit/config.py#Project.index_doc), [Project.code_roots](../../../src/projinit/config.py#Project.code_roots), [Project.reference_dir](../../../src/projinit/config.py#Project.reference_dir), [Project.legacy_dir](../../../src/projinit/config.py#Project.legacy_dir), [Project.private_dir](../../../src/projinit/config.py#Project.private_dir)로 경로를 돌려준다. [Project.doc_path](../../../src/projinit/config.py#Project.doc_path)는 문서 이름을 받아 `DOC_KINDS`가 정한 종류 폴더 안의 경로를 돌려준다. `Project.entry_docs`는 진입 문서 경로 목록이다. `paths.entry`의 문서와, `codex`를 켰으면 `CODEX_ENTRY`다(둘이 같은 파일이면 하나). [Project.in_materials](../../../src/projinit/config.py#Project.in_materials)는 경로가 세 자료 폴더 중 하나의 안에 있는지, [Project.in_private](../../../src/projinit/config.py#Project.in_private)는 로컬 자료 폴더 자신이거나 그 안에 있는지 돌려준다.
 - [ConfigError](../../../src/projinit/config.py#ConfigError): 설정 오류. 메시지와 줄 번호(모르면 1)를 가진다.
 - [load_config](../../../src/projinit/config.py#load_config): 루트의 설정 파일을 읽어 `Config`를 돌려준다. 파일이 없으면 기본값이다. TOML 형식 오류, 모르는 표나 키, 형이 틀린 값(문자열이어야 하는 곳에 다른 값, 문자열 목록이어야 하는 곳에 다른 값), `AGENTS`에 없는 에이전트 이름, 옛 키 `paths.docs`(`upgrade`로 `paths.knowledge`로 바꾸라는 메시지), `PR_UNITS`에 없는 PR 단위, `QUESTION_MODES`에 없는 질문 시점은 `ConfigError`다.
@@ -400,7 +411,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 
 [src/projinit/check_template.py](../../../src/projinit/check_template.py)는 [검증 도구의 템플릿 일치 검사기](../../procedural/VerificationTools.md#14-템플릿-일치-검사기)를 구현한다. 템플릿과 빈 자리 값은 [템플릿 구성의 구현](Templates.md#8-구현)을 쓴다.
 
-- [check_common_files](../../../src/projinit/check_template.py#check_common_files): `Project`를 받아 `COMMON_FILES`마다 `render_values`로 채운 템플릿과 파일 내용을 비교한다. 파일이 없으면 `공통 파일 없음`, 다르면 `템플릿과 다름`을 그 파일의 1줄에 보고한다. 빈 자리 값이 없으면 `TemplateError`의 메시지를 설정 파일의 문제로 보고한다. 대상은 [템플릿 구현](Templates.md#8-구현)의 `common_files`가 돌려주는 파일이다. 끈 에이전트의 파일은 있어도 검사하지 않는다.
+- [check_common_files](../../../src/projinit/check_template.py#check_common_files): `Project`를 받아 관리 파일마다 새 판([managed_texts](../../../src/projinit/managed.py#managed_texts)의 공통 파일 몫)과 파일, 기준본을 [안전한 갱신 설계 8절](Upgrade.md#8-검사)의 표대로 비교해 문제를 그 파일의 1줄에 보고한다: 파일이 없으면 `공통 파일 없음`, 충돌 표시가 있으면 `충돌 표시가 남아 있음`, 고정 파일이 새 판과 다르면 `고정 파일은 템플릿과 같아야 함`, 고칠 수 있는 파일이 새 판과 다른데 기준본이 없으면 `템플릿과 다름`, 기준본이 새 판과 다르면 `기준본이 지금 템플릿과 다름`. 그리고 [read_questions](../../../src/projinit/managed.py#read_questions)의 질문마다 질문 문서의 그 줄에 `갱신 질문이 남아 있음`을 보고한다. 빈 자리 값이 없으면 `TemplateError`의 메시지를 설정 파일의 문제로 보고한다. 사용자가 고친 파일 수는 [user_modified](../../../src/projinit/check_template.py#user_modified)가 센다.
 - [check_version](../../../src/projinit/check_template.py#check_version): `Project`와 실행 중인 버전을 받아, 설정의 `projinit.command`가 비어 있고 `version`이 실행 중인 버전과 다르면 설정 파일의 문제로 보고한다.
 - [check_skills](../../../src/projinit/check_template.py#check_skills): `Project`를 받아 [절차 skill](../../procedural/TaskRule.md#416-절차-skill)을 검사한다. `.claude/skills/`와 `.agents/skills/`의 하위 폴더마다 `SKILL.md`가 있고, `---` 줄로 둘러싼 frontmatter의 `name`이 폴더 이름과 같으며 `description`이 비어 있지 않아야 한다. 설정의 `agents`에 둘 다 있으면 Claude Code skill마다 같은 이름의 Codex skill이 있고 frontmatter 뒤 본문이 같아야 한다. Codex에만 있는 skill(`start` 등 Claude Code에서는 명령인 것)은 괜찮다. 팀 skill(템플릿 구성 설계의 `TEAM_FILES`)은 Claude Code에만 있으므로 짝을 보지 않는다.
 - [main](../../../src/projinit/check_template.py#main): 세 검사를 실행하고 결과를 [1. 실행 방법](#1-실행-방법)의 형식으로 출력한다. 실행 중인 버전은 [초기화 명령](Templates.md#9-초기화-명령)의 `package_version`으로 얻는다.
@@ -456,7 +467,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [find_old_paths](../../../src/projinit/migrate.py#find_old_paths): 루트와 옛 문서 디렉터리 이름을 받아, git이 추적하는 텍스트 파일에서 옛 문서 경로(`docs/`로 시작하는 경로)가 남은 곳을 (경로, 줄 번호, 줄) 목록으로 돌려준다. 고칠 수 없는 기록(`knowledge/episodic/`)과 기존 프로젝트·로컬 자료 폴더는 보지 않는다. 고치지는 않는다. 내용 해시로 버전을 가리는 파일처럼 주석만 바뀌어도 의미가 달라지는 파일이 있기 때문이다(I49).
 - [migrate](../../../src/projinit/migrate.py#migrate): 루트와 방식(`move` 또는 `copy`)을 받아 이관한다. `.md` 파일은 새 위치에 쓰며 링크를 고치고 다른 파일은 그대로 복사하며, 진입 문서·README·참고 자료 폴더의 마크다운 문서 링크(I48), 설정 파일의 옛 문서 경로(`rewrite_plain_paths`, I49)와 코드 루트의 `@doc:` 포인터를 고친다. `move`면 옛 파일을 지운다. 설정 파일의 `paths.docs` 키를 `paths.knowledge`로 바꾼다. 바뀐 파일 목록을 돌려준다.
 
-[upgrade](../../../src/projinit/upgrade.py#upgrade_project)는 커밋하지 않은 변경과 실행 명령 설정을 먼저 확인한 뒤, 옛 구조면 `move`로 이관하고 나서 버전을 올리고 공통 파일을 다시 쓴다. 이관한 파일도 바뀐 파일로 알리고, 이관했으면 `find_old_paths`가 찾은 곳을 알린다.
+[upgrade](../../../src/projinit/upgrade.py#upgrade_project)는 이 이관을 [이전 목록](Templates.md#101-이전-목록)의 `knowledge-layout` 항목(0.5.0)으로 부른다. 옛 버전이 0.5.0보다 오래되고 옛 구조면 `move`로 이관하고 나서 버전을 올리고 공통 파일을 다시 쓴다. 이관한 파일은 동작 `이전`으로 알리고, `find_old_paths`가 찾은 곳을 알린다.
 
 [tests/unit/test_migrate.py](../../../tests/unit/test_migrate.py)가 경로 대응, 링크·포인터 고치기, 복사·이동 이관, 사용자 지정 옛 디렉터리 이름, `upgrade`의 이관을 확인한다([PathTest](../../../tests/unit/test_migrate.py#PathTest), [MigrateTest](../../../tests/unit/test_migrate.py#MigrateTest), [UpgradeMigrationTest](../../../tests/unit/test_migrate.py#UpgradeMigrationTest)).
 
@@ -512,7 +523,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 
 - [team_agent_files](../../../src/projinit/template.py#team_agent_files): `Project`를 받아 팀이 켜져 있으면 `.claude/agents/evaluator.md`와 작업자 칸마다 `.claude/agents/worker-<k>.md`의 내용을 돌려준다(24절). frontmatter(`name`, `description`, `tools`, 평가자 모델이 있으면 `model`) 뒤에 템플릿 `team/worker.md`(칸 이름 `slot`, 공통 읽기 `reads`로 채운다)나 `team/evaluator.md`의 본문을 붙인다. 작업자 도구는 Read, Grep, Glob, Edit, Write, Bash, Skill, WebSearch, WebFetch이고 평가자는 Read, Grep, Glob, Bash, Skill이다(Edit·Write와 웹 도구가 없다, [팀 운영 설계 15절](Team.md#15-작업자의-웹-도구-i51)).
 - [AGENT_MARK](../../../src/projinit/template.py#AGENT_MARK): projinit이 만든 역할 정의의 본문 첫 줄. 이 표시가 있는 파일만 다시 만들고 지운다. 사용자가 직접 쓴 서브에이전트는 건드리지 않는다.
-- [write_team_agents](../../../src/projinit/init.py#write_team_agents): 역할 정의를 쓰고, 표시가 있는데 지금 설정에 없는 역할 정의를 지운 뒤 바뀐 경로를 돌려준다. [refresh_common](../../../src/projinit/init.py#refresh_common)과, 역할을 바꾼 뒤의 [team.main](../../../src/projinit/team.py#main)이 부른다.
+- [write_team_agents](../../../src/projinit/init.py#write_team_agents): 역할 정의를 쓰고, 표시가 있는데 지금 설정에 없는 역할 정의를 지운 뒤 바뀐 파일마다의 동작([FileAction](../../../src/projinit/init.py#FileAction))을 돌려준다. [refresh_actions](../../../src/projinit/init.py#refresh_actions)와, 역할을 바꾼 뒤의 [team.main](../../../src/projinit/team.py#main)이 부른다.
 - [check_team_agents](../../../src/projinit/check_template.py#check_team_agents): 역할 정의가 없거나 설정에서 만든 내용과 다르거나, 표시가 있는데 설정에 없는 역할이면 문제다. 템플릿 일치 검사기의 `main`이 부른다.
 - [guard](../../../src/projinit/guard.py#guard): `Project`와 PreToolUse 입력을 받아, 막을 때 이유를, 아니면 None을 돌려준다. [검증 도구의 팀 hook](../../procedural/VerificationTools.md#18-팀-hook)의 `team-guard` 규칙대로다. 도구 입력의 `file_path`, `notebook_path`, `path`를 루트 기준 상대 경로로 바꿔 [matches](../../../src/projinit/team.py#matches)로 본다. 루트 밖 경로는 작업자와 평가자에게 막는다.
 - [team_guard_main](../../../src/projinit/guard.py#team_guard_main): stdin의 JSON을 읽어 `guard`가 이유를 돌려주면 stderr에 쓰고 종료 코드 2로 끝난다. 입력을 읽지 못하거나 설정 오류면 0이다.

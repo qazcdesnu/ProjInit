@@ -1,0 +1,3 @@
+#!/bin/sh
+# 커밋 전에 모든 검사를 실행한다. knowledge/procedural/VerificationTools.md 9절 참조.
+exec uv run projinit check --hook pre-commit

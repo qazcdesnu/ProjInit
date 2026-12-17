@@ -39,7 +39,7 @@ class GuardTest(RepoTestCase):
         self.write(".claude/agents/mine.md", "---\nname: mine\ndescription: 내 것\n---\n")
         self.write(".claude/agents/old.md", "---\nname: old\n---\n\n<!-- projinit이 projinit.toml의 [team]에서 만든다. 손으로 고치지 않고 projinit team으로 바꾼다. -->\n")
         self.assertEqual(len(check_team_agents(self.project)), 4)
-        changed = write_team_agents(self.project)
+        changed = [action.path for action in write_team_agents(self.project)]
         self.assertEqual(changed, [".claude/agents/evaluator.md", ".claude/agents/worker-1.md", ".claude/agents/worker-2.md", ".claude/agents/old.md"])
         self.assertEqual(check_team_agents(self.project), [])
         self.assertTrue((self.root / ".claude/agents/mine.md").is_file())

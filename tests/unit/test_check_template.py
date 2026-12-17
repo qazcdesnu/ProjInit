@@ -6,7 +6,7 @@
 from pathlib import Path
 
 from tests.support import RepoTestCase
-from projinit.check_template import check_common_files, check_skills, check_version
+from projinit.check_template import check_common_files, check_skills, check_version, user_modified
 from projinit.config import load_project
 from projinit.init import init_project, package_version, refresh_common
 
@@ -26,14 +26,34 @@ class CheckTemplateTest(RepoTestCase):
     def test_freshly_initialized_folder_passes(self) -> None:
         self.assertEqual(self.messages(), [])
 
-    def test_reports_edited_and_missing_common_files(self) -> None:
+    def test_reports_edited_fixed_and_missing_common_files(self) -> None:
         self.write("knowledge/procedural/CodeRule.md", "손으로 고침\n")
+        self.write(".github/workflows/verify.yml", "손으로 고침\n")
         (self.root / ".githooks/commit-msg").unlink()
         self.assertEqual(
             self.messages(),
             [
-                ("knowledge/procedural/CodeRule.md", "템플릿과 다름 (init --refresh-common으로 다시 만든다)"),
                 (".githooks/commit-msg", "공통 파일 없음"),
+                (".github/workflows/verify.yml", "고정 파일은 템플릿과 같아야 함 (init --refresh-common으로 다시 만든다)"),
+            ],
+        )
+        self.assertEqual(user_modified(load_project(self.root)), ["knowledge/procedural/CodeRule.md"])
+
+    def test_edited_file_needs_a_base_that_matches_the_template(self) -> None:
+        self.write("knowledge/procedural/CodeRule.md", "손으로 고침\n")
+        self.write(".projinit/base/knowledge/procedural/CodeRule.md", "옛 템플릿\n")
+        self.assertEqual(self.messages(), [("knowledge/procedural/CodeRule.md", "기준본이 지금 템플릿과 다름 (upgrade나 init --refresh-common으로 다시 만든다)")])
+        (self.root / ".projinit/base/knowledge/procedural/CodeRule.md").unlink()
+        self.assertEqual(self.messages(), [("knowledge/procedural/CodeRule.md", "템플릿과 다름 (init --refresh-common으로 다시 만든다)")])
+
+    def test_reports_conflict_markers_and_questions(self) -> None:
+        self.write("knowledge/procedural/CodeRule.md", "<<<<<<< 프로젝트\n가\n=======\n나\n>>>>>>> 새 템플릿\n")
+        self.write(".projinit/questions.md", "# 갱신 질문\n\n- `knowledge/procedural/CodeRule.md`: 충돌. 고를 것: 유지\n")
+        self.assertEqual(
+            self.messages(),
+            [
+                ("knowledge/procedural/CodeRule.md", "충돌 표시가 남아 있음 (.projinit/questions.md의 질문대로 사용자에게 묻고 정리한다)"),
+                (".projinit/questions.md", "갱신 질문이 남아 있음: knowledge/procedural/CodeRule.md (충돌)"),
             ],
         )
 

@@ -55,7 +55,7 @@ class WorkflowCommandTest(RepoTestCase):
         return code, output.getvalue()
 
     def test_shows_the_settings(self) -> None:
-        self.assertEqual(self.run_main(), (0, "pr_unit = task (task, milestone)\nquestions = now (now, batch)\n"))
+        self.assertEqual(self.run_main(), (0, "pr_unit = task (task, milestone)\nquestions = now (now, batch)\nupgrade_pr = on (on, off)\n"))
 
     def test_changes_the_given_settings(self) -> None:
         self.write("projinit.toml", _SETTINGS)
@@ -82,3 +82,49 @@ class WorkflowCommandTest(RepoTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UpgradePrTest(RepoTestCase):
+    """@doc: knowledge/semantic/design/LongRun.md#71-cli"""
+
+    _FILE = ".github/workflows/projinit-upgrade.yml"
+
+    def setUp(self) -> None:
+        super().setUp()
+        from projinit.init import init_project
+
+        init_project(self.root, "git@github.com:me/demo.git")
+
+    def run_main(self, *args: str) -> tuple[int, str]:
+        output = io.StringIO()
+        with redirect_stdout(output):
+            code = main(["--root", str(self.root), *args])
+        return code, output.getvalue()
+
+    def test_new_project_has_the_upgrade_workflow_filled_with_the_source(self) -> None:
+        text = (self.root / self._FILE).read_text()
+        self.assertIn("SOURCE: git+https://github.com/qazcdesnu/ProjInit", text)
+        self.assertNotRegex(text, r"\{\{[a-z0-9_]+\}\}")
+        self.assertIn("workflow_dispatch:", (self.root / ".github/workflows/verify.yml").read_text())
+        # bash may read a Korean letter right after $name as part of the name, so such variables are braced.
+        self.assertNotRegex(text, r"\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7f]")
+
+    def test_turning_off_and_on_removes_and_writes_the_workflow(self) -> None:
+        from projinit.workflow import UPGRADE_PR_HINT
+
+        code, output = self.run_main("--upgrade-pr", "off")
+        self.assertEqual(code, 0, output)
+        self.assertIn(f"지움: {self._FILE}", output)
+        self.assertIn("upgrade_pr = false", (self.root / "projinit.toml").read_text())
+        self.assertFalse((self.root / self._FILE).exists())
+        code, output = self.run_main("--upgrade-pr", "on")
+        self.assertIn(f"쓰기: {self._FILE}", output)
+        self.assertIn(UPGRADE_PR_HINT, output)
+        self.assertTrue((self.root / self._FILE).is_file())
+
+    def test_upgrade_pr_must_be_a_boolean(self) -> None:
+        config = self.root / "projinit.toml"
+        config.write_text(config.read_text().replace("upgrade_pr = true", 'upgrade_pr = "yes"'))
+        code, output = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn("workflow.upgrade_pr는 true나 false여야 함", output)

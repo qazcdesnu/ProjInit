@@ -45,9 +45,11 @@ class CodexRulesTest(ScenarioCase):
         self.assert_caught("check_hooks", "Codex hook 설정 없음: .codex/hooks.json")
         self.assert_caught("check_template", ".codex/hooks.json:1: 공통 파일 없음")
 
-    def test_codex_entry_edited_by_hand(self) -> None:
+    def test_codex_entry_edited_by_hand_is_a_user_change(self) -> None:
         self.append("AGENTS.md", "- 손으로 더한 규칙 [인덱스](knowledge/index.md)\n")
-        self.assert_caught("check_template", "AGENTS.md:1: 템플릿과 다름")
+        code, output = self.checks()["check_template"]
+        self.assertEqual(code, 0, output)
+        self.assertIn("사용자 수정 1개", output)
 
     def test_codex_entry_with_inline_code(self) -> None:
         self.append("AGENTS.md", "- `x` [a](knowledge/index.md)\n")

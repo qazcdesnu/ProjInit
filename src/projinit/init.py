@@ -5,12 +5,18 @@
 
 import argparse
 import json
+import shutil
 import subprocess
 import sys
+import tempfile
+from collections.abc import Callable
+from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
+from typing import TypeVar
 
 from projinit.config import AGENTS, Config, ConfigError, Project, load_project, report_config_error
+from projinit.managed import Question, git_env, add_questions, is_fixed, managed_texts, merge_texts, read_base, remove_base, write_base, written_by_projinit
 from projinit.template import (
     AGENT_MARK,
     AGENTS_DIR,
@@ -19,6 +25,7 @@ from projinit.template import (
     TemplateError,
     common_files,
     TEAM_FILES,
+    UPGRADE_FILES,
     render,
     render_common,
     render_values,
@@ -38,6 +45,9 @@ CODEX_START_HINT = (
 )
 
 
+T = TypeVar("T")
+
+
 class InitError(Exception):
     """A folder that cannot be initialized.
 
@@ -54,7 +64,7 @@ def package_version() -> str:
 
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, env=git_env())
 
 
 def repository_url(root: Path, given: str | None) -> str:
@@ -94,6 +104,8 @@ def init_project(root: Path, repository: str | None, agents: tuple[str, ...] = (
     rendered = {relative: render_common(relative, config, values) for relative in targets}
     for relative, text in rendered.items():
         _write(root / relative, text, relative in EXECUTABLE_FILES)
+        if relative not in INITIAL_FILES:
+            write_base(root, relative, text)
     if _git(root, "rev-parse", "--is-inside-work-tree").returncode != 0:
         subprocess.run(["git", "init", "-q"], cwd=root, check=True)
     subprocess.run(["git", "config", "core.hooksPath", ".githooks"], cwd=root, check=True)
@@ -128,57 +140,190 @@ def _write(path: Path, text: str, executable: bool) -> None:
         path.chmod(0o755)
 
 
+# @doc: knowledge/semantic/design/Templates.md#102-미리-보기
+WRITE = "쓰기"
+# @doc: knowledge/semantic/design/Templates.md#102-미리-보기
+MERGE = "병합"
+# @doc: knowledge/semantic/design/Templates.md#102-미리-보기
+QUESTION = "질문"
+_CONFLICT, _FIXED_CHANGED, _RETIRED_CHANGED, _UNKNOWN = "충돌", "고친 고정 파일", "고친 채 빠진 파일", "출처 모름"
+
+# @doc: knowledge/semantic/design/Templates.md#102-미리-보기
+DELETE = "지움"
+# @doc: knowledge/semantic/design/Templates.md#102-미리-보기
+MIGRATE = "이전"
+
+
+@dataclass(frozen=True)
+class FileAction:
+    """What the refresh or upgrade does to one file.
+
+    @doc: knowledge/semantic/design/Templates.md#102-미리-보기
+    @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
+    """
+
+    action: str
+    path: str
+
+
+def refresh_actions(project: Project, strict_origin: bool = False, trusted: frozenset[str] = frozenset()) -> list[FileAction]:
+    """Rewrite the managed files from the templates, keeping user changes, and return what was done to each changed one.
+
+    @doc: knowledge/semantic/design/Templates.md#102-미리-보기
+    @doc: knowledge/semantic/design/Templates.md#103-관리-파일과-기준본
+    @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
+    @doc: knowledge/semantic/design/LongRun.md#71-cli
+    @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
+    @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
+    """
+    questions: list[Question] = []
+    texts = managed_texts(project)
+    actions = [
+        action
+        for relative, text in texts.items()
+        if not relative.startswith(f"{AGENTS_DIR}/")
+        if (action := _apply_file(project.root, relative, text, strict_origin, questions, relative in trusted))
+    ]
+    retired = (() if project.config.team.enabled else TEAM_FILES) + (() if project.config.upgrade_pr else UPGRADE_FILES)
+    for relative in retired:
+        if action := _retire_file(project.root, relative, questions):
+            actions.append(action)
+    actions += _write_agents(project, texts, strict_origin, questions)
+    add_questions(project.root, questions)
+    if ensure_ignored(project):
+        actions.append(FileAction(WRITE, GITIGNORE))
+    return actions
+
+
+def question_notes(actions: list[FileAction]) -> list[str]:
+    """Return the note that tells what to do with the questions the actions left.
+
+    @doc: knowledge/semantic/design/Templates.md#103-관리-파일과-기준본
+    """
+    count = sum(action.action == QUESTION for action in actions)
+    if not count:
+        return []
+    return [
+        f"사용자 수정에 대한 질문 {count}개를 .projinit/questions.md에 남겼다. 질문이 남아 있으면 검사가 막는다. "
+        "질문마다 사용자에게 묻고, 답을 사건 기록에 적고, 답대로 파일을 고친 뒤 질문을 지운다(작업 관리 규칙 4.9절)."
+    ]
+
+
+def _apply_file(
+    root: Path, relative: str, new: str, strict: bool, questions: list[Question], trusted: bool = False
+) -> FileAction | None:
+    """Bring one managed file to its new text as the safe upgrade table says, and record its base copy."""
+    path = root / relative
+    executable = relative in EXECUTABLE_FILES
+    current = path.read_text(encoding="utf-8") if path.is_file() else None
+    base = read_base(root, relative)
+    write_base(root, relative, new)
+    if current is None:
+        _write(path, new, executable)
+        return FileAction(WRITE, relative)
+    if current == new:
+        if executable:
+            path.chmod(0o755)
+        return None
+    if base is None:
+        if not trusted and not written_by_projinit(root, relative, strict):
+            questions.append(Question(relative, _UNKNOWN, "ProjInit이 쓴 것인지 알 수 없다. 고를 것: 지금 파일 유지, 새 템플릿으로 바꾸기, 둘을 합치기"))
+            return FileAction(QUESTION, relative)
+        base = current
+    if current == base:
+        _write(path, new, executable)
+        return FileAction(WRITE, relative)
+    if base == new and not is_fixed(relative):
+        return None  # a user change on an unchanged template stays as it is
+    if is_fixed(relative):
+        questions.append(Question(relative, _FIXED_CHANGED, "고정 파일이라 새 템플릿과 같아야 한다. 고를 것: 사용자 수정을 버리고 새 템플릿으로 바꾸기, 수정을 다른 곳(다른 워크플로, check.commands)으로 옮긴 뒤 바꾸기"))
+        return FileAction(QUESTION, relative)
+    merged, conflict = merge_texts(current, base, new, relative)
+    _write(path, merged, executable)
+    if conflict:
+        questions.append(Question(relative, _CONFLICT, "사용자 수정과 새 템플릿이 부딪친다. 충돌 부분을 보이고 고를 것: 사용자 수정 유지, 새 템플릿으로 바꾸기, 둘을 합치기"))
+        return FileAction(QUESTION, relative)
+    return FileAction(MERGE, relative)
+
+
+def _retire_file(root: Path, relative: str, questions: list[Question]) -> FileAction | None:
+    """Delete a file that is no longer managed unless the user changed it."""
+    path = root / relative
+    base = read_base(root, relative)
+    remove_base(root, relative)
+    if not path.is_file():
+        return None
+    if base is not None and path.read_text(encoding="utf-8") != base:
+        questions.append(Question(relative, _RETIRED_CHANGED, "설정에서 빠졌지만 사용자가 고친 파일이다. 고를 것: 지우기, 프로젝트 파일로 남기기"))
+        return FileAction(QUESTION, relative)
+    path.unlink()
+    return FileAction(DELETE, relative)
+
+
+def in_scratch_copy(root: Path, run: Callable[[Path], T]) -> T:
+    """Run a function on a temporary copy of the project's tracked and unignored files and return its result.
+
+    @doc: knowledge/semantic/design/Templates.md#102-미리-보기
+    """
+    root = root.resolve()
+    listed = _git(root, "-c", "core.quotePath=false", "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    if listed.returncode != 0:
+        raise InitError("git 저장소가 아니라 미리 볼 수 없다")
+    names = list(dict.fromkeys(name for name in listed.stdout.split("\0") if name))
+    with tempfile.TemporaryDirectory() as folder:
+        copy = Path(folder).resolve() / root.name
+        # A worktree at HEAD keeps the history that origin checks read; the working files are laid over it.
+        added = _git(root, "worktree", "add", "--detach", "-q", str(copy), "HEAD").returncode == 0
+        try:
+            if not added:
+                copy.mkdir()
+                subprocess.run(["git", "init", "-q"], cwd=copy, check=True, env=git_env())
+            for relative in names:
+                source, target = root / relative, copy / relative
+                if source.is_file() and not source.is_symlink():
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(source, target)
+                elif not source.exists() and target.is_file():
+                    target.unlink()
+            return run(copy)
+        finally:
+            if added:
+                _git(root, "worktree", "remove", "--force", str(copy))
+
+
 def refresh_common(project: Project) -> list[str]:
     """Rewrite the common files from the templates and return the ones that changed.
 
     @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
-    @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
     @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
+    @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
     """
-    values = render_values(project.config)
-    rendered = {relative: render_common(relative, project.config, values) for relative in common_files(project.config)}
-    changed = []
-    for relative, text in rendered.items():
-        path = project.root / relative
-        executable = relative in EXECUTABLE_FILES
-        if path.is_file() and path.read_text(encoding="utf-8") == text:
-            if executable:
-                path.chmod(0o755)
-            continue
-        _write(path, text, executable)
-        changed.append(relative)
-    if not project.config.team.enabled:
-        for relative in TEAM_FILES:
-            path = project.root / relative
-            if path.is_file():
-                path.unlink()
-                changed.append(relative)
-    changed += write_team_agents(project)
-    if ensure_ignored(project):
-        changed.append(GITIGNORE)
-    return changed
+    return [action.path for action in refresh_actions(project)]
 
 
-def write_team_agents(project: Project) -> list[str]:
-    """Write the role definitions of the team, remove the generated ones of roles no longer configured, and return the changed paths.
+def write_team_agents(project: Project) -> list[FileAction]:
+    """Write the role definitions of the team, remove the generated ones of roles no longer configured, and return what was done to each changed file.
 
     @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
     """
-    changed = []
-    agents = team_agent_files(project)
-    for relative, text in agents.items():
-        path = project.root / relative
-        if path.is_file() and path.read_text(encoding="utf-8") == text:
-            continue
-        _write(path, text, False)
-        changed.append(relative)
+    questions: list[Question] = []
+    actions = _write_agents(project, team_agent_files(project), False, questions)
+    add_questions(project.root, questions)
+    return actions
+
+
+def _write_agents(project: Project, texts: dict[str, str], strict: bool, questions: list[Question]) -> list[FileAction]:
+    agents = {relative: text for relative, text in texts.items() if relative.startswith(f"{AGENTS_DIR}/")}
+    actions = [
+        action for relative, text in agents.items() if (action := _apply_file(project.root, relative, text, strict, questions))
+    ]
     agents_dir = project.root / AGENTS_DIR
     for path in sorted(agents_dir.glob("*.md")) if agents_dir.is_dir() else []:
         relative = path.relative_to(project.root).as_posix()
         if relative not in agents and AGENT_MARK in path.read_text(encoding="utf-8"):
-            path.unlink()
-            changed.append(relative)
-    return changed
+            if action := _retire_file(project.root, relative, questions):
+                actions.append(action)
+    return actions
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -191,14 +336,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repository")
     parser.add_argument("--agent", action="append", choices=AGENTS, dest="agents")
     parser.add_argument("--refresh-common", action="store_true")
+    parser.add_argument("--dry-run", action="store_true", help="--refresh-common이 바꿀 것만 보여 준다")
     parser.add_argument("--team", action="store_true", help="리드·작업자 팀을 켜고 초기화한다(Claude Code만)")
     args = parser.parse_args(argv)
     try:
-        if args.refresh_common:
-            changed = refresh_common(load_project(args.root))
-            for relative in changed:
-                print(f"다시 씀: {relative}")
+        if args.refresh_common and args.dry_run:
+            actions = in_scratch_copy(args.root, lambda copy: refresh_actions(load_project(copy)))
+            for action in actions:
+                print(f"{action.action}: {action.path}")
+            for note in question_notes(actions):
+                print(note)
+            print(f"init: 공통 문서 {len(actions)}개가 바뀐다 (미리 보기, 아무것도 바꾸지 않았다)")
+        elif args.refresh_common:
+            changed = refresh_actions(load_project(args.root))
+            for action in changed:
+                print(f"{action.action}: {action.path}")
+            for note in question_notes(changed):
+                print(note)
             print(f"init: 공통 문서 {len(changed)}개를 다시 씀")
+        elif args.dry_run:
+            raise InitError("--dry-run은 --refresh-common과 함께 쓴다")
         else:
             agents = tuple(args.agents or ("claude",))
             if args.team and "claude" not in agents:
@@ -211,6 +368,9 @@ def main(argv: list[str] | None = None) -> int:
             for relative in created:
                 print(f"만듦: {relative}")
             print(f"init: 파일 {len(created)}개를 만듦")
+            from projinit.workflow import UPGRADE_PR_HINT
+
+            print(UPGRADE_PR_HINT)
             print(START_HINT if "claude" in agents else CODEX_START_HINT)
             if "claude" in agents and "codex" in agents:
                 print(CODEX_START_HINT)

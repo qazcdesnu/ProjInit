@@ -12,7 +12,7 @@ from tests.support import RepoTestCase
 from projinit import check_docs, check_tasks, template
 from projinit.doclib import extract_links, is_external, resolve_link
 from projinit.config import Config
-from projinit.template import AGENT_FILES, COMMON_FILES, INITIAL_FILES, TemplateError, common_files, render
+from projinit.template import AGENT_FILES, COMMON_FILES, INITIAL_FILES, TemplateError, common_files, render, UPGRADE_FILES
 
 _VALUES = {
     "repository": "git@github.com:me/demo.git",
@@ -41,11 +41,13 @@ class AgentFilesTest(unittest.TestCase):
     """@doc: knowledge/semantic/design/Templates.md#8-구현"""
 
     def test_common_files_follow_the_configured_agents(self) -> None:
-        self.assertEqual(common_files(Config()), COMMON_FILES + AGENT_FILES["claude"])
-        self.assertEqual(common_files(Config(agents=("codex",))), COMMON_FILES + AGENT_FILES["codex"])
-        both = COMMON_FILES + AGENT_FILES["claude"] + AGENT_FILES["codex"]
+        base = COMMON_FILES + UPGRADE_FILES
+        self.assertEqual(common_files(Config()), base + AGENT_FILES["claude"])
+        self.assertEqual(common_files(Config(agents=("codex",))), base + AGENT_FILES["codex"])
+        both = base + AGENT_FILES["claude"] + AGENT_FILES["codex"]
         self.assertEqual(common_files(Config(agents=("codex", "claude"))), both)
-        self.assertEqual(common_files(Config(agents=())), COMMON_FILES)
+        self.assertEqual(common_files(Config(agents=())), base)
+        self.assertEqual(common_files(Config(agents=(), upgrade_pr=False)), COMMON_FILES)
 
     def test_codex_entry_matches_the_claude_entry(self) -> None:
         claude = render("CLAUDE.md", _VALUES).split("\n", 1)

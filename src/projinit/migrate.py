@@ -112,7 +112,7 @@ def find_old_paths(root: Path, old_name: str = OLD_DOCS) -> list[tuple[str, int,
     """Return where tracked text files still mention the old document folder.
 
     @doc: knowledge/semantic/design/Checkers.md#17-지식-저장소-이관
-    @doc: knowledge/semantic/design/Templates.md#10-갱신-명령
+    @doc: knowledge/semantic/design/Templates.md#101-이전-목록
     """
     root = root.resolve()
     listed = subprocess.run(
@@ -191,6 +191,7 @@ def migrate(root: Path, mode: str) -> list[Path]:
     """Move or copy the docs folder into the knowledge layout and fix links, pointers and settings.
 
     @doc: knowledge/semantic/design/Checkers.md#17-지식-저장소-이관
+    @doc: knowledge/semantic/design/Templates.md#101-이전-목록
     """
     if mode not in ("move", "copy"):
         raise ValueError(f"unknown mode: {mode}")

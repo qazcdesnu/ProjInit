@@ -80,10 +80,15 @@ def find_event_files(project: Project) -> list[Path]:
     return sorted(project.doc_path("Done.md").parent.glob(EVENTS_GLOB))
 
 
-def check_events(files: dict[Path, list[Event]], known: set[str], milestones: set[int]) -> list[Problem]:
+def check_events(
+    files: dict[Path, list[Event]], known: set[str], milestones: set[int], frozen: dict[Path, set[str]] | None = None
+) -> list[Problem]:
     """Report bad names, kinds, fields and numbering across the event records.
 
+    The fields of events whose line is in frozen for their document are not checked.
+
     @doc: knowledge/semantic/design/Checkers.md#61-사건-기록-검사
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
     problems = []
     seen: dict[int, Event] = {}
@@ -94,8 +99,11 @@ def check_events(files: dict[Path, list[Event]], known: set[str], milestones: se
         elif int(name.group(1)) not in milestones:
             problems.append(Problem(path, 1, f"로드맵에 없는 마일스톤 M{name.group(1)}의 사건 기록"))
         previous = 0
+        kept = (frozen or {}).get(path, set())
+        current = path.read_text(encoding="utf-8").splitlines() if kept and path.is_file() else []
         for event in events:
-            problems += _check_event(event, known)
+            if not (0 < event.line <= len(current) and current[event.line - 1].rstrip() in kept):
+                problems += _check_event(event, known)
             if event.number in seen:
                 problems.append(Problem(path, event.line, f"{event.id}: 사건 번호가 두 번 쓰임"))
             seen.setdefault(event.number, event)

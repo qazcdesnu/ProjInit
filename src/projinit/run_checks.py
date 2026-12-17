@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from projinit.check_tasks import ROADMAP_DOC, RUN_LOG_DOC, parse_roadmap, parse_run_log, run_tasks
+from projinit.check_tasks import BASE_ENV, ROADMAP_DOC, RUN_LOG_DOC, parse_roadmap, parse_run_log, run_tasks
 from projinit.config import AGENTS, ConfigError, Project, load_project, report_config_error
 from projinit.report import running_agents
 
@@ -263,7 +263,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--hook", choices=("stop", "pre-commit", "post-edit"))
     parser.add_argument("--agent", choices=AGENTS, default="claude")
     parser.add_argument("--staged", action="store_true", help="스테이징한 내용의 스냅숏을 검사한다(프로젝트 명령 제외)")
+    parser.add_argument("--base", help="고정된 기록의 기준 ref(CI의 PR에서는 대상 브랜치)")
     args = parser.parse_args(argv)
+    if args.base:
+        # The checkers run as child processes and read the frozen base from their environment.
+        os.environ[BASE_ENV] = args.base
     root = args.root.resolve()
     try:
         project = load_project(root)
