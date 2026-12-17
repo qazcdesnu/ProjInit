@@ -166,10 +166,30 @@ projinit upgrade [--root <폴더>] [--dry-run]
 
 ### 10.2 미리 보기
 
-- [FileAction](../../../src/projinit/init.py#FileAction): 파일 하나의 동작. 경로와 동작 이름(`쓰기`, `지움`, `이전`)이다.
+- [FileAction](../../../src/projinit/init.py#FileAction): 파일 하나의 동작. 경로와 동작 이름(`쓰기`, `병합`, `질문`, `지움`, `이전`)이다.
 - [refresh_actions](../../../src/projinit/init.py#refresh_actions): `refresh_common`과 같은 일을 하고 파일마다의 동작을 돌려준다. `refresh_common`은 이것의 경로만 돌려준다.
 - [in_scratch_copy](../../../src/projinit/init.py#in_scratch_copy): 루트와 함수를 받아, git이 추적하거나 무시하지 않는 파일만 임시 폴더에 복사하고 그 사본을 git 저장소로 만든 뒤, 사본 경로로 함수를 불러 결과를 돌려준다. 임시 폴더는 지운다. 미리 보기가 실제 갱신과 같은 코드를 쓰게 한다.
 - `init --refresh-common --dry-run`도 같은 방법으로 사본에서 `refresh_actions`를 돌려 동작만 출력한다.
+
+### 10.3 관리 파일과 기준본
+
+[src/projinit/managed.py](../../../src/projinit/managed.py)는 관리 파일의 기준본, 사용자 수정, 갱신 질문을 다룬다([안전한 갱신 설계 3·4·5·7절](Upgrade.md#3-관리-파일과-사용자-수정), M14-T2·T4).
+
+- [BASE_DIR](../../../src/projinit/managed.py#BASE_DIR): 기준본 폴더 `.projinit/base`. 관리 파일과 같은 경로 구조로 ProjInit이 마지막으로 쓴 판을 담는다.
+- [QUESTIONS_DOC](../../../src/projinit/managed.py#QUESTIONS_DOC): 갱신 질문 문서 `.projinit/questions.md`.
+- [FIXED_FILES](../../../src/projinit/managed.py#FIXED_FILES): 고정 파일 `.githooks/pre-commit`, `.githooks/commit-msg`, `.github/workflows/verify.yml`. [is_fixed](../../../src/projinit/managed.py#is_fixed)는 이것과 팀 역할 정의(`.claude/agents/` 아래)에 참이다. 나머지 관리 파일은 고칠 수 있는 파일이다.
+- [managed_texts](../../../src/projinit/managed.py#managed_texts): `Project`를 받아 관리 파일마다 새 판(설정으로 채운 템플릿과 팀 역할 정의)을 돌려준다.
+- [read_base](../../../src/projinit/managed.py#read_base), [write_base](../../../src/projinit/managed.py#write_base), [remove_base](../../../src/projinit/managed.py#remove_base): 관리 파일 하나의 기준본을 읽고(없으면 None), 쓰고, 지운다.
+- [written_by_projinit](../../../src/projinit/managed.py#written_by_projinit): 기준본이 없을 때 지금 파일을 ProjInit이 쓴 것으로 볼지 정한다([안전한 갱신 설계 11절](Upgrade.md#11-기준본이-없을-때)). 파일이 `HEAD`와 같아야 하고, `strict`(갱신)면 그 파일을 마지막으로 바꾼 커밋이 설정 파일도 바꿨어야 한다.
+- [has_conflict_markers](../../../src/projinit/managed.py#has_conflict_markers): 글에 git 충돌 표시 줄(`<<<<<<< `, `=======`, `>>>>>>> `로 시작하는 줄)이 있는지.
+- [merge_texts](../../../src/projinit/managed.py#merge_texts): 사용자 판, 기준본, 새 판, 경로를 받아 `git merge-file -p`로 3-way 병합하고 (결과, 충돌 여부)를 돌려준다. 충돌이면 결과에 충돌 표시가 있다. `.json` 파일은 결과를 JSON으로 읽을 수 없으면 충돌로 본다.
+- [Question](../../../src/projinit/managed.py#Question): 갱신 질문 하나. 경로, 종류(`충돌`, `고친 고정 파일`, `고친 채 빠진 파일`, `출처 모름`), 고를 것이다.
+- [read_questions](../../../src/projinit/managed.py#read_questions): 질문 문서에서 (줄, 질문) 목록을 읽는다. 질문 줄은 ``- `<경로>`: <종류>. <고를 것>``이다.
+- [add_questions](../../../src/projinit/managed.py#add_questions): 질문을 질문 문서에 더한다. 같은 경로의 질문이 이미 있으면 새 것으로 바꾼다. 문서가 없으면 안내 문단과 함께 만든다.
+
+테스트는 [tests/unit/test_managed.py](../../../tests/unit/test_managed.py)다.
+
+[refresh_actions](../../../src/projinit/init.py#refresh_actions)는 관리 파일마다 사용자 판(P), 기준본(B), 새 판(N)으로 [안전한 갱신 설계 5절](Upgrade.md#5-갱신-계획)의 표대로 동작하고, 모든 관리 파일의 기준본을 N으로 쓴다. 동작 이름은 `쓰기`, `병합`, `질문`, `지움`, `이전`이다. 질문이 생기면 `add_questions`로 적는다. `upgrade`는 `strict_origin`을 참으로 넘긴다.
 
 테스트는 [tests/unit/test_upgrade.py](../../../tests/unit/test_upgrade.py)와 [tests/unit/test_migrations.py](../../../tests/unit/test_migrations.py)다. 이전 버전 프로젝트의 갱신(버전, 공통 파일, 설정의 다른 줄 유지), 커밋하지 않은 변경이 있을 때와 실행 명령이 있을 때의 거부, `version` 줄이 없는 설정, 미리 보기가 아무것도 바꾸지 않고 실제 갱신과 같은 동작을 보고함, 커밋하지 않은 변경이 있어도 미리 보기는 됨, 버전 비교와 이전 항목 고르기를 검사한다.
 

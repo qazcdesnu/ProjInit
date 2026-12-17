@@ -36,6 +36,15 @@ def check_common_files(project: Project) -> list[Problem]:
     return problems
 
 
+def user_modified(project: Project) -> list[str]:
+    """Return the editable managed files that the user changed.
+
+    @doc: knowledge/semantic/design/Checkers.md#14-템플릿-일치-검사기
+    @stub: M14-T2
+    """
+    raise NotImplementedError
+
+
 def check_team_agents(project: Project) -> list[Problem]:
     """Report role definitions that are missing, differ from the settings, or belong to no configured role.
 
