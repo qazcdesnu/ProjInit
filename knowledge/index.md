@@ -40,6 +40,7 @@ ProjInit이 무엇을 만드는지 이해할 때 읽는다. 제품 기능에 관
 | [사건 기록 M13](episodic/Events-M13.md) | M13 기록 명령과 가벼운 규칙 진행 중의 사건 |
 | [사건 기록 M14](episodic/Events-M14.md) | M14 안전한 갱신 진행 중의 사건 |
 | [사건 기록 M15](episodic/Events-M15.md) | M15 두 에이전트 같은 수준 진행 중의 사건 |
+| [사건 기록 M16](episodic/Events-M16.md) | M16 추적과 어긋남, 기억 점검 진행 중의 사건 |
 | [팀 규칙](procedural/TeamRule.md) | 리드·작업자·평가자 팀을 켰을 때의 구성, 범위, 보고·평가 형식, 수락과 반려, 커밋 |
 | [커밋 규칙](procedural/CommitRule.md) | 작업 ID 기준 커밋 단위·시점·메시지 형식, `commit-msg` hook |
 | [PR 규칙](procedural/PullRequestRule.md) | 쌓는 작업 브랜치, 커밋 후 push, PR 제목·본문, 번호 순서 merge commit, CI |
@@ -58,6 +59,7 @@ ProjInit이 무엇을 만드는지 이해할 때 읽는다. 제품 기능에 관
 | [팀 운영 설계](semantic/design/Team.md) | 리드·작업자 팀의 역할과 설정, 범위 강제, blackboard, 보고와 검토, 검사·커밋, 켜고 끄기, 팀과 혼자 비교 | M9-T2~T7, I42 |
 | [기록 명령 설계](semantic/design/Records.md) | 작업 관리 기록(작업 시작·완료, 이슈, 사건, 사실, 자율 실행)을 쓰는 `projinit` 명령, 자리표시 줄, 출력과 종료 코드 | M13 |
 | [안전한 갱신 설계](semantic/design/Upgrade.md) | 관리 파일의 기준본과 사용자 수정, 이전 목록과 갱신 계획·`--dry-run`, 3-way 병합과 충돌, 기록 형식, 갱신 PR 워크플로 | M14 |
+| [추적과 어긋남, 기억 점검 설계](semantic/design/Trace.md) | 포인터 쌍과 의심 포인터, 다시 볼 문서 절, `projinit trace`, semantic lint, 정본 병합 단계, 기억 회수율 | M16 |
 | [장기 메모리 설계](semantic/design/Memory.md) | procedural·semantic·episodic·prospective 메모리, 지식 저장소 `knowledge/`로 옮기기, 문서 정본과 로컬 검색 색인, 팀 검토와의 연결 | M11-T1~T7 |
 
 ### 문서 작업
