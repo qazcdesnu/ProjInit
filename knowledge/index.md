@@ -62,6 +62,8 @@ ProjInit이 무엇을 만드는지 이해할 때 읽는다. 제품 기능에 관
 | [안전한 갱신 설계](semantic/design/Upgrade.md) | 관리 파일의 기준본과 사용자 수정, 이전 목록과 갱신 계획·`--dry-run`, 3-way 병합과 충돌, 기록 형식, 갱신 PR 워크플로 | M14 |
 | [추적과 어긋남, 기억 점검 설계](semantic/design/Trace.md) | 포인터 쌍과 의심 포인터, 다시 볼 문서 절, `projinit trace`, semantic lint, 정본 병합 단계, 기억 회수율 | M16 |
 | [긴 실행과 병렬 작업 설계](semantic/design/Parallel.md) | 작업의 의존·쓰기 범위·완료 조건 필드, Stop 반복 상한, 맥락 인계, 팀 격리와 자동 반려, Orca 결합, 작업별 기록 조각 | M17 |
+| [작업 필드 설계](semantic/design/Tasks.md "선택") | 의존·쓰기 범위·완료 조건 필드의 읽기와 검사, `projinit tasks`, 완료 조건 실행 | M17-T2 |
+| [Orca 결합 설계](semantic/design/Orca.md "선택") | `orca.yaml`·`.worktreeinclude`, `projinit worktree`, 실행기 어댑터, 기록 조각 형식 | M17-T5 |
 | [장기 메모리 설계](semantic/design/Memory.md) | procedural·semantic·episodic·prospective 메모리, 지식 저장소 `knowledge/`로 옮기기, 문서 정본과 로컬 검색 색인, 팀 검토와의 연결 | M11-T1~T7 |
 
 ### 문서 작업

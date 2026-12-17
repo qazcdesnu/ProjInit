@@ -45,6 +45,9 @@ PR_UNITS = ("task", "milestone")
 # @doc: knowledge/semantic/design/Checkers.md#11-설정
 QUESTION_MODES = ("now", "batch")
 
+# @doc: knowledge/semantic/design/Checkers.md#11-설정
+TEAM_ISOLATIONS = ("none", "worktree")
+
 # (table, key) in the settings file -> Config field and whether it holds a list of strings (None: a boolean).
 _KEYS = {
     ("projinit", "version"): ("version", False),
@@ -110,6 +113,7 @@ class TeamConfig:
     evaluator_model: str = ""
     slots: int = 4
     roles: tuple[Role, ...] = ()
+    isolation: str = "none"
 
 
 def slot_names(team: TeamConfig) -> tuple[str, ...]:
@@ -153,6 +157,8 @@ class Config:
     questions: str = "now"
     host_branches: tuple[str, ...] = ("claude/*",)
     upgrade_pr: bool = True
+    stop_limit: int = 3
+    orca: bool = False
     template: tuple[tuple[str, str], ...] = ()
     team: TeamConfig = TeamConfig()
 
@@ -268,12 +274,18 @@ def load_config(root: Path) -> Config:
         if table == "team":
             values["team"] = _load_team(entries)
             continue
+        if table == "integrations":
+            values["orca"] = _load_integrations(entries)
+            continue
         if table == "template":
             values["template"] = tuple((key, _checked(f"template.{key}", value, False)) for key, value in entries.items())
             continue
         for key, value in entries.items():
             if (table, key) == ("paths", "docs"):
                 raise ConfigError("paths.docs는 paths.knowledge로 바뀜: upgrade로 지식 저장소로 옮긴다")
+            if (table, key) == ("workflow", "stop_limit"):
+                values["stop_limit"] = _positive("workflow.stop_limit", value)
+                continue
             if (table, key) not in _KEYS:
                 raise ConfigError(f"모르는 키: {table}.{key}")
             name, is_list = _KEYS[(table, key)]
@@ -299,6 +311,28 @@ _SLOT_RE = re.compile(r"worker-[0-9]+")
 _ROLE_NAME_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
 
 
+def _positive(key: str, value: object) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ConfigError(f"{key}는 1 이상의 정수여야 함")
+    return value
+
+
+def _load_integrations(entries: dict) -> bool:
+    unknown = sorted(set(entries) - {"orca"})
+    if unknown:
+        raise ConfigError(f"모르는 키: integrations.{unknown[0]}")
+    orca = entries.get("orca", {})
+    if not isinstance(orca, dict):
+        raise ConfigError("integrations.orca는 표여야 함")
+    unknown = sorted(set(orca) - {"enabled"})
+    if unknown:
+        raise ConfigError(f"모르는 키: integrations.orca.{unknown[0]}")
+    enabled = orca.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise ConfigError("integrations.orca.enabled는 true나 false여야 함")
+    return enabled
+
+
 def _load_team(entries: dict) -> TeamConfig:
     values: dict[str, object] = {}
     roles: list[Role] = []
@@ -312,9 +346,11 @@ def _load_team(entries: dict) -> TeamConfig:
                 raise ConfigError("team.roles는 역할 표여야 함")
             roles = [_load_role(name, fields) for name, fields in value.items()]
         elif key == "slots":
-            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-                raise ConfigError("team.slots는 1 이상의 정수여야 함")
-            values["slots"] = value
+            values["slots"] = _positive("team.slots", value)
+        elif key == "isolation":
+            if value not in TEAM_ISOLATIONS:
+                raise ConfigError(f"모르는 팀 격리 방식: {value} ({', '.join(TEAM_ISOLATIONS)} 중에서 고른다)")
+            values["isolation"] = value
         elif key in _TEAM_KEYS:
             values[key] = _checked(f"team.{key}", value, _TEAM_KEYS[key])
         else:

@@ -6,6 +6,7 @@
 import argparse
 import sys
 from collections.abc import Callable
+from importlib import import_module
 
 from projinit import board, check_commits, check_pr_order, guard, init, memory, records, report, run_checks, session_context, team, upgrade, workflow
 
@@ -21,7 +22,10 @@ _SUBCOMMANDS: dict[str, Callable[[list[str] | None], int]] = {
     "memory": memory.main,
     "team": team.main,
     "task": records.main,
-    "trace": lambda args: _trace(args),
+    "trace": lambda args: _lazy("trace", args),
+    "tasks": lambda args: _lazy("tasks", args),
+    "handoff": lambda args: _lazy("handoff", args),
+    "worktree": lambda args: _lazy("worktree", args),
     "issue": lambda args: records.command_main("issue", args),
     "event": lambda args: records.command_main("event", args),
     "fact": lambda args: records.command_main("fact", args),
@@ -32,10 +36,8 @@ _SUBCOMMANDS: dict[str, Callable[[list[str] | None], int]] = {
 }
 
 
-def _trace(args: list[str]) -> int:
-    from projinit import trace
-
-    return trace.main(args)
+def _lazy(module: str, args: list[str]) -> int:
+    return import_module(f"projinit.{module}").main(args)
 
 
 def main(argv: list[str] | None = None) -> int:
