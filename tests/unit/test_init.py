@@ -55,7 +55,8 @@ class InitTest(RepoTestCase):
         code, output = self.run_main("--agent", "codex")
         self.assertEqual(code, 0, output)
         self.assertFalse((self.root / ".claude").exists())
-        self.assertTrue((self.root / "CLAUDE.md").is_file())
+        self.assertFalse((self.root / "CLAUDE.md").exists())
+        self.assertTrue((self.root / "AGENTS.md").is_file())
         self.assertEqual(output.splitlines()[-1], CODEX_START_HINT)
 
     def test_refresh_common_adds_the_files_of_a_newly_enabled_agent(self) -> None:
@@ -65,7 +66,6 @@ class InitTest(RepoTestCase):
         self.assertEqual(
             changed,
             [
-                "AGENTS.md",
                 ".codex/hooks.json",
                 ".agents/skills/start/SKILL.md",
                 ".agents/skills/start/agents/openai.yaml",
@@ -115,7 +115,7 @@ class InitTest(RepoTestCase):
         code, output = self.run_main()
         self.assertEqual(code, 1)
         self.assertIn("init: 이미 있는 파일이 있어 초기화하지 않음: knowledge/index.md", output)
-        self.assertFalse((self.root / "CLAUDE.md").exists())
+        self.assertFalse((self.root / "AGENTS.md").exists())
         self.assertEqual((self.root / "knowledge/index.md").read_text(), "# 내 인덱스\n")
 
     def test_refresh_common_restores_missing_files_and_keeps_user_changes(self) -> None:

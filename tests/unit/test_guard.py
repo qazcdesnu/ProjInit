@@ -67,7 +67,7 @@ class GuardTest(RepoTestCase):
         self.assertIsNone(self.check("Write", "worker-1", file_path="src/api/new/b.py"))
         self.assertIn("api(worker-1)는 자기 범위", self.check("Write", "worker-1", file_path=str(self.root / "src/web/a.py")))
         self.assertIn("api(worker-1)는 자기 범위", self.check("Write", "worker-1", file_path="/tmp/x.py"))
-        for path in ("knowledge/procedural/TaskRule.md", "knowledge/episodic/Board.md", "docs/a.md", "src/api/a.py", "CLAUDE.md"):
+        for path in ("knowledge/procedural/TaskRule.md", "knowledge/episodic/Board.md", "docs/a.md", "src/api/a.py", "CLAUDE.md", "AGENTS.md"):
             self.assertIsNone(self.check("Read", "worker-1", file_path=str(self.root / path)), path)
         self.assertIn("공통 읽기와 자기 범위", self.check("Read", "worker-1", file_path=str(self.root / "knowledge/episodic/Ongoing.md")))
         self.assertIsNone(self.check("Grep", "worker-1", pattern="x", path=str(self.root / "src/api")))

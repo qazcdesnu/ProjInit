@@ -8,7 +8,7 @@ ProjInit은 **Claude Code 프로젝트 초기화 CLI**다. 빈 폴더에 문서�
 
 초기화한 프로젝트에서는 다음이 처음부터 갖춰져 있다.
 
-- **문서 우선**: 문서를 먼저 쓰고 그 지시에 따라 코드를 쓴다. 진입 문서 `CLAUDE.md`에서 모든 규칙 문서로 이어진다.
+- **문서 우선**: 문서를 먼저 쓰고 그 지시에 따라 코드를 쓴다. 진입 문서 `AGENTS.md`에서 모든 규칙 문서로 이어진다. Claude Code는 `CLAUDE.md`의 `@AGENTS.md` 줄로 같은 문서를 읽는다.
 - **문서 ↔ 코드 포인터**: 문서는 코드의 심볼을, 코드는 근거 문서를 가리킨다. 개발 언어와 무관하다(Python, JavaScript, TypeScript, Rust, C, C++, Go, Java).
 - **작업 ID와 기록**: 모든 작업이 로드맵·이슈의 ID로 시작하고 끝나며, 진행 중·완료 기록이 남는다.
 - **커밋과 PR 규칙**: 커밋 제목은 작업 ID로 시작하고, 작업마다 브랜치를 만들어 PR로 합친다. 긴 작업을 맡길 때는 `/workflow`(Codex는 `$workflow`)로 PR 단위를 `milestone`으로, 질문 시점을 `batch`로 바꿔 마일스톤 끝까지 혼자 진행하고 질문은 끝에서 모아 받을 수 있다.
@@ -212,7 +212,7 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v<새 버전> projinit upgr
 
 | 구분 | 파일 |
 | --- | --- |
-| 진입 문서 | `CLAUDE.md` |
+| 진입 문서 | `AGENTS.md`, Claude Code가 그것을 가져오는 `CLAUDE.md` |
 | 공통 규칙 문서 | `knowledge/procedural/`의 문서 작업·코드 작업·포인터·작업 관리·커밋·PR·자료 폴더 규칙, 검증 도구 |
 | 작업 관리 문서 | `knowledge/index.md`, `knowledge/prospective/Roadmap.md`, `knowledge/episodic/Ongoing.md`, `knowledge/episodic/Done.md`, `knowledge/prospective/Issue.md` |
 | 설정 | `projinit.toml` |
@@ -246,7 +246,7 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v<새 버전> projinit upgr
 
 ## 규칙 체계
 
-규칙은 모두 지식 저장소 `knowledge/`의 `procedural/` 폴더에 있고, [`CLAUDE.md`](CLAUDE.md)에서 [문서 인덱스](knowledge/index.md)를 거쳐 찾아간다. 주요 문서는 다음과 같다.
+규칙은 모두 지식 저장소 `knowledge/`의 `procedural/` 폴더에 있고, [`AGENTS.md`](AGENTS.md)에서 [문서 인덱스](knowledge/index.md)를 거쳐 찾아간다. 주요 문서는 다음과 같다.
 
 - [문서 작업 규칙](knowledge/procedural/DocumentationRule.md), [코드 작업 규칙](knowledge/procedural/CodeRule.md), [포인터 규약](knowledge/procedural/Traceability.md)
 - [작업 관리 규칙](knowledge/procedural/TaskRule.md), [커밋 규칙](knowledge/procedural/CommitRule.md), [PR 규칙](knowledge/procedural/PullRequestRule.md)

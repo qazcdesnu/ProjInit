@@ -3,6 +3,37 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md), [M13 기록 명령과 가벼운 규칙](Done-M13.md), [M14 안전한 갱신](Done-M14.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## M15-T2 진입 문서를 AGENTS.md 원본으로 바꾸고 이전 목록에 이관 넣기
+
+- 시작일: 2026-12-17
+- 완료일: 2026-12-17
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-17: 작업을 시작했다.
+- 2026-12-17: 규칙 문서(문서 작업·코드 작업 규칙, 검증 도구), 설계(검사기 3·11절, 템플릿 구성 1·8·10.1절, 팀 운영 설계 공통 읽기)를 고치고 구현했다: `AGENTS.md`를 언제나 만드는 진입 문서로, `CLAUDE.md`는 Claude를 켰을 때 `@AGENTS.md`만 두는 파일로, `paths.entry` 기본값 `AGENTS.md`, `check_claude_import`, 이전 항목 `agents-entry`(0.9.0), 팀 공통 읽기에 `CLAUDE.md`. 이 저장소의 진입 문서도 바꿨다.
+- 2026-12-17: 작은 변경이 여러 파일에 걸쳐 목업 단계를 따로 두지 않고 바로 구현했다. 남은 `@stub`은 없다.
+- 2026-12-17: 실제 확인: 이 저장소에서 hook을 끈 Claude Code 2.1.351 헤드리스 세션이 `CLAUDE.md`의 `@AGENTS.md`로 `AGENTS.md`의 읽는 순서를 읽었다. 신뢰하지 않은 임시 폴더나 `--setting-sources user`로는 프로젝트 지침이 아예 들어오지 않아 시험이 되지 않았다.
+- 2026-12-17: 완료 절차의 `facts` 절차: 올리지 않음: 바뀐 동작은 에이전트 지원 설계 8.1절과 문서 작업 규칙 7절에 있다
+
+### 결정 사항
+- 진입 문서는 심볼릭 링크 대신 `@AGENTS.md` import로 잇는다. Windows의 git이 링크를 일반 파일로 받고, 기준본·3-way 병합이 글 파일을 전제하기 때문이다(리드 판단, E49).
+
+### 변경 파일
+- `.projinit/base/AGENTS.md`, `.projinit/base/CLAUDE.md`, `.projinit/base/knowledge/procedural/CodeRule.md`, `.projinit/base/knowledge/procedural/DocumentationRule.md`, `.projinit/base/knowledge/procedural/VerificationTools.md`, `AGENTS.md`, `CLAUDE.md`, `README.md`, `knowledge/procedural/CodeRule.md`, `knowledge/procedural/DocumentationRule.md`, `knowledge/procedural/VerificationTools.md`, `knowledge/semantic/design/Checkers.md`, `knowledge/semantic/design/Team.md`, `knowledge/semantic/design/Templates.md`, `projinit.toml`, `src/projinit/check_docs.py`, `src/projinit/config.py`, `src/projinit/migrations.py`, `src/projinit/team.py`, `src/projinit/template.py`, `src/projinit/templates/CLAUDE.md`, `src/projinit/templates/knowledge/procedural/CodeRule.md`, `src/projinit/templates/knowledge/procedural/DocumentationRule.md`, `src/projinit/templates/knowledge/procedural/VerificationTools.md`, `src/projinit/templates/projinit.toml`, `tests/scenario/test_doc_rules.py`, `tests/unit/test_check_docs.py`, `tests/unit/test_config.py`, `tests/unit/test_guard.py`, `tests/unit/test_init.py`, `tests/unit/test_migrate.py`, `tests/unit/test_migrations.py`, `tests/unit/test_template.py`
+
+### 결과
+- AGENTS.md를 원본 진입 문서로 하고 CLAUDE.md는 @AGENTS.md로 가져오게 했으며, 기존 프로젝트의 설정은 이전 항목 agents-entry가 바꾼다.
+
+### 검증
+- `projinit check` 통과.
+
+
 ## M15-T1 설계: AGENTS.md 원본과 CLAUDE.md import, Agent Skills 한 벌, 정규 hook 이벤트와 에이전트별 어댑터, 플러그인 배포
 
 - 시작일: 2026-12-17

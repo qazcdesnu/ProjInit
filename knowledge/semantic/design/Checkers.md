@@ -67,7 +67,8 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
   - 대상 파일이나 디렉터리가 없으면 문제다.
   - 대상이 `.md` 문서이고 앵커가 있으면, 대상 문서에 그 앵커가 있어야 한다.
   - 참고 자료 폴더의 마크다운 문서([find_reference_docs](../../../src/projinit/doclib.py#find_reference_docs))도 보되, 대상이 자료 폴더 밖인 링크만 본다(I48). 자료끼리의 링크는 밖에서 가져온 자료의 것일 수 있기 때문이다. 이 문서들은 고아 문서 검사 대상이 아니다.
-- [check_entry](../../../src/projinit/check_docs.py#check_entry): `Project.entry_docs`의 진입 문서마다 존재하고 인덱스로 가는 링크를 가지는지 검사한다.
+- [check_entry](../../../src/projinit/check_docs.py#check_entry): `Project.entry_docs`의 진입 문서(`AGENTS.md`)가 존재하고 인덱스로 가는 링크를 가지는지 검사한다.
+- [check_claude_import](../../../src/projinit/check_docs.py#check_claude_import): Claude를 켰으면 `CLAUDE.md`가 있고, 진입 문서를 가져오는 `@<진입 문서>` 줄(코드 블록 밖)이 있는지 검사한다([에이전트 지원 설계 8.1절](Agents.md#81-진입-문서-agentsmd가-원본)). `CLAUDE.md`는 이 줄만 두므로 진입 문서 형식 검사는 하지 않는다.
 - [check_entry_format](../../../src/projinit/check_docs.py#check_entry_format): 진입 문서마다 [진입 문서 형식](../../procedural/DocumentationRule.md#7-진입-문서)을 지키는지 검사한다. 위반한 줄마다 문제를 보고한다.
   - 첫 줄이 `# ` 제목이어야 한다. 그 뒤 빈 줄 다음의 연속된 줄들이 목적 문단이다.
   - 목적 문단 뒤의 빈 줄이 아닌 줄은 `## ` 제목이거나, `- `로 시작하고 문서 디렉터리 아래 `.md` 문서로 가는 링크를 가진 줄이어야 한다.
@@ -386,7 +387,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [KNOWLEDGE_KINDS](../../../src/projinit/config.py#KNOWLEDGE_KINDS): 지식 저장소의 메모리 종류 폴더 `procedural`, `semantic`, `episodic`, `prospective`([장기 메모리 설계](Memory.md#3-폴더-구조)).
 - [DOC_KINDS](../../../src/projinit/config.py#DOC_KINDS): 공통 규칙이 이름을 정한 문서 → 메모리 종류. 규칙 문서는 `procedural`, 제품 비전·시스템 구조·자료 목록·사실·결정 목록은 `semantic`, 진행 중·완료·자율 실행 기록은 `episodic`, 로드맵·이슈·검토 대기 목록은 `prospective`다. 완료 보관 문서(`Done-M<n>.md`)와 사건 기록(`Events-M<n>.md`)은 `episodic`, 상세 설계 폴더 `design`과 여기에 없는 이름은 `semantic`이다. [doc_kind](../../../src/projinit/config.py#doc_kind)가 이 규칙으로 옛 문서 디렉터리 기준 경로(`TaskRule.md`, `design/Package.md`)의 종류를 돌려준다.
 - [AGENTS](../../../src/projinit/config.py#AGENTS): 지원하는 에이전트 이름 `claude`, `codex`. 이 순서가 공통 파일의 순서다.
-- [CODEX_ENTRY](../../../src/projinit/config.py#CODEX_ENTRY): Codex 진입 문서 `AGENTS.md`. 저장소 루트에 있다.
+- [CLAUDE_ENTRY](../../../src/projinit/config.py#CLAUDE_ENTRY): Claude Code가 읽는 파일 `CLAUDE.md`. 진입 문서를 `@` import로 가져온다(M15-T2).
 - [PR_UNITS](../../../src/projinit/config.py#PR_UNITS): PR 단위 `task`, `milestone`.
 - [QUESTION_MODES](../../../src/projinit/config.py#QUESTION_MODES): 질문 시점 `now`, `batch`.
 - [Config](../../../src/projinit/config.py#Config): 설정 값. `version`, `source`, `command`, `agents`(기본 `claude` 하나), `knowledge`(기본 `knowledge`), `entry`(기본 `CLAUDE.md`), `code_roots`(기본 `src`, `tests`), `reference`(기본 `reference`), `legacy`(기본 `legacy`), `private`(기본 `private`), `check_commands`(기본 없음), `commit_baseline`(기본 빈 문자열), `pr_unit`(`workflow.pr_unit`, 기본 `task`), `questions`(`workflow.questions`, 기본 `now`), `host_branches`(`workflow.host_branches`, 기본 `claude/*` 하나), `upgrade_pr`(`workflow.upgrade_pr`, 참·거짓, 기본 참), `template`(`[template]` 표의 (키, 값) 목록, 기본 없음)을 가진다. [Config.template_values](../../../src/projinit/config.py#Config.template_values)는 그것을 사전으로 돌려준다.

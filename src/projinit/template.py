@@ -15,7 +15,7 @@ from projinit.team import EVALUATOR, shared_read
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
 # @doc: knowledge/semantic/design/Templates.md#8-구현
 COMMON_FILES = (
-    "CLAUDE.md",
+    "AGENTS.md",
     "knowledge/procedural/DocumentationRule.md",
     "knowledge/procedural/CodeRule.md",
     "knowledge/procedural/Traceability.md",
@@ -33,6 +33,7 @@ COMMON_FILES = (
 # @doc: knowledge/semantic/design/Templates.md#8-구현
 AGENT_FILES = {
     "claude": (
+        "CLAUDE.md",
         ".claude/settings.json",
         ".claude/commands/start.md",
         ".claude/commands/workflow.md",
@@ -43,7 +44,6 @@ AGENT_FILES = {
         ".claude/skills/team-setup/SKILL.md",
     ),
     "codex": (
-        "AGENTS.md",
         ".codex/hooks.json",
         ".agents/skills/start/SKILL.md",
         ".agents/skills/start/agents/openai.yaml",

@@ -49,11 +49,11 @@ class AgentFilesTest(unittest.TestCase):
         self.assertEqual(common_files(Config(agents=())), base)
         self.assertEqual(common_files(Config(agents=(), upgrade_pr=False)), COMMON_FILES)
 
-    def test_codex_entry_matches_the_claude_entry(self) -> None:
-        claude = render("CLAUDE.md", _VALUES).split("\n", 1)
-        codex = render("AGENTS.md", _VALUES).split("\n", 1)
-        self.assertEqual((claude[0], codex[0]), ("# CLAUDE.md", "# AGENTS.md"))
-        self.assertEqual(codex[1], claude[1])
+    def test_claude_file_imports_the_entry(self) -> None:
+        claude = render("CLAUDE.md", _VALUES)
+        self.assertIn("\n@AGENTS.md\n", claude)
+        self.assertNotIn("](knowledge/", claude)
+        self.assertTrue(render("AGENTS.md", _VALUES).startswith("# AGENTS.md\n"))
 
     def test_start_skill_matches_the_start_command(self) -> None:
         command = render(".claude/commands/start.md", _VALUES).split("---\n", 2)[2]
