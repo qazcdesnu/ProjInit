@@ -129,3 +129,12 @@ class InitTest(RepoTestCase):
         self.assertTrue((self.root / ".claude/commands/start.md").is_file())
         code, output = self.run_main("--refresh-common")
         self.assertEqual((code, output.splitlines()[-1]), (0, "init: 공통 문서 0개를 다시 씀"))
+
+    def test_refresh_common_dry_run_reports_without_writing(self) -> None:
+        self.assertEqual(self.run_main()[0], 0)
+        self.write("knowledge/procedural/CodeRule.md", "손으로 고침\n")
+        code, output = self.run_main("--refresh-common", "--dry-run")
+        self.assertEqual(code, 0, output)
+        self.assertIn("쓰기: knowledge/procedural/CodeRule.md", output)
+        self.assertIn("미리 보기", output.splitlines()[-1])
+        self.assertEqual((self.root / "knowledge/procedural/CodeRule.md").read_text(), "손으로 고침\n")

@@ -120,7 +120,7 @@ projinit init --refresh-common [--root <폴더>] [--dry-run]
 - [package_version](../../../src/projinit/init.py#package_version): 실행 중인 `projinit` 패키지의 버전.
 - [repository_url](../../../src/projinit/init.py#repository_url): 원격 저장소 주소를 정한다. 인자로 받은 값, git `origin` 주소, `NO_REPOSITORY` 순서다.
 - [init_project](../../../src/projinit/init.py#init_project): 폴더, 원격 주소, 쓸 에이전트(기본 `("claude",)`)를 받아 `common_files`의 공통 파일과 처음 만드는 파일(설정 파일 포함)을 채워 쓰고, 만든 파일의 상대 경로 목록을 돌려준다. 하나라도 이미 있으면 아무것도 쓰지 않고 그 목록을 담아 `InitError`를 낸다. 폴더가 git 저장소가 아니면 `git init`을 하고, `core.hooksPath`를 `.githooks`로 설정한다. `EXECUTABLE_FILES`에는 실행 권한을 준다. 폴더가 없으면 만든다.
-- [refresh_common](../../../src/projinit/init.py#refresh_common): `Project`를 받아 `common_files`의 공통 파일을 `render_values`의 값으로 다시 채워 쓰고(실행 권한 포함), `ensure_ignored`를 부른 뒤, 내용이 바뀐 파일의 상대 경로 목록을 돌려준다(`.gitignore`를 고쳤으면 포함). 다른 파일은 건드리지 않는다.
+- [refresh_common](../../../src/projinit/init.py#refresh_common): [refresh_actions](../../../src/projinit/init.py#refresh_actions)를 부르고 경로만 돌려준다. 하는 일은 다음과 같다. `Project`를 받아 `common_files`의 공통 파일을 `render_values`의 값으로 다시 채워 쓰고(실행 권한 포함), `ensure_ignored`를 부른 뒤, 내용이 바뀐 파일의 상대 경로 목록을 돌려준다(`.gitignore`를 고쳤으면 포함). 다른 파일은 건드리지 않는다.
 - [GITIGNORE](../../../src/projinit/init.py#GITIGNORE): `.gitignore`.
 - [ensure_ignored](../../../src/projinit/init.py#ensure_ignored): `Project`를 받아 루트의 `GITIGNORE`에 로컬 자료 폴더를 빼는 줄 `/<private>/`가 있게 하고, 고쳤으면 참을 돌려준다(I26). 앞뒤 공백을 지운 줄 중 `/<private>/`, `<private>/`, `/<private>`, `<private>`가 있으면 이미 있는 것으로 본다. 없으면 파일 끝에 그 줄을 더하고(파일이 줄바꿈으로 끝나지 않으면 줄바꿈을 먼저 넣는다), 파일이 없으면 그 한 줄로 만든다. 다른 줄은 그대로 둔다. `.gitignore`는 공통 파일이 아니다. 파일 전체가 아니라 이 줄 하나만 보장하므로, 이미 있는 저장소에서도 초기화를 막지 않는다.
 - [InitError](../../../src/projinit/init.py#InitError): 초기화할 수 없을 때의 오류.
@@ -161,7 +161,7 @@ projinit upgrade [--root <폴더>] [--dry-run]
 
 - [Migration](../../../src/projinit/migrations.py#Migration): 이전 항목. `id`, 생긴 버전 `since`, 이 프로젝트에 필요한지 보는 `needed(root)`, 할 일을 사람이 읽는 줄로 돌려주는 `describe(root)`, 적용하고 (바뀐 파일, 알릴 것)을 돌려주는 `apply(root)`를 가진다.
 - [version_key](../../../src/projinit/migrations.py#version_key): `0.5.0` 같은 버전 문자열을 비교할 수 있는 정수 튜플로 바꾼다. 읽을 수 없으면 빈 튜플이라 어느 버전보다도 오래된 것으로 본다.
-- [MIGRATIONS](../../../src/projinit/migrations.py#MIGRATIONS): 이전 항목 목록. 생긴 버전 차례다. 지금은 `knowledge-layout`(0.5.0, `docs/` 구조를 [migrate](../../../src/projinit/migrate.py#migrate)로 옮기고 옛 경로가 남은 곳을 [find_old_paths](../../../src/projinit/migrate.py#find_old_paths)로 찾아 알린다) 하나다.
+- [MIGRATIONS](../../../src/projinit/migrations.py#MIGRATIONS): 이전 항목 목록. 생긴 버전 차례다. 지금은 `knowledge-layout`(0.5.0, `docs/` 구조를 [migrate](../../../src/projinit/migrate.py#migrate)로 옮기고 옛 경로가 남은 곳을 [find_old_paths](../../../src/projinit/migrate.py#find_old_paths)로 찾아 경로 차례로 알린다. 갱신이 곧 다시 쓰는 관리 파일의 옛 경로는 알리지 않는다) 하나다.
 - [pending_migrations](../../../src/projinit/migrations.py#pending_migrations): 루트와 설정의 옛 버전을 받아, `since`가 옛 버전보다 크고(옛 버전이 없으면 모두) `needed`가 참인 항목을 차례로 돌려준다.
 
 ### 10.2 미리 보기

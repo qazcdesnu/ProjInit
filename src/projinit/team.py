@@ -249,8 +249,8 @@ def main(argv: list[str] | None = None) -> int:
         project = load_project(root)
         from projinit.init import write_team_agents
 
-        for relative in write_team_agents(project):
-            print(f"다시 씀: {relative}")
+        for action in write_team_agents(project):
+            print(f"다시 씀: {action.path}")
     if args.command == "role":
         roles = {role.name: role for role in team.roles}
         if args.role_command == "remove":
@@ -289,8 +289,8 @@ def main(argv: list[str] | None = None) -> int:
         project = load_project(root)
         from projinit.init import write_team_agents
 
-        for relative in write_team_agents(project):
-            print(f"다시 씀: {relative}")
+        for action in write_team_agents(project):
+            print(f"다시 씀: {action.path}")
     _show(project)
     return 0
 

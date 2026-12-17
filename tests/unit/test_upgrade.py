@@ -10,7 +10,7 @@ from contextlib import redirect_stdout
 from tests.support import RepoTestCase
 from projinit.config import load_config
 from projinit.init import init_project, package_version
-from projinit.upgrade import NEXT_STEP, main, set_version
+from projinit.upgrade import DRY_RUN_NOTE, NEXT_STEP, main, set_version
 
 
 class UpgradeTest(RepoTestCase):
@@ -29,17 +29,17 @@ class UpgradeTest(RepoTestCase):
         subprocess.run([*git, "add", "-A"], cwd=self.root, check=True)
         subprocess.run([*git, "commit", "-q", "-m", "M0-T1: 이전 버전"], cwd=self.root, check=True)
 
-    def run_main(self) -> tuple[int, str]:
+    def run_main(self, *extra: str) -> tuple[int, str]:
         output = io.StringIO()
         with redirect_stdout(output):
-            code = main(["--root", str(self.root)])
+            code = main(["--root", str(self.root), *extra])
         return code, output.getvalue()
 
     def test_moves_an_older_project_to_the_running_version(self) -> None:
         code, output = self.run_main()
         self.assertEqual(code, 0, output)
         self.assertIn(f"upgrade: 0.0.9 → {package_version()}", output)
-        self.assertIn("바뀜: knowledge/procedural/CodeRule.md", output)
+        self.assertIn("쓰기: knowledge/procedural/CodeRule.md", output)
         self.assertTrue(output.rstrip().endswith(NEXT_STEP))
         config = load_config(self.root)
         self.assertEqual((config.version, config.template_values), (package_version(), {"repository": "git@github.com:me/demo.git"}))
@@ -64,3 +64,22 @@ class UpgradeTest(RepoTestCase):
         text = '# 설정\n[projinit]\nsource = "s"\nversion = "0.1.0"\n\n[check]\nversion = "x"\n'
         self.assertEqual(set_version(text, "0.2.0"), '# 설정\n[projinit]\nsource = "s"\nversion = "0.2.0"\n\n[check]\nversion = "x"\n')
         self.assertEqual(set_version('[projinit]\nsource = "s"\n', "0.2.0"), '[projinit]\nversion = "0.2.0"\nsource = "s"\n')
+
+    def test_dry_run_changes_nothing_and_reports_what_the_upgrade_does(self) -> None:
+        before = {path: path.read_bytes() for path in self.root.rglob("*") if path.is_file() and ".git" not in path.parts}
+        code, preview = self.run_main("--dry-run")
+        self.assertEqual(code, 0, preview)
+        self.assertIn("(미리 보기)", preview)
+        self.assertTrue(preview.rstrip().endswith(DRY_RUN_NOTE))
+        after = {path: path.read_bytes() for path in self.root.rglob("*") if path.is_file() and ".git" not in path.parts}
+        self.assertEqual(before, after)
+        code, output = self.run_main()
+        self.assertEqual(code, 0, output)
+        self.assertEqual(preview.splitlines()[1:-1], output.splitlines()[1:-1])
+
+    def test_dry_run_works_with_uncommitted_changes(self) -> None:
+        self.write("knowledge/prospective/Roadmap.md", "작업 중\n")
+        code, output = self.run_main("--dry-run")
+        self.assertEqual(code, 0, output)
+        self.assertIn("쓰기: knowledge/procedural/CodeRule.md", output)
+        self.assertEqual(load_config(self.root).version, "0.0.9")

@@ -170,7 +170,8 @@ class UpgradeMigrationTest(RepoTestCase):
         self.assertEqual(code, 0, output.getvalue())
         self.assertFalse((self.root / "docs").exists())
         self.assertTrue((self.root / "knowledge/prospective/Roadmap.md").is_file())
-        self.assertIn("바뀜: knowledge/prospective/Roadmap.md", output.getvalue())
+        self.assertIn("이전: knowledge-layout", output.getvalue())
+        self.assertIn("이전: knowledge/prospective/Roadmap.md", output.getvalue())
         self.assertEqual(load_config(self.root).version, package_version())
 
     def test_upgrade_reports_index_rows_and_old_paths(self) -> None:
