@@ -3,6 +3,39 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md), [M13 기록 명령과 가벼운 규칙](Done-M13.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## M14-T6 새 버전이 나오면 갱신 PR을 여는 GitHub Actions(선택)
+
+- 시작일: 2026-12-17
+- 완료일: 2026-12-17
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-17: 작업을 시작했다.
+- 2026-12-17: 설계(안전한 갱신 설계 10절, 템플릿 구성 8절, 긴 자율 작업 설계 7.1절, 검사기 설계 11절)와 규칙 문서(검증 도구 11·12절, 작업 관리 규칙 4.9절)를 적고 목업을 만들었다.
+- 2026-12-17: 구현했다: 설정 `workflow.upgrade_pr`(참·거짓, 기본 참), `UPGRADE_FILES`와 워크플로 템플릿, `verify.yml`의 `workflow_dispatch`, `workflow --upgrade-pr on|off`와 안내, 끌 때 파일 지우기. 이 저장소는 `upgrade_pr = false`다.
+- 2026-12-17: 실제 확인: 워크플로의 셸 단계를 v0.6.6 프로젝트에서 `gh`와 원격을 흉내 내 돌렸다. 한글 바로 앞의 `$TAG`를 bash가 변수 이름으로 읽는 결함과, 아직 `[ ]`인 갱신 이슈로 커밋하면 커밋 시점 검사가 막는 것을 찾아 고쳤다. 고친 뒤 새 버전 찾기, 갱신, 이슈 I1, 브랜치 `i1-projinit-upgrade`, 커밋, push, PR, 검증 호출까지 돌았다. 실제 GitHub Actions에서는 아직 돌려 보지 않았다.
+- 2026-12-17: 완료 절차의 `facts` 절차: 올리지 않음: 결정은 사건 기록(E45)과 안전한 갱신 설계 10절에 있다
+
+### 결정 사항
+- 봇 커밋은 갱신 이슈를 등록해 이슈 ID와 이슈 브랜치로 만든다. 커밋·브랜치·PR 검사에 예외를 두지 않기 위해서다(리드 판단).
+- 규칙 문서 크기 예산을 154,919바이트로 올린다. 갱신 PR 워크플로는 새 기능이라 다른 규칙을 깎아 맞추지 않는다(리드 판단).
+- 봇 커밋은 커밋 시점 hook을 건너뛴다. 갱신 이슈를 정리하는 일은 4.9절대로 사람(에이전트)의 커밋에서 하고, CI 이력 검사는 시작 여부를 보지 않기 때문이다(리드 판단).
+
+### 변경 파일
+- `.github/workflows/verify.yml`, `.projinit/base/.github/workflows/verify.yml`, `.projinit/base/knowledge/procedural/TaskRule.md`, `.projinit/base/knowledge/procedural/VerificationTools.md`, `knowledge/procedural/TaskRule.md`, `knowledge/procedural/VerificationTools.md`, `knowledge/semantic/design/Checkers.md`, `knowledge/semantic/design/LongRun.md`, `knowledge/semantic/design/Templates.md`, `knowledge/semantic/design/Upgrade.md`, `projinit.toml`, `src/projinit/config.py`, `src/projinit/init.py`, `src/projinit/managed.py`, `src/projinit/template.py`, `src/projinit/templates/.github/workflows/projinit-upgrade.yml`, `src/projinit/templates/.github/workflows/verify.yml`, `src/projinit/templates/knowledge/procedural/TaskRule.md`, `src/projinit/templates/knowledge/procedural/VerificationTools.md`, `src/projinit/templates/projinit.toml`, `src/projinit/workflow.py`, `tests/scenario/test_commit_rules.py`, `tests/unit/test_template.py`, `tests/unit/test_workflow.py`
+
+### 결과
+- 새 ProjInit 버전이 나오면 upgrade를 돌리고 갱신 이슈와 PR을 여는 GitHub Actions 워크플로를 기본으로 켜고, workflow --upgrade-pr로 켜고 끄게 했다.
+
+### 검증
+- `projinit check` 통과.
+
+
 ## M14-T4 공통 문서 3-way 병합과 충돌 표시
 
 - 시작일: 2026-12-17

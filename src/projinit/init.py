@@ -25,6 +25,7 @@ from projinit.template import (
     TemplateError,
     common_files,
     TEAM_FILES,
+    UPGRADE_FILES,
     render,
     render_common,
     render_values,
@@ -183,10 +184,10 @@ def refresh_actions(project: Project, strict_origin: bool = False) -> list[FileA
         if not relative.startswith(f"{AGENTS_DIR}/")
         if (action := _apply_file(project.root, relative, text, strict_origin, questions))
     ]
-    if not project.config.team.enabled:
-        for relative in TEAM_FILES:
-            if action := _retire_file(project.root, relative, questions):
-                actions.append(action)
+    retired = (() if project.config.team.enabled else TEAM_FILES) + (() if project.config.upgrade_pr else UPGRADE_FILES)
+    for relative in retired:
+        if action := _retire_file(project.root, relative, questions):
+            actions.append(action)
     actions += _write_agents(project, texts, strict_origin, questions)
     add_questions(project.root, questions)
     if ensure_ignored(project):
@@ -365,6 +366,9 @@ def main(argv: list[str] | None = None) -> int:
             for relative in created:
                 print(f"만듦: {relative}")
             print(f"init: 파일 {len(created)}개를 만듦")
+            from projinit.workflow import UPGRADE_PR_HINT
+
+            print(UPGRADE_PR_HINT)
             print(START_HINT if "claude" in agents else CODEX_START_HINT)
             if "claude" in agents and "codex" in agents:
                 print(CODEX_START_HINT)

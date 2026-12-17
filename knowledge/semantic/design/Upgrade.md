@@ -147,7 +147,7 @@ projinit init --refresh-common [--root <폴더>] [--dry-run]
 - 설정 `[workflow] upgrade_pr = true|false`(기본 참), `projinit workflow --upgrade-pr on|off`로 바꾼다. 켜져 있으면 `.github/workflows/projinit-upgrade.yml`이 관리 파일(고정)이 된다.
 - 기본이 켜기이므로 처음 초기화한 프로젝트와 0.8로 올린 프로젝트에도 워크플로가 생긴다. 원격 저장소가 GitHub가 아니면 파일이 있어도 돌지 않는다.
 - 워크플로는 주 1회와 손으로 실행할 때 돈다. 설정의 `source`(`git+<주소>`)에서 `git ls-remote --tags`로 가장 높은 `v*` 태그를 찾고, 설정의 버전보다 새로울 때만 나아간다. 같은 버전의 갱신 PR(제목에 `ProjInit <태그> 갱신`)이 열려 있으면 멈춘다.
-- `uvx --from <source>@<태그> projinit upgrade`를 돌리고, 같은 버전의 `issue add "ProjInit을 <태그>로 갱신"`으로 갱신 이슈를 등록한다. 브랜치는 `<이슈 ID 소문자>-projinit-upgrade`, 커밋과 PR 제목은 `<이슈 ID>: ProjInit <태그> 갱신`이다. 그래서 커밋·브랜치·PR 검사를 지금 규칙 그대로 통과한다.
+- `uvx --from <source>@<태그> projinit upgrade`를 돌리고, 같은 버전의 `issue add "ProjInit을 <태그>로 갱신"`으로 갱신 이슈를 등록한다. 브랜치는 `<이슈 ID 소문자>-projinit-upgrade`, 커밋과 PR 제목은 `<이슈 ID>: ProjInit <태그> 갱신`이다. 그래서 커밋·브랜치 검사를 지금 규칙 그대로 통과한다. 갱신 이슈는 아직 `[ ]`라 봇 커밋은 커밋 시점 검사(hook)를 건너뛴다. CI의 이력 검사는 시작 여부를 보지 않고, PR 제목 검사는 에이전트가 이슈를 끝낸 뒤 올린 커밋에서 돈다.
 - PR 본문에는 릴리스 노트 링크, 갱신 출력(바뀐 파일, 질문, 알릴 것), 다음 할 일(Claude Code에 "이 갱신 PR을 정리해 줘"라고 맡기기, [작업 관리 규칙 4.9절](../../procedural/TaskRule.md#49-projinit-버전-올리기))을 적는다. 질문이 남았으면 검증이 실패해 정리가 필요함을 보인다.
 - `GITHUB_TOKEN`이 연 PR에서는 다른 워크플로가 돌지 않으므로, 이 워크플로가 `gh workflow run verify.yml --ref <브랜치>`로 검사를 직접 부른다. 그래서 `verify.yml`에 `workflow_dispatch`를 더한다. 권한은 `contents: write`, `pull-requests: write`, `actions: write`다.
 - 저장소 설정에서 "Actions가 PR을 만들 수 있게"를 켜야 한다. 꺼져 있으면 실패로 끝내지 않고 브랜치만 올린 뒤 실행 요약에 "설정을 켜거나 이 브랜치로 PR을 직접 열라"는 안내를 남긴다. `init`과 `workflow --upgrade-pr on`이 그 설정을 안내한다.

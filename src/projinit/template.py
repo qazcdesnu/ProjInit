@@ -57,7 +57,6 @@ AGENT_FILES = {
 
 
 # @doc: knowledge/semantic/design/Templates.md#8-구현
-# @stub: M14-T6
 UPGRADE_FILES = (".github/workflows/projinit-upgrade.yml",)
 # @doc: knowledge/semantic/design/Templates.md#8-구현
 TEAM_FILES = (".claude/skills/team-assign/SKILL.md", ".claude/skills/team-review/SKILL.md")
@@ -70,7 +69,8 @@ def common_files(config: Config) -> tuple[str, ...]:
     """
     agents = [agent for agent in AGENTS if agent in config.agents]
     team = TEAM_FILES if config.team.enabled else ()
-    return COMMON_FILES + tuple(relative for agent in agents for relative in AGENT_FILES[agent]) + team
+    upgrade = UPGRADE_FILES if config.upgrade_pr else ()
+    return COMMON_FILES + upgrade + tuple(relative for agent in agents for relative in AGENT_FILES[agent]) + team
 
 
 # @doc: knowledge/semantic/design/Templates.md#8-구현
@@ -102,6 +102,7 @@ def render_values(config: Config) -> dict[str, str]:
     @doc: knowledge/semantic/design/Templates.md#8-구현
     """
     values = config.template_values
+    values["source"] = config.source
     command = projinit_command(config)
     if command is not None:
         values["projinit"] = command

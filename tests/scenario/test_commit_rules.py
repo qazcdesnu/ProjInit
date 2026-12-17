@@ -96,7 +96,7 @@ class CommitRulesTest(ScenarioCase):
         self.git("checkout", "-q", "-b", "m0-base")
         code, output = self.projinit("workflow", "--pr-unit", "milestone", "--questions", "batch")
         self.assertEqual(code, 0, output)
-        self.assertEqual(output, "pr_unit = milestone (task, milestone)\nquestions = batch (now, batch)\n")
+        self.assertEqual(output, "pr_unit = milestone (task, milestone)\nquestions = batch (now, batch)\nupgrade_pr = on (on, off)\n")
         self.assert_clean()
 
     def test_switching_to_milestone_in_the_middle_of_a_milestone(self) -> None:

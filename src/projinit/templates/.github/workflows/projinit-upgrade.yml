@@ -1,0 +1,81 @@
+# knowledge/procedural/VerificationTools.md 12절의 갱신 PR. 끄려면 projinit workflow --upgrade-pr off.
+name: projinit-upgrade
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - name: 새 ProjInit 버전 찾기
+        id: latest
+        env:
+          SOURCE: {{source}}
+        run: |
+          url="${SOURCE#git+}"
+          tag=$(git ls-remote --tags --refs "$url" 'v*' | sed 's|.*refs/tags/||' | sort -V | tail -1)
+          current="v$(sed -n 's/^version = "\(.*\)"/\1/p' projinit.toml | head -1)"
+          newest=$(printf '%s\n%s\n' "$current" "$tag" | sort -V | tail -1)
+          if [ -z "$tag" ] || [ "$newest" = "$current" ]; then
+            echo "갱신할 새 버전이 없다 (지금 $current, 최신 ${tag:-없음})" >> "$GITHUB_STEP_SUMMARY"
+            echo "new=" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=$tag" >> "$GITHUB_OUTPUT"
+          fi
+      - name: 갱신하고 PR 열기
+        if: steps.latest.outputs.new != ''
+        env:
+          SOURCE: {{source}}
+          TAG: ${{ steps.latest.outputs.new }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title_part="ProjInit $TAG 갱신"
+          if [ "$(gh pr list --state open --search "\"$title_part\" in:title" --json number --jq length)" != "0" ]; then
+            echo "이미 열린 $title_part PR이 있다" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          run_projinit() { uvx --from "$SOURCE@$TAG" projinit "$@"; }
+          run_projinit upgrade > "$RUNNER_TEMP/upgrade.txt"
+          run_projinit issue add "ProjInit을 ${TAG}로 갱신" --json > "$RUNNER_TEMP/issue.json"
+          issue=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["result"]["id"])' "$RUNNER_TEMP/issue.json")
+          branch="$(echo "$issue" | tr 'IH' 'ih')-projinit-upgrade"
+          git switch -q -c "$branch"
+          git add -A
+          # 갱신 이슈는 아직 [ ]라 커밋 시점 검사를 건너뛴다(CI에는 hook이 없다). 정리는 4.9절대로 사람의 커밋에서 한다.
+          git -c core.hooksPath=/dev/null commit -q -m "$issue: $title_part"
+          git push -q origin "$branch"
+          {
+            echo "ProjInit을 ${TAG}로 올렸다. 릴리스 노트: ${SOURCE#git+}/releases/tag/$TAG"
+            echo
+            echo "## 다음 할 일"
+            echo "Claude Code에서 이 브랜치를 열고 \"이 갱신 PR을 정리해 줘\"라고 맡긴다(작업 관리 규칙 4.9절)."
+            echo "사용자 수정에 대한 질문(.projinit/questions.md)이 있으면 검증이 실패한다. 질문마다 답해야 정리된다."
+            echo
+            echo "## 갱신 출력"
+            echo '```'
+            cat "$RUNNER_TEMP/upgrade.txt"
+            echo '```'
+          } > "$RUNNER_TEMP/body.md"
+          if ! gh pr create --head "$branch" --title "$issue: $title_part" --body-file "$RUNNER_TEMP/body.md"; then
+            {
+              echo "브랜치 ${branch}를 올렸지만 PR을 만들 수 없었다."
+              echo "저장소 Settings → Actions → General에서 'Allow GitHub Actions to create and approve pull requests'를 켜거나, 이 브랜치로 PR을 직접 연다."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh workflow run verify.yml --ref "$branch" || echo "검증을 부르지 못했다. PR에서 다시 실행한다." >> "$GITHUB_STEP_SUMMARY"

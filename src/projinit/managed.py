@@ -19,7 +19,7 @@ BASE_DIR = ".projinit/base"
 # @doc: knowledge/semantic/design/Templates.md#103-관리-파일과-기준본
 QUESTIONS_DOC = ".projinit/questions.md"
 # @doc: knowledge/semantic/design/Templates.md#103-관리-파일과-기준본
-FIXED_FILES = (".githooks/pre-commit", ".githooks/commit-msg", ".github/workflows/verify.yml")
+FIXED_FILES = (".githooks/pre-commit", ".githooks/commit-msg", ".github/workflows/verify.yml", ".github/workflows/projinit-upgrade.yml")
 
 _CONFLICT_RE = re.compile(r"^(<{7} |={7}$|>{7} )", re.MULTILINE)
 _QUESTION_RE = re.compile(r"^- `([^`]+)`: ([^.]+)\. (.+)$")

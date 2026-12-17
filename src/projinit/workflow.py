@@ -1,4 +1,4 @@
-"""Show or change the workflow settings (PR unit, question mode) of a project.
+"""Show or change the workflow settings (PR unit, question mode, upgrade PR) of a project.
 
 @doc: knowledge/semantic/design/LongRun.md#71-cli
 """
@@ -20,17 +20,19 @@ from projinit.config import (
 
 _TABLE_RE = re.compile(r"^\s*\[")
 # @doc: knowledge/semantic/design/LongRun.md#71-cli
-# @stub: M14-T6
-UPGRADE_PR_HINT = ""
+UPGRADE_PR_HINT = (
+    "갱신 PR 워크플로(.github/workflows/projinit-upgrade.yml)가 PR을 열려면 GitHub 저장소 Settings → Actions → General에서 "
+    "'Allow GitHub Actions to create and approve pull requests'를 켠다. 끄려면 projinit workflow --upgrade-pr off."
+)
 
 
-def set_workflow_value(text: str, key: str, value: str) -> str:
+def set_workflow_value(text: str, key: str, value: str | bool) -> str:
     """Return the settings text with one key of the workflow table set, keeping every other line.
 
     @doc: knowledge/semantic/design/LongRun.md#71-cli
     """
     lines = text.splitlines()
-    entry = f'{key} = "{value}"'
+    entry = f"{key} = {str(value).lower()}" if isinstance(value, bool) else f'{key} = "{value}"'
     key_re = re.compile(rf"^\s*{re.escape(key)}\s*=")
     start = next((index for index, line in enumerate(lines) if line.strip() == "[workflow]"), None)
     if start is None:
@@ -75,13 +77,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--pr-unit", choices=PR_UNITS)
     parser.add_argument("--questions", choices=QUESTION_MODES)
+    parser.add_argument("--upgrade-pr", choices=("on", "off"), help="새 ProjInit 버전이 나오면 갱신 PR을 여는 워크플로를 켜고 끈다")
     args = parser.parse_args(argv)
     root = args.root.resolve()
     try:
         config = load_project(root).config
     except ConfigError as error:
         return report_config_error(error)
-    changes = {key: value for key, value in (("pr_unit", args.pr_unit), ("questions", args.questions)) if value}
+    changes: dict[str, str | bool] = {key: value for key, value in (("pr_unit", args.pr_unit), ("questions", args.questions)) if value}
+    if args.upgrade_pr:
+        changes["upgrade_pr"] = args.upgrade_pr == "on"
     if changes.get("pr_unit", config.pr_unit) != config.pr_unit:
         problem = branch_problem(root, changes["pr_unit"])
         if problem:
@@ -103,6 +108,14 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 path.write_text(original, encoding="utf-8")
             return report_config_error(error)
+    if "upgrade_pr" in changes:
+        from projinit.init import refresh_actions
+
+        for action in refresh_actions(load_project(root)):
+            print(f"{action.action}: {action.path}")
+        if config.upgrade_pr:
+            print(UPGRADE_PR_HINT)
     print(f"pr_unit = {config.pr_unit} ({', '.join(PR_UNITS)})")
     print(f"questions = {config.questions} ({', '.join(QUESTION_MODES)})")
+    print(f"upgrade_pr = {'on' if config.upgrade_pr else 'off'} (on, off)")
     return 0

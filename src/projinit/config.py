@@ -45,7 +45,7 @@ PR_UNITS = ("task", "milestone")
 # @doc: knowledge/semantic/design/Checkers.md#11-설정
 QUESTION_MODES = ("now", "batch")
 
-# (table, key) in the settings file -> Config field and whether it holds a list of strings.
+# (table, key) in the settings file -> Config field and whether it holds a list of strings (None: a boolean).
 _KEYS = {
     ("projinit", "version"): ("version", False),
     ("projinit", "source"): ("source", False),
@@ -62,6 +62,7 @@ _KEYS = {
     ("workflow", "pr_unit"): ("pr_unit", False),
     ("workflow", "questions"): ("questions", False),
     ("workflow", "host_branches"): ("host_branches", True),
+    ("workflow", "upgrade_pr"): ("upgrade_pr", None),
 }
 _TOML_LINE_RE = re.compile(r"line (\d+)")
 _ARCHIVE_RE = re.compile(r"(?:Done|Events)-M\d+\.md")
@@ -151,6 +152,7 @@ class Config:
     pr_unit: str = "task"
     questions: str = "now"
     host_branches: tuple[str, ...] = ("claude/*",)
+    upgrade_pr: bool = True
     template: tuple[tuple[str, str], ...] = ()
     team: TeamConfig = TeamConfig()
 
@@ -365,7 +367,11 @@ def _load_role(name: str, fields: object) -> Role:
     return Role(name, **values)
 
 
-def _checked(key: str, value: object, is_list: bool) -> object:
+def _checked(key: str, value: object, is_list: bool | None) -> object:
+    if is_list is None:
+        if not isinstance(value, bool):
+            raise ConfigError(f"{key}는 true나 false여야 함")
+        return value
     if is_list:
         if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
             raise ConfigError(f"{key}는 문자열 목록이어야 함")
