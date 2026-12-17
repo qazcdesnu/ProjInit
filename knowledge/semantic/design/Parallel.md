@@ -31,7 +31,7 @@
 ```json
 {"id": "M2-T3", "title": "결제 API 오류 처리", "status": " ", "milestone": "M2", "depends_on": ["M2-T1", "I4"],
  "write_scope": ["src/api/**"], "scope_known": true, "done_criteria": ["uv run pytest tests/api"],
- "branch": "m2-t3", "conflicts_with": []}
+ "branch": "m2-t3-work", "conflicts_with": []}
 ```
 
 ## 3. 완료 판정과 반복 상한 (M17-T3)
@@ -63,6 +63,7 @@
 - `.worktreeinclude`: 복사할 무시 파일 목록. 설명 주석만 두고 비운다.
 - `projinit worktree setup`: git hook 경로, 에이전트 hook 파일, 실행 명령을 점검하고 문제면 종료 코드 1. 브랜치가 작업 ID와 이어지지 않으면 경고만 한다.
 - `projinit worktree archive`: 끝내지 않은 작업 기록이 있으면 알린다. 막지 않는다.
+- worktree마다 브랜치와 PR이 따로 나오므로 Orca와 함께 쓸 때는 [PR 단위](../../procedural/PullRequestRule.md#6-pr-단위)를 `task`로 둔다. `milestone`이면 태스크 브랜치를 브랜치 검사가 거부한다.
 - 실행기 어댑터는 모듈 하나(`orca.py`)에만 둔다. 이번에는 있는지와 버전 확인까지이고, 맡기기·회수는 1.x다.
 
 ### 6.1 작업별 기록 조각
