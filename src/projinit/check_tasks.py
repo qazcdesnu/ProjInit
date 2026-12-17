@@ -575,6 +575,29 @@ def check_preservation(
     return problems
 
 
+# @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
+# @stub: M14-T5
+BASE_ENV = "PROJINIT_BASE"
+
+
+def frozen_ref(project: Project) -> str:
+    """Return the commit whose done, archive and event lines are frozen.
+
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
+    @stub: M14-T5
+    """
+    raise NotImplementedError
+
+
+def frozen_lines(project: Project, paths: list[Path]) -> dict[Path, set[str]]:
+    """Return, for each document, its lines as of the frozen commit.
+
+    @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
+    @stub: M14-T5
+    """
+    raise NotImplementedError
+
+
 def _head_text(project: Project, path: Path) -> str | None:
     """Return a document as of HEAD, or its old docs/ copy when HEAD predates the knowledge layout."""
     try:

@@ -176,6 +176,16 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 - [AutonomousRun](../../../src/projinit/check_tasks.py#AutonomousRun): 자율 실행 기록의 지금 실행. 출처 문서, 줄(`## 지금 실행` 제목), 범위의 시작과 끝 ID, 필드 사전(`범위`, `시작일`, `상태`, `멈춘 이유` 등)을 가진다. 범위를 읽지 못하면 시작과 끝은 빈 문자열이다.
 - [Record](../../../src/projinit/check_tasks.py#Record): 진행 중·완료 문서의 기록 하나. ID, 출처 문서, 줄, 필드 사전, 절 이름 집합, 본문 줄 목록을 가진다. 본문 줄은 제목 줄을 포함한 빈 줄이 아닌 줄을 (속한 절 이름, 줄 끝 공백을 뗀 줄)로 담으며, 절 앞의 줄은 절 이름이 빈 문자열이다.
 
+**고정된 기록**
+
+[고정된 기록](../../procedural/TaskRule.md#65-기록-보존-검사)은 형식 검사를 받지 않는다(M14-T5, [안전한 갱신 설계 9절](Upgrade.md#9-기록-형식)). 기록은 쓸 때의 규칙으로 이미 검사받았고 고칠 수 없으므로, 나중에 생긴 규칙이 옛 기록을 막지 않게 한다.
+
+- [BASE_ENV](../../../src/projinit/check_tasks.py#BASE_ENV): 고정 기준을 받는 환경 변수 `PROJINIT_BASE`. `check --base <ref>`가 검사기 프로세스에 넘긴다.
+- [frozen_ref](../../../src/projinit/check_tasks.py#frozen_ref): 고정 기준 커밋. `BASE_ENV`가 있으면 그 ref와 `HEAD`의 merge base, 없거나 구할 수 없으면 `HEAD`다.
+- [frozen_lines](../../../src/projinit/check_tasks.py#frozen_lines): 문서 목록을 받아 문서마다 고정 기준 커밋의 줄 집합을 돌려준다(줄 끝 공백을 뗀 줄). 기준 커밋에 없는 문서는 빈 집합이다. 지식 저장소 이관 전 커밋이면 옛 `docs/`의 같은 문서를 읽는다.
+- 고정 판단은 줄 단위다. 문제가 보고된 줄(기록이면 제목 줄, 사건이면 사건 줄)이 그 문서의 고정 줄 집합에 있으면 그 문제를 뺀다. 빼는 문제는 완료·보관 문서의 읽기 형식 오류, 완료 기록의 필드·절 검사, 사건의 필드 검사(종류, 필수 필드, 날짜, 작업, 주체, 반려 필드), 완료·보관 문서의 검토 항목 ID다. 완료일 차례, 상태 일관성, 번호 차례와 중복, 보존 검사는 빼지 않는다.
+- 보존 검사와 사건 위치 검사는 지금처럼 `HEAD`와 비교한다. 고정 기준만 CI에서 PR의 merge base로 넓힌다. 그래서 `--no-verify`로 들어온 기록도 CI에서는 형식 검사를 받는다.
+
 **함수**
 
 - [parse_roadmap](../../../src/projinit/check_tasks.py#parse_roadmap): 로드맵에서 태스크를 읽는다. 형식에 맞지 않는 `- [` 줄과 `##` 제목, 마일스톤 밖이나 다른 마일스톤 아래의 태스크, 차례가 맞지 않는 마일스톤·태스크 번호를 문제로 보고한다.
@@ -346,7 +356,8 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
   - 모두 통과: 종료 코드 0, 출력 없음.
   - 실패, `stop_hook_active`가 거짓: 종료 코드 2, 표준 오류에 요약과 "고치거나, 진행 중인 작업이라 남기는 실패면 그 이유를 사용자에게 보고하라"는 안내.
   - 실패, `stop_hook_active`가 참: 종료 코드 0, 표준 출력에 `systemMessage`로 실패한 검사 이름을 담은 JSON.
-- [main](../../../src/projinit/run_checks.py#main): `--root`와 `--hook`(`stop`, `pre-commit`, `post-edit`), `--staged` 옵션을 받는다.
+- [main](../../../src/projinit/run_checks.py#main): `--root`와 `--hook`(`stop`, `pre-commit`, `post-edit`), `--staged`, `--base <ref>` 옵션을 받는다.
+  - `--base`가 있으면 검사기 프로세스의 환경에 [BASE_ENV](../../../src/projinit/check_tasks.py#BASE_ENV)로 넘겨 [고정된 기록](#6-작업-관리-검사기)의 기준으로 쓰게 한다. CI가 PR을 검사할 때 대상 브랜치를 넘긴다.
   - `--staged`, 또는 `--hook pre-commit`이고 팀이 켜져 있으며 일하는 작업자·평가자가 있으면: `run_staged`의 결과를 `스테이징한 내용을 검사한다` 줄과 함께 출력한다. 스냅숏을 만들 수 없으면 그렇다고 알리고 작업 트리를 검사한다.
   - `--hook`이 없거나 `pre-commit`: 각 검사의 결과를 한 줄씩 출력하고, 실패가 있으면 요약을 출력한 뒤 종료 코드 1로 끝난다.
   - `--hook stop`: 표준 입력의 JSON에서 `stop_hook_active`를 읽고 `stop_hook_response`의 응답대로 출력하고 끝난다. 입력이 비었거나 JSON이 아니면 `stop_hook_active`를 거짓으로 본다.

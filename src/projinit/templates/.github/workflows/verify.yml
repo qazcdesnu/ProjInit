@@ -21,7 +21,9 @@ jobs:
       - name: git hook 경로 설정 (강제 장치 검사기용)
         run: git config core.hooksPath .githooks
       - name: 일괄 검사 (문서, 포인터, 작업 관리, 강제 장치, 커밋 이력, 테스트)
-        run: {{projinit}} check
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        run: {{projinit}} check ${BASE:+--base "$BASE"}
       - name: PR 제목과 브랜치 이름
         if: github.event_name == 'pull_request'
         env:
