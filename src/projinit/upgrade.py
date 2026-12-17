@@ -8,10 +8,11 @@ import re
 import subprocess
 import sys
 import tomllib
+from dataclasses import dataclass
 from pathlib import Path
 
 from projinit.config import CONFIG_FILE, ConfigError, Project, load_project, report_config_error
-from projinit.init import package_version, refresh_common
+from projinit.init import FileAction, package_version, refresh_common
 from projinit.migrate import find_old_paths, migrate, needs_migration, old_docs_name
 from projinit.doclib import extract_links, is_external, resolve_link
 from projinit.template import TemplateError, render, render_values
@@ -27,6 +28,26 @@ _NOTE_LIMIT = 50
 
 _VERSION_LINE_RE = re.compile(r'^version\s*=\s*"[^"]*"\s*$', re.MULTILINE)
 _TABLE_RE = re.compile(r"^\[(.+)\]\s*$")
+
+
+# @doc: knowledge/semantic/design/Templates.md#10-갱신-명령
+# @stub: M14-T3
+DRY_RUN_NOTE = ""
+
+
+@dataclass(frozen=True)
+class UpgradeReport:
+    """The result of an upgrade or its preview.
+
+    @doc: knowledge/semantic/design/Templates.md#10-갱신-명령
+    @stub: M14-T3
+    """
+
+    old: str | None
+    new: str
+    migrations: list[tuple[str, list[str]]]
+    files: list[FileAction]
+    notes: list[str]
 
 
 class UpgradeError(Exception):

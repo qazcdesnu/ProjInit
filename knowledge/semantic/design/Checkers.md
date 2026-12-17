@@ -456,7 +456,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [find_old_paths](../../../src/projinit/migrate.py#find_old_paths): 루트와 옛 문서 디렉터리 이름을 받아, git이 추적하는 텍스트 파일에서 옛 문서 경로(`docs/`로 시작하는 경로)가 남은 곳을 (경로, 줄 번호, 줄) 목록으로 돌려준다. 고칠 수 없는 기록(`knowledge/episodic/`)과 기존 프로젝트·로컬 자료 폴더는 보지 않는다. 고치지는 않는다. 내용 해시로 버전을 가리는 파일처럼 주석만 바뀌어도 의미가 달라지는 파일이 있기 때문이다(I49).
 - [migrate](../../../src/projinit/migrate.py#migrate): 루트와 방식(`move` 또는 `copy`)을 받아 이관한다. `.md` 파일은 새 위치에 쓰며 링크를 고치고 다른 파일은 그대로 복사하며, 진입 문서·README·참고 자료 폴더의 마크다운 문서 링크(I48), 설정 파일의 옛 문서 경로(`rewrite_plain_paths`, I49)와 코드 루트의 `@doc:` 포인터를 고친다. `move`면 옛 파일을 지운다. 설정 파일의 `paths.docs` 키를 `paths.knowledge`로 바꾼다. 바뀐 파일 목록을 돌려준다.
 
-[upgrade](../../../src/projinit/upgrade.py#upgrade_project)는 커밋하지 않은 변경과 실행 명령 설정을 먼저 확인한 뒤, 옛 구조면 `move`로 이관하고 나서 버전을 올리고 공통 파일을 다시 쓴다. 이관한 파일도 바뀐 파일로 알리고, 이관했으면 `find_old_paths`가 찾은 곳을 알린다.
+[upgrade](../../../src/projinit/upgrade.py#upgrade_project)는 이 이관을 [이전 목록](Templates.md#101-이전-목록)의 `knowledge-layout` 항목(0.5.0)으로 부른다. 옛 버전이 0.5.0보다 오래되고 옛 구조면 `move`로 이관하고 나서 버전을 올리고 공통 파일을 다시 쓴다. 이관한 파일은 동작 `이전`으로 알리고, `find_old_paths`가 찾은 곳을 알린다.
 
 [tests/unit/test_migrate.py](../../../tests/unit/test_migrate.py)가 경로 대응, 링크·포인터 고치기, 복사·이동 이관, 사용자 지정 옛 디렉터리 이름, `upgrade`의 이관을 확인한다([PathTest](../../../tests/unit/test_migrate.py#PathTest), [MigrateTest](../../../tests/unit/test_migrate.py#MigrateTest), [UpgradeMigrationTest](../../../tests/unit/test_migrate.py#UpgradeMigrationTest)).
 

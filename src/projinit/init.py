@@ -7,8 +7,11 @@ import argparse
 import json
 import subprocess
 import sys
+from collections.abc import Callable
+from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
+from typing import TypeVar
 
 from projinit.config import AGENTS, Config, ConfigError, Project, load_project, report_config_error
 from projinit.template import (
@@ -36,6 +39,9 @@ CODEX_START_HINT = (
     "Codex에서는 이 폴더를 열어 프로젝트를 신뢰하고, /hooks에서 이 프로젝트의 hook을 신뢰한 뒤 "
     "$start를 입력하면 첫 작업을 시작합니다."
 )
+
+
+T = TypeVar("T")
 
 
 class InitError(Exception):
@@ -126,6 +132,36 @@ def _write(path: Path, text: str, executable: bool) -> None:
     path.write_text(text, encoding="utf-8")
     if executable:
         path.chmod(0o755)
+
+
+@dataclass(frozen=True)
+class FileAction:
+    """What the refresh or upgrade does to one file.
+
+    @doc: knowledge/semantic/design/Templates.md#102-미리-보기
+    @stub: M14-T3
+    """
+
+    action: str
+    path: str
+
+
+def refresh_actions(project: Project) -> list[FileAction]:
+    """Rewrite the managed files from the templates and return what was done to each changed one.
+
+    @doc: knowledge/semantic/design/Templates.md#102-미리-보기
+    @stub: M14-T3
+    """
+    raise NotImplementedError
+
+
+def in_scratch_copy(root: Path, run: Callable[[Path], T]) -> T:
+    """Run a function on a temporary copy of the project's tracked and unignored files and return its result.
+
+    @doc: knowledge/semantic/design/Templates.md#102-미리-보기
+    @stub: M14-T3
+    """
+    raise NotImplementedError
 
 
 def refresh_common(project: Project) -> list[str]:

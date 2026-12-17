@@ -111,7 +111,7 @@ ProjInit 자신도 같은 경계를 따른다. 이 저장소의 `knowledge/seman
 
 ```sh
 projinit init [--root <폴더>] [--repository <원격 저장소 주소>] [--agent <claude|codex>]…
-projinit init --refresh-common [--root <폴더>]
+projinit init --refresh-common [--root <폴더>] [--dry-run]
 ```
 
 - 설정 파일도 템플릿(`src/projinit/templates/projinit.toml`)이며 처음 만드는 파일에 들어간다. 빈 자리는 `version`(실행 중인 ProjInit 버전), `source`(설치 출처), `agents`(쓸 에이전트의 TOML 목록), `repository`(원격 저장소 주소)다. 설정 파일을 먼저 채운 뒤, 그 설정으로 `render_values`를 만들어 나머지 파일을 채운다.
@@ -136,23 +136,42 @@ projinit init --refresh-common [--root <폴더>]
 [src/projinit/upgrade.py](../../../src/projinit/upgrade.py)가 `projinit upgrade`를 구현한다. 이미 초기화한 프로젝트를 실행 중인 ProjInit 버전으로 옮긴다. 새 버전의 패키지로 실행하므로(`uvx --from <source>@v<새 버전> projinit upgrade`), 이 명령이 들어간 버전부터 그 이전 버전으로 초기화한 모든 프로젝트를 올릴 수 있다.
 
 ```sh
-projinit upgrade [--root <폴더>]
+projinit upgrade [--root <폴더>] [--dry-run]
 ```
 
-사용자 수정을 지키는 갱신(기준본, 이전 목록, `--dry-run`, 3-way 병합)은 [안전한 갱신 설계](Upgrade.md)가 정하며, M14에서 이 절을 그 설계대로 바꾼다.
+사용자 수정을 지키는 갱신(기준본, 3-way 병합, 질문)은 [안전한 갱신 설계](Upgrade.md)가 정하며, M14에서 이 절을 그 설계대로 바꾼다. 지금은 이전 목록과 미리 보기(M14-T3)까지다.
 
 - [UpgradeError](../../../src/projinit/upgrade.py#UpgradeError): 갱신할 수 없을 때의 오류.
 - [set_version](../../../src/projinit/upgrade.py#set_version): 설정 파일 내용과 버전을 받아 `[projinit]` 표의 `version` 값을 바꾼 내용을 돌려준다. 다른 줄과 주석은 그대로 둔다. `version` 줄이 없으면 `[projinit]` 제목 바로 아래에 넣는다.
-- [upgrade_project](../../../src/projinit/upgrade.py#upgrade_project): 폴더를 받아 다음을 하고, (이전 버전, 새 버전, 다시 쓴 공통 파일 목록, 알릴 것 목록)을 돌려준다.
+- [UpgradeReport](../../../src/projinit/upgrade.py#UpgradeReport): 갱신 결과. 이전 버전, 새 버전, 돈 이전 항목(id와 설명 줄), 파일마다의 동작(`FileAction`), 알릴 것 목록이다.
+- [upgrade_project](../../../src/projinit/upgrade.py#upgrade_project): 폴더와 `dry_run`을 받아 `UpgradeReport`를 돌려준다.
   1. 설정에 실행 명령(`projinit.command`)이 있으면 `UpgradeError`다. 그런 프로젝트는 버전을 고정하지 않으므로 `init --refresh-common`을 쓴다.
-  2. git 작업 트리에 커밋하지 않은 변경이 있으면 `UpgradeError`다. 갱신이 진행 중인 작업과 섞이지 않게 하기 위해서다. 검사가 커밋을 막아 먼저 커밋할 수 없는 경우를 위해, 메시지에 `git stash -u`로 치워 두고 갱신한 뒤 `git stash pop`으로 되돌리는 방법도 적는다(I23).
-  3. 설정의 `version`을 실행 중인 버전으로 바꾸고, [refresh_common](../../../src/projinit/init.py#refresh_common)으로 공통 파일을 다시 만든다.
-  4. 알릴 것을 모은다. 이관했으면 옛 문서 경로가 남은 곳([find_old_paths](../../../src/projinit/migrate.py#find_old_paths), I49)이고, 늘 `missing_index_lines`의 줄이다(I50). 어느 것도 고치지 않는다.
-- [missing_index_lines](../../../src/projinit/upgrade.py#missing_index_lines): `Project`를 받아, 템플릿 인덱스(`knowledge/index.md`)의 표 줄 가운데 링크한 문서를 프로젝트 인덱스가 링크하지 않는 줄을 돌려준다. 링크 대상은 지식 저장소 기준 경로로 비교한다. 프로젝트 인덱스는 처음 만든 뒤 프로젝트 파일이라 갱신이 고치지 않으므로, 새 버전에 생긴 문서(팀 규칙, 검토 대기 목록, 사실·결정 목록 등)를 붙일 수 있게 줄을 그대로 알려 준다.
+  2. `dry_run`이면 [in_scratch_copy](../../../src/projinit/init.py#in_scratch_copy)로 만든 임시 사본에서 아래 3~5를 그대로 하고 결과만 돌려준다. 프로젝트는 건드리지 않으며, 커밋하지 않은 변경이 있어도 된다. 그래서 미리 보기와 실제 갱신은 같은 코드가 만든 같은 결과다.
+  3. 아니면 git 작업 트리에 커밋하지 않은 변경이 있을 때 `UpgradeError`다. 갱신이 진행 중인 작업과 섞이지 않게 하기 위해서다. 메시지에 `git stash -u`로 치워 두고 갱신한 뒤 `git stash pop`으로 되돌리는 방법도 적는다(I23).
+  4. 설정의 옛 버전으로 [pending_migrations](../../../src/projinit/migrations.py#pending_migrations)가 고른 이전 항목을 차례로 적용한다. 이전이 바꾼 파일의 동작은 `이전`이다.
+  5. 설정의 `version`을 실행 중인 버전으로 바꾸고, [refresh_actions](../../../src/projinit/init.py#refresh_actions)로 관리 파일을 다시 만든다. 그리고 알릴 것으로 `missing_index_lines`의 줄을 더한다(I50). 사용자 문서는 고치지 않는다.
+- [missing_index_lines](../../../src/projinit/upgrade.py#missing_index_lines): `Project`를 받아, 템플릿 인덱스(`knowledge/index.md`)의 표 줄 가운데 링크한 문서를 프로젝트 인덱스가 링크하지 않는 줄을 돌려준다. 링크 대상은 지식 저장소 기준 경로로 비교한다. 프로젝트 인덱스는 처음 만든 뒤 프로젝트 파일이라 갱신이 고치지 않으므로, 새 버전에 생긴 문서를 붙일 수 있게 줄을 그대로 알려 준다.
 - [NEXT_STEP](../../../src/projinit/upgrade.py#NEXT_STEP): 갱신을 마친 뒤 출력하는 다음 할 일. 바뀐 파일을 Claude Code에서 작업으로 등록해 커밋하게 하라는 안내다.
-- [main](../../../src/projinit/upgrade.py#main): 갱신하고 바뀐 파일, 알릴 것, `NEXT_STEP`을 출력한다. 오류는 `upgrade: <메시지>`로 출력하고 종료 코드 1로 끝난다. `projinit` 명령의 하위 명령 `upgrade`가 이 `main`을 부른다.
+- [DRY_RUN_NOTE](../../../src/projinit/upgrade.py#DRY_RUN_NOTE): 미리 보기 뒤에 출력하는 안내. 아무것도 바꾸지 않았고, `--dry-run` 없이 실행하면 위대로 바뀐다는 것이다.
+- [main](../../../src/projinit/upgrade.py#main): 갱신하고 `upgrade: <옛 버전> → <새 버전>`(미리 보기면 끝에 `(미리 보기)`), 이전 항목(`이전: <id>`와 설명 줄), 파일마다 `<동작>: <경로>`, 알릴 것, 그리고 `NEXT_STEP`이나 `DRY_RUN_NOTE`를 출력한다. 오류는 `upgrade: <메시지>`로 출력하고 종료 코드 1로 끝난다. `projinit` 명령의 하위 명령 `upgrade`가 이 `main`을 부른다.
 
-테스트는 [tests/unit/test_upgrade.py](../../../tests/unit/test_upgrade.py)다. 이전 버전 프로젝트의 갱신(버전, 공통 파일, 설정의 다른 줄 유지), 커밋하지 않은 변경이 있을 때와 실행 명령이 있을 때의 거부, `version` 줄이 없는 설정을 검사한다.
+### 10.1 이전 목록
+
+[src/projinit/migrations.py](../../../src/projinit/migrations.py)는 구조를 바꾸는 이전을 버전 조건과 함께 둔다([안전한 갱신 설계 6절](Upgrade.md#6-이전-목록)).
+
+- [Migration](../../../src/projinit/migrations.py#Migration): 이전 항목. `id`, 생긴 버전 `since`, 이 프로젝트에 필요한지 보는 `needed(root)`, 할 일을 사람이 읽는 줄로 돌려주는 `describe(root)`, 적용하고 (바뀐 파일, 알릴 것)을 돌려주는 `apply(root)`를 가진다.
+- [version_key](../../../src/projinit/migrations.py#version_key): `0.5.0` 같은 버전 문자열을 비교할 수 있는 정수 튜플로 바꾼다. 읽을 수 없으면 빈 튜플이라 어느 버전보다도 오래된 것으로 본다.
+- [MIGRATIONS](../../../src/projinit/migrations.py#MIGRATIONS): 이전 항목 목록. 생긴 버전 차례다. 지금은 `knowledge-layout`(0.5.0, `docs/` 구조를 [migrate](../../../src/projinit/migrate.py#migrate)로 옮기고 옛 경로가 남은 곳을 [find_old_paths](../../../src/projinit/migrate.py#find_old_paths)로 찾아 알린다) 하나다.
+- [pending_migrations](../../../src/projinit/migrations.py#pending_migrations): 루트와 설정의 옛 버전을 받아, `since`가 옛 버전보다 크고(옛 버전이 없으면 모두) `needed`가 참인 항목을 차례로 돌려준다.
+
+### 10.2 미리 보기
+
+- [FileAction](../../../src/projinit/init.py#FileAction): 파일 하나의 동작. 경로와 동작 이름(`쓰기`, `지움`, `이전`)이다.
+- [refresh_actions](../../../src/projinit/init.py#refresh_actions): `refresh_common`과 같은 일을 하고 파일마다의 동작을 돌려준다. `refresh_common`은 이것의 경로만 돌려준다.
+- [in_scratch_copy](../../../src/projinit/init.py#in_scratch_copy): 루트와 함수를 받아, git이 추적하거나 무시하지 않는 파일만 임시 폴더에 복사하고 그 사본을 git 저장소로 만든 뒤, 사본 경로로 함수를 불러 결과를 돌려준다. 임시 폴더는 지운다. 미리 보기가 실제 갱신과 같은 코드를 쓰게 한다.
+- `init --refresh-common --dry-run`도 같은 방법으로 사본에서 `refresh_actions`를 돌려 동작만 출력한다.
+
+테스트는 [tests/unit/test_upgrade.py](../../../tests/unit/test_upgrade.py)와 [tests/unit/test_migrations.py](../../../tests/unit/test_migrations.py)다. 이전 버전 프로젝트의 갱신(버전, 공통 파일, 설정의 다른 줄 유지), 커밋하지 않은 변경이 있을 때와 실행 명령이 있을 때의 거부, `version` 줄이 없는 설정, 미리 보기가 아무것도 바꾸지 않고 실제 갱신과 같은 동작을 보고함, 커밋하지 않은 변경이 있어도 미리 보기는 됨, 버전 비교와 이전 항목 고르기를 검사한다.
 
 
 ## 11. 규칙 문서 크기 예산

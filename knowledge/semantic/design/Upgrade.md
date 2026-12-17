@@ -82,12 +82,12 @@ projinit init --refresh-common [--root <폴더>] [--dry-run]
 
 ## 6. 이전 목록
 
-M14-T3에서 만들 `src/projinit/migrations.py`에 이전 항목을 차례로 둔다. 항목은 다음을 가진다.
+[src/projinit/migrations.py](../../../src/projinit/migrations.py)에 이전 항목을 차례로 둔다. 항목은 다음을 가진다.
 
 - `id`: 짧은 이름(예: `knowledge-layout`).
 - `since`: 이 이전이 생긴 ProjInit 버전.
 - `needed(root)`: 이 프로젝트에 필요한지. 파일 상태로 판단하므로 몇 번 돌려도 같다.
-- `plan(root)`: 무엇을 할지 사람이 읽는 줄 목록(`--dry-run`이 보여 준다).
+- `describe(root)`: 무엇을 할지 사람이 읽는 줄 목록(`--dry-run`이 보여 준다).
 - `apply(root)`: 적용하고 바뀐 파일과 알릴 것을 돌려준다.
 
 목록은 설정의 옛 버전보다 `since`가 큰 항목만 본다(옛 버전이 없으면 모두). 그중 `needed`가 참인 것만 돈다. 버전 조건은 비용을 줄이고 잘못된 적용을 막는 울타리이고, 실제로 할지는 `needed`가 정한다.
@@ -96,11 +96,10 @@ M14-T3에서 만들 `src/projinit/migrations.py`에 이전 항목을 차례로 �
 
 | id | since | 하는 일 |
 | --- | --- | --- |
-| `gitignore-private` | 0.1.11 | 루트 `.gitignore`에 로컬 자료 폴더 줄을 보장한다(`ensure_ignored`) |
 | `knowledge-layout` | 0.5.0 | `docs/` 구조를 `knowledge/`로 옮기고 옛 경로를 알린다(`migrate`, `find_old_paths`) |
 | `base-copies` | 0.8.0 | 기준본이 없는 프로젝트에 지금 관리 파일로 기준본을 만든다(11절) |
 
-설정 버전 바꾸기와 팀 파일 정리처럼 모든 갱신에서 늘 하는 일은 이전 항목이 아니라 계획의 3단계다.
+설정 버전 바꾸기, 팀 파일 정리, `.gitignore`의 로컬 자료 폴더 줄(`ensure_ignored`)처럼 설정에서 정해지고 모든 갱신과 `--refresh-common`에서 늘 하는 일은 이전 항목이 아니라 계획의 3단계다.
 
 ## 7. 3-way 병합과 충돌
 
