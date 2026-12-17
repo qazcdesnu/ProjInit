@@ -21,6 +21,16 @@
             "timeout": 60
           }
         ]
+      },
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run projinit team-board \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 60
+          }
+        ]
       }
     ],
     "Stop": [
@@ -31,6 +41,49 @@
             "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run projinit check --hook stop",
             "timeout": 180,
             "statusMessage": "검증 검사 실행 중"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Read|Grep|Glob|Edit|Write|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run projinit team-guard \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run projinit team-board \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 60
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run projinit team-report \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run projinit team-report \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 60
           }
         ]
       }
