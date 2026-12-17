@@ -139,6 +139,8 @@ projinit init --refresh-common [--root <폴더>]
 projinit upgrade [--root <폴더>]
 ```
 
+사용자 수정을 지키는 갱신(기준본, 이전 목록, `--dry-run`, 3-way 병합)은 [안전한 갱신 설계](Upgrade.md)가 정하며, M14에서 이 절을 그 설계대로 바꾼다.
+
 - [UpgradeError](../../../src/projinit/upgrade.py#UpgradeError): 갱신할 수 없을 때의 오류.
 - [set_version](../../../src/projinit/upgrade.py#set_version): 설정 파일 내용과 버전을 받아 `[projinit]` 표의 `version` 값을 바꾼 내용을 돌려준다. 다른 줄과 주석은 그대로 둔다. `version` 줄이 없으면 `[projinit]` 제목 바로 아래에 넣는다.
 - [upgrade_project](../../../src/projinit/upgrade.py#upgrade_project): 폴더를 받아 다음을 하고, (이전 버전, 새 버전, 다시 쓴 공통 파일 목록, 알릴 것 목록)을 돌려준다.
