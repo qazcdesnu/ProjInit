@@ -171,6 +171,7 @@ def refresh_actions(project: Project, strict_origin: bool = False) -> list[FileA
     @doc: knowledge/semantic/design/Templates.md#102-미리-보기
     @doc: knowledge/semantic/design/Templates.md#103-관리-파일과-기준본
     @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
+    @doc: knowledge/semantic/design/LongRun.md#71-cli
     @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
     @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
     """

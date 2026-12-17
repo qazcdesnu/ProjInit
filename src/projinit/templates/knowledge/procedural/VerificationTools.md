@@ -182,6 +182,7 @@ commit_baseline = ""     # 커밋 이력 검사의 기준 커밋. 비우면 모�
 pr_unit = "task"         # PR 단위: task(작업마다) 또는 milestone(마일스톤마다). PR 규칙 6절
 questions = "now"        # 질문 시점: now(바로 물음) 또는 batch(PR 단위가 끝날 때 모아서 물음). 작업 관리 규칙 4.10
 host_branches = ["claude/*"]   # 실행 환경이 정해 주는 작업 브랜치의 패턴. 이름 검사를 건너뛴다. PR 규칙 1절
+upgrade_pr = true             # 새 ProjInit 버전이 나오면 갱신 PR을 여는 워크플로. 12절
 
 [team]
 enabled = false          # 리드·작업자 팀을 켠다. 팀 규칙
@@ -201,7 +202,7 @@ slot = "worker-1"        # 이 역할을 맡는 작업자 칸. 비우면 빈 칸
 repository = "git@github.com:me/my-project.git"   # 공통 문서의 빈 자리 repository에 들어갈 값
 ```
 
-- `workflow.pr_unit`은 `task`나 `milestone`, `workflow.questions`는 `now`나 `batch`여야 한다. 다른 값은 설정 오류다. `workflow.host_branches`는 fnmatch 패턴 목록이고, 없으면 `["claude/*"]`이다.
+- `workflow.pr_unit`은 `task`나 `milestone`, `workflow.questions`는 `now`나 `batch`, `workflow.upgrade_pr`은 참·거짓이어야 한다. 다른 값은 설정 오류다. `workflow.host_branches`는 fnmatch 패턴 목록이고, 없으면 `["claude/*"]`이다.
 - `[workflow]` 표는 손으로 고치지 않고 `<projinit> workflow`로 바꾼다([작업 방식 바꾸기](TaskRule.md#412-작업-방식-바꾸기)). 값 없이 실행하면 지금 값을 보여 주고, `--pr-unit <값>`, `--questions <값>`을 주면 그 줄만 바꾼다. 다른 줄과 주석은 그대로 둔다. PR 단위를 바꿀 때 지금 브랜치가 새 단위의 [브랜치 규칙](PullRequestRule.md#6-pr-단위)과 맞지 않는 작업 브랜치면 거부한다. 마일스톤 중간의 태스크 브랜치는 `milestone`의 브랜치 규칙에 맞으므로 바꿀 수 있다.
 - `[team]` 표는 팀 스펙의 정본이다. 리드가 직접 고치거나 `<projinit> team`으로 바꾸며, 편집 도구로 고치면 hook이 역할 정의를 다시 만든다([팀 규칙](TeamRule.md#2-설정과-범위)). 값 없이 실행하면 설정과 칸마다 배정된 역할, 어느 역할에도 속하지 않는 추적 파일 수를 보여 준다. `team role add <이름> --paths <glob>… [--description <설명>] [--read <glob>…] [--model <모델>] [--slot worker-<k>]`은 역할을 더하거나 바꾸고(칸을 주지 않은 새 역할은 빈 칸을 받는다), `team role remove <이름>`은 지운다. `team set [--lead-paths <glob>…] [--shared-read <glob>…] [--evaluator-model <모델>] [--slots <수>]`은 리드 쓰기 범위, 공통 읽기, 평가자 모델, 칸 수를 바꾸며, 목록을 비워 주면 기본값으로 돌아간다. `team on`, `team off`는 팀을 켜고 끈 뒤 공통 파일을 다시 만든다. 처음 초기화할 때는 `init --team`으로 켠다. 바꿀 때는 `[team]` 표와 그 아래 역할 표를 다시 쓰고 다른 표는 그대로 둔다.
 - 팀 설정 오류: `team.enabled`가 참·거짓이 아님, 팀을 켰는데 `agents`에 `claude`가 없음, 역할 이름 형식이 틀림, 역할 이름이 평가자나 칸의 이름(`evaluator`, `worker-<숫자>`)임, 역할의 `paths`가 비었음, 역할 표에 모르는 키가 있음, `slots`가 1 이상의 정수가 아님, 역할의 `slot`이 칸 이름이 아니거나 칸 수를 넘거나 다른 역할과 겹침, 역할이 칸보다 많음.
@@ -215,11 +216,13 @@ repository = "git@github.com:me/my-project.git"   # 공통 문서의 빈 자리 
 
 `.github/workflows/verify.yml`은 GitHub Actions에서 검증을 실행한다. [PR 규칙](PullRequestRule.md#5-ci)이 이 CI를 쓴다.
 
-- 실행 시점: PR이 열리거나 갱신될 때, `main`에 push될 때.
+- 실행 시점: PR이 열리거나 갱신될 때, `main`에 push될 때, 손으로나 갱신 PR 워크플로가 부를 때(`workflow_dispatch`).
 - 커밋 이력 검사가 기준 커밋까지 볼 수 있도록 전체 이력을 받는다(`fetch-depth: 0`).
 - uv를 설치한 뒤 `git config core.hooksPath .githooks`를 실행하고 `<projinit> check`를 실행한다. CI의 저장소 사본에는 이 git 설정이 없어서, 이 단계가 없으면 [강제 장치 검사기](#8-강제-장치-검사기)가 실패한다.
 - PR에서는 PR 제목과 브랜치 이름을 [커밋 메시지 검사기](#10-커밋-메시지-검사기)의 PR 검사로, 앞선 열린 PR 포함 여부를 [PR 순서 검사기](#13-pr-순서-검사기)로 확인한다. 열린 PR 목록은 GitHub CLI(`gh pr list`)와 워크플로의 `GITHUB_TOKEN`으로 받는다.
 - CI는 Linux에서 돈다. 파일 이름의 대소문자를 구분한다. 대소문자만 다른 링크와 `@doc:` 경로는 로컬 검사도 실제 이름과 비교해 잡는다.
+
+설정의 `workflow.upgrade_pr`이 참(기본)이면 `.github/workflows/projinit-upgrade.yml`도 있다. 주 1회와 손으로 실행할 때 ProjInit의 최신 릴리스를 보고, 설정의 버전보다 새로우면 `upgrade`를 돌리고 갱신 이슈를 등록해 이슈 브랜치로 PR을 연 뒤 검증을 부른다. 저장소 설정에서 Actions의 PR 만들기를 켜야 하며, 꺼져 있으면 브랜치만 올리고 실행 요약에 안내한다. `<projinit> workflow --upgrade-pr on|off`로 켜고 끈다. 갱신 PR은 [4.9](TaskRule.md#49-projinit-버전-올리기)대로 정리한다.
 
 PR 본문 템플릿은 `.github/pull_request_template.md`다.
 

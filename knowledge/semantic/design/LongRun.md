@@ -169,12 +169,13 @@ PR 단위와 질문 시점은 사용자가 정하는 작업 방식이다. 바꿀
 
 ```sh
 projinit workflow [--root <폴더>]
-projinit workflow [--root <폴더>] [--pr-unit task|milestone] [--questions now|batch]
+projinit workflow [--root <폴더>] [--pr-unit task|milestone] [--questions now|batch] [--upgrade-pr on|off]
 ```
 
 - 바꿀 값을 주지 않으면 지금 값과 고를 수 있는 값을 보여 준다.
 - 값을 주면 설정 파일의 `[workflow]` 표에서 그 키의 줄만 바꾼다. 줄이 없으면 표 끝에, 표가 없으면 파일 끝에 더한다. 다른 줄과 주석은 그대로 둔다. 쓴 뒤 설정을 다시 읽어 확인하고, 실패하면 원래 내용으로 되돌린다.
 - PR 단위를 바꿀 때 지금 브랜치가 작업 브랜치(태스크·이슈·마일스톤 브랜치)인데 새 단위의 [브랜치 규칙](../../procedural/PullRequestRule.md#6-pr-단위)과 맞지 않으면 거부한다. 그 브랜치의 PR이 CI의 브랜치 검사에서 실패하기 때문이다. 새 단위의 브랜치를 먼저 만들고 그 위에서 바꾼다.
+- `--upgrade-pr`은 `workflow.upgrade_pr`을 `true`·`false`로 쓰고, 관리 파일을 다시 만들어([refresh_actions](../../../src/projinit/init.py#refresh_actions)) 갱신 PR 워크플로를 만들거나 지운 뒤 바뀐 파일을 출력한다. 켤 때는 저장소 설정에서 Actions의 PR 만들기를 켜라는 안내([UPGRADE_PR_HINT](../../../src/projinit/workflow.py#UPGRADE_PR_HINT))도 출력한다([안전한 갱신 설계 10절](Upgrade.md#10-갱신-pr-워크플로)).
 - 마일스톤 중간(같은 마일스톤에 앞선 완료 태스크가 있음)의 태스크 브랜치는 `milestone`에서 그 마일스톤의 브랜치로 이어 쓸 수 있다(I32). 그래서 작업 도중에 `milestone`으로 바꾸면 그 브랜치에서 마일스톤의 나머지 태스크를 모두 하고 마일스톤 PR(`M<n>: <요약>`)을 연다. 이 브랜치의 PR도 CI가 마일스톤 PR로 검사한다.
 
 ### 7.2 에이전트 명령

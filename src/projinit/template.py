@@ -57,6 +57,9 @@ AGENT_FILES = {
 
 
 # @doc: knowledge/semantic/design/Templates.md#8-구현
+# @stub: M14-T6
+UPGRADE_FILES = (".github/workflows/projinit-upgrade.yml",)
+# @doc: knowledge/semantic/design/Templates.md#8-구현
 TEAM_FILES = (".claude/skills/team-assign/SKILL.md", ".claude/skills/team-review/SKILL.md")
 
 
@@ -126,7 +129,7 @@ AGENT_MARK = "<!-- projinit이 projinit.toml의 [team]에서 만든다. 손으�
 AGENTS_DIR = ".claude/agents"
 
 # @doc: knowledge/semantic/design/Templates.md#11-규칙-문서-크기-예산
-RULE_DOCS_BUDGET = 153_922
+RULE_DOCS_BUDGET = 154_919
 
 _WORKER_TOOLS = "Read, Grep, Glob, Edit, Write, Bash, Skill, WebSearch, WebFetch"
 _EVALUATOR_TOOLS = "Read, Grep, Glob, Bash, Skill"

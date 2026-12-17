@@ -91,7 +91,8 @@ ProjInit 자신도 같은 경계를 따른다. 이 저장소의 `knowledge/seman
 - [COMMON_FILES](../../../src/projinit/template.py#COMMON_FILES): 에이전트와 무관한 공통 파일의 상대 경로. `CLAUDE.md`, 1절의 공통 규칙 문서 아홉 개, git hook 두 개, CI와 PR 템플릿이다.
 - [AGENT_FILES](../../../src/projinit/template.py#AGENT_FILES): 에이전트 이름 → 그 에이전트를 켰을 때만 만드는 공통 파일([에이전트 지원 설계](Agents.md#4-에이전트별-공통-파일)). `claude`는 `.claude/settings.json`, `.claude/commands/start.md`, `.claude/commands/workflow.md`, `.claude/commands/review.md`, `codex`는 `AGENTS.md`, `.codex/hooks.json`, `.agents/skills/start/SKILL.md`, `.agents/skills/start/agents/openai.yaml`, `.agents/skills/workflow/SKILL.md`, `.agents/skills/review/SKILL.md`이다.
 - [TEAM_FILES](../../../src/projinit/template.py#TEAM_FILES): 팀을 켠 프로젝트에만 있는 공통 파일. 리드의 팀 skill이다([팀 운영 설계 8절](Team.md#8-켜고-끄기와-명령)).
-- [common_files](../../../src/projinit/template.py#common_files): `Config`를 받아 그 프로젝트의 공통 파일 목록을 돌려준다. `COMMON_FILES` 뒤에, 설정의 `AGENTS`([검사기 설계의 설정](Checkers.md#11-설정)) 순서로 설정의 `agents`에 있는 에이전트의 파일을 붙이고, 팀이 켜져 있으면 `TEAM_FILES`를 붙인다. 이 저장소의 같은 파일은 템플릿을 채운 결과와 같아야 한다.
+- [UPGRADE_FILES](../../../src/projinit/template.py#UPGRADE_FILES): 설정의 `workflow.upgrade_pr`이 참이면 있는 공통 파일. 갱신 PR 워크플로 `.github/workflows/projinit-upgrade.yml`이다([안전한 갱신 설계 10절](Upgrade.md#10-갱신-pr-워크플로)). 고정 파일이다.
+- [common_files](../../../src/projinit/template.py#common_files): `Config`를 받아 그 프로젝트의 공통 파일 목록을 돌려준다. `COMMON_FILES` 뒤에, 설정의 `AGENTS`([검사기 설계의 설정](Checkers.md#11-설정)) 순서로 설정의 `agents`에 있는 에이전트의 파일을 붙이고, `workflow.upgrade_pr`이 참이면 `UPGRADE_FILES`를, 팀이 켜져 있으면 `TEAM_FILES`를 붙인다. 설정에서 빠진 `TEAM_FILES`와 `UPGRADE_FILES`는 다시 만들 때 지운다(고친 파일이면 질문). 이 저장소의 같은 파일은 템플릿을 채운 결과와 같아야 한다.
 - [INITIAL_FILES](../../../src/projinit/template.py#INITIAL_FILES): 처음에만 만드는 파일의 상대 경로. 인덱스, 작업 관리 문서 네 개, 설정 파일이다.
 - [TemplateError](../../../src/projinit/template.py#TemplateError): 값이 없는 빈 자리가 있을 때의 오류.
 - [EXECUTABLE_FILES](../../../src/projinit/template.py#EXECUTABLE_FILES): 실행 권한을 줄 파일. `.githooks/pre-commit`, `.githooks/commit-msg`.
@@ -201,4 +202,5 @@ projinit upgrade [--root <폴더>] [--dry-run]
 
 - [RULE_DOCS_BUDGET](../../../src/projinit/template.py#RULE_DOCS_BUDGET)는 공통 규칙 문서 템플릿을 합친 바이트 수의 상한이다. 첫 값은 v0.6.6의 합계(153,113바이트)다.
 - 단위 테스트가 템플릿 합계가 예산 이하인지 검사한다. 규칙을 더하면 같은 만큼 다른 곳을 줄이거나, 줄일 수 없으면 예산을 올리는 이유를 그 작업 기록의 결정 사항에 적고 예산을 고친다.
+- M14에서 154,919바이트로 올렸다. 사용자 수정을 지키고 고치기 전에 묻는 절차와 갱신 PR 워크플로가 새 규칙이라 다른 규칙을 깎아 맞추지 않았다(M14-T2, M14-T6의 결정 사항).
 - 예산은 내릴 수만 있게 쓰는 것이 목표다. 규칙 문서를 줄인 작업은 예산도 그만큼 내린다.

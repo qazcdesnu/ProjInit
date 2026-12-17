@@ -19,6 +19,9 @@ from projinit.config import (
 )
 
 _TABLE_RE = re.compile(r"^\s*\[")
+# @doc: knowledge/semantic/design/LongRun.md#71-cli
+# @stub: M14-T6
+UPGRADE_PR_HINT = ""
 
 
 def set_workflow_value(text: str, key: str, value: str) -> str:
