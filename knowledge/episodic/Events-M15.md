@@ -14,3 +14,11 @@
   - 날짜: 2026-12-17
   - 작업: M15-T2
   - 주체: 사용자 → 리드
+- E51 사용자 결정: R6: Claude Code의 /start, /workflow, /review를 skill로 옮긴 잠정 결정을 승인한다
+  - 날짜: 2026-12-17
+  - 작업: M15-T3
+  - 주체: 사용자 → 리드
+- E52 사용자 결정: R5: 플러그인에는 ProjInit을 부르는 skill(projinit-init, projinit-upgrade, projinit-help)만 담고, 검사 hook과 절차 skill은 저장소에 둔다
+  - 날짜: 2026-12-17
+  - 작업: M15-T5
+  - 주체: 사용자 → 리드

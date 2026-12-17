@@ -113,11 +113,17 @@ hook을 에이전트와 무관한 목록([HOOK_SPECS](../../../src/projinit/chec
 
 ### 8.4 플러그인
 
-비전 결정 4는 "공통 hook·skill을 플러그인으로도 낸다"였다. 확인해 보니 프로젝트 설정으로 켠 플러그인은 자동 설치되지 않고, 사용자가 끌 수 있으며, Codex CLI의 플러그인 hook은 문서에 없다. 그래서 강제 장치(hook)를 플러그인에 맡기면 검사가 빠질 수 있다. 플러그인의 범위는 사용자 결정이다(검토 대기 R5). 권장안:
+비전 결정 4는 "공통 hook·skill을 플러그인으로도 낸다"였다. 확인해 보니 프로젝트 설정으로 켠 플러그인은 자동 설치되지 않고, 사용자가 끌 수 있으며, Codex CLI의 플러그인 hook은 문서에 없다. 그래서 강제 장치(hook)를 플러그인에 맡기면 검사가 빠질 수 있다. 그래서 플러그인의 범위를 다음으로 정했다(R5, E52).
 
 - 프로젝트의 hook과 skill은 지금처럼 `init`·`upgrade`가 만든다. 강제는 프로젝트 파일과 CI가 한다.
 - 플러그인은 **프로젝트 밖에서 ProjInit을 부르는 skill**만 담는다: `projinit-init`(지금 폴더를 초기화), `projinit-upgrade`(새 버전으로 갱신), `projinit-help`(설정과 명령 안내). 터미널 없이 말로 초기화·갱신하는 길이다([비전 5.9절](../vision/VisionV1.md#59-처음-쓰는-경험과-도움말)).
-- ProjInit 저장소가 마켓이 된다: `.claude-plugin/marketplace.json`과 `plugins/projinit/`. Codex는 같은 마켓 파일을 읽을 수 있다고 문서에 있으나 확인이 필요하다(M15-T5에서 실제로 확인).
+- ProjInit 저장소가 마켓이 된다. 파일은 다음과 같다.
+  - `.claude-plugin/marketplace.json`: 마켓 `projinit`, 플러그인 하나 `projinit`(`source: ./plugins/projinit`). Codex도 이 위치의 마켓 파일을 읽는다(문서의 옛 위치 호환).
+  - `plugins/projinit/.claude-plugin/plugin.json`과 `plugins/projinit/plugin.json`: 이름 `projinit`, 설명, 버전. 버전은 ProjInit 패키지 버전과 같게 두고 단위 테스트가 확인한다. Codex는 플러그인 뿌리의 `plugin.json`을 먼저 읽는다.
+  - `plugins/projinit/skills/<이름>/SKILL.md`: `projinit-init`, `projinit-upgrade`, `projinit-help`. Agent Skills 표준 규칙을 지키고, 부르는 방법은 두 에이전트에 맞게 둘 다 적는다.
+- skill은 최신 릴리스 태그를 `git ls-remote --tags`로 찾아 `uvx --from git+https://github.com/qazcdesnu/ProjInit@<태그> projinit ...`을 실행한다. 프로젝트에 이미 설정이 있으면 `upgrade`, 없으면 `init`이다. 명령을 실행하기 전에 무엇을 할지 사용자에게 보이고 확인을 받는다.
+- 테스트는 [tests/unit/test_plugin.py](../../../tests/unit/test_plugin.py)다. 마켓이 플러그인을 가리키는지, 두 매니페스트가 같고 버전이 패키지 버전과 같은지, skill이 표준 규칙을 지키는지 본다. 릴리스 때 버전을 올리면 매니페스트도 함께 올린다.
+- 설치: Claude Code는 `/plugin marketplace add qazcdesnu/ProjInit` 뒤 `/plugin install projinit@projinit`, Codex는 `codex plugin marketplace add`와 `codex plugin add`다.
 
 ### 8.5 작업 나누기
 

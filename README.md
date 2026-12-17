@@ -39,6 +39,24 @@ Claude Code가 열리면 `/start`를 입력한다. Claude가 어떤 걸 만들�
 
 원격 저장소가 이미 있으면 `--repository <주소>`로 알려 준다. 없으면 나중에 `projinit.toml`의 `template.repository`를 고치고 `projinit init --refresh-common`을 실행한다.
 
+### 터미널 없이 말로 쓰기(플러그인)
+
+ProjInit 저장소는 Claude Code와 Codex의 플러그인 마켓이기도 하다. 플러그인 `projinit`을 설치하면 터미널 명령 대신 말로 초기화·갱신하고 설정을 물어볼 수 있다.
+
+```text
+/plugin install projinit --marketplace qazcdesnu/ProjInit
+```
+
+Codex에서는 `codex plugin marketplace add qazcdesnu/ProjInit` 뒤 `codex plugin add projinit@projinit`로 설치한다.
+
+| skill | 하는 일 |
+| --- | --- |
+| `projinit-init` | 지금 폴더를 초기화한다("이 폴더를 ProjInit으로 초기화해 줘") |
+| `projinit-upgrade` | 바뀔 것을 먼저 보여 주고 새 버전으로 올린다("ProjInit 새 버전으로 올려 줘") |
+| `projinit-help` | 명령과 설정(PR 단위, 질문 시점, 갱신 PR, 팀, 자료 폴더, 에이전트)을 안내한다 |
+
+검사 hook과 절차 skill은 플러그인이 아니라 각 프로젝트 저장소에 들어간다. 그래서 플러그인을 설치하지 않은 사람도 같은 검사를 받는다.
+
 ### 참고 자료와 함께 시작하기
 
 개발에 앞서 모은 자료(조사 메모, 명세, 논문, 외부 API 문서, 디자인 시안, 샘플 데이터 등)가 있으면 프로젝트 폴더의 `reference/`에 넣고 시작한다. 파일을 넣기만 하면 되고, 목록 정리는 Claude가 한다.
