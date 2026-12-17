@@ -236,6 +236,7 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 - [Fact](../../../src/projinit/facts.py#Fact): 항목 하나. 번호, 종류, 출처 문서, 줄, 필드 사전, 본문 줄 목록을 가진다. ID는 `S<번호>`다.
 - [parse_facts](../../../src/projinit/facts.py#parse_facts): 목록을 읽는다. 문서 내용을 따로 넘기면 그 내용을 읽는다. 들여쓰지 않은 `- ` 줄이 `- S<n> <종류>: <내용>`이 아니면 형식 오류이고, 번호가 1부터 차례가 아니면 문제다.
 - [check_facts](../../../src/projinit/facts.py#check_facts): 항목과 알려진 ID 집합(작업·사건·검토 항목)을 받아 종류, `등록일`·`근거`·`상태` 필드, 근거의 ID, 선호의 사건 ID, `상태`의 형식과 대체 항목(있고 번호가 더 큼)을 검사한다.
+- [check_fact_citations](../../../src/projinit/facts.py#check_fact_citations): 지식 저장소의 `semantic/`·`procedural/` 문서(사실·결정 목록 자신은 뺀다) 본문에서 인라인 코드 밖의 `S<n>`이 `대체됨` 항목이면 그 줄에 대체한 ID와 함께 보고한다([semantic lint](Trace.md#61-semantic-lint), M16-T5).
 - [check_fact_preservation](../../../src/projinit/facts.py#check_fact_preservation): 지금 항목과 `HEAD`의 목록 내용을 받아, `HEAD`의 항목이 사라졌거나 `상태`가 아닌 줄이 바뀌었거나, `상태`가 `유효`에서 `대체됨`이 아닌 쪽으로 바뀌었으면 보고한다. 줄은 링크 대상을 지우고 비교한다.
 
 [tests/unit/test_facts.py](../../../tests/unit/test_facts.py)가 이 모듈을 확인한다.
@@ -585,7 +586,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [work_base](../../../src/projinit/records.py#work_base): 작업이 시작한 커밋. 기록 제목이 진행 중 문서에 처음 들어간 커밋의 부모이고, 그 기록이 아직 커밋되지 않았으면 `HEAD`다.
 - [review_sections](../../../src/projinit/records.py#review_sections): `work_base`부터 지금까지 한쪽만 바뀐 포인터([의심 포인터](Trace.md#3-의심-포인터-m16-t2))를 사람이 읽는 줄로 돌려준다. `task_done`이 결과 절에 `- 다시 볼 문서 절: …`로 남기고(20개까지, 넘으면 `… 외 N개`) 출력에 알린다(M16-T3).
 - [changed_files](../../../src/projinit/records.py#changed_files): 기록 제목이 진행 중 문서에 처음 들어간 커밋의 부모부터 작업 트리까지 바뀐 파일과 추적되지 않은 새 파일을 돌려준다. 그 기록이 아직 커밋되지 않았으면 `HEAD`부터다. 스테이징한 파일이 있으면 스테이징한 것(그 기준에서 인덱스까지 바뀐 파일)만 쓴다. 작업 관리 문서와 사건 기록, 사실·결정 목록, 자율 실행 기록은 뺀다.
-- [task_done](../../../src/projinit/records.py#task_done): [기록 명령 설계 3.2절](Records.md#32-task-done의-순서)의 순서로 완료한다. 일괄 검사는 같은 파이썬으로 `projinit.cli check`를 하위 프로세스로 돌린다. 결과 절에는 `review_sections`의 다시 볼 문서 절도 남긴다(있을 때만).
+- [task_done](../../../src/projinit/records.py#task_done): [기록 명령 설계 3.2절](Records.md#32-task-done의-순서)의 순서로 완료한다. 일괄 검사는 같은 파이썬으로 `projinit.cli check`를 하위 프로세스로 돌린다. 결과 절에는 `review_sections`의 다시 볼 문서 절도 남긴다(있을 때만). `--canon`(정본 병합)이 비면 거부하고, 있으면 진행 기록에 `완료 절차의 정본 병합:` 줄을 남긴다.
 - [task_cancel](../../../src/projinit/records.py#task_cancel): 로드맵·이슈 줄에 `(취소)`를 붙여 `[x]`로 바꾸고, 결과에 사유를, 검증에 취소해 검증하지 않았음을 적어 완료로 옮긴다.
 - [archive_milestone](../../../src/projinit/records.py#archive_milestone): 완료 문서와 로드맵 내용, 마일스톤 번호를 받아, 그 마일스톤 태스크와 이슈의 기록을 뺀 완료 문서와 보관 문서 내용을 돌려준다. 완료 머리말에 보관 문서 링크를 더한다(`보관 문서:` 목록이 있으면 끝에, 없으면 새 문장으로).
 - [task_show](../../../src/projinit/records.py#task_show): 진행 중 기록 목록이나 기록 하나의 내용을 돌려준다.

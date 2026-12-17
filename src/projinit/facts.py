@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
+from projinit.config import Project
 from projinit.doclib import Problem, iter_prose_lines, strip_inline_code
 
 # @doc: knowledge/semantic/design/Checkers.md#62-사실결정-목록-검사
@@ -143,3 +144,36 @@ def _is_state(line: str) -> bool:
 
 def _without_link_targets(line: str) -> str:
     return _LINK_TARGET_RE.sub(r"\1", line)
+
+
+# Korean particles attach to an ID ("S2대로"), so only ASCII word characters end it.
+_CITE_RE = re.compile(r"(?<![A-Za-z0-9_`])S(\d+)(?![A-Za-z0-9_`])")
+
+
+def check_fact_citations(project: Project, facts: list[Fact]) -> list[Problem]:
+    """Report design and rule documents that cite a fact that has been replaced.
+
+    @doc: knowledge/semantic/design/Checkers.md#62-사실결정-목록-검사
+    @doc: knowledge/semantic/design/Trace.md#61-semantic-lint
+    """
+    replaced = {}
+    for fact in facts:
+        status = fact.fields.get("상태", "")
+        if status.startswith("대체됨"):
+            replaced[fact.number] = status.partition(",")[2].strip()
+    if not replaced:
+        return []
+    own = project.doc_path(FACTS_DOC).resolve()
+    problems = []
+    for kind in ("semantic", "procedural"):
+        folder = project.knowledge_dir / kind
+        for path in sorted(folder.rglob("*.md")) if folder.is_dir() else []:
+            if path.resolve() == own:
+                continue
+            for number, line in iter_prose_lines(path.read_text(encoding="utf-8")):
+                for match in _CITE_RE.finditer(strip_inline_code(line)):
+                    by = replaced.get(int(match.group(1)))
+                    if by is not None:
+                        problems.append(Problem(path, number, f"대체된 결정 S{match.group(1)}을 인용함(대체: {by}). 대체한 항목을 인용하거나, 옛 결정을 일부러 말하면 인라인 코드로 감싼다"))
+    return problems
+

@@ -24,7 +24,7 @@ from projinit.events import (
     find_event_files,
     parse_events,
 )
-from projinit.facts import FACTS_DOC, check_fact_preservation, check_facts, parse_facts
+from projinit.facts import check_fact_citations, FACTS_DOC, check_fact_preservation, check_facts, parse_facts
 from projinit.migrate import OLD_DOCS, old_doc_path
 
 # @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
@@ -850,7 +850,7 @@ def collect_problems(project: Project) -> list[Problem]:
         if facts_path.is_file():
             facts, fact_problems = parse_facts(facts_path)
             known_ids = {item.id for item in items} | event_ids | {item.id for item in reviews} | {fact.id for fact in facts}
-            event_problems += fact_problems + check_facts(facts, known_ids)
+            event_problems += fact_problems + check_facts(facts, known_ids) + check_fact_citations(project, facts)
             head_facts = _head_text(project, facts_path)
             if head_facts is not None:
                 event_problems += check_fact_preservation(facts, facts_path, head_facts)
