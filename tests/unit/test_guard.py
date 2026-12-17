@@ -37,7 +37,9 @@ class GuardTest(RepoTestCase):
 
     def test_writes_and_checks_role_definitions(self) -> None:
         self.write(".claude/agents/mine.md", "---\nname: mine\ndescription: 내 것\n---\n")
-        self.write(".claude/agents/old.md", "---\nname: old\n---\n\n<!-- projinit이 projinit.toml의 [team]에서 만든다. 손으로 고치지 않고 projinit team으로 바꾼다. -->\n")
+        old = "---\nname: old\n---\n\n<!-- projinit이 projinit.toml의 [team]에서 만든다. 손으로 고치지 않고 projinit team으로 바꾼다. -->\n"
+        self.write(".claude/agents/old.md", old)
+        self.write(".projinit/base/.claude/agents/old.md", old)
         self.assertEqual(len(check_team_agents(self.project)), 4)
         changed = [action.path for action in write_team_agents(self.project)]
         self.assertEqual(changed, [".claude/agents/evaluator.md", ".claude/agents/worker-1.md", ".claude/agents/worker-2.md", ".claude/agents/old.md"])
@@ -67,7 +69,7 @@ class GuardTest(RepoTestCase):
         self.assertIsNone(self.check("Write", "worker-1", file_path="src/api/new/b.py"))
         self.assertIn("api(worker-1)는 자기 범위", self.check("Write", "worker-1", file_path=str(self.root / "src/web/a.py")))
         self.assertIn("api(worker-1)는 자기 범위", self.check("Write", "worker-1", file_path="/tmp/x.py"))
-        for path in ("knowledge/procedural/TaskRule.md", "knowledge/episodic/Board.md", "docs/a.md", "src/api/a.py", "CLAUDE.md"):
+        for path in ("knowledge/procedural/TaskRule.md", "knowledge/episodic/Board.md", "docs/a.md", "src/api/a.py", "CLAUDE.md", "AGENTS.md"):
             self.assertIsNone(self.check("Read", "worker-1", file_path=str(self.root / path)), path)
         self.assertIn("공통 읽기와 자기 범위", self.check("Read", "worker-1", file_path=str(self.root / "knowledge/episodic/Ongoing.md")))
         self.assertIsNone(self.check("Grep", "worker-1", pattern="x", path=str(self.root / "src/api")))

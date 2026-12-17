@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from projinit.config import Config, load_project
+from projinit.config import CONFIG_FILE, Config, load_project
 from projinit.migrate import find_old_paths, migrate, needs_migration, old_docs_name, plan_moves
 from projinit.template import common_files
 
@@ -74,9 +74,28 @@ def _old_path_notes(found: list[tuple[str, int, str]], old_name: str) -> list[st
     return notes
 
 
+_ENTRY_RE = re.compile(r'^(\s*entry\s*=\s*)"CLAUDE\.md"', re.MULTILINE)
+
+
+def _entry_is_claude(root: Path) -> bool:
+    path = root / CONFIG_FILE
+    return path.is_file() and bool(_ENTRY_RE.search(path.read_text(encoding="utf-8")))
+
+
+def _describe_entry(root: Path) -> list[str]:
+    return ["설정의 진입 문서(paths.entry)를 CLAUDE.md에서 AGENTS.md로 바꾼다. CLAUDE.md는 AGENTS.md를 가져오는 파일이 된다"]
+
+
+def _apply_entry(root: Path) -> tuple[list[str], list[str]]:
+    path = root / CONFIG_FILE
+    path.write_text(_ENTRY_RE.sub(r'\1"AGENTS.md"', path.read_text(encoding="utf-8"), count=1), encoding="utf-8")
+    return [CONFIG_FILE], []
+
+
 # @doc: knowledge/semantic/design/Templates.md#101-이전-목록
 MIGRATIONS: tuple[Migration, ...] = (
     Migration("knowledge-layout", "0.5.0", needs_migration, _describe_layout, _apply_layout),
+    Migration("agents-entry", "0.9.0", _entry_is_claude, _describe_entry, _apply_entry),
 )
 
 

@@ -64,3 +64,73 @@
 - M8-T1: 설정 `projinit.agents`, `init --agent`, 에이전트별 공통 파일, `AGENTS.md`, 시작 skill, 진입 문서 검사, 규칙 문서와 README의 에이전트 표현.
 - M8-T2: Codex hook(`.codex/hooks.json`), `check --hook stop --agent codex`, 강제 장치 검사기의 Codex 검사, 시나리오 테스트.
 - M8-T3: 실제 Codex CLI로 진입 문서, `$start`, hook 신뢰와 Stop 막기, 세션 시작 안내를 확인하고 `0.3.0`으로 올린다.
+
+## 8. 두 에이전트 같은 수준 (M15)
+
+[v1.0 비전 5.6절](../vision/VisionV1.md#56-두-에이전트-같은-수준)대로 Codex를 Claude Code와 같은 수준으로 올린다. 1~7절은 M8의 설계이고, 아래가 그것을 바꾼다. 확인한 사실은 공식 문서 기준이다(2026-12-17).
+
+| 사실 | 출처 |
+| --- | --- |
+| Claude Code는 `CLAUDE.md` 안의 `@AGENTS.md` 줄을 import한다(상대 경로는 그 파일 기준, 4단계까지). `CLAUDE.md`가 있으면 `AGENTS.md`를 따로 읽지 않으므로 import를 권한다 | [Claude Code memory](https://code.claude.com/docs/en/memory) |
+| Claude Code는 skill을 `.claude/skills/`에서만 찾는다. `.agents/skills/`는 읽지 않는다 | [Claude Code skills](https://code.claude.com/docs/en/skills) |
+| Codex는 skill을 `.agents/skills/`에서 찾는다. `agents/openai.yaml`로 암묵 호출을 막는다 | [Codex skills](https://learn.chatgpt.com/docs/build-skills) |
+| Agent Skills 표준: `name`(1~64자, `a-z0-9-`, 앞뒤 `-`와 `--` 없음, 폴더 이름과 같음), `description`(1~1024자)이 있어야 하고, 그 밖에는 `license`, `compatibility`, `metadata`, `allowed-tools`만 정의돼 있다. 공식 검증기 `skills-ref`는 데모용이며 패키지로 배포되지 않는다 | [명세](https://agentskills.io/specification), [skills-ref](https://github.com/agentskills/agentskills/tree/main/skills-ref) |
+| Codex hook은 기본으로 켜져 있고 `SessionStart`, `PreToolUse`, `PostToolUse`, `Stop` 등을 지원한다. 편집 도구는 `apply_patch`(matcher `Edit`, `Write`로도 맞음)이며 입력에 파일 경로 필드가 없어 `tool_input.command`의 패치 글에서 읽는다. 막기는 종료 코드 2와 표준 오류다 | [Codex hooks](https://learn.chatgpt.com/docs/hooks) |
+| Claude Code 플러그인은 프로젝트 설정에서 켜도 자동으로 설치되지 않는다(로컬 경로 마켓 제외). Codex 플러그인 hook은 데스크톱 앱에서 손으로 설치한 경우만 문서에 있다 | [plugins](https://code.claude.com/docs/en/plugins-reference), [Codex plugins](https://developers.openai.com/codex/plugins/build.md) |
+
+### 8.1 진입 문서: `AGENTS.md`가 원본
+
+- `AGENTS.md`를 언제나 만든다. 지금의 `CLAUDE.md` 본문(읽는 순서)이 여기로 온다. 설정 `paths.entry`의 기본값은 `AGENTS.md`다.
+- Claude를 켜면 `CLAUDE.md`는 제목, 목적 한 줄, `@AGENTS.md` 한 줄만 둔다. 규칙은 한 곳(`AGENTS.md`)에만 있다.
+- M8의 "`CLAUDE.md`에서 `AGENTS.md`를 가져오지 않는다"(5절)를 바꾼다. 그때는 Claude의 읽기 방식을 바꾸지 않으려 했지만, 지금은 Claude Code 문서가 import를 권하고, 두 파일을 같은 내용으로 두면 한쪽만 고치는 어긋남이 생기기 때문이다(v1.0 비전 결정 3, E38).
+- 문서 링크 검사의 진입 문서 검사(인덱스 링크, 형식)는 `AGENTS.md`에 한다. `CLAUDE.md`는 `@AGENTS.md` 줄이 있는지만 본다.
+- 이미 초기화한 프로젝트: 이전 항목 `agents-entry`(0.9.0)가 설정의 `entry = "CLAUDE.md"`를 `"AGENTS.md"`로 바꾼다. 파일 내용은 관리 파일 갱신이 다룬다. 사용자가 `CLAUDE.md`를 고쳤다면 3-way 병합이 충돌해 질문이 남고, 에이전트는 사용자에게 물어 그 수정을 `AGENTS.md`로 옮긴다([안전한 갱신 설계 원칙 1](Upgrade.md#2-원칙)).
+
+### 8.2 skill: 원본 한 벌, 위치 둘
+
+- skill 템플릿 원본은 `src/projinit/templates/skills/<이름>/SKILL.md` 한 벌이다. frontmatter는 표준 필드(`name`, `description`)만 쓴다.
+- 켠 에이전트마다 위치에 만든다: Claude는 `.claude/skills/<이름>/SKILL.md`, Codex는 `.agents/skills/<이름>/SKILL.md`. 본문은 같고, 에이전트 전용 설정만 다르다.
+  - Claude Code: 명시 호출만 쓸 skill은 frontmatter에 `disable-model-invocation: true`를 더한다.
+  - Codex: 같은 skill에 `agents/openai.yaml`(`policy.allow_implicit_invocation: false`)을 둔다.
+- Claude의 사용자 명령 `/start`, `/workflow`, `/review`(`.claude/commands/`)도 skill로 옮긴다. Claude Code에서 skill은 `/<이름>`으로 부를 수 있으므로 사용자가 부르는 방법은 같다. 그래서 두 에이전트의 skill 목록이 같아진다(팀 skill은 Claude만, [7절](#7-작업-범위)과 팀 설계). 옛 명령 파일은 관리 파일에서 빠지므로 갱신이 지운다(고쳤으면 질문).
+- 템플릿 일치 검사의 skill 검사에 표준의 필수 규칙을 넣는다: 이름 형식과 길이, 폴더 이름과 같음, 설명이 있고 1024자 이하. `skills-ref`에 기대지 않고 명세를 직접 검사한다. 표준에 없는 필드는 막지 않는다. Claude Code 전용 필드(`disable-model-invocation` 등)를 쓰는 프로젝트 skill이 많고, 표준은 그런 필드를 금지하지 않기 때문이다.
+- 원본의 설명과 본문에서 부르는 방법은 `{{call}}`로 쓰고, Claude 위치에서는 `/`, Codex 위치에서는 `$`로 채운다.
+
+### 8.3 hook: 정규 이벤트 하나, 어댑터 둘
+
+hook을 에이전트와 무관한 목록([HOOK_SPECS](../../../src/projinit/check_hooks.py#HOOK_SPECS), 항목은 [HookSpec](../../../src/projinit/check_hooks.py#HookSpec))으로 한 번 정하고, [agent_hooks](../../../src/projinit/check_hooks.py#agent_hooks)가 에이전트별 형식으로 만든다. 이벤트 이름은 [HOOK_EVENTS](../../../src/projinit/check_hooks.py#HOOK_EVENTS), 루트로 가는 방법은 [HOOK_ROOTS](../../../src/projinit/check_hooks.py#HOOK_ROOTS), 명령 한 줄은 [agent_hook_command](../../../src/projinit/check_hooks.py#agent_hook_command)다. 검사 엔진(`projinit check`)은 하나다.
+
+| 정규 이벤트 | 하는 일 | Claude Code | Codex |
+| --- | --- | --- | --- |
+| `session_start` | 세션 시작 안내(`context`) | `SessionStart` | `SessionStart` |
+| `post_edit` | 편집 뒤 빠른 검사(`check --hook post-edit`) | `PostToolUse`, matcher `Edit\|Write\|MultiEdit` | `PostToolUse`, matcher `apply_patch` |
+| `stop` | 끝내기 전 일괄 검사(`check --hook stop`) | `Stop` | `Stop` |
+
+- 루트로 가는 방법만 다르다: Claude는 `cd "$CLAUDE_PROJECT_DIR"`, Codex는 `cd "$(git rev-parse --show-toplevel)"`. 명령에 `--agent codex`를 붙여 출력 형식(종료 코드 0이면 JSON)을 맞춘다.
+- `post_edit`의 Codex 입력은 파일 경로 대신 패치 글이다([edited_paths](../../../src/projinit/run_checks.py#edited_paths)). 경로는 hook 입력의 `cwd` 기준이다. `*** Add File: `, `*** Update File: `, `*** Delete File: `, `*** Move to: ` 줄에서 경로를 읽는다.
+- 팀 hook(`team-guard`, `team-board`, `team-report`)은 팀이 Claude Code에만 있으므로 Claude 어댑터에만 붙는다.
+- 강제 장치 검사기는 켠 에이전트마다 정규 목록의 hook이 다 있는지 본다.
+
+### 8.4 플러그인
+
+비전 결정 4는 "공통 hook·skill을 플러그인으로도 낸다"였다. 확인해 보니 프로젝트 설정으로 켠 플러그인은 자동 설치되지 않고, 사용자가 끌 수 있으며, Codex CLI의 플러그인 hook은 문서에 없다. 그래서 강제 장치(hook)를 플러그인에 맡기면 검사가 빠질 수 있다. 그래서 플러그인의 범위를 다음으로 정했다(R5, E52).
+
+- 프로젝트의 hook과 skill은 지금처럼 `init`·`upgrade`가 만든다. 강제는 프로젝트 파일과 CI가 한다.
+- 플러그인은 **프로젝트 밖에서 ProjInit을 부르는 skill**만 담는다: `projinit-init`(지금 폴더를 초기화), `projinit-upgrade`(새 버전으로 갱신), `projinit-help`(설정과 명령 안내). 터미널 없이 말로 초기화·갱신하는 길이다([비전 5.9절](../vision/VisionV1.md#59-처음-쓰는-경험과-도움말)).
+- ProjInit 저장소가 마켓이 된다. 파일은 다음과 같다.
+  - `.claude-plugin/marketplace.json`: 마켓 `projinit`, 플러그인 하나 `projinit`(`source: ./plugins/projinit`). Codex도 이 위치의 마켓 파일을 읽는다(문서의 옛 위치 호환).
+  - `plugins/projinit/.claude-plugin/plugin.json`과 `plugins/projinit/plugin.json`: 이름 `projinit`, 설명, 버전. 버전은 ProjInit 패키지 버전과 같게 두고 단위 테스트가 확인한다. Codex는 플러그인 뿌리의 `plugin.json`을 먼저 읽는다.
+  - `plugins/projinit/skills/<이름>/SKILL.md`: `projinit-init`, `projinit-upgrade`, `projinit-help`. Agent Skills 표준 규칙을 지키고, 부르는 방법은 두 에이전트에 맞게 둘 다 적는다.
+- skill은 최신 릴리스 태그를 `git ls-remote --tags`로 찾아 `uvx --from git+https://github.com/qazcdesnu/ProjInit@<태그> projinit ...`을 실행한다. 프로젝트에 이미 설정이 있으면 `upgrade`, 없으면 `init`이다. 명령을 실행하기 전에 무엇을 할지 사용자에게 보이고 확인을 받는다.
+- 테스트는 [tests/unit/test_plugin.py](../../../tests/unit/test_plugin.py)다. 마켓이 플러그인을 가리키는지, 두 매니페스트가 같고 버전이 패키지 버전과 같은지, skill이 표준 규칙을 지키는지 본다. 릴리스 때 버전을 올리면 매니페스트도 함께 올린다.
+- 설치: Claude Code는 `/plugin marketplace add qazcdesnu/ProjInit` 뒤 `/plugin install projinit@projinit`, Codex는 `codex plugin marketplace add`와 `codex plugin add`다.
+
+### 8.5 작업 나누기
+
+| 작업 | 내용 |
+| --- | --- |
+| M15-T2 | 8.1: `AGENTS.md` 원본, `CLAUDE.md` import, `paths.entry` 기본값, 진입 문서 검사, 이전 항목 `agents-entry` |
+| M15-T3 | 8.2: skill 원본 한 벌과 두 위치, 명령을 skill로, 표준 규칙 검사 |
+| M15-T4 | 8.3: 정규 hook 목록과 두 어댑터, Codex `post_edit`, 강제 장치 검사, 실제 Codex에서 막는지 확인 |
+| M15-T5 | 8.4: 플러그인(R5 결정 뒤) |
+| M15-T6 | 같은 시나리오를 Claude Code와 Codex로 돌려 확인, 0.9.0 |

@@ -40,6 +40,61 @@ class HookCommands:
     commit_msg: str
     codex_stop: str
     codex_session_start: str
+    codex_post_edit: str
+
+
+@dataclass(frozen=True)
+class HookSpec:
+    """One agent hook in the agent-neutral list: what it runs, when, and how each agent matches it.
+
+    @doc: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘
+    """
+
+    event: str
+    args: str
+    timeout: int
+    matchers: tuple[tuple[str, str], ...] = ()
+    status: str = ""
+
+
+# @doc: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘
+HOOK_SPECS = (
+    HookSpec("session_start", "context", 120),
+    HookSpec("post_edit", "check --hook post-edit", 60, (("claude", "Edit|Write|MultiEdit"), ("codex", "apply_patch"))),
+    HookSpec("stop", "check --hook stop", 180, status="검증 검사 실행 중"),
+)
+# @doc: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘
+HOOK_EVENTS = {"session_start": "SessionStart", "post_edit": "PostToolUse", "stop": "Stop"}
+# @doc: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘
+HOOK_ROOTS = {"claude": 'cd "$CLAUDE_PROJECT_DIR"', "codex": 'cd "$(git rev-parse --show-toplevel)"'}
+
+
+def agent_hook_command(agent: str, spec: HookSpec, command: str) -> str:
+    """Return the shell command an agent's hook runs for one entry of the hook list.
+
+    @doc: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘
+    """
+    suffix = " --agent codex" if agent == "codex" and spec.args.startswith("check ") else ""
+    return f"{HOOK_ROOTS[agent]} && {command} {spec.args}{suffix}"
+
+
+def agent_hooks(agent: str, command: str) -> dict:
+    """Return the hooks table of an agent built from the hook list.
+
+    @doc: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘
+    @doc: knowledge/semantic/design/Templates.md#8-구현
+    """
+    hooks: dict = {}
+    for spec in HOOK_SPECS:
+        entry: dict = {"type": "command", "command": agent_hook_command(agent, spec, command), "timeout": spec.timeout}
+        if spec.status:
+            entry["statusMessage"] = spec.status
+        group: dict = {"hooks": [entry]}
+        matcher = dict(spec.matchers).get(agent)
+        if matcher:
+            group = {"matcher": matcher, **group}
+        hooks.setdefault(HOOK_EVENTS[spec.event], []).append(group)
+    return hooks
 
 
 def projinit_command(config: Config) -> str | None:
@@ -62,14 +117,16 @@ def hook_commands(config: Config) -> HookCommands | None:
     command = projinit_command(config)
     if command is None:
         return None
+    specs = {spec.event: spec for spec in HOOK_SPECS}
     return HookCommands(
-        stop=f'cd "$CLAUDE_PROJECT_DIR" && {command} check --hook stop',
-        session_start=f'cd "$CLAUDE_PROJECT_DIR" && {command} context',
-        post_edit=f'cd "$CLAUDE_PROJECT_DIR" && {command} check --hook post-edit',
+        stop=agent_hook_command("claude", specs["stop"], command),
+        session_start=agent_hook_command("claude", specs["session_start"], command),
+        post_edit=agent_hook_command("claude", specs["post_edit"], command),
         pre_commit=f"{command} check --hook pre-commit",
         commit_msg=f'{command} commit-msg "$1"',
-        codex_stop=f'cd "$(git rev-parse --show-toplevel)" && {command} check --hook stop --agent codex',
-        codex_session_start=f'cd "$(git rev-parse --show-toplevel)" && {command} context',
+        codex_stop=agent_hook_command("codex", specs["stop"], command),
+        codex_session_start=agent_hook_command("codex", specs["session_start"], command),
+        codex_post_edit=agent_hook_command("codex", specs["post_edit"], command),
     )
 
 
@@ -132,7 +189,7 @@ def _hook_commands(settings: object, event: str) -> list[object]:
 
 
 def check_codex_hooks(project: Project, commands: HookCommands) -> list[Problem]:
-    """Report a missing or malformed Codex hooks file, or a missing Stop or SessionStart hook.
+    """Report a missing or malformed Codex hooks file, or a missing Stop, SessionStart or PostToolUse hook.
 
     @doc: knowledge/semantic/design/Checkers.md#8-강제-장치-검사기
     """
@@ -144,7 +201,7 @@ def check_codex_hooks(project: Project, commands: HookCommands) -> list[Problem]
     except json.JSONDecodeError as error:
         return [Problem(path, error.lineno, f"JSON 형식 오류: {error.msg}")]
     problems = []
-    for event, expected in (("Stop", commands.codex_stop), ("SessionStart", commands.codex_session_start)):
+    for event, expected in (("Stop", commands.codex_stop), ("SessionStart", commands.codex_session_start), ("PostToolUse", commands.codex_post_edit)):
         if expected not in _hook_commands(settings, event):
             problems.append(Problem(path, 1, f"Codex {event} hook에 명령 없음: {expected}"))
     return problems

@@ -6,7 +6,7 @@
 import unittest
 
 from tests.support import RepoTestCase
-from projinit.check_docs import check_entry, check_entry_format, check_links, find_orphans
+from projinit.check_docs import check_claude_import, check_entry, check_entry_format, check_links, find_orphans
 from projinit.config import load_project
 
 
@@ -15,7 +15,8 @@ class CheckDocsTest(RepoTestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self.write("CLAUDE.md", "# C\n\n[index](knowledge/index.md)\n")
+        self.write("AGENTS.md", "# C\n\n[index](knowledge/index.md)\n")
+        self.write("CLAUDE.md", "# CLAUDE.md\n\n@AGENTS.md\n")
         self.write("knowledge/index.md", "# Index\n\n[rule](semantic/Rule.md#1-intro)\n")
         self.write("knowledge/semantic/Rule.md", "# Rule\n\n## 1. Intro\n\n[back](../index.md)\n")
 
@@ -78,15 +79,17 @@ class CheckDocsTest(RepoTestCase):
         else:
             self.assertEqual(messages, ["링크 대상 없음: ../INDEX.md"])
 
-    def test_codex_entry_is_checked_like_the_claude_entry(self) -> None:
-        self.write("projinit.toml", '[projinit]\nagents = ["claude", "codex"]\n')
+    def test_claude_file_must_import_the_entry(self) -> None:
         project = load_project(self.root)
-        self.assertEqual([problem.message for problem in check_entry(project)], ["진입 문서 없음"])
-        self.write("AGENTS.md", "# AGENTS.md\n\n목적.\n\n- `x`\n")
-        project = load_project(self.root)
-        self.assertEqual([problem.message for problem in check_entry(project)], ["진입 문서에 knowledge/index.md 링크 없음"])
-        self.assertEqual([problem.message for problem in check_entry_format(project)], ["진입 문서에 인라인 코드를 쓸 수 없음"])
-        self.assertEqual(find_orphans(project), [])
+        self.assertEqual(check_claude_import(project), [])
+        self.write("CLAUDE.md", "# CLAUDE.md\n\n규칙을 여기에 둠\n")
+        self.assertEqual([problem.message for problem in check_claude_import(project)], ["진입 문서를 가져오는 줄 없음: @AGENTS.md"])
+        self.write("CLAUDE.md", "# CLAUDE.md\n\n```\n@AGENTS.md\n```\n")
+        self.assertEqual(len(check_claude_import(project)), 1)
+        (self.root / "CLAUDE.md").unlink()
+        self.assertEqual([problem.message for problem in check_claude_import(project)], ["CLAUDE.md 없음"])
+        self.write("projinit.toml", '[projinit]\nagents = ["codex"]\n')
+        self.assertEqual(check_claude_import(load_project(self.root)), [])
 
     def test_optional_link_may_have_no_target(self) -> None:
         self.write("knowledge/semantic/Rule.md", '# Rule\n\n## 1. Intro\n\n[R](../../README.md "선택") [S](Gone.md "설명")\n')
@@ -113,7 +116,7 @@ class CheckDocsTest(RepoTestCase):
         self.assertEqual([problem.path for problem in find_orphans(load_project(self.root))], [orphan])
 
     def test_reports_entry_without_index_link(self) -> None:
-        self.write("CLAUDE.md", "# C\n")
+        self.write("AGENTS.md", "# C\n")
         self.assertEqual(len(check_entry(load_project(self.root))), 1)
 
 
@@ -125,7 +128,7 @@ class EntryFormatTest(RepoTestCase):
         self.write("knowledge/index.md", "# Index\n")
 
     def problems(self, text: str) -> list[tuple[int, str]]:
-        self.write("CLAUDE.md", text)
+        self.write("AGENTS.md", text)
         return [(problem.line, problem.message) for problem in check_entry_format(load_project(self.root))]
 
     def test_title_purpose_and_link_lists_pass(self) -> None:

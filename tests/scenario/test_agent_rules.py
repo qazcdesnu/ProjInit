@@ -75,7 +75,7 @@ class CodexRulesTest(ScenarioCase):
         self.assertIn("- reference/notes.md", stdout)
 
     def test_claude_files_stay_the_same_when_codex_is_on(self) -> None:
-        for relative in ("CLAUDE.md", ".claude/settings.json", ".claude/commands/start.md"):
+        for relative in ("CLAUDE.md", ".claude/settings.json", ".claude/skills/start/SKILL.md"):
             self.assertEqual(self.read(relative), (baseline() / relative).read_text(encoding="utf-8"), relative)
 
 

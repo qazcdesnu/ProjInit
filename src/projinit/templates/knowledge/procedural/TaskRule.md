@@ -234,7 +234,7 @@ uvx --from <설정의 source>@v<새 버전> projinit upgrade
 | `recall` | 지난 결정과 사건을 찾아 원문을 읽는다 | 작업을 시작할 때, 지난 결정이 필요할 때, 보고가 기존 결정과 충돌하는지 볼 때 | [4.1](#41-시작), [검증 도구의 기억 검색](VerificationTools.md#17-기억-검색) |
 
 - 에이전트는 위 때가 오면 스스로 skill을 쓰고, 사용자는 Claude Code에서 `/<이름>`, Codex에서 `$<이름>`으로 부른다.
-- skill은 `.claude/skills/<이름>/SKILL.md`(Codex는 `.agents/skills/`)이고, frontmatter에 `name`(폴더 이름)과 `description`(무엇을, 언제)을, 본문에 단계와 따르는 규칙의 절을 적는다. 두 에이전트를 모두 쓰면 같은 이름의 skill이 있고 본문이 같아야 한다.
+- skill은 `.claude/skills/<이름>/SKILL.md`(Codex는 `.agents/skills/`)이고, frontmatter에 `name`(폴더 이름, 소문자·숫자·`-` 64자까지)과 `description`(무엇을, 언제, 1024자까지)을, 본문에 단계와 규칙의 절을 적는다(Agent Skills 표준). 두 에이전트를 모두 쓰면 같은 이름의 skill이 있고 본문이 같아야 한다.
 - 위 표의 skill은 공통 파일이라 ProjInit 템플릿에서만 고친다. 프로젝트 고유의 절차도 같은 형식으로 만들 수 있다.
 
 ## 5. 기록 형식

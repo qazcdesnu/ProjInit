@@ -53,7 +53,7 @@ slot = "worker-1"        # 이 역할을 맡는 작업자 칸. 비우면 빈 칸
 - 평가자는 설정에 적지 않는다. 팀을 켜면 늘 만든다(E18). 모델만 `[team] evaluator_model`로 고를 수 있다.
 - `paths`는 저장소 루트 기준 glob이다. 역할끼리 겹쳐도 되지만, 겹치는 역할은 동시에 띄우지 않는다.
 - 리드 쓰기 기본값: `knowledge/prospective/**`, `knowledge/episodic/**`, `knowledge/semantic/Facts.md`, `knowledge/index.md`, `projinit.toml`. 리드가 코드와 설계를 직접 쓰지 않아야 일을 맡기게 된다. 팀 스펙(`projinit.toml`)은 리드가 팀을 다루는 권한이라 기본으로 넣는다. 프로젝트에 맞게 `lead_paths`로 더한다.
-- 공통 읽기 기본값: `CLAUDE.md`, `knowledge/index.md`, `knowledge/procedural/**`, `knowledge/episodic/Board.md`, `projinit.toml`.
+- 공통 읽기 기본값: 진입 문서(`AGENTS.md`), `CLAUDE.md`, `knowledge/index.md`, `knowledge/procedural/**`, `knowledge/episodic/Board.md`, `projinit.toml`.
 - 어느 역할에도 속하지 않는 파일(예: README)은 리드가 `lead_paths`에 넣거나 역할 하나에 맡긴다. 검사기가 그런 파일을 알려 준다(9절).
 - 리드가 역할을 정하고 바꾼다. 사용자에게 묻지 않고 알리기만 하며, 사용자가 구성을 지시하면 따른다(E22). `projinit team` 명령(8절)이나 `[team]` 표를 직접 고쳐 바꾼다.
 

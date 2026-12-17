@@ -25,7 +25,7 @@ class ConfigTest(RepoTestCase):
             '[check]\ncommands = ["cargo test"]\ncommit_baseline = "abc1234"\n',
         )
         config = load_config(self.root)
-        self.assertEqual((config.version, config.knowledge, config.entry), ("0.2.0", "doc", "CLAUDE.md"))
+        self.assertEqual((config.version, config.knowledge, config.entry), ("0.2.0", "doc", "AGENTS.md"))
         self.assertEqual((config.code_roots, config.check_commands), (("lib",), ("cargo test",)))
         self.assertEqual(config.commit_baseline, "abc1234")
 
@@ -75,11 +75,11 @@ class AgentsTest(RepoTestCase):
     def test_agents_default_to_claude(self) -> None:
         project = load_project(self.root)
         self.assertEqual(project.config.agents, ("claude",))
-        self.assertEqual(project.entry_docs, (self.root / "CLAUDE.md",))
+        self.assertEqual(project.entry_docs, (self.root / "AGENTS.md",))
 
-    def test_codex_adds_its_entry_document(self) -> None:
+    def test_entry_is_agents_md_for_every_agent(self) -> None:
         self.write("projinit.toml", '[projinit]\nagents = ["claude", "codex"]\n')
-        self.assertEqual(load_project(self.root).entry_docs, (self.root / "CLAUDE.md", self.root / "AGENTS.md"))
+        self.assertEqual(load_project(self.root).entry_docs, (self.root / "AGENTS.md",))
         self.write("projinit.toml", '[projinit]\nagents = ["codex"]\n[paths]\nentry = "AGENTS.md"\n')
         self.assertEqual(load_project(self.root).entry_docs, (self.root / "AGENTS.md",))
 

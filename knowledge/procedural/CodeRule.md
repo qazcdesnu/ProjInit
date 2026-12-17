@@ -23,12 +23,12 @@
 
 | 경로 | 용도 |
 | --- | --- |
-| `CLAUDE.md` | 진입 문서([문서 작업 규칙](DocumentationRule.md#7-진입-문서)). |
-| `AGENTS.md` | Codex를 쓸 때의 진입 문서. 제목만 빼고 `CLAUDE.md`와 같다. |
+| `AGENTS.md` | 진입 문서([문서 작업 규칙](DocumentationRule.md#7-진입-문서)). |
+| `CLAUDE.md` | Claude Code를 쓸 때 `AGENTS.md`를 가져오는 파일(`@AGENTS.md`). |
 | `knowledge/` | 모든 문서(지식 저장소). 코드 작업의 규칙이다([문서 위치](DocumentationRule.md#21-문서-위치)). |
 | `projinit.toml` | 검사기 설정([검증 도구의 설정](VerificationTools.md#11-설정)). |
-| `.claude/` | Claude Code 프로젝트 설정. 검사기를 자동 실행하는 Stop hook([검증 도구](VerificationTools.md#9-일괄-실행과-자동-실행))과 첫 작업을 시작하는 `/start` 명령([첫 작업](TaskRule.md#48-첫-작업))을 둔다. Claude Code를 쓸 때만 있다. |
-| `.codex/`, `.agents/` | Codex를 쓸 때만 있다. `.codex/`에는 검사기를 자동 실행하는 hook을, `.agents/skills/start/`에는 첫 작업을 시작하는 `$start` skill을 둔다. |
+| `.claude/` | Claude Code를 쓸 때만 있다. 검사기를 자동 실행하는 hook([검증 도구](VerificationTools.md#9-일괄-실행과-자동-실행))과 [절차 skill](TaskRule.md#416-절차-skill)을 둔다. |
+| `.codex/`, `.agents/` | Codex를 쓸 때만 있다. `.codex/`에는 hook을, `.agents/skills/`에는 절차 skill을 둔다. |
 | `.githooks/` | 저장소에 포함하는 git hook. `pre-commit`과 `commit-msg`를 둔다([커밋 규칙](CommitRule.md#5-강제)). |
 | `.github/` | PR 템플릿과 CI([PR 규칙](PullRequestRule.md)). |
 

@@ -25,6 +25,7 @@ DEFAULT_LEAD_PATHS = (
 # @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
 DEFAULT_SHARED_READ = (
     "{entry}",
+    "CLAUDE.md",
     "{knowledge}/index.md",
     "{knowledge}/procedural/**",
     "{knowledge}/episodic/Board.md",

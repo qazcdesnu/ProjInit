@@ -42,7 +42,7 @@
 - 로컬 자료 폴더 안(폴더 자신 포함)을 가리키는 링크는 일반 링크든 선택 링크든, 대상이 있든 없든 문제로 보고한다.
 - 링크 대상이 있으면 저장소 안 경로의 대소문자가 실제 이름과 같아야 한다. 코드 파일 링크(코드 포인터)도 여기서 본다.
 - 문서의 링크 대상 파일이나 디렉터리가 있어야 한다. 선택 링크는 대상이 없으면 건너뛴다. 대상이 `.md` 문서이고 앵커가 있으면 그 문서에 앵커가 있어야 한다. 코드 파일 링크는 [포인터 검사기](#4-포인터-검사기)가 검사하되, 자료 폴더 안의 코드 파일 링크는 여기서 파일이 있는지만 본다.
-- 진입 문서(`CLAUDE.md`, Codex를 켜면 `AGENTS.md`도)가 있고, 인덱스로 가는 링크가 있어야 한다.
+- 진입 문서(`AGENTS.md`)가 있고 인덱스로 가는 링크가 있어야 한다. Claude Code를 켜면 `CLAUDE.md`에 `@AGENTS.md` 줄이 있어야 한다.
 - 진입 문서마다 [진입 문서 형식](DocumentationRule.md#7-진입-문서)을 지켜야 한다.
 - 지식 저장소 아래의 모든 문서와 루트의 `README.md`(있으면)가 인덱스에서 링크를 따라 도달할 수 있어야 한다.
 - 참고 자료 폴더(`reference/`)의 마크다운 문서는 자료 폴더 밖(프로젝트 문서와 코드)을 가리키는 링크만 본다. 대상이 있어야 하고 앵커가 맞아야 한다. 자료끼리의 링크는 밖에서 가져온 자료의 것일 수 있어 보지 않는다.
@@ -93,7 +93,7 @@
 
 - 설정의 `agents`로 켠 에이전트의 hook만 검사한다.
 - Claude Code: `.claude/settings.json`에 Stop 명령, SessionStart 명령, 편집 뒤 검사 명령(PostToolUse)을 실행하는 command hook이 있어야 한다.
-- Codex: `.codex/hooks.json`에 Codex Stop 명령과 Codex SessionStart 명령을 실행하는 command hook이 있어야 한다.
+- Codex: `.codex/hooks.json`에 Codex Stop, SessionStart, 편집 뒤 검사 명령을 실행하는 command hook이 있어야 한다.
 - `.githooks/pre-commit`, `.githooks/commit-msg`가 있고, 실행 권한이 있으며, 각 명령을 담고 있어야 한다.
 - git 설정 `core.hooksPath`가 `.githooks`여야 한다. 이 설정은 저장소에 포함되지 않아 클론할 때마다 한 번 해 줘야 하므로, 빠뜨리면 이 검사가 알려 준다.
 
@@ -104,8 +104,7 @@
 | Stop hook | `cd "$CLAUDE_PROJECT_DIR" && <projinit> check --hook stop` |
 | SessionStart hook | `cd "$CLAUDE_PROJECT_DIR" && <projinit> context` |
 | 편집 뒤 검사(PostToolUse) | `cd "$CLAUDE_PROJECT_DIR" && <projinit> check --hook post-edit` |
-| Codex Stop hook | `cd "$(git rev-parse --show-toplevel)" && <projinit> check --hook stop --agent codex` |
-| Codex SessionStart hook | `cd "$(git rev-parse --show-toplevel)" && <projinit> context` |
+| Codex의 같은 hook 셋 | 위 명령에서 `cd "$CLAUDE_PROJECT_DIR"` 대신 `cd "$(git rev-parse --show-toplevel)"`, `check`에는 `--agent codex`를 붙인다. 편집 뒤 검사의 matcher는 `apply_patch` |
 | pre-commit | `<projinit> check --hook pre-commit` |
 | commit-msg | `<projinit> commit-msg "$1"` |
 
@@ -113,19 +112,19 @@
 
 ## 9. 일괄 실행과 자동 실행
 
-검사기를 작업자의 기억에 맡기지 않고 자동으로 실행한다. 장치마다 다른 구멍을 막는다(Codex를 쓰면 Codex의 Stop과 SessionStart hook이 더해진다).
+검사기를 작업자의 기억에 맡기지 않고 자동으로 실행한다. 장치마다 다른 구멍을 막는다(Codex를 쓰면 Codex의 같은 hook이 더해진다).
 
 | 장치 | 실행 시점 | 실패하면 |
 | --- | --- | --- |
 | Claude Code Stop hook | Claude가 턴을 끝내려 할 때 | 첫 시도에서는 턴 종료를 막고 실패 요약을 Claude에게 돌려준다. 이미 한 번 막힌 뒤의 종료(`stop_hook_active`)는 허용하고, 남은 실패를 사용자에게 경고로 보여 준다. |
 | git pre-commit | 사람이든 Claude든 커밋하려 할 때 | 커밋을 거부한다. |
-| Claude Code PostToolUse hook | Claude가 `.md`를 편집한 직후 | 문서 링크·작업 관리 검사만 돌려 실패를 Claude에게 알린다. 막지는 않는다. |
+| PostToolUse hook | 에이전트가 `.md`를 편집한 직후 | 문서 링크·작업 관리 검사만 돌려 실패를 Claude에게 알린다. 막지는 않는다. |
 | Claude Code SessionStart hook | 세션이 시작될 때(새 세션, 재개, 지우기, 맥락 압축 뒤) | 검사가 아니라 [세션 시작 안내](#16-세션-시작-안내)를 맥락에 넣는다. 실패해도 세션을 막지 않는다. |
 | git commit-msg | 커밋 메시지를 확정할 때 | [커밋 메시지 형식](CommitRule.md#3-메시지-형식)을 어기면 커밋을 거부한다. |
 | [CI](#12-ci) | PR을 열거나 갱신할 때, `main`에 push될 때 | 검사가 실패한 PR은 병합하지 않는다([PR 규칙](PullRequestRule.md#4-병합)). |
 
 - Stop hook이 두 번째 종료를 허용하는 것은 작업 중에 사용자에게 질문하며 턴을 끝내야 할 때가 있기 때문이다([코드 작업 규칙](CodeRule.md#1-문서-우선-작업-절차)). 이때 Claude는 실패를 고치거나 남긴 이유를 보고한다.
-- Codex의 Stop hook도 같다. 막으면 실패 요약이 Codex에게 이어서 할 일로 돌아가고, 이미 한 번 이어 간 뒤(`stop_hook_active`)에는 경고와 함께 허용한다. Codex는 종료 코드 0일 때 표준 출력이 JSON이어야 하므로, `--agent codex`면 통과할 때 `{}`를 출력한다.
+- Codex의 Stop hook도 같다. 막으면 실패 요약이 Codex에게 이어서 할 일로 돌아가고, 이미 한 번 이어 간 뒤(`stop_hook_active`)에는 경고와 함께 허용한다. `--agent codex`면 통과할 때 `{}`를 출력한다(Codex는 종료 코드 0이면 JSON을 기대한다).
 - Codex는 프로젝트와 `.codex/` hook을 사용자가 신뢰해야(`/hooks`) 실행하고, 갱신으로 hook 명령이 바뀌면 다시 신뢰해야 한다. 신뢰하지 않아도 git hook과 CI는 검사한다.
 - Stop hook은 검사가 모두 통과하면 [자율 실행 기록](TaskRule.md#69-자율-실행-기록)을 본다. 지금 실행이 `진행`인데 범위 안에 끝나지 않은 태스크가 남았으면 남은 태스크를, 모두 끝났는데 기록을 옮기지 않았으면 마무리할 일을 알려 주며 한 번 막는다([자율 실행](TaskRule.md#411-자율-실행)). 두 번째 종료는 허용한다. 자율 실행 기록이 없거나 형식이 틀리면(작업 관리 검사기가 보고한다) 막지 않는다.
 - 실패 요약은 검사마다 이름, 출력의 마지막 40줄, 고치는 법을 담고 끝에 Claude에게 맡기는 말을 둔다.
@@ -168,7 +167,7 @@ agents = ["claude"]      # 쓰는 코딩 에이전트: claude(Claude Code), code
 
 [paths]
 knowledge = "knowledge"  # 지식 저장소(문서 폴더)
-entry = "CLAUDE.md"      # 진입 문서
+entry = "AGENTS.md"      # 진입 문서
 code_roots = ["src", "tests"]   # 코드 루트
 reference = "reference"  # 참고 자료 폴더
 legacy = "legacy"        # 기존 프로젝트 폴더

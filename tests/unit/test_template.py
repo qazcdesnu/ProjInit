@@ -12,7 +12,7 @@ from tests.support import RepoTestCase
 from projinit import check_docs, check_tasks, template
 from projinit.doclib import extract_links, is_external, resolve_link
 from projinit.config import Config
-from projinit.template import AGENT_FILES, COMMON_FILES, INITIAL_FILES, TemplateError, common_files, render, UPGRADE_FILES
+from projinit.template import AGENT_FILES, COMMON_FILES, INITIAL_FILES, TEMPLATE_DIR, TemplateError, common_files, render, render_common, UPGRADE_FILES
 
 _VALUES = {
     "repository": "git@github.com:me/demo.git",
@@ -21,7 +21,13 @@ _VALUES = {
     "projinit": "uvx --from git+https://example.com/ProjInit@v0.1.0 projinit",
     "agents": '["claude", "codex"]',
 }
-_ALL_COMMON = common_files(Config(agents=("claude", "codex")))
+_BOTH = Config(agents=("claude", "codex"))
+_ALL_COMMON = common_files(_BOTH)
+
+
+def _render(relative: str) -> str:
+    """Render a common or initial file as init does (skills come from their one template)."""
+    return render(relative, _VALUES) if relative in INITIAL_FILES else render_common(relative, _BOTH, _VALUES)
 _DEVICE_FILES: tuple[str, ...] = ()
 
 
@@ -30,7 +36,9 @@ class RenderTest(unittest.TestCase):
 
     def test_every_template_renders_and_needs_its_values(self) -> None:
         for relative in _ALL_COMMON + INITIAL_FILES:
-            self.assertNotIn("{{repository}}", render(relative, _VALUES), relative)
+            text = _render(relative)
+            self.assertNotIn("{{repository}}", text, relative)
+            self.assertNotIn("{{call}}", text, relative)
         self.assertIn("git@github.com:me/demo.git", render("knowledge/procedural/PullRequestRule.md", _VALUES))
         with self.assertRaises(TemplateError) as raised:
             render("knowledge/procedural/PullRequestRule.md", {})
@@ -49,42 +57,27 @@ class AgentFilesTest(unittest.TestCase):
         self.assertEqual(common_files(Config(agents=())), base)
         self.assertEqual(common_files(Config(agents=(), upgrade_pr=False)), COMMON_FILES)
 
-    def test_codex_entry_matches_the_claude_entry(self) -> None:
-        claude = render("CLAUDE.md", _VALUES).split("\n", 1)
-        codex = render("AGENTS.md", _VALUES).split("\n", 1)
-        self.assertEqual((claude[0], codex[0]), ("# CLAUDE.md", "# AGENTS.md"))
-        self.assertEqual(codex[1], claude[1])
+    def test_claude_file_imports_the_entry(self) -> None:
+        claude = render("CLAUDE.md", _VALUES)
+        self.assertIn("\n@AGENTS.md\n", claude)
+        self.assertNotIn("](knowledge/", claude)
+        self.assertTrue(render("AGENTS.md", _VALUES).startswith("# AGENTS.md\n"))
 
-    def test_start_skill_matches_the_start_command(self) -> None:
-        command = render(".claude/commands/start.md", _VALUES).split("---\n", 2)[2]
-        skill = render(".agents/skills/start/SKILL.md", _VALUES).split("---\n", 2)
-        self.assertIn("name: start\n", skill[1])
-        self.assertEqual(skill[2], command.replace("CLAUDE.md", "AGENTS.md"))
-        self.assertIn("allow_implicit_invocation: false", render(".agents/skills/start/agents/openai.yaml", _VALUES))
-
-    def test_review_skill_matches_the_review_command(self) -> None:
-        command = render(".claude/commands/review.md", _VALUES).split("---\n", 2)[2]
-        skill = render(".agents/skills/review/SKILL.md", _VALUES).split("---\n", 2)
-        self.assertIn("name: review\n", skill[1])
-        self.assertEqual(skill[2], command)
-
-    def test_procedure_skills_match_between_agents(self) -> None:
-        for name in ("facts", "events", "recall"):
-            claude = render(f".claude/skills/{name}/SKILL.md", _VALUES).split("---\n", 2)
-            codex = render(f".agents/skills/{name}/SKILL.md", _VALUES).split("---\n", 2)
+    def test_skills_come_from_one_template_for_both_agents(self) -> None:
+        names = sorted(path.parent.name for path in (TEMPLATE_DIR / "skills").glob("*/SKILL.md"))
+        self.assertEqual(names, ["events", "facts", "recall", "review", "start", "team-assign", "team-review", "team-setup", "workflow"])
+        for name in names:
+            claude = _render(f".claude/skills/{name}/SKILL.md").split("---\n", 2)
+            codex = _render(f".agents/skills/{name}/SKILL.md").split("---\n", 2)
             self.assertIn(f"name: {name}\n", claude[1])
-            self.assertIn(f"/{name}로", claude[1])
-            self.assertIn(f"${name}로", codex[1])
-            self.assertEqual(claude[1].replace(f"/{name}", f"${name}"), codex[1])
-            self.assertEqual(claude[2], codex[2])
-
-    def test_workflow_skill_matches_the_workflow_command(self) -> None:
-        command = render(".claude/commands/workflow.md", _VALUES).split("---\n", 2)[2]
-        skill = render(".agents/skills/workflow/SKILL.md", _VALUES).split("---\n", 2)
-        self.assertIn("name: workflow\n", skill[1])
-        self.assertIn("$ARGUMENTS", command)
-        self.assertEqual(command.split("\n3. ", 1)[1], skill[2].split("\n3. ", 1)[1])
-        self.assertIn(f"`{_VALUES['projinit']} workflow`", command)
+            self.assertIn(f"사용자가 /{name}", claude[1])
+            self.assertIn(f"사용자가 ${name}", codex[1])
+            self.assertEqual(claude[2], codex[2], name)
+        self.assertIn("disable-model-invocation: true", _render(".claude/skills/start/SKILL.md"))
+        self.assertNotIn("disable-model-invocation", _render(".agents/skills/start/SKILL.md"))
+        self.assertIn("argument-hint:", _render(".claude/skills/workflow/SKILL.md"))
+        self.assertIn("allow_implicit_invocation: false", _render(".agents/skills/start/agents/openai.yaml"))
+        self.assertIn(f"`{_VALUES['projinit']} workflow", _render(".claude/skills/workflow/SKILL.md"))
 
 
 class RenderedProjectTest(RepoTestCase):
@@ -93,7 +86,7 @@ class RenderedProjectTest(RepoTestCase):
     def setUp(self) -> None:
         super().setUp()
         for relative in _ALL_COMMON + INITIAL_FILES:
-            self.write(relative, render(relative, _VALUES))
+            self.write(relative, _render(relative))
         for relative in _DEVICE_FILES:
             self.write(relative, "")
 

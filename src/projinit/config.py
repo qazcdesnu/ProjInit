@@ -39,7 +39,7 @@ DOC_KINDS = {
 # @doc: knowledge/semantic/design/Checkers.md#11-설정
 AGENTS = ("claude", "codex")
 # @doc: knowledge/semantic/design/Checkers.md#11-설정
-CODEX_ENTRY = "AGENTS.md"
+CLAUDE_ENTRY = "CLAUDE.md"
 # @doc: knowledge/semantic/design/Checkers.md#11-설정
 PR_UNITS = ("task", "milestone")
 # @doc: knowledge/semantic/design/Checkers.md#11-설정
@@ -142,7 +142,7 @@ class Config:
     command: str = ""
     agents: tuple[str, ...] = ("claude",)
     knowledge: str = "knowledge"
-    entry: str = "CLAUDE.md"
+    entry: str = "AGENTS.md"
     code_roots: tuple[str, ...] = ("src", "tests")
     reference: str = "reference"
     legacy: str = "legacy"
@@ -210,13 +210,10 @@ class Project:
 
     @property
     def entry_docs(self) -> tuple[Path, ...]:
-        """The entry documents: the configured one, and AGENTS.md when Codex is on.
+        """The entry documents: the configured one (AGENTS.md); CLAUDE.md only imports it.
 
         @doc: knowledge/semantic/design/Checkers.md#11-설정
         """
-        codex = self.root / CODEX_ENTRY
-        if "codex" in self.config.agents and codex != self.entry_doc:
-            return (self.entry_doc, codex)
         return (self.entry_doc,)
 
     @property

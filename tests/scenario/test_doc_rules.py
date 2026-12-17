@@ -29,23 +29,23 @@ class DocRulesTest(ScenarioCase):
         self.assert_caught("check_docs", "고아 문서")
 
     def test_entry_without_index_link(self) -> None:
-        self.replace("CLAUDE.md", "- 모든 작업 전에 [문서 인덱스](knowledge/index.md)를 읽고, 지금 작업에 해당하는 문서를 찾아 읽는다.\n", "")
+        self.replace("AGENTS.md", "- 모든 작업 전에 [문서 인덱스](knowledge/index.md)를 읽고, 지금 작업에 해당하는 문서를 찾아 읽는다.\n", "")
         self.assert_caught("check_docs", "진입 문서에 knowledge/index.md 링크 없음")
 
     def test_entry_inline_code(self) -> None:
-        self.append("CLAUDE.md", "- `x` [a](knowledge/index.md)\n")
+        self.append("AGENTS.md", "- `x` [a](knowledge/index.md)\n")
         self.assert_caught("check_docs", "진입 문서에 인라인 코드를 쓸 수 없음")
 
     def test_entry_prose(self) -> None:
-        self.append("CLAUDE.md", "그냥 문장이다.\n")
+        self.append("AGENTS.md", "그냥 문장이다.\n")
         self.assert_caught("check_docs", "하위 문서 링크 목록 줄만 쓸 수 있음")
 
     def test_entry_code_block(self) -> None:
-        self.append("CLAUDE.md", "\n```sh\nls\n```\n")
+        self.append("AGENTS.md", "\n```sh\nls\n```\n")
         self.assert_caught("check_docs", "진입 문서에 코드 블록을 쓸 수 없음")
 
     def test_entry_missing(self) -> None:
-        self.remove("CLAUDE.md")
+        self.remove("AGENTS.md")
         self.assert_caught("check_docs", "진입 문서 없음")
 
     def test_index_missing(self) -> None:

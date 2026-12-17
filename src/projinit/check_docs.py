@@ -8,7 +8,7 @@ import sys
 from collections import deque
 from pathlib import Path
 
-from projinit.config import ConfigError, Project, load_project, report_config_error
+from projinit.config import CLAUDE_ENTRY, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import (
     CODE_SUFFIXES,
     actual_case,
@@ -78,6 +78,24 @@ def check_entry(project: Project) -> list[Problem]:
         if not any(not is_external(link.target) and resolve_link(link)[0] == index for link in links):
             problems.append(Problem(entry, 1, f"진입 문서에 {display_path(index, project.root)} 링크 없음"))
     return problems
+
+
+def check_claude_import(project: Project) -> list[Problem]:
+    """Report a missing CLAUDE.md, or one without the line that imports the entry document, when Claude is on.
+
+    @doc: knowledge/semantic/design/Checkers.md#3-문서-링크-검사기
+    """
+    if "claude" not in project.config.agents:
+        return []
+    path = project.root / CLAUDE_ENTRY
+    if path == project.entry_doc:
+        return []
+    if not path.is_file():
+        return [Problem(path, 1, "CLAUDE.md 없음")]
+    wanted = f"@{project.config.entry}"
+    if any(line.strip() == wanted for _, line in iter_prose_lines(path.read_text(encoding="utf-8"))):
+        return []
+    return [Problem(path, 1, f"진입 문서를 가져오는 줄 없음: {wanted}")]
 
 
 def check_entry_format(project: Project) -> list[Problem]:
@@ -174,7 +192,7 @@ def main(argv: list[str] | None = None) -> int:
         project = load_project(root)
     except ConfigError as error:
         return report_config_error(error)
-    problems = check_links(project) + check_entry(project) + check_entry_format(project) + find_orphans(project)
+    problems = check_links(project) + check_entry(project) + check_claude_import(project) + check_entry_format(project) + find_orphans(project)
     for problem in problems:
         print(problem.format(root))
     if problems:

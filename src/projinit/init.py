@@ -24,6 +24,7 @@ from projinit.template import (
     INITIAL_FILES,
     TemplateError,
     common_files,
+    RETIRED_FILES,
     TEAM_FILES,
     UPGRADE_FILES,
     render,
@@ -184,9 +185,9 @@ def refresh_actions(project: Project, strict_origin: bool = False, trusted: froz
         if not relative.startswith(f"{AGENTS_DIR}/")
         if (action := _apply_file(project.root, relative, text, strict_origin, questions, relative in trusted))
     ]
-    retired = (() if project.config.team.enabled else TEAM_FILES) + (() if project.config.upgrade_pr else UPGRADE_FILES)
+    retired = RETIRED_FILES + (() if project.config.team.enabled else TEAM_FILES) + (() if project.config.upgrade_pr else UPGRADE_FILES)
     for relative in retired:
-        if action := _retire_file(project.root, relative, questions):
+        if action := _retire_file(project.root, relative, questions, strict_origin):
             actions.append(action)
     actions += _write_agents(project, texts, strict_origin, questions)
     add_questions(project.root, questions)
@@ -246,17 +247,25 @@ def _apply_file(
     return FileAction(MERGE, relative)
 
 
-def _retire_file(root: Path, relative: str, questions: list[Question]) -> FileAction | None:
-    """Delete a file that is no longer managed unless the user changed it."""
+def _retire_file(root: Path, relative: str, questions: list[Question], strict: bool = False) -> FileAction | None:
+    """Delete a file that is no longer managed unless the user changed it (or it cannot be told)."""
     path = root / relative
     base = read_base(root, relative)
     remove_base(root, relative)
     if not path.is_file():
         return None
-    if base is not None and path.read_text(encoding="utf-8") != base:
+    if base is None:
+        changed = not written_by_projinit(root, relative, strict)
+    else:
+        changed = path.read_text(encoding="utf-8") != base
+    if changed:
         questions.append(Question(relative, _RETIRED_CHANGED, "설정에서 빠졌지만 사용자가 고친 파일이다. 고를 것: 지우기, 프로젝트 파일로 남기기"))
         return FileAction(QUESTION, relative)
     path.unlink()
+    parent = path.parent
+    while parent != root and parent.is_dir() and not any(parent.iterdir()):
+        parent.rmdir()
+        parent = parent.parent
     return FileAction(DELETE, relative)
 
 

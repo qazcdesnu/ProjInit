@@ -87,7 +87,7 @@ class MigrateTest(RepoTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.write("projinit.toml", '[paths]\ndocs = "docs"\ncode_roots = ["src"]\n')
-        self.write("CLAUDE.md", "# C\n\n- [인덱스](docs/index.md)를 읽는다.\n")
+        self.write("AGENTS.md", "# C\n\n- [인덱스](docs/index.md)를 읽는다.\n")
         self.write("docs/index.md", "# I\n\n[로드맵](Roadmap.md) [설계](design/Feature.md)\n")
         self.write("docs/Roadmap.md", "# R\n\n[인덱스](index.md)\n")
         self.write("docs/design/Feature.md", "# F\n\n[인덱스](../index.md) [앱](../../src/app.py)\n")
@@ -107,7 +107,7 @@ class MigrateTest(RepoTestCase):
             "# I\n\n[로드맵](prospective/Roadmap.md) [설계](semantic/design/Feature.md)\n",
         )
         self.assertEqual((self.root / "knowledge/semantic/img/a.png").read_text(), "png")
-        self.assertIn("[인덱스](knowledge/index.md)", (self.root / "CLAUDE.md").read_text())
+        self.assertIn("[인덱스](knowledge/index.md)", (self.root / "AGENTS.md").read_text())
         self.assertIn("@doc: knowledge/semantic/design/Feature.md", (self.root / "src/app.py").read_text())
         self.assertEqual(load_config(self.root).knowledge, "knowledge")
         self.assertFalse(needs_migration(self.root))

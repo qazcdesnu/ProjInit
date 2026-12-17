@@ -8,13 +8,13 @@
 
 | 구분 | 파일 | 내용 |
 | --- | --- | --- |
-| 진입 문서 | `CLAUDE.md`, `AGENTS.md`(Codex를 켰을 때) | 공통. 문서를 읽는 순서만 정한다. `AGENTS.md`는 제목 줄만 빼고 `CLAUDE.md`와 같다([에이전트 지원 설계](Agents.md#5-진입-문서-agentsmd)). |
+| 진입 문서 | `AGENTS.md`, `CLAUDE.md`(Claude를 켰을 때) | 공통. `AGENTS.md`가 문서를 읽는 순서를 정하고, `CLAUDE.md`는 `@AGENTS.md`로 가져온다([에이전트 지원 설계 8.1절](Agents.md#81-진입-문서-agentsmd가-원본)). |
 | 공통 규칙 문서 | `knowledge/procedural/DocumentationRule.md`, `knowledge/procedural/CodeRule.md`, `knowledge/procedural/Traceability.md`, `knowledge/procedural/TaskRule.md`, `knowledge/procedural/CommitRule.md`, `knowledge/procedural/PullRequestRule.md`, `knowledge/procedural/VerificationTools.md`, `knowledge/procedural/MaterialRule.md`, `knowledge/procedural/TeamRule.md` | 공통. 템플릿 그대로(빈 자리만 채움). |
 | 인덱스 | `knowledge/index.md` | 공통 문서 목록과, 프로젝트 고유 문서가 들어갈 자리 |
 | 작업 관리 문서 | `knowledge/prospective/Roadmap.md`, `knowledge/episodic/Ongoing.md`, `knowledge/episodic/Done.md`, `knowledge/prospective/Issue.md` | 처음에만 만든다. 로드맵에는 첫 세션이 할 태스크 하나(`M0-T1 제품 비전과 첫 로드맵 작성`)만 있다. |
 | 설정 | `projinit.toml` | ProjInit 버전과 출처, 쓸 에이전트, 빈 프로젝트 명령, 템플릿 값 |
 | 강제 장치 | `.claude/settings.json`(Claude를 켰을 때), `.codex/hooks.json`(Codex를 켰을 때), `.githooks/pre-commit`, `.githooks/commit-msg`, `.github/workflows/verify.yml`, `.github/pull_request_template.md` | 공통. 설정에서 만든 명령을 빈 자리에 넣는다. 버전이 바뀌면 명령도 바뀌므로 공통 문서와 함께 다시 만든다. |
-| 첫 세션 안내 | `.claude/commands/start.md`(Claude), `.agents/skills/start/SKILL.md`와 `.agents/skills/start/agents/openai.yaml`(Codex) | 공통. Claude의 `/start` 명령, Codex의 `$start` skill로, 작업 관리 규칙의 [첫 작업](../../procedural/TaskRule.md#48-첫-작업) 절차를 따르라고만 적는다. 절차 자체는 규칙 문서에 둔다. |
+| 첫 세션 안내 | `.claude/skills/start/SKILL.md`(Claude, M15-T3 전에는 `.claude/commands/start.md`), `.agents/skills/start/SKILL.md`와 `.agents/skills/start/agents/openai.yaml`(Codex) | 공통. Claude의 `/start` 명령, Codex의 `$start` skill로, 작업 관리 규칙의 [첫 작업](../../procedural/TaskRule.md#48-첫-작업) 절차를 따르라고만 적는다. 절차 자체는 규칙 문서에 둔다. |
 
 - 프로젝트 고유 문서(제품 비전, 시스템 구조, 상세 설계)는 만들지 않는다. 인덱스에 자리만 두고, 첫 세션이 사용자와 대화해 만든다(M2-T4).
 - 폴더가 git 저장소가 아니면 `git init`을 하고, `core.hooksPath`를 `.githooks`로 설정하고, `ensure_ignored`를 부른다. 돌려주는 목록에는 `.gitignore`를 고쳤으면 그것도 넣는다. 커밋은 하지 않는다. 첫 커밋은 첫 세션이 커밋 규칙대로 한다.
@@ -42,7 +42,7 @@ ProjInit 자신도 같은 경계를 따른다. 이 저장소의 `knowledge/seman
 [자기 적용 원칙](../ProductVision.md#3-핵심-요구사항)대로 원본은 하나다.
 
 - 원본은 패키지 안의 `src/projinit/templates/`다. 패키지와 함께 배포되므로 `uvx`로 받은 어느 버전에서든 그 버전의 템플릿을 쓴다.
-- 이 저장소의 공통 문서(`CLAUDE.md`, 위 1절의 공통 규칙 문서)는 템플릿을 이 저장소의 값으로 채운 결과와 **같아야 한다**. 다르면 검사기가 잡는다(5절). 그래서 공통 규칙을 고칠 때는 템플릿을 고치고 다시 만든다.
+- 이 저장소의 공통 문서(`AGENTS.md`, `CLAUDE.md`, 위 1절의 공통 규칙 문서)는 템플릿을 이 저장소의 값으로 채운 결과와 **같아야 한다**. 다르면 검사기가 잡는다(5절). 그래서 공통 규칙을 고칠 때는 템플릿을 고치고 다시 만든다.
 - 다시 만드는 명령은 `projinit init --refresh-common`이다. 공통 문서만 템플릿에서 다시 쓰고 다른 파일은 건드리지 않는다. 이전에 미룬 갱신 기능(`upgrade`) 전체가 아니라, 공통 문서를 다시 쓰는 일만 한다.
 
 **빈 자리**: 템플릿 안의 `{{이름}}`을 `projinit.toml`의 `[template]` 표의 값으로 바꾼다. 이름은 영문 소문자·숫자·`_`만 쓴다. 그래서 문서에서 빈 자리를 설명할 때 `{{이름}}`처럼 한글로 쓰면 빈 자리로 보지 않는다. 지금 필요한 것은 `repository`(원격 저장소 주소) 하나다. 값이 없는 빈 자리가 남으면 초기화가 실패한다.
@@ -88,9 +88,12 @@ ProjInit 자신도 같은 경계를 따른다. 이 저장소의 `knowledge/seman
 [src/projinit/template.py](../../../src/projinit/template.py)가 템플릿을 읽고 빈 자리를 채운다. 템플릿 파일은 `src/projinit/templates/` 아래에 초기화한 프로젝트와 같은 상대 경로로 둔다.
 
 - [TEMPLATE_DIR](../../../src/projinit/template.py#TEMPLATE_DIR): 템플릿 디렉터리.
-- [COMMON_FILES](../../../src/projinit/template.py#COMMON_FILES): 에이전트와 무관한 공통 파일의 상대 경로. `CLAUDE.md`, 1절의 공통 규칙 문서 아홉 개, git hook 두 개, CI와 PR 템플릿이다.
+- [COMMON_FILES](../../../src/projinit/template.py#COMMON_FILES): 에이전트와 무관한 공통 파일의 상대 경로. `AGENTS.md`, 1절의 공통 규칙 문서 아홉 개, git hook 두 개, CI와 PR 템플릿이다.
 - [AGENT_FILES](../../../src/projinit/template.py#AGENT_FILES): 에이전트 이름 → 그 에이전트를 켰을 때만 만드는 공통 파일([에이전트 지원 설계](Agents.md#4-에이전트별-공통-파일)). `claude`는 `.claude/settings.json`, `.claude/commands/start.md`, `.claude/commands/workflow.md`, `.claude/commands/review.md`, `codex`는 `AGENTS.md`, `.codex/hooks.json`, `.agents/skills/start/SKILL.md`, `.agents/skills/start/agents/openai.yaml`, `.agents/skills/workflow/SKILL.md`, `.agents/skills/review/SKILL.md`이다.
 - [TEAM_FILES](../../../src/projinit/template.py#TEAM_FILES): 팀을 켠 프로젝트에만 있는 공통 파일. 리드의 팀 skill이다([팀 운영 설계 8절](Team.md#8-켜고-끄기와-명령)).
+- [HOOK_FILES](../../../src/projinit/template.py#HOOK_FILES): 템플릿 대신 [agent_hooks](../../../src/projinit/check_hooks.py#agent_hooks)로 만드는 hook 설정 파일. `.claude/settings.json`(Claude, 팀을 켜면 팀 hook을 더한다)과 `.codex/hooks.json`(Codex)이다(M15-T4).
+- [RETIRED_FILES](../../../src/projinit/template.py#RETIRED_FILES): 예전 버전의 관리 파일이었지만 지금은 아닌 파일. Claude Code 사용자 명령 `.claude/commands/start.md`, `workflow.md`, `review.md`이며 skill로 옮겼다(M15-T3). 다시 만들 때 지운다(고쳤거나 출처를 모르면 질문). 지워서 빈 폴더가 되면 그 폴더도 지운다.
+- [SKILL_DIRS](../../../src/projinit/template.py#SKILL_DIRS), [skill_source](../../../src/projinit/template.py#skill_source), [CLAUDE_SKILL_FIELDS](../../../src/projinit/template.py#CLAUDE_SKILL_FIELDS): skill은 템플릿 `skills/<이름>/SKILL.md` 한 벌이다. `.claude/skills/<이름>/SKILL.md`와 `.agents/skills/<이름>/SKILL.md`는 그 원본을 부르는 방법(`{{call}}`, Claude는 `/`, Codex는 `$`)만 채워 만들고, Claude 위치에는 `CLAUDE_SKILL_FIELDS`의 frontmatter 줄(`start`의 `disable-model-invocation: true`, `workflow`의 `argument-hint`)을 더한다([에이전트 지원 설계 8.2절](Agents.md#82-skill-원본-한-벌-위치-둘)).
 - [UPGRADE_FILES](../../../src/projinit/template.py#UPGRADE_FILES): 설정의 `workflow.upgrade_pr`이 참이면 있는 공통 파일. 갱신 PR 워크플로 `.github/workflows/projinit-upgrade.yml`이다([안전한 갱신 설계 10절](Upgrade.md#10-갱신-pr-워크플로)). 고정 파일이다.
 - [common_files](../../../src/projinit/template.py#common_files): `Config`를 받아 그 프로젝트의 공통 파일 목록을 돌려준다. `COMMON_FILES` 뒤에, 설정의 `AGENTS`([검사기 설계의 설정](Checkers.md#11-설정)) 순서로 설정의 `agents`에 있는 에이전트의 파일을 붙이고, `workflow.upgrade_pr`이 참이면 `UPGRADE_FILES`를, 팀이 켜져 있으면 `TEAM_FILES`를 붙인다. 설정에서 빠진 `TEAM_FILES`와 `UPGRADE_FILES`는 다시 만들 때 지운다(고친 파일이면 질문). 이 저장소의 같은 파일은 템플릿을 채운 결과와 같아야 한다.
 - [INITIAL_FILES](../../../src/projinit/template.py#INITIAL_FILES): 처음에만 만드는 파일의 상대 경로. 인덱스, 작업 관리 문서 네 개, 설정 파일이다.
@@ -103,7 +106,7 @@ ProjInit 자신도 같은 경계를 따른다. 이 저장소의 `knowledge/seman
 
 - 모든 템플릿 파일이 값과 함께 채워지고, 값이 빠지면 오류가 난다.
 - 채운 공통 문서의 링크가 공통 파일과 처음 만드는 파일로만 간다(2절).
-- `AGENTS.md` 템플릿은 첫 줄만 빼고 `CLAUDE.md` 템플릿과 같고, 시작 skill 본문은 진입 문서 이름(`AGENTS.md`)만 빼고 `/start` 명령 본문과 같다(M8-T1).
+- `CLAUDE.md` 템플릿은 `@AGENTS.md` 줄로 진입 문서를 가져오고 규칙을 두지 않는다(M15-T2). 시작 skill 본문은 진입 문서 이름만 빼고 `/start` 명령 본문과 같다(M8-T1).
 - 공통 파일과 처음 만드는 파일을 임시 폴더에 채워 쓰면 문서 링크 검사와 작업 관리 검사를 통과한다. 강제 장치까지 포함한 검증 전체 통과는 [초기화 명령](#9-초기화-명령)의 테스트가 시험한다.
 
 ## 9. 초기화 명령
@@ -162,7 +165,7 @@ projinit upgrade [--root <폴더>] [--dry-run]
 
 - [Migration](../../../src/projinit/migrations.py#Migration): 이전 항목. `id`, 생긴 버전 `since`, 이 프로젝트에 필요한지 보는 `needed(root)`, 할 일을 사람이 읽는 줄로 돌려주는 `describe(root)`, 적용하고 (바뀐 파일, 알릴 것)을 돌려주는 `apply(root)`를 가진다.
 - [version_key](../../../src/projinit/migrations.py#version_key): `0.5.0` 같은 버전 문자열을 비교할 수 있는 정수 튜플로 바꾼다. 읽을 수 없으면 빈 튜플이라 어느 버전보다도 오래된 것으로 본다.
-- [MIGRATIONS](../../../src/projinit/migrations.py#MIGRATIONS): 이전 항목 목록. 생긴 버전 차례다. 지금은 `knowledge-layout`(0.5.0, `docs/` 구조를 [migrate](../../../src/projinit/migrate.py#migrate)로 옮기고 옛 경로가 남은 곳을 [find_old_paths](../../../src/projinit/migrate.py#find_old_paths)로 찾아 경로 차례로 알린다. 갱신이 곧 다시 쓰는 관리 파일의 옛 경로는 알리지 않는다) 하나다.
+- [MIGRATIONS](../../../src/projinit/migrations.py#MIGRATIONS): 이전 항목 목록. 생긴 버전 차례다. `agents-entry`(0.9.0, 설정의 `paths.entry = "CLAUDE.md"`를 `"AGENTS.md"`로 바꾼다)와 `knowledge-layout`(0.5.0, `docs/` 구조를 [migrate](../../../src/projinit/migrate.py#migrate)로 옮기고 옛 경로가 남은 곳을 [find_old_paths](../../../src/projinit/migrate.py#find_old_paths)로 찾아 경로 차례로 알린다. 갱신이 곧 다시 쓰는 관리 파일의 옛 경로는 알리지 않는다) 하나다.
 - [pending_migrations](../../../src/projinit/migrations.py#pending_migrations): 루트와 설정의 옛 버전을 받아, `since`가 옛 버전보다 크고(옛 버전이 없으면 모두) `needed`가 참인 항목을 차례로 돌려준다.
 
 ### 10.2 미리 보기
@@ -203,4 +206,5 @@ projinit upgrade [--root <폴더>] [--dry-run]
 - [RULE_DOCS_BUDGET](../../../src/projinit/template.py#RULE_DOCS_BUDGET)는 공통 규칙 문서 템플릿을 합친 바이트 수의 상한이다. 첫 값은 v0.6.6의 합계(153,113바이트)다.
 - 단위 테스트가 템플릿 합계가 예산 이하인지 검사한다. 규칙을 더하면 같은 만큼 다른 곳을 줄이거나, 줄일 수 없으면 예산을 올리는 이유를 그 작업 기록의 결정 사항에 적고 예산을 고친다.
 - M14에서 154,919바이트로 올렸다. 사용자 수정을 지키고 고치기 전에 묻는 절차와 갱신 PR 워크플로가 새 규칙이라 다른 규칙을 깎아 맞추지 않았다(M14-T2, M14-T6의 결정 사항).
+- M15-T3에서 진입 문서와 디렉터리 표를 줄여 154,832바이트로 내렸다.
 - 예산은 내릴 수만 있게 쓰는 것이 목표다. 규칙 문서를 줄인 작업은 예산도 그만큼 내린다.

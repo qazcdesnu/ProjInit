@@ -2,13 +2,13 @@
 
 ProjInit은 **Claude Code 프로젝트 초기화 CLI**다. 빈 폴더에 문서와 코드 두 축의 규칙 체계를 깔아 주고, 그 폴더에서 Claude Code를 열어 `/start`를 입력하면 Claude가 만들 프로젝트를 물어보며 첫 작업을 시작한다. 어떤 프로젝트에서든 같은 방식으로 일하는 것이 목적이다.
 
-> 상태: 최신 릴리스는 `v0.8.0`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
+> 상태: 최신 릴리스는 `v0.9.0`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
 
 ## 무엇을 해 주나
 
 초기화한 프로젝트에서는 다음이 처음부터 갖춰져 있다.
 
-- **문서 우선**: 문서를 먼저 쓰고 그 지시에 따라 코드를 쓴다. 진입 문서 `CLAUDE.md`에서 모든 규칙 문서로 이어진다.
+- **문서 우선**: 문서를 먼저 쓰고 그 지시에 따라 코드를 쓴다. 진입 문서 `AGENTS.md`에서 모든 규칙 문서로 이어진다. Claude Code는 `CLAUDE.md`의 `@AGENTS.md` 줄로 같은 문서를 읽는다.
 - **문서 ↔ 코드 포인터**: 문서는 코드의 심볼을, 코드는 근거 문서를 가리킨다. 개발 언어와 무관하다(Python, JavaScript, TypeScript, Rust, C, C++, Go, Java).
 - **작업 ID와 기록**: 모든 작업이 로드맵·이슈의 ID로 시작하고 끝나며, 진행 중·완료 기록이 남는다.
 - **커밋과 PR 규칙**: 커밋 제목은 작업 ID로 시작하고, 작업마다 브랜치를 만들어 PR로 합친다. 긴 작업을 맡길 때는 `/workflow`(Codex는 `$workflow`)로 PR 단위를 `milestone`으로, 질문 시점을 `batch`로 바꿔 마일스톤 끝까지 혼자 진행하고 질문은 끝에서 모아 받을 수 있다.
@@ -28,7 +28,7 @@ ProjInit은 **Claude Code 프로젝트 초기화 CLI**다. 빈 폴더에 문서�
 ### 새 프로젝트 시작하기
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.8.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.9.0 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -39,6 +39,24 @@ Claude Code가 열리면 `/start`를 입력한다. Claude가 어떤 걸 만들�
 
 원격 저장소가 이미 있으면 `--repository <주소>`로 알려 준다. 없으면 나중에 `projinit.toml`의 `template.repository`를 고치고 `projinit init --refresh-common`을 실행한다.
 
+### 터미널 없이 말로 쓰기(플러그인)
+
+ProjInit 저장소는 Claude Code와 Codex의 플러그인 마켓이기도 하다. 플러그인 `projinit`을 설치하면 터미널 명령 대신 말로 초기화·갱신하고 설정을 물어볼 수 있다.
+
+```text
+/plugin install projinit --marketplace qazcdesnu/ProjInit
+```
+
+Codex에서는 `codex plugin marketplace add qazcdesnu/ProjInit` 뒤 `codex plugin add projinit@projinit`로 설치한다.
+
+| skill | 하는 일 |
+| --- | --- |
+| `projinit-init` | 지금 폴더를 초기화한다("이 폴더를 ProjInit으로 초기화해 줘") |
+| `projinit-upgrade` | 바뀔 것을 먼저 보여 주고 새 버전으로 올린다("ProjInit 새 버전으로 올려 줘") |
+| `projinit-help` | 명령과 설정(PR 단위, 질문 시점, 갱신 PR, 팀, 자료 폴더, 에이전트)을 안내한다 |
+
+검사 hook과 절차 skill은 플러그인이 아니라 각 프로젝트 저장소에 들어간다. 그래서 플러그인을 설치하지 않은 사람도 같은 검사를 받는다.
+
 ### 참고 자료와 함께 시작하기
 
 개발에 앞서 모은 자료(조사 메모, 명세, 논문, 외부 API 문서, 디자인 시안, 샘플 데이터 등)가 있으면 프로젝트 폴더의 `reference/`에 넣고 시작한다. 파일을 넣기만 하면 되고, 목록 정리는 Claude가 한다.
@@ -46,7 +64,7 @@ Claude Code가 열리면 `/start`를 입력한다. Claude가 어떤 걸 만들�
 ```sh
 mkdir -p ~/my-project/reference
 cp ~/Downloads/payment-api.pdf ~/notes/research.md ~/my-project/reference/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.8.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.9.0 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -84,7 +102,7 @@ ProjInit 없이 작업하던 프로젝트가 있으면, 새 폴더의 `legacy/<�
 ```sh
 mkdir -p ~/my-project/legacy
 rsync -a --exclude .git --exclude node_modules ~/old-project/ ~/my-project/legacy/old-project/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.8.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.9.0 projinit init --root ~/my-project
 ```
 
 `/start`를 입력하면 Claude가 기존 프로젝트를 먼저 읽고, 이해한 내용에서 출발해 제품 비전과 첫 로드맵을 함께 쓴다. 기존 프로젝트는 그 뒤로 아카이브가 되어 고치지 않는다. 참고 자료와 함께 넣어도 되며, 그러면 둘 다 먼저 읽는다. 규칙은 [자료 폴더 규칙](knowledge/procedural/MaterialRule.md)에 있다.
@@ -110,8 +128,8 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.8.0 projinit init --root
 **터미널에서 바꾸기.** Claude 없이 바꾸려면 프로젝트 폴더에서 `workflow` 명령을 쓴다. 값 없이 실행하면 지금 값을 보여 준다. `projinit.toml`을 손으로 고치지 말고 이 명령을 쓴다. 명령은 값과 브랜치가 맞는지 확인한다.
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.8.0 projinit workflow
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.8.0 projinit workflow --pr-unit milestone --questions batch
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.9.0 projinit workflow
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.9.0 projinit workflow --pr-unit milestone --questions batch
 ```
 
 PR 단위는 새 단위에 맞는 작업 브랜치에서만 바뀐다. 맞지 않는 브랜치에서는 명령이 거부하고 이유를 알려 준다. 바꾼 설정은 커밋해야 하니 Claude에게 "작업 방식 바꾼 거 커밋해 줘"라고 맡기면 된다.
@@ -200,6 +218,8 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v<새 버전> projinit upgr
 
 갱신은 프로젝트의 문서 인덱스(`knowledge/index.md`)를 고치지 않는다. 새 버전에 생긴 문서(예: 팀 규칙, 사실·결정 목록)를 인덱스가 링크하지 않으면 붙일 줄을 알려 준다.
 
+0.8 이하에서 올리면 진입 문서가 `AGENTS.md`로 바뀌고(`CLAUDE.md`는 `@AGENTS.md`로 가져오는 파일이 된다), Claude Code의 `/start`, `/workflow`, `/review` 명령 파일은 같은 이름의 skill로 바뀐다(0.9.0). `CLAUDE.md`를 손으로 고쳤다면 질문이 남으니, 그 수정을 `AGENTS.md`로 옮길지 정한다.
+
 `--dry-run`을 붙이면 아무것도 바꾸지 않고 바뀔 것만 보여 준다(`init --refresh-common --dry-run`도 같다).
 
 공통 규칙 문서, 진입 문서, skill과 명령, PR 양식, `.claude/settings.json`은 프로젝트에 맞게 고쳐도 된다(0.8.0부터). 갱신은 그 수정을 새 템플릿 위에 다시 얹는다(3-way 병합). ProjInit이 마지막으로 쓴 판은 `.projinit/base/`에 두고 함께 커밋한다. git hook, CI(`verify.yml`), 팀 역할 정의는 검사를 강제하는 장치라 고정이다.
@@ -212,15 +232,15 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v<새 버전> projinit upgr
 
 | 구분 | 파일 |
 | --- | --- |
-| 진입 문서 | `CLAUDE.md` |
+| 진입 문서 | `AGENTS.md`, Claude Code가 그것을 가져오는 `CLAUDE.md` |
 | 공통 규칙 문서 | `knowledge/procedural/`의 문서 작업·코드 작업·포인터·작업 관리·커밋·PR·자료 폴더 규칙, 검증 도구 |
 | 작업 관리 문서 | `knowledge/index.md`, `knowledge/prospective/Roadmap.md`, `knowledge/episodic/Ongoing.md`, `knowledge/episodic/Done.md`, `knowledge/prospective/Issue.md` |
 | 설정 | `projinit.toml` |
 | 자동 검사 장치 | `.claude/settings.json`(Stop hook, 세션 시작 안내 hook), `.githooks/pre-commit`, `.githooks/commit-msg`, `.github/workflows/verify.yml`, `.github/pull_request_template.md` |
 | 팀(켰을 때) | `.claude/agents/`의 평가자와 작업자 칸(`worker-1` ~ `worker-4`), `.claude/settings.json`의 팀 hook, `team-assign`·`team-review` skill |
-| 첫 작업 명령 | `.claude/commands/start.md` (`/start`) |
-| 작업 방식 명령 | `.claude/commands/workflow.md` (`/workflow`) |
-| 검토 명령 | `.claude/commands/review.md` (`/review`) |
+| 첫 작업 skill | `.claude/skills/start/SKILL.md` (`/start`) |
+| 작업 방식 skill | `.claude/skills/workflow/SKILL.md` (`/workflow`) |
+| 검토 skill | `.claude/skills/review/SKILL.md` (`/review`) |
 | 절차 skill | `.claude/skills/`의 `facts`(사실·결정 목록 정리), `events`(사건 기록), `recall`(지난 결정 찾기), `team-setup`(팀 구성을 리드가 정하고 알리기, Claude Code만). Codex를 켜면 `.agents/skills/`에 같은 본문으로 |
 
 제품 비전, 시스템 구조, 상세 설계 같은 프로젝트 고유 문서는 만들지 않는다. `/start`로 시작하는 첫 작업에서 사용자와 함께 쓴다. 자세한 구성은 [템플릿 구성 설계](knowledge/semantic/design/Templates.md)에 있다.
@@ -246,7 +266,7 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v<새 버전> projinit upgr
 
 ## 규칙 체계
 
-규칙은 모두 지식 저장소 `knowledge/`의 `procedural/` 폴더에 있고, [`CLAUDE.md`](CLAUDE.md)에서 [문서 인덱스](knowledge/index.md)를 거쳐 찾아간다. 주요 문서는 다음과 같다.
+규칙은 모두 지식 저장소 `knowledge/`의 `procedural/` 폴더에 있고, [`AGENTS.md`](AGENTS.md)에서 [문서 인덱스](knowledge/index.md)를 거쳐 찾아간다. 주요 문서는 다음과 같다.
 
 - [문서 작업 규칙](knowledge/procedural/DocumentationRule.md), [코드 작업 규칙](knowledge/procedural/CodeRule.md), [포인터 규약](knowledge/procedural/Traceability.md)
 - [작업 관리 규칙](knowledge/procedural/TaskRule.md), [커밋 규칙](knowledge/procedural/CommitRule.md), [PR 규칙](knowledge/procedural/PullRequestRule.md)
