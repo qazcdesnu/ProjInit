@@ -7,6 +7,7 @@ import io
 import json
 import subprocess
 from contextlib import redirect_stdout
+from unittest import mock
 
 from projinit.check_tasks import main as check_main
 from projinit.config import load_project
@@ -186,6 +187,18 @@ class RecordsTest(_RecordsBase):
         self.assertNotIn("## M0-T", done)
         self.assertIn("보관 문서: [M0 기반](Done-M0.md). 전체 문서 목록은", done)
         self.assert_checks_pass()
+
+    def test_done_lists_the_document_sections_to_re_read(self) -> None:
+        class _Suspect:
+            def describe(self, root):
+                return "knowledge/semantic/D.md#1-절 ↔ src/a.py#run: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다"
+
+        with mock.patch("projinit.trace.suspects", return_value=[_Suspect()]):
+            code, output = self.run_task("done", "M0-T2", "--result", "됨.", "--facts", "없음.", "--verify", "통과")
+        self.assertEqual(code, 0, output)
+        self.assertIn("한쪽만 바뀐 포인터가 있다", output)
+        archive = self.read("knowledge/episodic/Done-M0.md")
+        self.assertIn("### 결과\n- 됨.\n- 다시 볼 문서 절: knowledge/semantic/D.md#1-절 ↔ src/a.py#run: 심볼이 바뀌었다.", archive)
 
     def test_archive_appends_to_existing_archive_list(self) -> None:
         header = "# 완료\n\n이 문서는 기록이다. 보관 문서: [M0 기반](Done-M0.md). 전체 문서 목록은 인덱스에 있다.\n\n\n"

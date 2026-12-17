@@ -258,17 +258,38 @@ def _git(project: Project, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", "-C", str(project.root), *args], capture_output=True, encoding="utf-8")
 
 
-def changed_files(project: Project, work_id: str) -> list[str]:
-    """Return the files changed since the record of a task was first committed.
+_REVIEW_LIMIT = 20
+
+
+def work_base(project: Project, work_id: str) -> str:
+    """Return the commit a task started from: the parent of the commit that first added its record, or HEAD.
 
     @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
     """
     ongoing = project.doc_path(ONGOING_DOC).relative_to(project.root).as_posix()
     found = _git(project, "log", "--format=%H", "--reverse", "-S", f"## {work_id} ", "--", ongoing)
     first = found.stdout.split()[0] if found.returncode == 0 and found.stdout.split() else None
-    base = "HEAD"
     if first and _git(project, "rev-parse", "--verify", "--quiet", f"{first}^").returncode == 0:
-        base = f"{first}^"
+        return f"{first}^"
+    return "HEAD"
+
+
+def review_sections(project: Project, work_id: str) -> list[str]:
+    """Return the pointer pairs a task changed on one side only, as lines to re-read.
+
+    @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
+    """
+    from projinit.trace import suspects
+
+    return [suspect.describe(project.root) for suspect in suspects(project, work_base(project, work_id))]
+
+
+def changed_files(project: Project, work_id: str) -> list[str]:
+    """Return the files changed since the record of a task was first committed.
+
+    @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
+    """
+    base = work_base(project, work_id)
     staged = _git(project, "diff", "--name-only", "--cached", base)
     if staged.returncode == 0 and staged.stdout.strip():
         names = set(staged.stdout.split("\n"))
@@ -387,8 +408,15 @@ def task_done(project: Project, work_id: str, today: str, result: str, facts: st
     found = changed_files(project, work_id)
     block = _fill_empty(block, "변경 파일", [("- " + ", ".join(f"`{name}`" for name in found)) if found else "- 없음"])
     block = append_to_section(block, "결과", f"- {result}")
+    review = review_sections(project, work_id)
+    if review:
+        shown = review[:_REVIEW_LIMIT] + ([f"… 외 {len(review) - _REVIEW_LIMIT}개"] if len(review) > _REVIEW_LIMIT else [])
+        block = append_to_section(block, "결과", "- 다시 볼 문서 절: " + "; ".join(shown))
     block = append_to_section(block, "검증", f"- {verify}")
-    return _finish(project, work_id, block, today)
+    change = _finish(project, work_id, block, today)
+    if review:
+        change = Change(change.files, change.id, [*change.notes, "한쪽만 바뀐 포인터가 있다. 문서 절이나 구현이 아직 맞는지 다시 본다:", *review])
+    return change
 
 
 def task_cancel(project: Project, work_id: str, today: str, reason: str) -> Change:

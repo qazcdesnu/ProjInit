@@ -582,8 +582,10 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [append_to_section](../../../src/projinit/records.py#append_to_section): 기록 하나의 줄 목록, 절 이름, 덧붙일 줄을 받아 그 절 끝에 줄을 덧붙인다. 그 절의 자리표시 줄은 지운다. 절이 없으면 [기록 형식](../../procedural/TaskRule.md#5-기록-형식)의 절 차례에서 뒤에 오는 첫 절 앞(없으면 끝)에 만든다.
 - [task_start](../../../src/projinit/records.py#task_start): 로드맵·이슈 줄을 `[~]`로 바꾸고 진행 중 끝에 기록을 만든다. 상태가 `[ ]`가 아니거나 경량 이슈면 멈춘다.
 - [task_append](../../../src/projinit/records.py#task_append): `task log`(진행 기록, 날짜 붙임), `task decide`(결정 사항, `--event`면 사건이 있는지 보고 `(사용자 결정, E<n>)`를 붙임), `task files`(변경 파일)가 쓴다. 진행 중에 기록이 없으면 멈춘다.
+- [work_base](../../../src/projinit/records.py#work_base): 작업이 시작한 커밋. 기록 제목이 진행 중 문서에 처음 들어간 커밋의 부모이고, 그 기록이 아직 커밋되지 않았으면 `HEAD`다.
+- [review_sections](../../../src/projinit/records.py#review_sections): `work_base`부터 지금까지 한쪽만 바뀐 포인터([의심 포인터](Trace.md#3-의심-포인터-m16-t2))를 사람이 읽는 줄로 돌려준다. `task_done`이 결과 절에 `- 다시 볼 문서 절: …`로 남기고(20개까지, 넘으면 `… 외 N개`) 출력에 알린다(M16-T3).
 - [changed_files](../../../src/projinit/records.py#changed_files): 기록 제목이 진행 중 문서에 처음 들어간 커밋의 부모부터 작업 트리까지 바뀐 파일과 추적되지 않은 새 파일을 돌려준다. 그 기록이 아직 커밋되지 않았으면 `HEAD`부터다. 스테이징한 파일이 있으면 스테이징한 것(그 기준에서 인덱스까지 바뀐 파일)만 쓴다. 작업 관리 문서와 사건 기록, 사실·결정 목록, 자율 실행 기록은 뺀다.
-- [task_done](../../../src/projinit/records.py#task_done): [기록 명령 설계 3.2절](Records.md#32-task-done의-순서)의 순서로 완료한다. 일괄 검사는 같은 파이썬으로 `projinit.cli check`를 하위 프로세스로 돌린다.
+- [task_done](../../../src/projinit/records.py#task_done): [기록 명령 설계 3.2절](Records.md#32-task-done의-순서)의 순서로 완료한다. 일괄 검사는 같은 파이썬으로 `projinit.cli check`를 하위 프로세스로 돌린다. 결과 절에는 `review_sections`의 다시 볼 문서 절도 남긴다(있을 때만).
 - [task_cancel](../../../src/projinit/records.py#task_cancel): 로드맵·이슈 줄에 `(취소)`를 붙여 `[x]`로 바꾸고, 결과에 사유를, 검증에 취소해 검증하지 않았음을 적어 완료로 옮긴다.
 - [archive_milestone](../../../src/projinit/records.py#archive_milestone): 완료 문서와 로드맵 내용, 마일스톤 번호를 받아, 그 마일스톤 태스크와 이슈의 기록을 뺀 완료 문서와 보관 문서 내용을 돌려준다. 완료 머리말에 보관 문서 링크를 더한다(`보관 문서:` 목록이 있으면 끝에, 없으면 새 문장으로).
 - [task_show](../../../src/projinit/records.py#task_show): 진행 중 기록 목록이나 기록 하나의 내용을 돌려준다.

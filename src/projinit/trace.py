@@ -219,6 +219,7 @@ def suspects(project: Project, base: str, pairs: list[PointerPair] | None = None
         code_changed = normalize(body_new) != normalize(body_old)
         if code_changed and not doc_changed:
             found.append(Suspect(pair, "code"))
-        elif doc_changed and not code_changed:
+        elif doc_changed and not code_changed and pair.direction != CODE_TO_DOC:
+            # A @doc-only pair is a back-pointer to a whole section; a change elsewhere in it says little.
             found.append(Suspect(pair, "doc"))
     return found
