@@ -9,9 +9,9 @@
 ```sh
 <projinit> check                         # 모든 검사와 설정의 프로젝트 명령(테스트 등)을 한 번에 실행
 <projinit> check --staged                # 스테이징한 내용의 스냅숏을 검사(프로젝트 명령 제외)
-<projinit> check --hook stop             # Claude Code Stop hook이 실행
-<projinit> check --hook stop --agent codex   # Codex Stop hook이 실행
-<projinit> context                       # Claude Code와 Codex의 SessionStart hook이 실행
+<projinit> check --hook stop [--agent codex]   # Stop hook이 실행
+<projinit> context                       # SessionStart hook이 실행
+<projinit> trace <대상>                  # 포인터 질의(문서 절↔심볼)
 <projinit> check --hook pre-commit       # git pre-commit hook이 실행
 <projinit> commit-msg <메시지 파일>       # git commit-msg hook이 실행
 <projinit> commits --subject <PR 제목> --branch <브랜치>   # CI가 PR에서 실행
@@ -20,7 +20,7 @@
 
 - 문제가 없으면 종료 코드 0으로 끝나고 통과 요약을 출력한다.
 - 문제가 있으면 문제마다 `<저장소 기준 경로>:<줄>: <메시지>` 형식으로 한 줄씩 출력하고 종료 코드 1로 끝난다.
-- 모든 명령은 `--root <경로>`로 검사할 저장소 루트를 바꿀 수 있다. 기본값은 현재 디렉터리다.
+- 모든 명령은 `--root <경로>`로 저장소 루트를 바꿀 수 있다(기본은 현재 디렉터리).
 - 설정 파일에 오류가 있으면 그것을 문제로 보고하고 종료 코드 1로 끝난다.
 
 `check`가 실행하는 검사는 [3. 문서 링크 검사기](#3-문서-링크-검사기), [4. 포인터 검사기](#4-포인터-검사기), [6. 작업 관리 검사기](#6-작업-관리-검사기), [8. 강제 장치 검사기](#8-강제-장치-검사기), [10. 커밋 메시지 검사기](#10-커밋-메시지-검사기)의 이력 검사, [14. 템플릿 일치 검사기](#14-템플릿-일치-검사기), [15. 자료 폴더 검사기](#15-자료-폴더-검사기) 순서이며, 그 뒤에 [5. 테스트](#5-테스트)의 프로젝트 명령을 실행한다. 하나가 실패해도 나머지를 실행한다.

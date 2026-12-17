@@ -3,11 +3,14 @@
 @doc: knowledge/semantic/design/Trace.md#8-구현
 """
 
+import io
+import json
 import subprocess
+from contextlib import redirect_stderr, redirect_stdout
 
 from tests.support import RepoTestCase
 from projinit.config import load_project
-from projinit.trace import BOTH, CODE_TO_DOC, pointer_pairs, section_of_line, section_text, suspects
+from projinit.trace import BOTH, CODE_TO_DOC, main, pointer_pairs, query, section_of_line, section_text, suspects
 
 _DOC = """# 설계
 
@@ -110,3 +113,32 @@ class TraceTest(RepoTestCase):
     def test_module_pairs_are_not_suspects(self) -> None:
         self.write("src/calc.py", _CODE.replace('"""Calculator.', '"""A calculator.'))
         self.assertEqual(suspects(load_project(self.root), "HEAD"), [])
+
+
+class TraceCommandTest(TraceTest):
+    """@doc: knowledge/semantic/design/Trace.md#8-구현"""
+
+    def run_main(self, *args: str) -> tuple[int, str]:
+        output = io.StringIO()
+        with redirect_stdout(output), redirect_stderr(io.StringIO()):
+            code = main(["--root", str(self.root), *args])
+        return code, output.getvalue()
+
+    def test_query_by_symbol_file_section_and_document(self) -> None:
+        project = load_project(self.root)
+        pairs = pointer_pairs(project)
+        self.assertEqual({pair.anchor for pair in query(project, "src/calc.py#add", pairs)}, {"1-계산"})
+        self.assertEqual({pair.symbol.qualname for pair in query(project, "src/calc.py", pairs)}, {"", "add", "sub", "mul"})
+        self.assertEqual({pair.symbol.qualname for pair in query(project, "knowledge/semantic/Design.md#2-다른-절", pairs)}, {"mul"})
+        self.assertEqual(len(query(project, "knowledge/semantic/Design.md", pairs)), len(pairs))
+
+    def test_command_json_and_exit_codes(self) -> None:
+        code, output = self.run_main("src/calc.py#mul", "--json")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output)["result"], [{"doc": "knowledge/semantic/Design.md", "anchor": "2-다른-절", "file": "src/calc.py", "symbol": "mul", "direction": CODE_TO_DOC}])
+        self.assertEqual(self.run_main("src/none.py")[0], 1)
+        self.assertEqual(self.run_main()[0], 2)
+        self.assertEqual(self.run_main("src/calc.py", "--all")[0], 2)
+        self.write("src/calc.py", _CODE.replace("return a * b", "return b * a * 1"))
+        code, output = self.run_main("--suspects", "--json")
+        self.assertEqual([(item["symbol"], item["changed"]) for item in json.loads(output)["result"]], [("mul", "code")])

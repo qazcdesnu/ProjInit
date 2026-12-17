@@ -223,3 +223,87 @@ def suspects(project: Project, base: str, pairs: list[PointerPair] | None = None
             # A @doc-only pair is a back-pointer to a whole section; a change elsewhere in it says little.
             found.append(Suspect(pair, "doc"))
     return found
+
+
+def pair_json(pair: PointerPair, root: Path) -> dict[str, str]:
+    """Return a pointer pair as the JSON object that `projinit trace --json` prints.
+
+    @doc: knowledge/semantic/design/Trace.md#5-포인터-질의-m16-t4
+    """
+    return {
+        "doc": display_path(pair.doc, root),
+        "anchor": pair.anchor,
+        "file": display_path(pair.symbol.file, root),
+        "symbol": pair.symbol.qualname,
+        "direction": pair.direction,
+    }
+
+
+def query(project: Project, target: str, pairs: list[PointerPair]) -> list[PointerPair]:
+    """Return the pairs of a symbol (and the symbols inside it), a code file, a document section or a document.
+
+    @doc: knowledge/semantic/design/Trace.md#5-포인터-질의-m16-t4
+    """
+    path_text, _, anchor = target.partition("#")
+    path = (project.root / path_text).resolve()
+    if path.suffix == ".md":
+        return [pair for pair in pairs if pair.doc == path and (not anchor or pair.anchor == anchor)]
+    return [
+        pair
+        for pair in pairs
+        if pair.symbol.file == path
+        and (not anchor or pair.symbol.qualname == anchor or pair.symbol.qualname.startswith(anchor + "."))
+    ]
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Answer which documents and symbols a pointer links, list suspect pointers, or export every pair.
+
+    @doc: knowledge/semantic/design/Trace.md#5-포인터-질의-m16-t4
+    """
+    import argparse
+    import json
+    import os
+    import sys
+
+    from projinit.check_tasks import BASE_ENV, frozen_ref
+    from projinit.config import ConfigError, load_project, report_config_error
+
+    parser = argparse.ArgumentParser(prog="projinit trace", description="문서 절과 심볼 사이의 포인터를 묻는다")
+    parser.add_argument("target", nargs="?", help="파일#심볼, 파일, 문서#앵커, 문서")
+    parser.add_argument("--root", type=Path, default=Path("."))
+    parser.add_argument("--json", action="store_true", help="기계가 읽는 JSON으로 출력")
+    parser.add_argument("--all", action="store_true", help="모든 포인터 쌍")
+    parser.add_argument("--suspects", action="store_true", help="한쪽만 바뀐 포인터")
+    parser.add_argument("--base", help="--suspects의 비교 기준 ref(기본 HEAD)")
+    args = parser.parse_args(argv)
+    if sum(bool(value) for value in (args.target, args.all, args.suspects)) != 1:
+        parser.print_usage(sys.stderr)
+        print("projinit trace: 대상 하나, --all, --suspects 가운데 하나만 준다", file=sys.stderr)
+        return 2
+    try:
+        project = load_project(args.root.resolve())
+    except ConfigError as error:
+        return report_config_error(error)
+    root = project.root
+    pairs = pointer_pairs(project)
+    if args.suspects:
+        if args.base:
+            os.environ[BASE_ENV] = args.base
+        found = suspects(project, frozen_ref(project), pairs)
+        if args.json:
+            print(json.dumps({"ok": True, "result": [{**pair_json(item.pair, root), "changed": item.changed} for item in found]}, ensure_ascii=False))
+        else:
+            for item in found:
+                print(item.describe(root))
+            print(f"trace: 의심 포인터 {len(found)}개")
+        return 0
+    selected = pairs if args.all else query(project, args.target, pairs)
+    if args.json:
+        print(json.dumps({"ok": bool(selected), "result": [pair_json(pair, root) for pair in selected]}, ensure_ascii=False))
+    else:
+        for pair in selected:
+            print(f"{pair.describe(root)} ({pair.direction})")
+        if not selected:
+            print(f"trace: {args.target}에 이어진 포인터가 없다")
+    return 0 if selected else 1

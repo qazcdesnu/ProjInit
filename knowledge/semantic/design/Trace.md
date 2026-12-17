@@ -84,6 +84,10 @@ projinit trace --all --json
 - [normalize](../../../src/projinit/trace.py#normalize): 공백과 `@doc:`·`@stub:` 줄을 뺀 비교용 글.
 - [Suspect](../../../src/projinit/trace.py#Suspect), [suspects](../../../src/projinit/trace.py#suspects): 기준 커밋(`git show <기준>:<경로>`)과 지금을 비교해 한쪽만 바뀐 쌍을 돌려준다. 모듈 쌍과 기준이나 지금에 없는 쌍은 뺀다.
 
+- [query](../../../src/projinit/trace.py#query): 대상(`파일#심볼`은 그 심볼과 그 안의 심볼, `파일`, `문서#앵커`, `문서`)의 쌍을 고른다. `.md`면 문서로, 아니면 코드 파일로 본다.
+- [pair_json](../../../src/projinit/trace.py#pair_json): 쌍 하나의 JSON(`doc`, `anchor`, `file`, `symbol`, `direction`, 경로는 저장소 기준).
+- [main](../../../src/projinit/trace.py#main): `projinit trace`. 대상 하나, `--all`, `--suspects` 가운데 하나만 받는다(아니면 종료 코드 2). `--suspects`의 기준은 `--base`(merge base)나 `HEAD`다. 찾으면 0, 대상에 이어진 쌍이 없으면 1이다.
+
 테스트는 [tests/unit/test_trace.py](../../../tests/unit/test_trace.py)다.
 
 ## 9. 작업 나누기
