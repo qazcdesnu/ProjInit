@@ -7,6 +7,7 @@ import io
 import json
 import subprocess
 from contextlib import redirect_stdout
+from unittest import mock
 
 from projinit.check_tasks import main as check_main
 from projinit.config import load_project
@@ -169,7 +170,7 @@ class RecordsTest(_RecordsBase):
 
     def test_done_moves_record_marks_done_and_archives_closed_milestone(self) -> None:
         self.run_task("decide", "M0-T2", "방식 A로 한다.", "--event", "E1")
-        code, output = self.run_task("done", "M0-T2", "--result", "둘째 일이 된다.", "--facts", "올릴 결정이 없다.", "--verify", "통과")
+        code, output = self.run_task("done", "M0-T2", "--result", "둘째 일이 된다.", "--facts", "올릴 결정이 없다.", "--canon", "고칠 정본이 없다.", "--verify", "통과")
         self.assertEqual(code, 0, output)
         self.assertIn("M0이 닫혀 완료 기록을 Done-M0.md로 보관했다", output)
         self.assertIn("- [x] M0-T2 둘째 작업", self.read("knowledge/prospective/Roadmap.md"))
@@ -187,6 +188,18 @@ class RecordsTest(_RecordsBase):
         self.assertIn("보관 문서: [M0 기반](Done-M0.md). 전체 문서 목록은", done)
         self.assert_checks_pass()
 
+    def test_done_lists_the_document_sections_to_re_read(self) -> None:
+        class _Suspect:
+            def describe(self, root):
+                return "knowledge/semantic/D.md#1-절 ↔ src/a.py#run: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다"
+
+        with mock.patch("projinit.trace.suspects", return_value=[_Suspect()]):
+            code, output = self.run_task("done", "M0-T2", "--result", "됨.", "--facts", "없음.", "--canon", "고칠 정본이 없다.", "--verify", "통과")
+        self.assertEqual(code, 0, output)
+        self.assertIn("한쪽만 바뀐 포인터가 있다", output)
+        archive = self.read("knowledge/episodic/Done-M0.md")
+        self.assertIn("### 결과\n- 됨.\n- 다시 볼 문서 절: knowledge/semantic/D.md#1-절 ↔ src/a.py#run: 심볼이 바뀌었다.", archive)
+
     def test_archive_appends_to_existing_archive_list(self) -> None:
         header = "# 완료\n\n이 문서는 기록이다. 보관 문서: [M0 기반](Done-M0.md). 전체 문서 목록은 인덱스에 있다.\n\n\n"
         record = "## M1-T1 할 일\n\n- 시작일: 2026-11-01\n- 완료일: 2026-11-01\n\n### 계획\n- 한다.\n"
@@ -200,11 +213,19 @@ class RecordsTest(_RecordsBase):
         self.assertIn("## M1-T1", archive)
         self.assertIn("## I5", archive)
 
+    def test_done_writes_the_canon_line_and_refuses_without_it(self) -> None:
+        code, output = self.run_task("done", "M0-T2", "--result", "됨.", "--facts", "없음.", "--canon", " ", "--verify", "통과")
+        self.assertEqual(code, 1)
+        self.assertIn("--canon이 비어 있음", output)
+        code, output = self.run_task("done", "M0-T2", "--result", "됨.", "--facts", "없음.", "--canon", "설계 3절을 고쳤다.", "--verify", "통과")
+        self.assertEqual(code, 0, output)
+        self.assertIn("- 2026-11-01: 완료 절차의 정본 병합: 설계 3절을 고쳤다.", self.read("knowledge/episodic/Done-M0.md"))
+
     def test_done_refuses_without_facts_and_when_not_in_progress(self) -> None:
-        code, output = self.run_task("done", "M0-T2", "--result", "됨.", "--facts", " ", "--verify", "통과")
+        code, output = self.run_task("done", "M0-T2", "--result", "됨.", "--facts", " ", "--canon", "고칠 정본이 없다.", "--verify", "통과")
         self.assertEqual(code, 1)
         self.assertIn("--facts가 비어 있음", output)
-        code, output = self.run_task("done", "M1-T1", "--result", "됨.", "--facts", "없음.", "--verify", "통과")
+        code, output = self.run_task("done", "M1-T1", "--result", "됨.", "--facts", "없음.", "--canon", "고칠 정본이 없다.", "--verify", "통과")
         self.assertEqual(code, 1)
         self.assertIn("상태가 [~]가 아니라 완료할 수 없음([ ])", output)
 

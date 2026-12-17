@@ -21,6 +21,7 @@ _SUBCOMMANDS: dict[str, Callable[[list[str] | None], int]] = {
     "memory": memory.main,
     "team": team.main,
     "task": records.main,
+    "trace": lambda args: _trace(args),
     "issue": lambda args: records.command_main("issue", args),
     "event": lambda args: records.command_main("event", args),
     "fact": lambda args: records.command_main("fact", args),
@@ -29,6 +30,12 @@ _SUBCOMMANDS: dict[str, Callable[[list[str] | None], int]] = {
     "team-guard": guard.team_guard_main,
     "team-report": report.team_report_main,
 }
+
+
+def _trace(args: list[str]) -> int:
+    from projinit import trace
+
+    return trace.main(args)
 
 
 def main(argv: list[str] | None = None) -> int:

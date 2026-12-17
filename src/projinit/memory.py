@@ -122,6 +122,33 @@ def _split(lines: list[str], marker: str, head: str) -> list[tuple[str, int, str
     return [(title, line, "\n".join(body)) for title, line, body in parts if "\n".join(body).strip()]
 
 
+# Particles and endings that attach to a Korean word, longest first.
+_KOREAN_ENDINGS = tuple(sorted((
+    "으로", "에서", "에게", "부터", "까지", "인가", "인지", "이다", "하나", "한다", "하는", "하고", "했다", "했나",
+    "은", "는", "이", "가", "을", "를", "의", "에", "로", "와", "과", "도", "만", "나", "냐", "한", "할", "된", "될",
+), key=len, reverse=True))
+_HANGUL_RE = re.compile(r"[가-힣]")
+
+
+# @doc: knowledge/semantic/design/Checkers.md#18-기억-검색
+DECISION_BOOST = 2.0
+_DECISION_ID_RE = re.compile(r"[SE]\d+$")
+
+
+def korean_stem(word: str) -> str:
+    """Return a Korean word without one trailing particle or ending, keeping at least two syllables.
+
+    @doc: knowledge/semantic/design/Checkers.md#18-기억-검색
+    """
+    if not _HANGUL_RE.search(word[-1:]):
+        return word
+    for ending in _KOREAN_ENDINGS:
+        if word.endswith(ending):
+            stem = word[: -len(ending)]
+            return stem if len(stem) >= 2 else word
+    return word
+
+
 def search(
     units: list[SearchUnit], query: str, kind: str | None = None, limit: int = 10, include_replaced: bool = False
 ) -> list[tuple[SearchUnit, str]]:
@@ -132,6 +159,7 @@ def search(
     words = [word.strip("-") for word in _WORD_RE.findall(query) if word.strip("-")]
     if not words:
         return []
+    words = list(dict.fromkeys(form for word in words for form in (word, korean_stem(word))))
     chosen = [unit for unit in units if (kind is None or unit.kind == kind) and (include_replaced or not unit.replaced)]
     database = sqlite3.connect(":memory:")
     try:
@@ -139,12 +167,15 @@ def search(
         database.executemany("INSERT INTO units(rowid, body) VALUES (?, ?)", [(index, unit.text) for index, unit in enumerate(chosen)])
         expression = " OR ".join(f'"{word}"*' for word in words)
         rows = database.execute(
-            "SELECT rowid, snippet(units, 0, '[', ']', '…', 16) FROM units WHERE units MATCH ? ORDER BY bm25(units) LIMIT ?",
-            (expression, limit),
+            "SELECT rowid, snippet(units, 0, '[', ']', '…', 16), bm25(units) FROM units WHERE units MATCH ? "
+            "ORDER BY bm25(units) LIMIT ?",
+            (expression, max(limit * 5, 50)),
         ).fetchall()
     finally:
         database.close()
-    return [(chosen[rowid], " ".join(snippet.split())) for rowid, snippet in rows]
+    # bm25 is negative (lower is better); decisions (facts, events) are what recall looks for first.
+    ranked = sorted(rows, key=lambda row: row[2] * (DECISION_BOOST if _DECISION_ID_RE.match(chosen[row[0]].id) else 1))
+    return [(chosen[rowid], " ".join(snippet.split())) for rowid, snippet, _ in ranked[:limit]]
 
 
 def format_hit(unit: SearchUnit, snippet: str, root: Path) -> str:

@@ -96,3 +96,19 @@ class FactsTest(RepoTestCase):
     def test_link_targets_may_change(self) -> None:
         facts = self.parse(_GOOD.replace("../episodic/Done.md", "../episodic/Done-M1.md"))
         self.assertEqual(check_fact_preservation(facts, facts[0].path, _GOOD), [])
+
+
+class FactCitationTest(FactsTest):
+    """@doc: knowledge/semantic/design/Trace.md#61-semantic-lint"""
+
+    def test_reports_design_documents_citing_a_replaced_decision(self) -> None:
+        from projinit.config import load_project
+        from projinit.facts import check_fact_citations
+
+        facts = self.parse(_GOOD)
+        self.write("knowledge/semantic/design/Index.md", "# 색인\n\n색인은 S2대로 mem0다. S3도 본다.\n\n옛 결정 `S2`는 일부러 적는다.\n\n```\nS2\n```\n")
+        self.write("knowledge/procedural/Rule.md", "# 규칙\n\nAWS S3에 올린다.\n")
+        self.write("knowledge/episodic/Done.md", "# 완료\n\nS2를 정했다.\n")
+        problems = check_fact_citations(load_project(self.root), facts)
+        self.assertEqual([(problem.path.name, problem.line) for problem in problems], [("Index.md", 3)])
+        self.assertIn("대체된 결정 S2을 인용함(대체: S3)", problems[0].message)
