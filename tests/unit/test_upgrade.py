@@ -4,7 +4,9 @@
 """
 
 import io
+import re
 import subprocess
+import unittest.mock
 from contextlib import redirect_stdout
 
 from tests.support import RepoTestCase
@@ -85,3 +87,103 @@ class UpgradeTest(RepoTestCase):
         self.assertEqual(code, 0, output)
         self.assertIn("쓰기: knowledge/procedural/CodeRule.md", output)
         self.assertEqual(load_config(self.root).version, "0.0.9")
+
+
+class MultiVersionTest(RepoTestCase):
+    """Skip several versions while the user keeps changing a common rule.
+
+    @doc: knowledge/semantic/design/Upgrade.md#5-갱신-계획
+    """
+
+    _RULE = "knowledge/procedural/TaskRule.md"
+
+    def git(self, *args: str) -> None:
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=/dev/null"]
+        subprocess.run([*git, *args], cwd=self.root, check=True, capture_output=True)
+
+    def commit(self, message: str) -> None:
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message)
+
+    def release(self, version: str, change=None):
+        """Patch in a ProjInit release whose rule template is changed by change(text)."""
+        import projinit.check_template
+        import projinit.managed
+        from projinit.template import render_common
+
+        def rendered(relative, config, values):
+            text = render_common(relative, config, values)
+            return change(text) if change and relative == self._RULE else text
+
+        patches = [
+            unittest.mock.patch.object(projinit.managed, "render_common", rendered),
+            unittest.mock.patch.object(projinit.check_template, "render_common", rendered),
+            unittest.mock.patch("projinit.upgrade.package_version", return_value=version),
+            unittest.mock.patch("projinit.check_template.package_version", return_value=version),
+        ]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def problems(self) -> list[str]:
+        from projinit.check_template import check_common_files, check_version, package_version
+        from projinit.config import load_project
+
+        project = load_project(self.root)
+        return [problem.message for problem in check_common_files(project) + check_version(project, package_version())]
+
+    def upgrade(self) -> str:
+        output = io.StringIO()
+        with redirect_stdout(output):
+            code = main(["--root", str(self.root)])
+        self.assertEqual(code, 0, output.getvalue())
+        return output.getvalue()
+
+    def test_user_rule_survives_three_versions_and_a_conflict_is_asked(self) -> None:
+        # 0.4.0: the docs/ layout, before base copies.
+        init_project(self.root, None)
+        config = self.root / "projinit.toml"
+        config.write_text(config.read_text().replace('knowledge = "knowledge"', 'docs = "docs"').replace(f'version = "{package_version()}"', 'version = "0.4.0"'))
+        (self.root / "knowledge").rename(self.root / "old")
+        (self.root / "docs").mkdir()
+        for path in sorted((self.root / "old").rglob("*.md")):
+            (self.root / "docs" / path.name).write_text(path.read_text())
+        subprocess.run(["rm", "-rf", str(self.root / "old"), str(self.root / ".projinit")], check=True)
+        self.commit("M0-T1: 0.4.0")
+        # First upgrade: layout migration, base copies, no questions.
+        self.release("0.8.0")
+        output = self.upgrade()
+        self.assertIn("이전: knowledge-layout", output)
+        self.assertNotIn("질문", output)
+        self.assertEqual(self.problems(), [])
+        self.commit("I1: 0.8.0")
+        # The user adds a project rule to a common document.
+        rule = self.root / self._RULE
+        rule.write_text(rule.read_text() + "\n프로젝트 규칙: 배포 전에 스테이징에서 확인한다.\n")
+        self.assertEqual(self.problems(), [])
+        self.commit("I2: 프로젝트 규칙")
+        # 0.9.0 changes the first line: merged cleanly with the user's rule.
+        first = rule.read_text().splitlines()[0]
+        self.release("0.9.0", lambda text: text.replace(first, first + " (0.9)", 1))
+        self.assertIn(f"병합: {self._RULE}", self.upgrade())
+        text = rule.read_text()
+        self.assertIn(first + " (0.9)", text)
+        self.assertIn("프로젝트 규칙: 배포 전에", text)
+        self.assertEqual(self.problems(), [])
+        self.commit("I3: 0.9.0")
+        # The user rewrites that first line; 1.0.0 changes it too: a conflict is asked, not decided.
+        rule.write_text(text.replace(first + " (0.9)", "# 우리 작업 규칙", 1))
+        self.commit("I4: 제목")
+        self.release("1.0.0", lambda text: text.replace(first, first + " (1.0)", 1))
+        self.assertIn(f"질문: {self._RULE}", self.upgrade())
+        self.assertIn("<<<<<<< 프로젝트", rule.read_text())
+        self.assertTrue(any("충돌 표시" in message for message in self.problems()))
+        self.assertTrue(any("갱신 질문이 남아 있음" in message for message in self.problems()))
+        # The user's answer: keep their title. The agent resolves and removes the question.
+        resolved = re.sub(r"<<<<<<< 프로젝트\n(.*?)\n=======\n.*?\n>>>>>>> 새 템플릿\n", r"\1\n", rule.read_text(), flags=re.S)
+        rule.write_text(resolved)
+        questions = self.root / ".projinit/questions.md"
+        questions.write_text("\n".join(line for line in questions.read_text().splitlines() if not line.startswith("- `")) + "\n")
+        self.assertEqual(self.problems(), [])
+        self.assertTrue(rule.read_text().startswith("# 우리 작업 규칙"))
+        self.assertIn("프로젝트 규칙: 배포 전에", rule.read_text())

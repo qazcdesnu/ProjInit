@@ -191,7 +191,7 @@ projinit upgrade [--root <폴더>] [--dry-run]
 
 테스트는 [tests/unit/test_managed.py](../../../tests/unit/test_managed.py)다.
 
-[refresh_actions](../../../src/projinit/init.py#refresh_actions)는 관리 파일마다 사용자 판(P), 기준본(B), 새 판(N)으로 [안전한 갱신 설계 5절](Upgrade.md#5-갱신-계획)의 표대로 동작하고, 모든 관리 파일의 기준본을 N으로 쓴다. 동작 이름은 `쓰기`, `병합`, `질문`, `지움`, `이전`이다. 질문이 생기면 `add_questions`로 적는다. `upgrade`는 `strict_origin`을 참으로 넘긴다.
+[refresh_actions](../../../src/projinit/init.py#refresh_actions)는 관리 파일마다 사용자 판(P), 기준본(B), 새 판(N)으로 [안전한 갱신 설계 5절](Upgrade.md#5-갱신-계획)의 표대로 동작하고, 모든 관리 파일의 기준본을 N으로 쓴다. 동작 이름은 `쓰기`, `병합`, `질문`, `지움`, `이전`이다. 질문이 생기면 `add_questions`로 적는다. `upgrade`는 `strict_origin`을 참으로, 이전 항목이 옮긴 파일을 `trusted`로 넘긴다(기준본이 없어도 ProjInit이 쓴 것으로 본다).
 
 테스트는 [tests/unit/test_upgrade.py](../../../tests/unit/test_upgrade.py)와 [tests/unit/test_migrations.py](../../../tests/unit/test_migrations.py)다. 이전 버전 프로젝트의 갱신(버전, 공통 파일, 설정의 다른 줄 유지), 커밋하지 않은 변경이 있을 때와 실행 명령이 있을 때의 거부, `version` 줄이 없는 설정, 미리 보기가 아무것도 바꾸지 않고 실제 갱신과 같은 동작을 보고함, 커밋하지 않은 변경이 있어도 미리 보기는 됨, 버전 비교와 이전 항목 고르기를 검사한다.
 

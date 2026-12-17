@@ -2,7 +2,7 @@
 
 ProjInit은 **Claude Code 프로젝트 초기화 CLI**다. 빈 폴더에 문서와 코드 두 축의 규칙 체계를 깔아 주고, 그 폴더에서 Claude Code를 열어 `/start`를 입력하면 Claude가 만들 프로젝트를 물어보며 첫 작업을 시작한다. 어떤 프로젝트에서든 같은 방식으로 일하는 것이 목적이다.
 
-> 상태: 최신 릴리스는 `v0.7.0`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
+> 상태: 최신 릴리스는 `v0.8.0`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
 
 ## 무엇을 해 주나
 
@@ -28,7 +28,7 @@ ProjInit은 **Claude Code 프로젝트 초기화 CLI**다. 빈 폴더에 문서�
 ### 새 프로젝트 시작하기
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.7.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.8.0 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -46,7 +46,7 @@ Claude Code가 열리면 `/start`를 입력한다. Claude가 어떤 걸 만들�
 ```sh
 mkdir -p ~/my-project/reference
 cp ~/Downloads/payment-api.pdf ~/notes/research.md ~/my-project/reference/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.7.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.8.0 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -84,7 +84,7 @@ ProjInit 없이 작업하던 프로젝트가 있으면, 새 폴더의 `legacy/<�
 ```sh
 mkdir -p ~/my-project/legacy
 rsync -a --exclude .git --exclude node_modules ~/old-project/ ~/my-project/legacy/old-project/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.7.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.8.0 projinit init --root ~/my-project
 ```
 
 `/start`를 입력하면 Claude가 기존 프로젝트를 먼저 읽고, 이해한 내용에서 출발해 제품 비전과 첫 로드맵을 함께 쓴다. 기존 프로젝트는 그 뒤로 아카이브가 되어 고치지 않는다. 참고 자료와 함께 넣어도 되며, 그러면 둘 다 먼저 읽는다. 규칙은 [자료 폴더 규칙](knowledge/procedural/MaterialRule.md)에 있다.
@@ -110,8 +110,8 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.7.0 projinit init --root
 **터미널에서 바꾸기.** Claude 없이 바꾸려면 프로젝트 폴더에서 `workflow` 명령을 쓴다. 값 없이 실행하면 지금 값을 보여 준다. `projinit.toml`을 손으로 고치지 말고 이 명령을 쓴다. 명령은 값과 브랜치가 맞는지 확인한다.
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.7.0 projinit workflow
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.7.0 projinit workflow --pr-unit milestone --questions batch
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.8.0 projinit workflow
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.8.0 projinit workflow --pr-unit milestone --questions batch
 ```
 
 PR 단위는 새 단위에 맞는 작업 브랜치에서만 바뀐다. 맞지 않는 브랜치에서는 명령이 거부하고 이유를 알려 준다. 바꾼 설정은 커밋해야 하니 Claude에게 "작업 방식 바꾼 거 커밋해 줘"라고 맡기면 된다.
@@ -200,6 +200,14 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v<새 버전> projinit upgr
 
 갱신은 프로젝트의 문서 인덱스(`knowledge/index.md`)를 고치지 않는다. 새 버전에 생긴 문서(예: 팀 규칙, 사실·결정 목록)를 인덱스가 링크하지 않으면 붙일 줄을 알려 준다.
 
+`--dry-run`을 붙이면 아무것도 바꾸지 않고 바뀔 것만 보여 준다(`init --refresh-common --dry-run`도 같다).
+
+공통 규칙 문서, 진입 문서, skill과 명령, PR 양식, `.claude/settings.json`은 프로젝트에 맞게 고쳐도 된다(0.8.0부터). 갱신은 그 수정을 새 템플릿 위에 다시 얹는다(3-way 병합). ProjInit이 마지막으로 쓴 판은 `.projinit/base/`에 두고 함께 커밋한다. git hook, CI(`verify.yml`), 팀 역할 정의는 검사를 강제하는 장치라 고정이다.
+
+갱신이 사용자 수정을 다시 고치거나 지워야 하면(충돌, 고친 고정 파일, 누가 썼는지 모르는 파일) 그 파일은 그대로 두고 `.projinit/questions.md`에 질문을 남긴다. 질문이 남아 있으면 검사가 막으므로, Claude에게 정리를 맡기면 질문마다 묻고 답대로 고친다.
+
+새 버전이 나오면 GitHub Actions가 갱신 PR을 열어 준다(`.github/workflows/projinit-upgrade.yml`, 기본으로 켜짐). 저장소 Settings → Actions → General에서 "Allow GitHub Actions to create and approve pull requests"를 켜야 PR이 열린다. 그 PR 브랜치에서 Claude에게 "이 갱신 PR을 정리해 줘"라고 맡긴다. 끄려면 `projinit workflow --upgrade-pr off`.
+
 ### 초기화가 만드는 것
 
 | 구분 | 파일 |
@@ -224,7 +232,7 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v<새 버전> projinit upgr
 | 명령 | 하는 일 |
 | --- | --- |
 | `projinit init [--root <폴더>] [--repository <주소>] [--agent claude\|codex]… [--team]` | 폴더를 초기화한다. `--team`이면 리드·작업자 팀을 켠다. `--agent`로 쓸 코딩 에이전트를 고른다(기본 `claude`). 만들 파일이 하나라도 이미 있으면 아무것도 쓰지 않는다. |
-| `projinit upgrade` | 이미 초기화한 프로젝트를 실행한 ProjInit 버전으로 갱신한다. |
+| `projinit upgrade [--dry-run]` | 이미 초기화한 프로젝트를 실행한 ProjInit 버전으로 갱신한다. 사용자 수정은 병합하고, 바꿔야 하면 질문을 남긴다. |
 | `projinit init --refresh-common` | 공통 규칙 문서와 자동 검사 장치를 지금 설정 값으로 다시 만든다. |
 | `projinit workflow [--pr-unit task\|milestone] [--questions now\|batch]` | 작업 방식 설정을 보거나 바꾼다. `/workflow`가 이 명령을 쓴다. |
 | `projinit check` | 모든 검사와 프로젝트 테스트를 한 번에 실행한다. 작업을 마치기 전에 직접 실행해도 된다. |

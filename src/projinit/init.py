@@ -166,7 +166,7 @@ class FileAction:
     path: str
 
 
-def refresh_actions(project: Project, strict_origin: bool = False) -> list[FileAction]:
+def refresh_actions(project: Project, strict_origin: bool = False, trusted: frozenset[str] = frozenset()) -> list[FileAction]:
     """Rewrite the managed files from the templates, keeping user changes, and return what was done to each changed one.
 
     @doc: knowledge/semantic/design/Templates.md#102-미리-보기
@@ -182,7 +182,7 @@ def refresh_actions(project: Project, strict_origin: bool = False) -> list[FileA
         action
         for relative, text in texts.items()
         if not relative.startswith(f"{AGENTS_DIR}/")
-        if (action := _apply_file(project.root, relative, text, strict_origin, questions))
+        if (action := _apply_file(project.root, relative, text, strict_origin, questions, relative in trusted))
     ]
     retired = (() if project.config.team.enabled else TEAM_FILES) + (() if project.config.upgrade_pr else UPGRADE_FILES)
     for relative in retired:
@@ -209,7 +209,9 @@ def question_notes(actions: list[FileAction]) -> list[str]:
     ]
 
 
-def _apply_file(root: Path, relative: str, new: str, strict: bool, questions: list[Question]) -> FileAction | None:
+def _apply_file(
+    root: Path, relative: str, new: str, strict: bool, questions: list[Question], trusted: bool = False
+) -> FileAction | None:
     """Bring one managed file to its new text as the safe upgrade table says, and record its base copy."""
     path = root / relative
     executable = relative in EXECUTABLE_FILES
@@ -224,7 +226,7 @@ def _apply_file(root: Path, relative: str, new: str, strict: bool, questions: li
             path.chmod(0o755)
         return None
     if base is None:
-        if not written_by_projinit(root, relative, strict):
+        if not trusted and not written_by_projinit(root, relative, strict):
             questions.append(Question(relative, _UNKNOWN, "ProjInit이 쓴 것인지 알 수 없다. 고를 것: 지금 파일 유지, 새 템플릿으로 바꾸기, 둘을 합치기"))
             return FileAction(QUESTION, relative)
         base = current

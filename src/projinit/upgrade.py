@@ -145,7 +145,9 @@ def _upgrade(root: Path) -> UpgradeReport:
     path.write_text(set_version(path.read_text(encoding="utf-8"), new), encoding="utf-8")
     files.append(FileAction(WRITE, CONFIG_FILE))
     refreshed = load_project(project.root)
-    files += refresh_actions(refreshed, strict_origin=True)
+    # Files a migration just moved were written by ProjInit, though HEAD holds them elsewhere.
+    moved = frozenset(action.path for action in files if action.action == MIGRATE)
+    files += refresh_actions(refreshed, strict_origin=True, trusted=moved)
     rows = missing_index_lines(refreshed)
     if rows:
         index = refreshed.index_doc.relative_to(refreshed.root).as_posix()
