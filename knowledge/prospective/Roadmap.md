@@ -136,7 +136,7 @@
 - [x] M16-T3 바뀐 심볼에 이어진 문서 절을 작업 마무리에 제시
 - [x] M16-T4 `projinit trace` 질의와 JSON 내보내기
 - [x] M16-T5 semantic lint(대체된 결정 인용, 근거 문자열)와 완료 절차의 정본 병합 단계
-- [ ] M16-T6 `memory search` 회수율 평가와 `recall` skill 다듬기, 릴리스
+- [x] M16-T6 `memory search` 회수율 평가와 `recall` skill 다듬기, 릴리스
 
 ## M17 긴 실행, 팀, Orca 결합
 

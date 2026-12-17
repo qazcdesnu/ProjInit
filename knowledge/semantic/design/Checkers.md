@@ -481,7 +481,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 
 - [SearchUnit](../../../src/projinit/memory.py#SearchUnit): 검색 단위 하나. 종류(`semantic`, `episodic`), ID, 파일, 시작 줄, 날짜(없으면 빈 문자열), 본문, 대체됨 여부를 가진다.
 - [collect_units](../../../src/projinit/memory.py#collect_units): `Project`를 받아 [장기 메모리 설계 5.2](Memory.md#52-검색-단위와-구분)의 단위를 모은다. 사실 항목은 [parse_facts](../../../src/projinit/facts.py#parse_facts), 사건은 [parse_events](../../../src/projinit/events.py#parse_events), 기록은 [parse_records](../../../src/projinit/check_tasks.py#parse_records)의 결과와 같은 줄 범위를 쓰며, 기록은 `###` 절마다 나눈다. 그 밖의 문서는 `##` 제목마다 나누고, 첫 `##` 앞의 머리말도 한 단위다. 코드 블록 안의 제목은 제목으로 보지 않는다.
-- [search](../../../src/projinit/memory.py#search): 단위 목록, 검색어, 종류, 개수, 대체된 항목 포함 여부를 받아 결과를 돌려준다. 메모리 SQLite에 FTS5 표(`unicode61` 분할)를 만들고 단위를 넣는다. 검색어를 낱말로 나눠 낱말마다 큰따옴표로 감싸고 `*`를 붙여 OR로 잇는다. BM25 순서로 정렬하고, 맞은 부분은 FTS5 `snippet`으로 한 줄을 만든다. 낱말이 없으면 빈 목록이다.
+- [search](../../../src/projinit/memory.py#search): 단위 목록, 검색어, 종류, 개수, 대체된 항목 포함 여부를 받아 결과를 돌려준다. 메모리 SQLite에 FTS5 표(`unicode61` 분할)를 만들고 단위를 넣는다. 검색어를 낱말로 나눠 낱말마다 큰따옴표로 감싸고 `*`를 붙여 OR로 잇는다. BM25 순서로 정렬하고, 맞은 부분은 FTS5 `snippet`으로 한 줄을 만든다. 낱말이 없으면 빈 목록이다. 낱말마다 [korean_stem](../../../src/projinit/memory.py#korean_stem)으로 조사·어미 하나를 뗀 말(두 음절 이상 남을 때)도 함께 찾는다. 후보를 `max(개수×5, 50)`개 받아, 사실·사건 단위(ID `S<n>`, `E<n>`)의 BM25 점수에 [DECISION_BOOST](../../../src/projinit/memory.py#DECISION_BOOST)(2.0)를 곱해 다시 정렬한 뒤 개수만큼 돌려준다(M16-T6, [기억 회수](Trace.md#7-기억-회수-m16-t6)).
 - [format_hit](../../../src/projinit/memory.py#format_hit): 결과 하나를 `<파일>:<줄> <ID> [<종류>] <날짜>` 줄과 들여쓴 맞은 부분 줄로 만든다.
 - [main](../../../src/projinit/memory.py#main): `memory search <검색어> [--kind] [--limit] [--all] [--root]`를 받아 결과를 출력한다. 결과가 없으면 검색어를 바꿔 보라는 한 줄을 출력한다. 종료 코드는 설정 오류만 1이고 그 밖에는 0이다.
 
