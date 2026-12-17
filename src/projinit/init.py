@@ -262,6 +262,10 @@ def _retire_file(root: Path, relative: str, questions: list[Question], strict: b
         questions.append(Question(relative, _RETIRED_CHANGED, "설정에서 빠졌지만 사용자가 고친 파일이다. 고를 것: 지우기, 프로젝트 파일로 남기기"))
         return FileAction(QUESTION, relative)
     path.unlink()
+    parent = path.parent
+    while parent != root and parent.is_dir() and not any(parent.iterdir()):
+        parent.rmdir()
+        parent = parent.parent
     return FileAction(DELETE, relative)
 
 
