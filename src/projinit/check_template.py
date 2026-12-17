@@ -4,6 +4,7 @@
 """
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from projinit.managed import QUESTIONS_DOC, has_conflict_markers, is_fixed, read
 from projinit.template import AGENT_MARK, AGENTS_DIR, CLAUDE_ONLY_SKILLS, TemplateError, common_files, render_common, render_values, team_agent_files
 
 _SKILL_DIRS = {"claude": ".claude/skills", "codex": ".agents/skills"}
+_SKILL_NAME_RE = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 
 
 def check_common_files(project: Project) -> list[Problem]:
@@ -126,8 +128,12 @@ def check_skills(project: Project) -> list[Problem]:
                 continue
             if fields.get("name") != directory.name:
                 problems.append(Problem(path, 1, f"frontmatter의 name이 폴더 이름 {directory.name}과 다름"))
+            elif not _SKILL_NAME_RE.fullmatch(directory.name) or len(directory.name) > 64:
+                problems.append(Problem(path, 1, "skill 이름은 영문 소문자·숫자를 '-'로 이은 64자 이하여야 함 (Agent Skills 표준)"))
             if not fields.get("description"):
                 problems.append(Problem(path, 1, "frontmatter에 description 없음"))
+            elif len(fields["description"]) > 1024:
+                problems.append(Problem(path, 1, "description은 1024자 이하여야 함 (Agent Skills 표준)"))
             bodies[agent][directory.name] = (path, body)
     if all(agent in project.config.agents for agent in _SKILL_DIRS):
         team_skills = set(CLAUDE_ONLY_SKILLS)

@@ -93,7 +93,8 @@
   - Claude Code: 명시 호출만 쓸 skill은 frontmatter에 `disable-model-invocation: true`를 더한다.
   - Codex: 같은 skill에 `agents/openai.yaml`(`policy.allow_implicit_invocation: false`)을 둔다.
 - Claude의 사용자 명령 `/start`, `/workflow`, `/review`(`.claude/commands/`)도 skill로 옮긴다. Claude Code에서 skill은 `/<이름>`으로 부를 수 있으므로 사용자가 부르는 방법은 같다. 그래서 두 에이전트의 skill 목록이 같아진다(팀 skill은 Claude만, [7절](#7-작업-범위)과 팀 설계). 옛 명령 파일은 관리 파일에서 빠지므로 갱신이 지운다(고쳤으면 질문).
-- 템플릿 일치 검사의 skill 검사에 표준 규칙을 넣는다: 이름 형식과 길이, 폴더 이름과 같음, 설명 길이, 정의된 필드만(에이전트 전용 필드는 그 에이전트 위치에서만 허용). `skills-ref`에 기대지 않고 명세를 직접 검사한다.
+- 템플릿 일치 검사의 skill 검사에 표준의 필수 규칙을 넣는다: 이름 형식과 길이, 폴더 이름과 같음, 설명이 있고 1024자 이하. `skills-ref`에 기대지 않고 명세를 직접 검사한다. 표준에 없는 필드는 막지 않는다. Claude Code 전용 필드(`disable-model-invocation` 등)를 쓰는 프로젝트 skill이 많고, 표준은 그런 필드를 금지하지 않기 때문이다.
+- 원본의 설명과 본문에서 부르는 방법은 `{{call}}`로 쓰고, Claude 위치에서는 `/`, Codex 위치에서는 `$`로 채운다.
 
 ### 8.3 hook: 정규 이벤트 하나, 어댑터 둘
 

@@ -127,7 +127,7 @@ class InitTest(RepoTestCase):
         self.assertEqual(refresh_common(load_project(self.root)), [".githooks/pre-commit"])
         self.assertEqual((self.root / "knowledge/procedural/CodeRule.md").read_text(), "손으로 고침\n")
         self.assertIn("M0-T2 더함", (self.root / "knowledge/prospective/Roadmap.md").read_text())
-        self.assertTrue((self.root / ".claude/commands/start.md").is_file())
+        self.assertTrue((self.root / ".claude/skills/start/SKILL.md").is_file())
         code, output = self.run_main("--refresh-common")
         self.assertEqual((code, output.splitlines()[-1]), (0, "init: 공통 문서 0개를 다시 씀"))
 

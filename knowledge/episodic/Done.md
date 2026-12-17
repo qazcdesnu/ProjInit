@@ -3,6 +3,37 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md), [M13 기록 명령과 가벼운 규칙](Done-M13.md), [M14 안전한 갱신](Done-M14.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## M15-T3 skill을 Agent Skills 표준 한 벌로 두고 표준 검증기 검사
+
+- 시작일: 2026-12-17
+- 완료일: 2026-12-17
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-17: 작업을 시작했다.
+- 2026-12-17: 구현했다: skill 원본 `templates/skills/<이름>/SKILL.md` 아홉 개(부르는 방법은 `{{call}}`), `skill_source`와 `render_common`의 두 위치 렌더링, Claude 전용 frontmatter(`start`의 `disable-model-invocation`, `workflow`의 `argument-hint`), Claude 명령 셋을 skill로 옮기고 `RETIRED_FILES`로 지우기, Agent Skills 표준 이름·설명 검사. 기준본이 없는 옛 관리 파일을 지울 때도 출처를 확인하게 고쳤다.
+- 2026-12-17: 실제 확인: 이 저장소를 다시 만들자 옛 명령 파일 셋이 지워지고 skill이 생겼으며, 지금 Claude Code 세션의 skill 목록에 `review`, `workflow`가 나타나고 `start`는 자동 호출 대상에서 빠졌다. 규칙 문서 크기 예산을 154,832바이트로 내렸다.
+- 2026-12-17: 완료 절차의 `facts` 절차: 올리지 않음: R6이 사용자 검토 전이다
+
+### 결정 사항
+- 명령을 skill로 옮긴다(R6 잠정 결정).
+- 표준에 없는 frontmatter 필드는 막지 않는다. Claude Code 전용 필드를 쓰는 프로젝트 skill이 많고 표준이 금지하지 않기 때문이다(리드 판단).
+
+### 변경 파일
+- `.claude/commands/workflow.md`, `.claude/skills/review/SKILL.md`, `.claude/skills/start/SKILL.md`, `.claude/skills/workflow/SKILL.md`, `.projinit/base/.claude/commands/review.md`, `.projinit/base/.claude/commands/workflow.md`, `.projinit/base/.claude/skills/review/SKILL.md`, `.projinit/base/.claude/skills/start/SKILL.md`, `.projinit/base/.claude/skills/workflow/SKILL.md`, `.projinit/base/knowledge/procedural/CodeRule.md`, `.projinit/base/knowledge/procedural/TaskRule.md`, `README.md`, `knowledge/procedural/CodeRule.md`, `knowledge/procedural/TaskRule.md`, `knowledge/semantic/design/Agents.md`, `knowledge/semantic/design/Checkers.md`, `knowledge/semantic/design/LongRun.md`, `knowledge/semantic/design/Templates.md`, `knowledge/semantic/design/Upgrade.md`, `src/projinit/check_template.py`, `src/projinit/init.py`, `src/projinit/template.py`, `src/projinit/templates/.agents/skills/facts/SKILL.md`, `src/projinit/templates/.claude/commands/start.md`, `src/projinit/templates/.claude/commands/workflow.md`, `src/projinit/templates/.claude/skills/events/SKILL.md`, `src/projinit/templates/.claude/skills/recall/SKILL.md`, `src/projinit/templates/knowledge/procedural/CodeRule.md`, `src/projinit/templates/knowledge/procedural/TaskRule.md`, `src/projinit/templates/skills/events/SKILL.md`, `src/projinit/templates/skills/facts/SKILL.md`, `src/projinit/templates/skills/recall/SKILL.md`, `src/projinit/templates/skills/review/SKILL.md`, `src/projinit/templates/skills/start/SKILL.md`, `src/projinit/templates/skills/team-assign/SKILL.md`, `src/projinit/templates/skills/team-review/SKILL.md`, `src/projinit/templates/skills/team-setup/SKILL.md`, `src/projinit/templates/skills/workflow/SKILL.md`, `tests/scenario/test_agent_rules.py`, `tests/unit/test_guard.py`, `tests/unit/test_init.py`, `tests/unit/test_template.py`
+
+### 결과
+- skill을 템플릿 원본 한 벌에서 Claude와 Codex 위치로 만들고, Claude 명령을 skill로 옮겼으며, Agent Skills 표준의 이름·설명 규칙을 검사한다.
+
+### 검증
+- `projinit check` 통과.
+
+
 ## M15-T2 진입 문서를 AGENTS.md 원본으로 바꾸고 이전 목록에 이관 넣기
 
 - 시작일: 2026-12-17

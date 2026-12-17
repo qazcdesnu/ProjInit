@@ -37,7 +37,9 @@ class GuardTest(RepoTestCase):
 
     def test_writes_and_checks_role_definitions(self) -> None:
         self.write(".claude/agents/mine.md", "---\nname: mine\ndescription: 내 것\n---\n")
-        self.write(".claude/agents/old.md", "---\nname: old\n---\n\n<!-- projinit이 projinit.toml의 [team]에서 만든다. 손으로 고치지 않고 projinit team으로 바꾼다. -->\n")
+        old = "---\nname: old\n---\n\n<!-- projinit이 projinit.toml의 [team]에서 만든다. 손으로 고치지 않고 projinit team으로 바꾼다. -->\n"
+        self.write(".claude/agents/old.md", old)
+        self.write(".projinit/base/.claude/agents/old.md", old)
         self.assertEqual(len(check_team_agents(self.project)), 4)
         changed = [action.path for action in write_team_agents(self.project)]
         self.assertEqual(changed, [".claude/agents/evaluator.md", ".claude/agents/worker-1.md", ".claude/agents/worker-2.md", ".claude/agents/old.md"])

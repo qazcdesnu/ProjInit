@@ -124,7 +124,7 @@
 
 - [x] M15-T1 설계: AGENTS.md 원본과 CLAUDE.md import, Agent Skills 한 벌, 정규 hook 이벤트와 에이전트별 어댑터, 플러그인 배포
 - [x] M15-T2 진입 문서를 AGENTS.md 원본으로 바꾸고 이전 목록에 이관 넣기
-- [ ] M15-T3 skill을 Agent Skills 표준 한 벌로 두고 표준 검증기 검사
+- [x] M15-T3 skill을 Agent Skills 표준 한 벌로 두고 표준 검증기 검사
 - [ ] M15-T4 정규 hook 이벤트에서 Claude Code와 Codex hook 만들기, Codex에서 같은 검사가 막는지 확인
 - [ ] M15-T5 공통 hook·skill 플러그인으로 내기
 - [ ] M15-T6 같은 시나리오를 두 에이전트로 돌려 확인하고 릴리스

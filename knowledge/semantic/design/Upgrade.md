@@ -27,7 +27,7 @@ ProjInit이 템플릿이나 설정에서 만드는 파일을 **관리 파일**�
 
 | 종류 | 파일 | 사용자가 고치면 |
 | --- | --- | --- |
-| 고칠 수 있는 파일 | 진입 문서(`CLAUDE.md`, `AGENTS.md`), 공통 규칙 문서(`knowledge/procedural/` 9개), skill과 명령(`.claude/skills`, `.claude/commands`, `.agents/skills`), PR 양식, `.claude/settings.json`, `.codex/` 설정 | 검사가 받아들이고, 갱신이 병합한다 |
+| 고칠 수 있는 파일 | 진입 문서(`CLAUDE.md`, `AGENTS.md`), 공통 규칙 문서(`knowledge/procedural/` 9개), skill(`.claude/skills`, `.agents/skills`), PR 양식, `.claude/settings.json`, `.codex/` 설정 | 검사가 받아들이고, 갱신이 병합한다 |
 | 고정 파일 | git hook(`.githooks/*`), CI(`.github/workflows/verify.yml`), 팀 역할 정의 | 검사가 지금처럼 막고, 갱신은 다시 쓴다 |
 
 - 고정 파일은 검사를 강제하는 장치거나 설정에서 만들어지는 파일이다. 고치면 강제가 풀리거나 설정과 어긋난다. 자기 CI 단계는 다른 워크플로 파일에, 자기 테스트는 설정의 `check.commands`에 둔다.

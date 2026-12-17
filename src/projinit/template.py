@@ -35,9 +35,9 @@ AGENT_FILES = {
     "claude": (
         "CLAUDE.md",
         ".claude/settings.json",
-        ".claude/commands/start.md",
-        ".claude/commands/workflow.md",
-        ".claude/commands/review.md",
+        ".claude/skills/start/SKILL.md",
+        ".claude/skills/workflow/SKILL.md",
+        ".claude/skills/review/SKILL.md",
         ".claude/skills/facts/SKILL.md",
         ".claude/skills/events/SKILL.md",
         ".claude/skills/recall/SKILL.md",
@@ -56,6 +56,15 @@ AGENT_FILES = {
 }
 
 
+# @doc: knowledge/semantic/design/Templates.md#8-구현
+RETIRED_FILES = (".claude/commands/start.md", ".claude/commands/workflow.md", ".claude/commands/review.md")
+# @doc: knowledge/semantic/design/Templates.md#8-구현
+SKILL_DIRS = {".claude/skills": "/", ".agents/skills": "$"}
+# @doc: knowledge/semantic/design/Templates.md#8-구현
+CLAUDE_SKILL_FIELDS = {
+    "start": ("disable-model-invocation: true",),
+    "workflow": ('argument-hint: "[--pr-unit task|milestone] [--questions now|batch] [--upgrade-pr on|off]"',),
+}
 # @doc: knowledge/semantic/design/Templates.md#8-구현
 UPGRADE_FILES = (".github/workflows/projinit-upgrade.yml",)
 # @doc: knowledge/semantic/design/Templates.md#8-구현
@@ -130,7 +139,7 @@ AGENT_MARK = "<!-- projinit이 projinit.toml의 [team]에서 만든다. 손으�
 AGENTS_DIR = ".claude/agents"
 
 # @doc: knowledge/semantic/design/Templates.md#11-규칙-문서-크기-예산
-RULE_DOCS_BUDGET = 154_919
+RULE_DOCS_BUDGET = 154_832
 
 _WORKER_TOOLS = "Read, Grep, Glob, Edit, Write, Bash, Skill, WebSearch, WebFetch"
 _EVALUATOR_TOOLS = "Read, Grep, Glob, Bash, Skill"
@@ -179,11 +188,33 @@ def _agent(name: str, description: str, tools: str, model: str, body: str) -> st
 CLAUDE_ONLY_SKILLS = ("team-setup", "team-assign", "team-review")
 
 
+def skill_source(relative: str) -> tuple[str, str] | None:
+    """Return the one skill template and the call prefix behind an agent's SKILL.md, or None for other files.
+
+    @doc: knowledge/semantic/design/Templates.md#8-구현
+    """
+    for folder, call in SKILL_DIRS.items():
+        prefix = folder + "/"
+        if relative.startswith(prefix) and relative.endswith("/SKILL.md") and relative.count("/") == folder.count("/") + 2:
+            return "skills/" + relative[len(prefix):], call
+    return None
+
+
 def render_common(relative: str, config: Config, values: dict[str, str]) -> str:
     """Return a common file made from its template and the settings.
 
     @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
     """
+    skill = skill_source(relative)
+    if skill is not None:
+        source, call = skill
+        text = render(source, {**values, "call": call})
+        name = source.split("/")[1]
+        extra = CLAUDE_SKILL_FIELDS.get(name, ()) if call == "/" else ()
+        if extra:
+            head, _, body = text[4:].partition("\n---\n")
+            text = "---\n" + head + "\n" + "\n".join(extra) + "\n---\n" + body
+        return text
     text = render(relative, values)
     if relative == ".claude/settings.json" and config.team.enabled and "projinit" in values:
         text = with_team_hooks(text, values["projinit"])

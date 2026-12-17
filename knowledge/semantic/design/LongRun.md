@@ -144,7 +144,7 @@ questions = "now"        # 질문 시점: now(생길 때마다 멈추고 물음)
 - 승인이면 `[x]`와 `검토:` 줄만 적는다. 변경이면 고칠 일을 이슈로 등록하고 `검토:` 줄에 그 이슈를 적는다. 그 이슈를 바로 처리할지는 사용자에게 묻는다. 관련 PR이 아직 병합되지 않았으면 고친 뒤 병합해도 되고, 병합한 뒤 고쳐도 된다.
 - 검토 결과는 검토를 처리하는 작업 하나(경량 이슈)로 커밋한다.
 - `멈춤` 항목은 잠정 결정이 없으므로 승인·변경이 아니라 사용자가 고른 안을 `결정` 필드에 적고 결과를 `결정`으로 한다. 그 뒤 걸려 있던 작업을 시작할 수 있다.
-- 명령 파일은 Claude의 `.claude/commands/review.md`(`/review`)와 Codex의 `.agents/skills/review/SKILL.md`(`$review`)다. 둘의 본문은 같고, 템플릿 테스트가 확인한다. `$review`는 암묵 호출을 막지 않는다.
+- 명령 파일은 Claude의 `.claude/skills/review/SKILL.md`(`/review`, M15-T3 전에는 `.claude/commands/review.md`)와 Codex의 `.agents/skills/review/SKILL.md`(`$review`)다. 둘의 본문은 같고, 템플릿 테스트가 확인한다. `$review`는 암묵 호출을 막지 않는다.
 
 ## 5. 리드·작업자 팀과의 관계
 
@@ -182,7 +182,7 @@ projinit workflow [--root <폴더>] [--pr-unit task|milestone] [--questions now|
 
 | 에이전트 | 파일 | 부르는 법 |
 | --- | --- | --- |
-| claude | `.claude/commands/workflow.md` | `/workflow`, `/workflow --pr-unit milestone` |
+| claude | `.claude/skills/workflow/SKILL.md`(M15-T3 전에는 `.claude/commands/workflow.md`) | `/workflow`, `/workflow --pr-unit milestone` |
 | codex | `.agents/skills/workflow/SKILL.md` | `$workflow` |
 
 - 둘 다 같은 일을 한다. 지금 값을 CLI로 보고, 인자가 없으면 바꿀 항목과 값을 사용자에게 묻고, CLI로 바꾸고, [작업 관리 규칙](../../procedural/TaskRule.md#412-작업-방식-바꾸기)대로 커밋한다.
