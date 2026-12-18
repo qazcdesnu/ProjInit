@@ -8,6 +8,7 @@ import sys
 from collections import deque
 from pathlib import Path
 
+from projinit.fragments import fragments_dir
 from projinit.config import CLAUDE_ENTRY, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import (
     CODE_SUFFIXES,
@@ -154,9 +155,10 @@ def _is_entry_item(entry: Path, docs_dir: Path, line: str) -> bool:
 
 
 def find_orphans(project: Project) -> list[Problem]:
-    """Report documents under the docs directory, and the README, unreachable from the index.
+    """Report documents under the docs directory, and the README, unreachable from the index, leaving out record fragments.
 
     @doc: knowledge/semantic/design/Checkers.md#3-문서-링크-검사기
+    @doc: knowledge/semantic/design/Records.md#92-검사기가-보는-상태
     """
     index = project.index_doc.resolve()
     if not index.is_file():
@@ -173,10 +175,12 @@ def find_orphans(project: Project) -> list[Problem]:
                 reachable.add(path)
                 queue.append(path)
     entries = {entry.resolve() for entry in project.entry_docs}
+    # Fragments are folded into the records and removed, so the index never links them.
+    fragments = fragments_dir(project).resolve()
     return [
         Problem(doc, 1, f"고아 문서: {display_path(index, project.root)}에서 도달할 수 없음")
         for doc in find_doc_files(project)
-        if doc.resolve() not in entries and doc.resolve() not in reachable
+        if doc.resolve() not in entries and doc.resolve() not in reachable and fragments not in doc.resolve().parents
     ]
 
 

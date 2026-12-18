@@ -3,6 +3,131 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md), [M13 기록 명령과 가벼운 규칙](Done-M13.md), [M14 안전한 갱신](Done-M14.md), [M15 두 에이전트 같은 수준](Done-M15.md), [M16 추적과 어긋남, 기억 점검](Done-M16.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## I56 맥락 인계가 기록 조각의 진행 중 작업을 보이지 않는다
+
+- 시작일: 2026-12-18
+- 완료일: 2026-12-18
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-18: 작업을 시작했다.
+- 2026-12-18: longrun이 맥락 인계가 `진행` 조각을 진행 중 작업으로 보이게 했고 평가를 거쳐 수락했다.
+- 2026-12-18: 완료 절차의 `facts` 절차: 올리지 않음: 결함 수정이다
+- 2026-12-18: 완료 절차의 정본 병합: LongRun.md 9.1·9.2절을 고쳤다
+
+### 결정 사항
+- 인계는 조각 폴더를 주 작업 트리에서도 읽는다. 병합한 뒤 합치기 전에는 주 작업 트리에도 조각이 있어 그 작업이 보여야 하기 때문이다(리드 판단).
+
+### 변경 파일
+- `.claude/agents/evaluator.md`, `.claude/agents/worker-1.md`, `.claude/agents/worker-2.md`, `.claude/agents/worker-3.md`, `.claude/agents/worker-4.md`, `.claude/settings.json`, `.claude/skills/team-assign/SKILL.md`, `.claude/skills/team-review/SKILL.md`, `.claude/skills/team-setup/SKILL.md`, `.projinit/base/.claude/agents/evaluator.md`, `.projinit/base/.claude/agents/worker-1.md`, `.projinit/base/.claude/agents/worker-2.md`, `.projinit/base/.claude/agents/worker-3.md`, `.projinit/base/.claude/agents/worker-4.md`, `.projinit/base/.claude/settings.json`, `.projinit/base/.claude/skills/team-assign/SKILL.md`, `.projinit/base/.claude/skills/team-review/SKILL.md`, `.projinit/base/.claude/skills/team-setup/SKILL.md`, `.projinit/base/knowledge/procedural/TeamRule.md`, `.projinit/base/knowledge/procedural/VerificationTools.md`, `knowledge/episodic/Board.md`, `knowledge/procedural/TeamRule.md`, `knowledge/procedural/VerificationTools.md`, `knowledge/semantic/design/Checkers.md`, `knowledge/semantic/design/Team.md`, `knowledge/semantic/design/Templates.md`, `src/projinit/guard.py`, `src/projinit/report.py`, `src/projinit/team.py`, `src/projinit/template.py`, `src/projinit/templates/knowledge/procedural/TeamRule.md`, `src/projinit/templates/knowledge/procedural/VerificationTools.md`, `src/projinit/templates/skills/team-assign/SKILL.md`, `src/projinit/templates/skills/team-review/SKILL.md`, `src/projinit/templates/skills/team-setup/SKILL.md`, `src/projinit/templates/team/evaluator.md`, `src/projinit/templates/team/worker.md`, `tests/unit/test_guard.py`, `tests/unit/test_report.py`, `tests/unit/test_team.py`
+
+### 결과
+- 맥락 인계가 기록 조각의 진행 중 작업도 보인다.
+- 다시 볼 문서 절: knowledge/semantic/design/Checkers.md#19-팀-설정 ↔ src/projinit/team.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#19-팀-설정 ↔ src/projinit/team.py#render_team_section: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#19-팀-설정 ↔ tests/unit/test_team.py#TeamSettingsTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제 ↔ src/projinit/guard.py#guard: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제 ↔ src/projinit/team.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/report.py#check_worker_report: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/report.py#report_path: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/report.py#team_report_main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기 ↔ src/projinit/template.py#with_team_hooks: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/guard.py#guard: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/report.py#team_report_main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/team.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/check_tasks.py#collect_problems: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#task_append: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#task_cancel: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#task_done: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#task_show: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#task_start: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#work_base: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#5-테스트 ↔ tests/unit/test_check_docs.py#CheckDocsTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; … 외 2개
+
+### 검증
+- 관련 테스트와 전체 599개, 문서·포인터·작업 관리 검사 통과(평가자가 다시 돌림)
+
+
+## I55 딸린 worktree에서 조각으로 시작한 작업을 목업 표시 검사와 커밋 메시지 검사가 진행 중으로 보지 않는다
+
+- 시작일: 2026-12-18
+- 완료일: 2026-12-18
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-18: 작업을 시작했다.
+- 2026-12-18: records가 `check_tasks.read_work_items`를 두고 목업 표시 검사와 커밋 메시지 검사가 조각 상태를 보게 했고 평가를 거쳐 수락했다.
+- 2026-12-18: 완료 절차의 `facts` 절차: 올리지 않음: 결함 수정이다
+- 2026-12-18: 완료 절차의 정본 병합: Records.md 9.2절, 검사기 설계 4·10절을 고쳤다
+
+### 결정 사항
+- 없음
+
+### 변경 파일
+- `.claude/agents/evaluator.md`, `.claude/agents/worker-1.md`, `.claude/agents/worker-2.md`, `.claude/agents/worker-3.md`, `.claude/agents/worker-4.md`, `.claude/settings.json`, `.claude/skills/team-assign/SKILL.md`, `.claude/skills/team-review/SKILL.md`, `.claude/skills/team-setup/SKILL.md`, `.projinit/base/.claude/agents/evaluator.md`, `.projinit/base/.claude/agents/worker-1.md`, `.projinit/base/.claude/agents/worker-2.md`, `.projinit/base/.claude/agents/worker-3.md`, `.projinit/base/.claude/agents/worker-4.md`, `.projinit/base/.claude/settings.json`, `.projinit/base/.claude/skills/team-assign/SKILL.md`, `.projinit/base/.claude/skills/team-review/SKILL.md`, `.projinit/base/.claude/skills/team-setup/SKILL.md`, `.projinit/base/knowledge/procedural/TeamRule.md`, `.projinit/base/knowledge/procedural/VerificationTools.md`, `knowledge/episodic/Board.md`, `knowledge/procedural/TeamRule.md`, `knowledge/procedural/VerificationTools.md`, `knowledge/semantic/design/Checkers.md`, `knowledge/semantic/design/Team.md`, `knowledge/semantic/design/Templates.md`, `src/projinit/guard.py`, `src/projinit/report.py`, `src/projinit/team.py`, `src/projinit/template.py`, `src/projinit/templates/knowledge/procedural/TeamRule.md`, `src/projinit/templates/knowledge/procedural/VerificationTools.md`, `src/projinit/templates/skills/team-assign/SKILL.md`, `src/projinit/templates/skills/team-review/SKILL.md`, `src/projinit/templates/skills/team-setup/SKILL.md`, `src/projinit/templates/team/evaluator.md`, `src/projinit/templates/team/worker.md`, `tests/unit/test_guard.py`, `tests/unit/test_report.py`, `tests/unit/test_team.py`
+
+### 결과
+- 딸린 worktree에서 조각으로 시작한 작업을 목업 표시 검사와 커밋 메시지 검사가 진행 중으로 본다.
+- 다시 볼 문서 절: knowledge/semantic/design/Checkers.md#19-팀-설정 ↔ src/projinit/team.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#19-팀-설정 ↔ src/projinit/team.py#render_team_section: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#19-팀-설정 ↔ tests/unit/test_team.py#TeamSettingsTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제 ↔ src/projinit/guard.py#guard: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제 ↔ src/projinit/team.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/report.py#check_worker_report: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/report.py#report_path: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/report.py#team_report_main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기 ↔ src/projinit/template.py#with_team_hooks: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/guard.py#guard: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/report.py#team_report_main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/team.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/check_tasks.py#collect_problems: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#task_append: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#task_cancel: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#task_done: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#task_show: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#task_start: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#work_base: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#5-테스트 ↔ tests/unit/test_check_docs.py#CheckDocsTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; … 외 2개
+
+### 검증
+- 관련 테스트와 전체 599개, 문서·포인터·작업 관리 검사 통과(평가자가 다시 돌림)
+
+
+## I54 연결 이슈가 [ ]인 작업은 task start가 거부된다: 시작할 때 연결 이슈의 상태를 함께 바꾸지 않는다
+
+- 시작일: 2026-12-18
+- 완료일: 2026-12-18
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-18: 작업을 시작했다.
+- 2026-12-18: records가 `task start`가 연결된 `[ ]` 이슈도 `[~]`로 바꾸게 고쳤고 평가를 거쳐 수락했다.
+- 2026-12-18: 완료 절차의 `facts` 절차: 올리지 않음: 결함 수정이다
+- 2026-12-18: 완료 절차의 정본 병합: Records.md 3.1절을 고쳤다
+
+### 결정 사항
+- 없음
+
+### 변경 파일
+- `.claude/agents/evaluator.md`, `.claude/agents/worker-1.md`, `.claude/agents/worker-2.md`, `.claude/agents/worker-3.md`, `.claude/agents/worker-4.md`, `.claude/settings.json`, `.claude/skills/team-assign/SKILL.md`, `.claude/skills/team-review/SKILL.md`, `.claude/skills/team-setup/SKILL.md`, `.projinit/base/.claude/agents/evaluator.md`, `.projinit/base/.claude/agents/worker-1.md`, `.projinit/base/.claude/agents/worker-2.md`, `.projinit/base/.claude/agents/worker-3.md`, `.projinit/base/.claude/agents/worker-4.md`, `.projinit/base/.claude/settings.json`, `.projinit/base/.claude/skills/team-assign/SKILL.md`, `.projinit/base/.claude/skills/team-review/SKILL.md`, `.projinit/base/.claude/skills/team-setup/SKILL.md`, `.projinit/base/knowledge/procedural/TeamRule.md`, `.projinit/base/knowledge/procedural/VerificationTools.md`, `knowledge/episodic/Board.md`, `knowledge/procedural/TeamRule.md`, `knowledge/procedural/VerificationTools.md`, `knowledge/semantic/design/Checkers.md`, `knowledge/semantic/design/Team.md`, `knowledge/semantic/design/Templates.md`, `projinit.toml`, `src/projinit/guard.py`, `src/projinit/report.py`, `src/projinit/team.py`, `src/projinit/template.py`, `src/projinit/templates/knowledge/procedural/TeamRule.md`, `src/projinit/templates/knowledge/procedural/VerificationTools.md`, `src/projinit/templates/skills/team-assign/SKILL.md`, `src/projinit/templates/skills/team-review/SKILL.md`, `src/projinit/templates/skills/team-setup/SKILL.md`, `src/projinit/templates/team/evaluator.md`, `src/projinit/templates/team/worker.md`, `tests/unit/test_guard.py`, `tests/unit/test_report.py`, `tests/unit/test_team.py`
+
+### 결과
+- 연결 이슈가 [ ]로 딸린 작업도 task start로 시작하며, 연결 이슈가 함께 [~]가 된다.
+- 다시 볼 문서 절: knowledge/semantic/design/Checkers.md#19-팀-설정 ↔ src/projinit/team.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#19-팀-설정 ↔ src/projinit/team.py#render_team_section: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#19-팀-설정 ↔ tests/unit/test_team.py#TeamSettingsTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제 ↔ src/projinit/guard.py#guard: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제 ↔ src/projinit/team.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/report.py#check_worker_report: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/report.py#report_path: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/report.py#team_report_main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기 ↔ src/projinit/template.py#with_team_hooks: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/guard.py#guard: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/report.py#team_report_main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/team.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/check_tasks.py#collect_problems: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#task_append: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#task_cancel: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#task_done: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#task_show: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#task_start: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#work_base: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#5-테스트 ↔ tests/unit/test_check_docs.py#CheckDocsTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; … 외 2개
+
+### 검증
+- 관련 테스트와 전체 599개, 문서·포인터·작업 관리 검사 통과(평가자가 다시 돌림)
+
+
+## M17-T5 Orca 결합: `[integrations.orca]`로 `orca.yaml`·`.worktreeinclude` 만들기, worktree 점검, 작업별 기록 조각, 어댑터
+
+- 시작일: 2026-12-18
+- 완료일: 2026-12-18
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-18: 작업을 시작했다.
+- 2026-12-18: orca가 `orca.py`, `worktree.py`, `fragments.py`와 설계 문서를 만들었고 평가를 거쳐 수락했다. 작업자는 설계 문서를 코드 뒤에 썼고 목업을 두지 않았다. 이 기기에 Orca 앱이 없어 실제로 돌려 보지 못했다.
+- 2026-12-18: records가 기록 명령의 조각 쓰기와 `task fold`, 조각 폴더의 고아 문서 예외를 만들었고 평가를 거쳐 수락했다. 다른 검사가 조각 상태를 보게 하는 일은 I55, I56으로 나눴다.
+- 2026-12-18: 완료 절차의 `facts` 절차: 올리지 않음: 결정은 사건 기록(E59)과 Orca.md, Records.md 9절에 있다
+- 2026-12-18: 완료 절차의 정본 병합: Orca.md, Records.md 9절, Parallel.md 6절, 검사기 설계 3·25절, 검증 도구 19절을 고쳤다
+
+### 결정 사항
+- Orca와 함께 쓸 때는 PR 단위를 `task`로 둔다. worktree마다 브랜치와 PR이 따로 나오므로 브랜치 검사를 느슨하게 하지 않아도 된다. `tasks`가 주는 브랜치 이름은 `<작업 ID 소문자>-work`다(리드 판단).
+
+### 변경 파일
+- `.claude/agents/evaluator.md`, `.claude/agents/worker-1.md`, `.claude/agents/worker-2.md`, `.claude/agents/worker-3.md`, `.claude/agents/worker-4.md`, `.claude/settings.json`, `.claude/skills/team-assign/SKILL.md`, `.claude/skills/team-review/SKILL.md`, `.claude/skills/team-setup/SKILL.md`, `.projinit/base/.claude/agents/evaluator.md`, `.projinit/base/.claude/agents/worker-1.md`, `.projinit/base/.claude/agents/worker-2.md`, `.projinit/base/.claude/agents/worker-3.md`, `.projinit/base/.claude/agents/worker-4.md`, `.projinit/base/.claude/settings.json`, `.projinit/base/.claude/skills/team-assign/SKILL.md`, `.projinit/base/.claude/skills/team-review/SKILL.md`, `.projinit/base/.claude/skills/team-setup/SKILL.md`, `.projinit/base/knowledge/procedural/TaskRule.md`, `.projinit/base/knowledge/procedural/TeamRule.md`, `.projinit/base/knowledge/procedural/VerificationTools.md`, `knowledge/episodic/Board.md`, `knowledge/index.md`, `knowledge/procedural/TaskRule.md`, `knowledge/procedural/TeamRule.md`, `knowledge/procedural/VerificationTools.md`, `knowledge/prospective/ReviewQueue.md`, `knowledge/semantic/design/Checkers.md`, `knowledge/semantic/design/LongRun.md`, `knowledge/semantic/design/Orca.md`, `knowledge/semantic/design/Parallel.md`, `knowledge/semantic/design/Records.md`, `knowledge/semantic/design/Tasks.md`, `knowledge/semantic/design/Team.md`, `knowledge/semantic/design/Templates.md`, `knowledge/semantic/vision/Integration.md`, `projinit.toml`, `src/projinit/check_tasks.py`, `src/projinit/cli.py`, `src/projinit/config.py`, `src/projinit/fragments.py`, `src/projinit/guard.py`, `src/projinit/handoff.py`, `src/projinit/orca.py`, `src/projinit/records.py`, `src/projinit/report.py`, `src/projinit/run_checks.py`, `src/projinit/session_context.py`, `src/projinit/tasks.py`, `src/projinit/team.py`, `src/projinit/template.py`, `src/projinit/templates/knowledge/procedural/TaskRule.md`, `src/projinit/templates/knowledge/procedural/TeamRule.md`, `src/projinit/templates/knowledge/procedural/VerificationTools.md`, `src/projinit/templates/skills/team-assign/SKILL.md`, `src/projinit/templates/skills/team-review/SKILL.md`, `src/projinit/templates/skills/team-setup/SKILL.md`, `src/projinit/templates/team/evaluator.md`, `src/projinit/templates/team/worker.md`, `src/projinit/worktree.py`, `tests/scenario/test_task_rules.py`, `tests/unit/test_check_tasks.py`, `tests/unit/test_config.py`, `tests/unit/test_fragments.py`, `tests/unit/test_guard.py`, `tests/unit/test_handoff.py`, `tests/unit/test_orca.py`, `tests/unit/test_records.py`, `tests/unit/test_report.py`, `tests/unit/test_run_checks.py`, `tests/unit/test_session_context.py`, `tests/unit/test_tasks.py`, `tests/unit/test_team.py`, `tests/unit/test_worktree.py`
+
+### 결과
+- Orca 결합을 켠 프로젝트의 딸린 worktree에서는 기록 명령이 작업별 기록 조각만 쓰고, 병합 뒤 task fold로 합친다. orca.yaml·.worktreeinclude 내용, worktree 점검, 어댑터도 둔다.
+- 다시 볼 문서 절: knowledge/semantic/design/Checkers.md#1-실행-방법 ↔ src/projinit/cli.py#main: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#11-설정 ↔ src/projinit/config.py#Config.template_values: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#11-설정 ↔ src/projinit/config.py#load_config: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#19-팀-설정 ↔ src/projinit/config.py#TeamConfig: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#19-팀-설정 ↔ src/projinit/config.py#load_config: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#19-팀-설정 ↔ src/projinit/team.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#19-팀-설정 ↔ src/projinit/team.py#render_team_section: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#19-팀-설정 ↔ tests/unit/test_team.py#TeamSettingsTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제 ↔ src/projinit/guard.py#guard: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제 ↔ src/projinit/team.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/report.py#check_worker_report: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/report.py#report_path: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/report.py#team_report_main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/run_checks.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기 ↔ src/projinit/template.py#with_team_hooks: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/config.py#TeamConfig: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/config.py#load_config: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/guard.py#guard: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/report.py#team_report_main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/team.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; … 외 13개
+
+### 검증
+- 관련 테스트와 전체 599개, 문서·포인터·작업 관리 검사 통과(평가자가 다시 돌림)
+
+
 ## M17-T4 팀을 실험 기능으로 표시하고 worktree 격리 선택지와 검사 실패의 자동 반려
 
 - 시작일: 2026-12-18

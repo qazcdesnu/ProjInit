@@ -25,7 +25,7 @@ from projinit.doclib import (
     resolve_link,
     section_anchor,
 )
-from projinit.check_tasks import ISSUE_DOC, ONGOING_DOC, ROADMAP_DOC, WorkItem, parse_issues, parse_roadmap
+from projinit.check_tasks import ONGOING_DOC, WorkItem, read_work_items
 from projinit.languages import DEFINITION
 
 _LINE_ANCHOR_RE = re.compile(r"L\d+(-L?\d+)?")
@@ -274,14 +274,12 @@ def check_confirmations(
 
 
 def check_stubs(project: Project, modules: dict[Path, ModuleIndex]) -> list[Problem]:
-    """Report mock-up markers whose task is unknown or not in progress.
+    """Report mock-up markers whose task is unknown or not in progress, a record fragment counting as its status.
 
     @doc: knowledge/semantic/design/Checkers.md#4-포인터-검사기
+    @doc: knowledge/semantic/design/Records.md#92-검사기가-보는-상태
     """
-    items: dict[str, WorkItem] = {}
-    for doc, parse in ((ROADMAP_DOC, parse_roadmap), (ISSUE_DOC, parse_issues)):
-        if project.doc_path(doc).is_file():
-            items.update((item.id, item) for item in parse(project.doc_path(doc))[0])
+    items: dict[str, WorkItem] = {item.id: item for item in read_work_items(project)}
     problems = []
     for module in modules.values():
         for line, task_id in module.stubs:

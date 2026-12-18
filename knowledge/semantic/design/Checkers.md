@@ -73,7 +73,7 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
   - 첫 줄이 `# ` 제목이어야 한다. 그 뒤 빈 줄 다음의 연속된 줄들이 목적 문단이다.
   - 목적 문단 뒤의 빈 줄이 아닌 줄은 `## ` 제목이거나, `- `로 시작하고 문서 디렉터리 아래 `.md` 문서로 가는 링크를 가진 줄이어야 한다.
   - 펜스 코드 블록은 줄 위치와 상관없이 문제이며, 인라인 코드가 있는 줄도 문제다.
-- [find_orphans](../../../src/projinit/check_docs.py#find_orphans): 인덱스에서 문서 간 링크를 따라 너비 우선 탐색을 하고, 도달하지 못한 검사 대상 문서(진입 문서들 제외, README 포함)를 고아 문서로 보고한다. 인덱스가 없으면 그 자체를 문제로 보고한다.
+- [find_orphans](../../../src/projinit/check_docs.py#find_orphans): 인덱스에서 문서 간 링크를 따라 너비 우선 탐색을 하고, 도달하지 못한 검사 대상 문서(진입 문서들 제외, README 포함)를 고아 문서로 보고한다. 작업별 기록 조각(`knowledge/episodic/tasks/`, [긴 실행과 병렬 작업 설계 6.1절](Parallel.md#61-작업별-기록-조각))은 병합 뒤 접혀 사라지는 파일이라 뺀다. 인덱스가 없으면 그 자체를 문제로 보고한다.
 - [main](../../../src/projinit/check_docs.py#main): 네 검사를 실행하고 결과를 [1. 실행 방법](#1-실행-방법)의 형식으로 출력한다.
 
 ## 4. 포인터 검사기
@@ -101,7 +101,7 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
   - 새 포인터 D → S마다 `git show HEAD:<S의 파일>`을 `index_module`로 분석해, S와 관련 있는 심볼(S가 모듈이 아니면 모듈 제외)의 `@doc:`이 D를 가리켰는지 본다. 가리켰으면 확인이 필요하다. 파일이 `HEAD`에 없거나 분석에 실패하면 확인이 필요 없다.
   - 진행 중 문서에 [CONFIRM_PREFIX](../../../src/projinit/check_pointers.py#CONFIRM_PREFIX)(`- 포인터 확인: `) 뒤에 `<문서> → <파일>[#<한정 이름>]: <이유>`인 줄이 있으면 확인된 것이다. 이유가 비어 있으면 확인으로 보지 않는다. 없으면 문서 포인터의 줄에 `포인터 확인 필요`와 남길 줄을 보고한다.
   - git 저장소가 아니거나 `HEAD`가 없으면 빈 목록이다.
-- [check_stubs](../../../src/projinit/check_pointers.py#check_stubs): [목업 표시](../../procedural/Traceability.md#8-목업-표시)를 검사한다. 로드맵과 이슈를 [작업 관리 검사기](#6-작업-관리-검사기)의 `parse_roadmap`, `parse_issues`로 읽는다. 표시한 작업 ID가 없거나, 그 작업(연결 작업이 있으면 연결 작업)의 상태가 `[~]`가 아니면 문제다.
+- [check_stubs](../../../src/projinit/check_pointers.py#check_stubs): [목업 표시](../../procedural/Traceability.md#8-목업-표시)를 검사한다. 로드맵과 이슈를 [작업 관리 검사기](#6-작업-관리-검사기)의 `parse_roadmap`, `parse_issues`로 읽는다. 표시한 작업 ID가 없거나, 그 작업(연결 작업이 있으면 연결 작업)의 상태가 `[~]`가 아니면 문제다. 작업의 상태는 기록 조각이 있으면 조각의 상태다([기록 명령 설계 9.2절](Records.md#92-검사기가-보는-상태)). 로드맵과 이슈는 `read_work_items`로 읽는다(I55).
 - [main](../../../src/projinit/check_pointers.py#main): 설정의 코드 루트에 있는 코드 파일과 문서가 가리키는 코드 파일을 모두 분석하고, 위 검사를 두 단계로 실행해 결과를 [1. 실행 방법](#1-실행-방법)의 형식으로 출력한다. 1단계는 파일 분석의 문제, `collect_code_pointers`, `check_stubs`다. `collect_code_pointers`가 문제를 내면 `문서→코드 포인터 문제 <N>건을 먼저 고친다. 코드 쪽 검사는 그 뒤에 한다`를 출력하고 2단계 없이 끝난다. 2단계는 `check_doc_pointers`, `check_coverage`, `check_reciprocity`, `check_confirmations`다. 통과 요약에는 남은 목업 수를 함께 적는다.
 
 ## 5. 테스트
@@ -371,7 +371,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 
 - [SUBJECT_MAX_LENGTH](../../../src/projinit/check_commits.py#SUBJECT_MAX_LENGTH): 72.
 - [GIT_SUBJECT_PREFIXES](../../../src/projinit/check_commits.py#GIT_SUBJECT_PREFIXES): 검사를 건너뛰는 git이 만든 제목의 접두어. `Merge `, `Revert `, `fixup! `, `squash! `.
-- [work_statuses](../../../src/projinit/check_commits.py#work_statuses): `Project`를 받아 로드맵 태스크와 이슈의 ID → 상태 문자 사전을 돌려준다. 문서가 없으면 그 문서의 ID는 없는 것으로 본다.
+- [work_statuses](../../../src/projinit/check_commits.py#work_statuses): `Project`를 받아 로드맵 태스크와 이슈의 ID → 상태 문자 사전을 돌려준다. 문서가 없으면 그 문서의 ID는 없는 것으로 본다. 기록 조각이 있는 작업은 조각의 상태를 쓴다(`read_work_items`, I55).
 - [parse_subject](../../../src/projinit/check_commits.py#parse_subject): 제목 줄을 (작업 ID 목록, 진행 중 표기 여부, 요약)으로 나눈다. 형식이 틀리면 `None`이다.
 - [check_message](../../../src/projinit/check_commits.py#check_message): 메시지 하나의 문제 문장 목록을 돌려준다. 인자로 상태 사전, 시작 여부 확인(`[ ]` ID를 문제로 볼지), PR 제목인지(진행 중 표기를 문제로 볼지)를 받는다. `#` 줄을 지우고 앞뒤 빈 줄을 뗀 뒤 첫 줄을 제목으로 본다. git이 만든 제목이면 빈 목록이다.
 - [is_host_branch](../../../src/projinit/check_commits.py#is_host_branch): 브랜치 이름이 실행 환경이 정한 브랜치 패턴(`workflow.host_branches`, fnmatch) 중 하나에 맞는지 돌려준다(I45).
@@ -582,7 +582,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [collect_problems](../../../src/projinit/check_tasks.py#collect_problems): `Project`를 받아 작업 관리 검사기의 모든 검사를 돌려 문제 목록을 돌려준다. `check_tasks`의 `main`과 기록 명령이 함께 쓴다.
 - [PLACEHOLDER_LINES](../../../src/projinit/check_tasks.py#PLACEHOLDER_LINES): 자리표시 줄 `- 아직 없음`, `- 없음`. 기록 보존 검사가 비교하지 않는다([기록 명령 설계 4절](Records.md#4-자리표시-줄)).
 - [RecordError](../../../src/projinit/records.py#RecordError): 명령이 쓰지 않고 멈출 때의 예외. 문제 목록(`Problem`)을 담는다.
-- [Change](../../../src/projinit/records.py#Change): 명령 하나가 바꿀 파일과 새 내용의 묶음. 모두 만든 뒤 [apply_change](../../../src/projinit/records.py#apply_change)가 쓴다.
+- [Change](../../../src/projinit/records.py#Change): 명령 하나가 바꿀 파일과 새 내용의 묶음. 새 내용이 `None`이면 그 파일을 지운다(`task fold`가 조각을 지울 때, M17-T5). 기록 조각과 `task fold`는 [기록 명령 설계 9절](Records.md)에 있다. 모두 만든 뒤 [apply_change](../../../src/projinit/records.py#apply_change)가 쓴다.
 - [apply_change](../../../src/projinit/records.py#apply_change): 쓰기 전에 [collect_problems](../../../src/projinit/check_tasks.py#collect_problems)가 비어 있는지 보고, 파일을 쓴 뒤 다시 검사해 문제가 생기면 옛 내용으로 되돌리고 `RecordError`를 낸다. 바뀐 파일의 상대 경로 목록을 돌려준다.
 - [append_to_section](../../../src/projinit/records.py#append_to_section): 기록 하나의 줄 목록, 절 이름, 덧붙일 줄을 받아 그 절 끝에 줄을 덧붙인다. 그 절의 자리표시 줄은 지운다. 절이 없으면 [기록 형식](../../procedural/TaskRule.md#5-기록-형식)의 절 차례에서 뒤에 오는 첫 절 앞(없으면 끝)에 만든다.
 - [task_start](../../../src/projinit/records.py#task_start): 로드맵·이슈 줄을 `[~]`로 바꾸고 진행 중 끝에 기록을 만든다. 의존 작업이 `[x]`가 아니면 거부한다(M17-T2). 상태가 `[ ]`가 아니거나 경량 이슈면 멈춘다.

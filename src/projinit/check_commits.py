@@ -10,7 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from projinit.check_tasks import ISSUE_DOC, ROADMAP_DOC, parse_issues, parse_roadmap
+from projinit.check_tasks import read_work_items
 from projinit.config import ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem
 
@@ -31,16 +31,12 @@ _FIELD_SEP, _RECORD_SEP = "\x1f", "\x1e"
 
 
 def work_statuses(project: Project) -> dict[str, str]:
-    """Map every roadmap task and issue ID to its status mark.
+    """Map every roadmap task and issue ID to its status mark, a record fragment counting as its status.
 
     @doc: knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기
+    @doc: knowledge/semantic/design/Records.md#92-검사기가-보는-상태
     """
-    statuses: dict[str, str] = {}
-    for doc, parse in ((ROADMAP_DOC, parse_roadmap), (ISSUE_DOC, parse_issues)):
-        path = project.doc_path(doc)
-        if path.is_file():
-            statuses.update((item.id, item.status) for item in parse(path)[0])
-    return statuses
+    return {item.id: item.status for item in read_work_items(project)}
 
 
 def parse_subject(subject: str) -> tuple[list[str], bool, str] | None:

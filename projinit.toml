@@ -20,10 +20,11 @@ lead_paths = ["knowledge/prospective/**", "knowledge/episodic/**", "knowledge/se
 shared_read = ["AGENTS.md", "CLAUDE.md", "knowledge/index.md", "knowledge/procedural/**", "knowledge/episodic/Board.md", "projinit.toml", "knowledge/semantic/**", "src/**", "tests/**", "README.md", "pyproject.toml"]
 evaluator_model = ""
 slots = 4
+isolation = "none"
 
 [team.roles.records]
 description = "작업 관리 기록과 작업 필드: 로드맵 필드 읽기와 검사, 시작할 수 있는 작업 계산, 기록 명령"
-paths = ["src/projinit/records.py", "src/projinit/check_tasks.py", "src/projinit/tasks.py", "src/projinit/events.py", "src/projinit/facts.py", "src/projinit/check_docs.py", "tests/unit/test_records.py", "tests/unit/test_check_tasks.py", "tests/unit/test_tasks.py", "tests/unit/test_events.py", "tests/unit/test_facts.py", "tests/unit/test_check_docs.py", "tests/scenario/test_task_rules.py", "knowledge/semantic/design/Records.md", "knowledge/semantic/design/Tasks.md"]
+paths = ["src/projinit/records.py", "src/projinit/check_tasks.py", "src/projinit/tasks.py", "src/projinit/events.py", "src/projinit/facts.py", "src/projinit/check_docs.py", "src/projinit/check_pointers.py", "src/projinit/check_commits.py", "tests/unit/test_records.py", "tests/unit/test_check_tasks.py", "tests/unit/test_tasks.py", "tests/unit/test_events.py", "tests/unit/test_facts.py", "tests/unit/test_check_docs.py", "tests/unit/test_check_pointers.py", "tests/unit/test_check_commits.py", "tests/scenario/test_task_rules.py", "knowledge/semantic/design/Records.md", "knowledge/semantic/design/Tasks.md"]
 read = []
 model = ""
 slot = "worker-1"

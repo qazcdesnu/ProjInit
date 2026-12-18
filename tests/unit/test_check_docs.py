@@ -115,6 +115,12 @@ class CheckDocsTest(RepoTestCase):
         orphan = self.write("knowledge/semantic/Orphan.md", "# Orphan\n\n[index](../index.md)\n")
         self.assertEqual([problem.path for problem in find_orphans(load_project(self.root))], [orphan])
 
+    def test_record_fragments_are_not_orphans(self) -> None:
+        """@doc: knowledge/semantic/design/Records.md#92-검사기가-보는-상태"""
+        self.write("knowledge/episodic/tasks/M1-T1.md", "# M1-T1 작업 기록 조각\n\n[인덱스](../../index.md)\n")
+        orphan = self.write("knowledge/episodic/tasks2/M1-T1.md", "# 다른 폴더\n")
+        self.assertEqual([problem.path for problem in find_orphans(load_project(self.root))], [orphan])
+
     def test_reports_entry_without_index_link(self) -> None:
         self.write("AGENTS.md", "# C\n")
         self.assertEqual(len(check_entry(load_project(self.root))), 1)

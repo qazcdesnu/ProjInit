@@ -25,6 +25,7 @@ from projinit.events import (
     find_event_files,
     parse_events,
 )
+from projinit.fragments import FINISHED, IN_PROGRESS, Fragment, fragment_path, fragments_dir, list_fragments, parse_fragment
 from projinit.facts import check_fact_citations, FACTS_DOC, check_fact_preservation, check_facts, parse_facts
 from projinit.migrate import OLD_DOCS, old_doc_path
 
@@ -869,6 +870,115 @@ def current_milestones(tasks: list[WorkItem], records: list[Record]) -> set[int]
     return {milestone for started, milestone in started_by_milestone if started == last}
 
 
+def apply_fragments(items: list[WorkItem], fragments: list[Fragment]) -> list[WorkItem]:
+    """Return the work items with the status of their record fragment, and linked issues following it.
+
+    @doc: knowledge/semantic/design/Records.md#92-검사기가-보는-상태
+    """
+    states = {fragment.id: "~" if fragment.state == IN_PROGRESS else "x" for fragment in fragments}
+    items = [replace(item, status=states[item.id]) if item.id in states else item for item in items]
+    return [
+        replace(item, status=states[item.link]) if item.link in states and item.id not in states and item.status == " " else item
+        for item in items
+    ]
+
+
+def read_work_items(project: Project) -> list[WorkItem]:
+    """Return the roadmap tasks and issues with the status of their record fragments, skipping missing documents.
+
+    @doc: knowledge/semantic/design/Records.md#92-검사기가-보는-상태
+    """
+    items: list[WorkItem] = []
+    for doc, parse in ((ROADMAP_DOC, parse_roadmap), (ISSUE_DOC, parse_issues)):
+        path = project.doc_path(doc)
+        if path.is_file():
+            items += parse(path)[0]
+    return apply_fragments(items, list_fragments(project)[0])
+
+
+# A fragment file holds four header lines before the record heading.
+_FRAGMENT_HEADER_LINES = 4
+
+
+def fragment_record(project: Project, fragment: Fragment) -> Record:
+    """Return the record a fragment holds, with its lines as the ongoing or done document would hold them.
+
+    @doc: knowledge/semantic/design/Records.md#92-검사기가-보는-상태
+    """
+    path = fragment_path(project, fragment.id)
+    record = parse_records(path, "\n".join(fragment.block))[0][0]
+    record.line += _FRAGMENT_HEADER_LINES
+    return record
+
+
+def check_fragments(
+    project: Project, fragments: list[Fragment], items: list[WorkItem], records: list[Record]
+) -> list[Problem]:
+    """Report fragments of work already started by its line, fragments next to a record, and missing fields or sections.
+
+    The items are read from the roadmap and issues, before fragments apply; the records are the ongoing, done and archived ones.
+
+    @doc: knowledge/semantic/design/Records.md#92-검사기가-보는-상태
+    """
+    problems = []
+    statuses = {item.id: item.status for item in items}
+    recorded = {record.id for record in records}
+    for fragment in fragments:
+        record = fragment_record(project, fragment)
+        path = record.path
+        if statuses.get(fragment.id, " ") != " ":
+            problems.append(Problem(path, 1, f"{fragment.id}: 기록 조각이 있는데 로드맵·이슈 줄이 [ ]가 아님([{statuses[fragment.id]}]). task fold로 합친다"))
+        if fragment.id in recorded:
+            problems.append(Problem(path, 1, f"{fragment.id}: 기록 조각과 진행 중·완료 기록에 함께 있음"))
+        if fragment.state == FINISHED:
+            problems.extend(_check_record(record, ("시작일", "완료일"), _DONE_SECTIONS))
+        else:
+            problems.extend(_check_record(record, ("시작일",), ("계획",)))
+    return problems
+
+
+def _head_fragments(project: Project) -> list[Fragment]:
+    folder = fragments_dir(project)
+    try:
+        relative = folder.relative_to(project.root).as_posix()
+    except ValueError:
+        return []
+    listed = subprocess.run(
+        ["git", "-C", str(project.root), "ls-tree", "--name-only", "HEAD", f"{relative}/"], capture_output=True, encoding="utf-8"
+    )
+    if listed.returncode != 0:
+        return []
+    found = []
+    for name in listed.stdout.splitlines():
+        path = folder / Path(name).name
+        text = _head_text(project, path) if path.suffix == ".md" else None
+        fragment = parse_fragment(path, text)[0] if text is not None else None
+        if fragment is not None:
+            found.append(fragment)
+    return found
+
+
+def check_fragment_preservation(project: Project, fragments: list[Fragment], records: list[Record]) -> list[Problem]:
+    """Report lines of fragments in the last commit that were dropped, from the fragment or from the record it was folded into.
+
+    @doc: knowledge/semantic/design/Records.md#92-검사기가-보는-상태
+    """
+    current = {fragment.id: fragment for fragment in fragments}
+    by_id = {record.id: record for record in records}
+    problems = []
+    for old_fragment in _head_fragments(project):
+        old = fragment_record(project, old_fragment)
+        everything = [line for _, line in old.lines]
+        if old_fragment.id in current:
+            kept = everything if old_fragment.state == FINISHED else [line for section, line in old.lines if section in _APPEND_ONLY_SECTIONS]
+            problems += _missing_lines(old, kept, fragment_record(project, current[old_fragment.id]), "기록 조각에서 지워진 줄")
+        elif old_fragment.id in by_id:
+            problems += _missing_lines(old, everything, by_id[old_fragment.id], "기록 조각을 합치며 빠진 줄")
+        else:
+            problems.append(Problem(old.path, 1, f"{old_fragment.id}: 기록 조각이 진행 중·완료 기록에 합쳐지지 않고 사라짐"))
+    return problems
+
+
 def check_decision_events(
     current: list[Record], head: list[Record], event_ids: set[str]
 ) -> list[Problem]:
@@ -912,7 +1022,13 @@ def collect_problems(project: Project) -> list[Problem]:
             archives[archive_path], archive_problems = parse_records(archive_path)
             done_problems += archive_problems
         all_done = done + [record for records in archives.values() for record in records]
-        items = tasks + issues
+        fragments, fragment_problems = list_fragments(project)
+        fragment_ongoing = [fragment_record(project, fragment) for fragment in fragments if fragment.state == IN_PROGRESS]
+        fragment_done = [fragment_record(project, fragment) for fragment in fragments if fragment.state == FINISHED]
+        fragment_problems += check_fragments(project, fragments, tasks + issues, ongoing + all_done)
+        fragment_problems += check_fragment_preservation(project, fragments, ongoing + all_done)
+        items = apply_fragments(tasks + issues, fragments)
+        current_tasks = items[: len(tasks)]
         review_path = project.doc_path(REVIEW_DOC)
         reviews: list[ReviewItem] = []
         review_problems: list[Problem] = []
@@ -936,7 +1052,7 @@ def collect_problems(project: Project) -> list[Problem]:
         event_ids = {event.id for events in event_files.values() for event in events}
         head_all = _head_records(project, ongoing_path) + _head_records(project, done_path) + [
             record for path in _head_archive_paths(project) for record in _head_records(project, path)
-        ]
+        ] + [fragment_record(project, fragment) for fragment in _head_fragments(project)]
         facts_path = project.doc_path(FACTS_DOC)
         if facts_path.is_file():
             facts, fact_problems = parse_facts(facts_path)
@@ -947,9 +1063,9 @@ def collect_problems(project: Project) -> list[Problem]:
                 event_problems += check_fact_preservation(facts, facts_path, head_facts)
         event_problems += (
             check_events(event_files, {item.id for item in items}, milestones, frozen)
-            + check_event_placement(event_files, head_event_ids, current_milestones(tasks, ongoing + all_done))
+            + check_event_placement(event_files, head_event_ids, current_milestones(current_tasks, ongoing + all_done + fragment_ongoing + fragment_done))
             + check_event_preservation(event_files, head_event_texts)
-            + check_decision_events(ongoing + all_done, head_all, event_ids)
+            + check_decision_events(ongoing + all_done + fragment_ongoing + fragment_done, head_all, event_ids)
         )
         board_path = project.doc_path(BOARD_DOC)
         if board_path.is_file():
@@ -960,16 +1076,18 @@ def collect_problems(project: Project) -> list[Problem]:
         problems += (
             event_problems
             + issue_problems
+            + fragment_problems
             + check_dependencies(items)
             + ongoing_problems
             + done_problems
-            + check_states(items, ongoing, all_done)
+            + check_states(items, ongoing + fragment_ongoing, all_done + fragment_done)
             + check_records(ongoing_path, ongoing, done, frozen)
             + check_archives(tasks, done, archives, frozen)
             + check_preservation(project, ongoing_path, done_path, ongoing, all_done)
             + review_problems
             + check_references(
-                paths + [path for path in (review_path, run_log_path) if path.is_file()] + list(archives) + list(event_files) + [path for path in (facts_path,) if path.is_file()],
+                paths + [path for path in (review_path, run_log_path) if path.is_file()] + list(archives) + list(event_files) + [path for path in (facts_path,) if path.is_file()]
+                + [fragment_path(project, fragment.id) for fragment in fragments],
                 {item.id for item in items},
                 {item.id for item in reviews},
                 {path: set().union(*(frozen.get(other, set()) for other in [done_path, *archives])) for path in [done_path, *archives]},

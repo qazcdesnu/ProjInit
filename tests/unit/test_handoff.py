@@ -14,6 +14,7 @@ from unittest import mock
 from tests.support import RepoTestCase
 from projinit import handoff
 from projinit.config import load_project
+from projinit.fragments import Fragment, write_fragment
 from projinit.handoff import MAX_CHARS, handoff_context, handoff_text, ready_tasks
 
 _ONGOING = """# 진행 중
@@ -115,6 +116,28 @@ class HandoffTest(RepoTestCase):
         self.assertLessEqual(len(text), MAX_CHARS)
         self.assertIn("길어서 줄였다", text.splitlines()[-1])
         self.assertTrue(all(len(line) < 240 for line in text.splitlines()))
+
+    def fragment(self, work_id: str, state: str, extra: tuple[str, ...] = ()) -> None:
+        block = (f"## {work_id} 조각 작업", "", "- 시작일: 2026-12-18", "", "### 진행 기록", "", "- 2026-12-18: 시작했다.", *extra)
+        write_fragment(load_project(self.root), Fragment(work_id, state, block))
+
+    def test_in_progress_fragments_count_as_work_under_way(self) -> None:
+        self.fragment("M0-T3", "진행", ("- 2026-12-19: [설계](../semantic/A.md)를 썼다.", "", "### 결정 사항", "", "- 재시도는 3번"))
+        self.fragment("M0-T1", "완료")
+        self.write("knowledge/episodic/tasks/M0-T9.md", "깨진 조각\n")
+        with mock.patch.object(handoff, "_branch", return_value=""):
+            text = handoff_context(load_project(self.root))
+        self.assertEqual(
+            text.splitlines()[1:],
+            ["- 진행 중: M0-T3 조각 작업", "  - 마지막 진행 기록: 2026-12-19: 설계를 썼다.", "  - 결정: 재시도는 3번"],
+        )
+
+    def test_an_ongoing_record_wins_over_its_fragment(self) -> None:
+        self.write("knowledge/episodic/Ongoing.md", _ONGOING)
+        self.fragment("M0-T2", "진행")
+        text = handoff_text(load_project(self.root))
+        self.assertEqual(text.count("- 진행 중:"), 1)
+        self.assertIn("- 진행 중: M0-T2 둘", text)
 
     def test_ready_tasks_come_from_the_tasks_command(self) -> None:
         module = _tasks_module(json.dumps({"ok": True, "result": [{"id": "M0-T3", "title": "셋"}]}))

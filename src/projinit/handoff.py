@@ -20,11 +20,13 @@ from projinit.check_tasks import (
     RUN_LOG_DOC,
     AutonomousRun,
     Record,
+    fragment_record,
     parse_records,
     parse_reviews,
     parse_run_log,
 )
 from projinit.config import ConfigError, Project, load_project, report_config_error
+from projinit.fragments import IN_PROGRESS, list_fragments
 from projinit.run_checks import run_progress
 
 # @doc: knowledge/semantic/design/LongRun.md#93-구현
@@ -62,8 +64,14 @@ def _entries(record: Record, section: str) -> list[str]:
 
 
 def _ongoing(project: Project) -> list[Record]:
+    """Return the ongoing records, then the in-progress fragments of work without one."""
     path = project.doc_path(ONGOING_DOC)
-    return parse_records(path)[0] if path.is_file() else []
+    records = parse_records(path)[0] if path.is_file() else []
+    known = {record.id for record in records}
+    for fragment in list_fragments(project)[0]:
+        if fragment.state == IN_PROGRESS and fragment.id not in known:
+            records.append(fragment_record(project, fragment))
+    return records
 
 
 def _run(project: Project) -> AutonomousRun | None:

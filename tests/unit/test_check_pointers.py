@@ -262,3 +262,55 @@ class SymbolRefTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FragmentStatusTest(RepoTestCase):
+    """@doc: knowledge/semantic/design/Records.md#92-검사기가-보는-상태"""
+
+    def setUp(self) -> None:
+        import contextlib
+        import tempfile
+
+        from projinit.records import main as task_main
+
+        super().setUp()
+        self.write("projinit.toml", "[integrations.orca]\nenabled = true\n")
+        self.write("knowledge/prospective/Roadmap.md", "# 로드맵\n\n## M0 기반\n\n- [x] M0-T1 첫 작업\n- [ ] M0-T2 둘째\n\n## M1 다음\n\n- [ ] M1-T1 할 일\n- [ ] M1-T2 다른 일\n")
+        self.write("knowledge/prospective/Issue.md", "# 이슈\n")
+        self.write("knowledge/episodic/Ongoing.md", "# 진행 중\n\n없음\n")
+        done = "# 완료\n\n## M0-T1 첫 작업\n\n- 시작일: 2026-10-30\n- 완료일: 2026-10-30\n\n### 계획\n- 한다.\n\n### 진행 기록\n- 했다.\n\n### 결정 사항\n- 없음\n\n### 변경 파일\n- 없음\n\n### 결과\n- 됨.\n\n### 검증\n- 통과\n"
+        self.write("knowledge/episodic/Done.md", done)
+        identity = ("-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=/dev/null")
+        for args in (("init", "-q"), ("add", "-A"), ("commit", "-qm", "base")):
+            subprocess.run(["git", "-C", str(self.root), *identity, *args], check=True, capture_output=True)
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.linked = Path(holder.name).resolve() / "wt"
+        subprocess.run(["git", "-C", str(self.root), "worktree", "add", "-q", str(self.linked)], check=True, capture_output=True)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = task_main(["start", "M1-T1", "--root", str(self.linked)])
+        self.assertEqual(code, 0, output.getvalue())
+        code = '"""Mod.\n\n@stub: M1-T1\n"""\n\n\ndef later():\n    """Later.\n\n    @stub: M1-T2\n    """\n'
+        for root in (self.root, self.linked):
+            (root / "src").mkdir(exist_ok=True)
+            (root / "src/a.py").write_text(code, encoding="utf-8")
+
+    def stub_problems(self, root: Path) -> list[str]:
+        from projinit.check_pointers import check_stubs
+        from projinit.config import load_project
+
+        path = (root / "src/a.py").resolve()
+        return [problem.message for problem in check_stubs(load_project(root), {path: index_module(path, root)})]
+
+    def test_stub_of_work_started_in_a_fragment_passes(self) -> None:
+        self.assertEqual(self.stub_problems(self.linked), ["작업 M1-T2가 진행 중([~])이 아닌데 목업이 남아 있음"])
+        self.assertEqual(len(self.stub_problems(self.root)), 2)
+
+    def test_commit_of_work_started_in_a_fragment_passes(self) -> None:
+        from projinit.check_commits import check_message, work_statuses
+        from projinit.config import load_project
+
+        self.assertEqual(work_statuses(load_project(self.linked))["M1-T1"], "~")
+        self.assertEqual(check_message("M1-T1(진행 중): 목업", work_statuses(load_project(self.linked)), True), [])
+        self.assertNotEqual(check_message("M1-T1(진행 중): 목업", work_statuses(load_project(self.root)), True), [])

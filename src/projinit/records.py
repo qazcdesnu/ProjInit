@@ -33,6 +33,19 @@ from projinit.config import INDEX_NAME, ConfigError, Project, load_project, repo
 from projinit.doclib import Problem, display_path
 from projinit.events import EVENT_KINDS, EVENTS_GLOB, REJECT_CRITERIA, find_event_files, parse_events
 from projinit.facts import FACT_KINDS, FACTS_DOC, parse_facts
+from projinit.fragments import (
+    FINISHED,
+    IN_PROGRESS,
+    Fragment,
+    FragmentError,
+    fragment_path,
+    fragments_dir,
+    list_fragments,
+    parse_fragment,
+    read_fragment,
+    render_fragment,
+    uses_fragments,
+)
 from projinit.tasks import run_criteria, unfinished_dependencies, work_criteria
 
 _SECTION_ORDER = ("계획", "진행 기록", "결정 사항", "변경 파일", "결과", "검증")
@@ -57,12 +70,13 @@ class RecordError(Exception):
 
 @dataclass
 class Change:
-    """The new contents of the files that one command changes.
+    """The new contents of the files that one command changes; None removes the file.
 
     @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
+    @doc: knowledge/semantic/design/Records.md#91-조각-모드의-기록-명령
     """
 
-    files: dict[Path, str] = field(default_factory=dict)
+    files: dict[Path, str | None] = field(default_factory=dict)
     id: str = ""
     notes: list[str] = field(default_factory=list)
 
@@ -87,12 +101,16 @@ def apply_change(project: Project, change: Change) -> list[str]:
     """Write a change after checking before and after, undoing it if the after check fails.
 
     @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
+    @doc: knowledge/semantic/design/Records.md#91-조각-모드의-기록-명령
     """
     before = collect_problems(project)
     if before:
         raise RecordError(before)
     old = {path: (path.read_text(encoding="utf-8") if path.is_file() else None) for path in change.files}
     for path, text in change.files.items():
+        if text is None:
+            path.unlink(missing_ok=True)
+            continue
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
     after = collect_problems(project)
@@ -101,6 +119,7 @@ def apply_change(project: Project, change: Change) -> list[str]:
             if text is None:
                 path.unlink(missing_ok=True)
             else:
+                path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text, encoding="utf-8")
         raise RecordError(after)
     return [path.relative_to(project.root).as_posix() for path in change.files]
@@ -198,12 +217,46 @@ def _event_ids(project: Project) -> set[str]:
     return {event.id for path in find_event_files(project) for event in parse_events(path)[0]}
 
 
+def _fragment_of(project: Project, work_id: str) -> Fragment | None:
+    """Return the fragment of a work item; outside fragment mode a fragment means it must be folded first."""
+    try:
+        fragment = read_fragment(project, work_id)
+    except FragmentError as error:
+        raise RecordError(error.problems) from error
+    if fragment is not None and not uses_fragments(project):
+        raise _stop(fragment_path(project, work_id), f"{work_id}: 기록 조각에 있는 작업이다. 먼저 task fold로 합친다")
+    return fragment
+
+
+def _fragment_file(project: Project, fragment: Fragment) -> tuple[Path, str]:
+    """Return the path and text of a fragment after checking that it reads back."""
+    path = fragment_path(project, fragment.id)
+    text = render_fragment(fragment)
+    problems = parse_fragment(path, text)[1]
+    if problems:
+        raise RecordError(problems)
+    return path, text
+
+
+def _started_fragment(project: Project, work_id: str) -> Fragment:
+    """Return the in-progress fragment a fragment mode command writes to, refusing work without one."""
+    fragment = _fragment_of(project, work_id)
+    path = fragment_path(project, work_id)
+    if fragment is None:
+        raise _stop(path, f"{work_id}: 이 worktree에는 기록 조각이 없음. 여기서 task start로 시작한 작업만 기록하고, 주 작업 트리에서 시작한 작업은 주 작업 트리에서 기록한다")
+    if fragment.state != IN_PROGRESS:
+        raise _stop(path, f"{work_id}: 기록 조각이 이미 완료 상태임")
+    return fragment
+
+
 def task_start(project: Project, work_id: str, today: str, **options: object) -> Change:
     """Mark a task or issue in progress and add its ongoing record.
 
     @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
     """
     path, item = _find_item(project, work_id)
+    if _fragment_of(project, work_id) is not None:
+        raise _stop(fragment_path(project, work_id), f"{work_id}: 기록 조각이 이미 있음")
     if item.light is not None:
         raise _stop(path, f"{work_id}: 경량 이슈는 시작하지 않는다. 끝나면 issue done을 쓴다", item.line)
     if item.status != " ":
@@ -230,10 +283,20 @@ def task_start(project: Project, work_id: str, today: str, **options: object) ->
         "### 진행 기록",
         f"- {today}: 작업을 시작했다.",
     ]
+    if uses_fragments(project):
+        return Change(dict([_fragment_file(project, Fragment(work_id, IN_PROGRESS, tuple(block)))]), work_id)
     ongoing_path = project.doc_path(ONGOING_DOC)
     header, blocks, order = _split_records(ongoing_path, _read(ongoing_path))
     ongoing = _join_records(_ongoing_header(header), [blocks[key] for key in order] + [block], "없음")
-    return Change({path: _set_status(work_text, work_id, "~"), ongoing_path: ongoing}, work_id)
+    files: dict[Path, str | None] = {path: _set_status(work_text, work_id, "~"), ongoing_path: ongoing}
+    issue_path = project.doc_path(ISSUE_DOC)
+    issue_text = files.get(issue_path) or _read(issue_path)
+    linked = _linked_issues(issue_text, work_id, " ")
+    for issue in linked:
+        issue_text = _set_status(issue_text, issue, "~")
+    if linked:
+        files[issue_path] = issue_text
+    return Change(files, work_id)
 
 
 def task_append(project: Project, work_id: str, section: str, line: str) -> Change:
@@ -242,12 +305,17 @@ def task_append(project: Project, work_id: str, section: str, line: str) -> Chan
     @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
     """
     ongoing_path = project.doc_path(ONGOING_DOC)
-    header, blocks, order = _split_records(ongoing_path, _read(ongoing_path))
-    if work_id not in blocks:
-        raise _stop(ongoing_path, f"{work_id}: 진행 중 기록이 없음. 먼저 task start를 쓴다")
     event = _EVENT_ID_RE.search(line) if section == "결정 사항" and "(사용자 결정," in line else None
     if event and event.group(0) not in _event_ids(project):
         raise _stop(ongoing_path, f"{work_id}: 사건 기록에 없는 사건 {event.group(0)}. 먼저 event add로 적는다")
+    if uses_fragments(project):
+        fragment = _started_fragment(project, work_id)
+        block = append_to_section(list(fragment.block), section, line)
+        return Change(dict([_fragment_file(project, Fragment(work_id, IN_PROGRESS, tuple(block)))]), work_id)
+    _fragment_of(project, work_id)
+    header, blocks, order = _split_records(ongoing_path, _read(ongoing_path))
+    if work_id not in blocks:
+        raise _stop(ongoing_path, f"{work_id}: 진행 중 기록이 없음. 먼저 task start를 쓴다")
     blocks[work_id] = append_to_section(blocks[work_id], section, line)
     return Change({ongoing_path: _join_records(header, [blocks[key] for key in order], "없음")}, work_id)
 
@@ -255,7 +323,7 @@ def task_append(project: Project, work_id: str, section: str, line: str) -> Chan
 def _record_docs(project: Project) -> set[str]:
     folder = project.doc_path(DONE_DOC).parent
     names = {project.doc_path(name) for name in (ROADMAP_DOC, ISSUE_DOC, ONGOING_DOC, DONE_DOC, FACTS_DOC, RUN_LOG_DOC)}
-    names |= set(folder.glob(DONE_ARCHIVE_GLOB)) | set(folder.glob(EVENTS_GLOB))
+    names |= set(folder.glob(DONE_ARCHIVE_GLOB)) | set(folder.glob(EVENTS_GLOB)) | set(fragments_dir(project).glob("*.md"))
     return {path.relative_to(project.root).as_posix() for path in names}
 
 
@@ -267,12 +335,17 @@ _REVIEW_LIMIT = 20
 
 
 def work_base(project: Project, work_id: str) -> str:
-    """Return the commit a task started from: the parent of the commit that first added its record, or HEAD.
+    """Return the commit a task started from: the parent of the commit that first added its record or fragment, or HEAD.
 
     @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
+    @doc: knowledge/semantic/design/Records.md#91-조각-모드의-기록-명령
     """
     ongoing = project.doc_path(ONGOING_DOC).relative_to(project.root).as_posix()
-    found = _git(project, "log", "--format=%H", "--reverse", "-S", f"## {work_id} ", "--", ongoing)
+    try:
+        fragment = fragment_path(project, work_id).relative_to(project.root).as_posix()
+    except FragmentError:
+        fragment = ongoing
+    found = _git(project, "log", "--format=%H", "--reverse", "-S", f"## {work_id} ", "--", ongoing, fragment)
     first = found.stdout.split()[0] if found.returncode == 0 and found.stdout.split() else None
     if first and _git(project, "rev-parse", "--verify", "--quiet", f"{first}^").returncode == 0:
         return f"{first}^"
@@ -318,11 +391,18 @@ def _closed_milestone(roadmap_text: str, work_id: str) -> int | None:
     return milestone if statuses and all(status == "x" for status in statuses) else None
 
 
+def _with_finish_date(block: list[str], today: str) -> list[str]:
+    if any(line.startswith("- 완료일:") for line in block):
+        return block
+    at = next((index + 1 for index, line in enumerate(block) if line.startswith("- 시작일:")), 1)
+    return block[:at] + [f"- 완료일: {today}"] + block[at:]
+
+
 def _finish(project: Project, work_id: str, block: list[str], today: str, suffix: str = "") -> Change:
     """Move a finished record to the top of the done document, mark the work done and archive."""
-    if not any(line.startswith("- 완료일:") for line in block):
-        at = next((index + 1 for index, line in enumerate(block) if line.startswith("- 시작일:")), 1)
-        block = block[:at] + [f"- 완료일: {today}"] + block[at:]
+    block = _with_finish_date(block, today)
+    if uses_fragments(project):
+        return Change(dict([_fragment_file(project, Fragment(work_id, FINISHED, tuple(block)))]), work_id)
     files: dict[Path, str] = {}
     ongoing_path = project.doc_path(ONGOING_DOC)
     header, blocks, order = _split_records(ongoing_path, _read(ongoing_path))
@@ -353,12 +433,12 @@ def _finish(project: Project, work_id: str, block: list[str], today: str, suffix
     return change
 
 
-def _linked_issues(issue_text: str, work_id: str) -> list[str]:
+def _linked_issues(issue_text: str, work_id: str, statuses: str = " ~") -> list[str]:
     linked, current = [], None
     for line in _lines(issue_text):
         match = _STATUS_LINE_RE.match(line)
         if match:
-            current = match.group(2) if match.group(1) != "x" else None
+            current = match.group(2) if match.group(1) in statuses else None
             continue
         detail = _ISSUE_DETAIL_RE.match(line)
         if detail and current and detail.group(1) == work_id:
@@ -384,6 +464,14 @@ def _run_check(project: Project) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         encoding="utf-8",
     )
+
+
+def _current_blocks(project: Project, work_id: str) -> dict[str, list[str]]:
+    """Return the ongoing record blocks, or in fragment mode the block of the work's in-progress fragment."""
+    if uses_fragments(project):
+        return {work_id: list(_started_fragment(project, work_id).block)}
+    ongoing_path = project.doc_path(ONGOING_DOC)
+    return _split_records(ongoing_path, _read(ongoing_path))[1]
 
 
 def _code_span(text: str) -> str:
@@ -417,10 +505,13 @@ def task_done(
     @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
     """
     path, item = _find_item(project, work_id)
-    if item.status != "~":
-        raise _stop(path, f"{work_id}: 상태가 [~]가 아니라 완료할 수 없음([{item.status}])", item.line)
+    fragments = uses_fragments(project)
+    if not fragments:
+        _fragment_of(project, work_id)
+        if item.status != "~":
+            raise _stop(path, f"{work_id}: 상태가 [~]가 아니라 완료할 수 없음([{item.status}])", item.line)
     ongoing_path = project.doc_path(ONGOING_DOC)
-    _, blocks, _ = _split_records(ongoing_path, _read(ongoing_path))
+    blocks = _current_blocks(project, work_id)
     if work_id not in blocks:
         raise _stop(ongoing_path, f"{work_id}: 진행 중 기록이 없음")
     if not facts.strip():
@@ -436,7 +527,7 @@ def task_done(
     criteria = _check_criteria(project, work_id, path, item.line)
     if criteria:
         # The commands may have written to the record.
-        _, blocks, _ = _split_records(ongoing_path, _read(ongoing_path))
+        blocks = _current_blocks(project, work_id)
         if work_id not in blocks:
             raise _stop(ongoing_path, f"{work_id}: 완료 조건을 돌리는 사이 진행 중 기록이 사라짐")
     block = blocks[work_id]
@@ -467,8 +558,16 @@ def task_cancel(project: Project, work_id: str, today: str, reason: str) -> Chan
     path, item = _find_item(project, work_id)
     if item.status == "x":
         raise _stop(path, f"{work_id}: 이미 [x]라 취소할 수 없음", item.line)
-    ongoing_path = project.doc_path(ONGOING_DOC)
-    _, blocks, _ = _split_records(ongoing_path, _read(ongoing_path))
+    fragment = _fragment_of(project, work_id)
+    if fragment is not None and fragment.state != IN_PROGRESS:
+        raise _stop(fragment_path(project, work_id), f"{work_id}: 기록 조각이 이미 완료 상태임")
+    if uses_fragments(project) and fragment is None and item.status != " ":
+        raise _stop(path, f"{work_id}: 주 작업 트리에서 시작한 작업은 주 작업 트리에서 취소한다", item.line)
+    if fragment is not None:
+        blocks = {work_id: list(fragment.block)}
+    else:
+        ongoing_path = project.doc_path(ONGOING_DOC)
+        _, blocks, _ = _split_records(ongoing_path, _read(ongoing_path))
     block = blocks.get(work_id) or [
         f"## {work_id} {_item_title(_read(path), work_id)}",
         "",
@@ -531,22 +630,124 @@ def task_show(project: Project, work_id: str | None) -> str:
     """
     ongoing_path = project.doc_path(ONGOING_DOC)
     _, blocks, order = _split_records(ongoing_path, _read(ongoing_path))
+    fragments, problems = list_fragments(project)
+    if problems:
+        raise RecordError(problems)
     if work_id is None:
-        if not order:
-            return "진행 중인 작업 없음"
         rows = []
         for key in order:
-            started = next((line.split(":", 1)[1].strip() for line in blocks[key] if line.startswith("- 시작일:")), "")
-            rows.append(f"{blocks[key][0][3:]} (시작 {started})")
-        return "\n".join(rows)
+            rows.append(f"{blocks[key][0][3:]} (시작 {_started(blocks[key])})")
+        for fragment in fragments:
+            if fragment.state == IN_PROGRESS:
+                rows.append(f"{fragment.block[0][3:]} (시작 {_started(list(fragment.block))}, 기록 조각)")
+        return "\n".join(rows) if rows else "진행 중인 작업 없음"
     if work_id in blocks:
         return _text(blocks[work_id]).rstrip("\n")
+    for fragment in fragments:
+        if fragment.id == work_id:
+            return _text([f"(기록 조각, 상태: {fragment.state})", *fragment.block]).rstrip("\n")
     done_path = project.doc_path(DONE_DOC)
     for path in [done_path, *sorted(done_path.parent.glob(DONE_ARCHIVE_GLOB))]:
         _, done_blocks, _ = _split_records(path, _read(path))
         if work_id in done_blocks:
             return _text(done_blocks[work_id]).rstrip("\n")
     raise _stop(ongoing_path, f"{work_id}: 진행 중·완료 기록이 없음")
+
+
+def _started(block: list[str]) -> str:
+    return next((line.split(":", 1)[1].strip() for line in block if line.startswith("- 시작일:")), "")
+
+
+def _closed_set(roadmap_text: str) -> set[int]:
+    statuses: dict[int, list[str]] = {}
+    for line in _lines(roadmap_text):
+        found = _STATUS_LINE_RE.match(line)
+        task = _TASK_ID_RE.fullmatch(found.group(2)) if found else None
+        if task:
+            statuses.setdefault(int(task.group(1)), []).append(found.group(1))
+    return {milestone for milestone, marks in statuses.items() if all(mark == "x" for mark in marks)}
+
+
+def _is_cancelled(block: list[str]) -> bool:
+    headings = [index for index, line in enumerate(block) if line == "### 결과"]
+    if not headings:
+        return False
+    end = next((index for index in range(headings[0] + 1, len(block)) if block[index].startswith("### ")), len(block))
+    return any(line.startswith("- 취소: ") for line in block[headings[0] + 1 : end])
+
+
+def _insert_done(blocks: dict[str, list[str]], order: list[str], block: list[str], work_id: str) -> None:
+    """Put a done record before the first one finished on its date or earlier, keeping the latest first."""
+    mine = _finished_on(block)
+    at = len(order)
+    if mine:
+        at = next((index for index, key in enumerate(order) if (other := _finished_on(blocks[key])) and other <= mine), len(order))
+    blocks[work_id] = block
+    order.insert(at, work_id)
+
+
+def _finished_on(block: list[str]) -> date | None:
+    value = next((line.split(":", 1)[1].strip() for line in block if line.startswith("- 완료일:")), "")
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def task_fold(project: Project, work_ids: list[str]) -> Change:
+    """Fold record fragments into the ongoing and done records and the roadmap and issue lines, then remove them.
+
+    @doc: knowledge/semantic/design/Records.md#93-task-fold
+    """
+    folder = fragments_dir(project)
+    if uses_fragments(project):
+        raise _stop(folder, "task fold는 주 작업 트리에서 한다. 이 worktree는 기록 조각을 쓴다")
+    fragments, problems = list_fragments(project)
+    if problems:
+        raise RecordError(problems)
+    known = {fragment.id for fragment in fragments}
+    missing = [work_id for work_id in work_ids if work_id not in known]
+    if missing:
+        raise _stop(folder, f"기록 조각이 없는 작업: {', '.join(missing)}")
+    chosen = [fragment for fragment in fragments if not work_ids or fragment.id in work_ids]
+    if not chosen:
+        raise _stop(folder, "합칠 기록 조각이 없음")
+    roadmap_path, issue_path = project.doc_path(ROADMAP_DOC), project.doc_path(ISSUE_DOC)
+    ongoing_path, done_path = project.doc_path(ONGOING_DOC), project.doc_path(DONE_DOC)
+    texts = {path: _read(path) for path in (roadmap_path, issue_path)}
+    closed_before = _closed_set(texts[roadmap_path])
+    header, blocks, order = _split_records(ongoing_path, _read(ongoing_path))
+    done_header, done_blocks, done_order = _split_records(done_path, _read(done_path))
+    files: dict[Path, str | None] = {}
+    for fragment in chosen:
+        work_path = _work_doc(project, fragment.id)
+        block = list(fragment.block)
+        if fragment.state == IN_PROGRESS:
+            texts[work_path] = _set_status(texts[work_path], fragment.id, "~")
+            for issue in _linked_issues(texts[issue_path], fragment.id, " "):
+                texts[issue_path] = _set_status(texts[issue_path], issue, "~")
+            blocks[fragment.id] = block
+            order.append(fragment.id)
+        else:
+            texts[work_path] = _set_status(texts[work_path], fragment.id, "x", " (취소)" if _is_cancelled(block) else "")
+            for issue in _linked_issues(texts[issue_path], fragment.id):
+                texts[issue_path] = _set_status(texts[issue_path], issue, "x")
+            _insert_done(done_blocks, done_order, block, fragment.id)
+        files[fragment_path(project, fragment.id)] = None
+    files[ongoing_path] = _join_records(_ongoing_header(header), [blocks[key] for key in order], "없음")
+    done_text = _join_records(done_header, [done_blocks[key] for key in done_order], None)
+    change = Change(files, ", ".join(fragment.id for fragment in chosen))
+    for milestone in sorted(_closed_set(texts[roadmap_path]) - closed_before):
+        archive_path = done_path.parent / f"Done-M{milestone}.md"
+        if archive_path.exists():
+            raise _stop(archive_path, f"M{milestone}: 보관 문서가 이미 있음")
+        done_text, files[archive_path] = archive_milestone(done_text, texts[roadmap_path], milestone)
+        change.notes.append(f"M{milestone}이 닫혀 완료 기록을 {archive_path.name}로 보관했다")
+    files[done_path] = done_text
+    for path, text in texts.items():
+        if text != _read(path):
+            files[path] = text
+    return change
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -585,6 +786,8 @@ def _parser() -> argparse.ArgumentParser:
     cancel.add_argument("--reason", required=True)
     show = commands.add_parser("show", parents=[common], help="진행 중인 작업이나 기록 하나를 보여 준다")
     show.add_argument("id", nargs="?")
+    fold = commands.add_parser("fold", parents=[common], help="주 작업 트리에서 기록 조각을 진행 중·완료 기록과 로드맵·이슈에 합친다")
+    fold.add_argument("ids", nargs="*", help="합칠 작업 ID(없으면 모든 조각)")
     return parser
 
 
@@ -603,6 +806,8 @@ def _build(project: Project, args: argparse.Namespace, today: str) -> Change:
         return task_append(project, args.id, "변경 파일", "- " + ", ".join(f"`{name}`" for name in names))
     if args.command == "done":
         return task_done(project, args.id, today, args.result, args.facts, args.verify, args.canon)
+    if args.command == "fold":
+        return task_fold(project, args.ids)
     return task_cancel(project, args.id, today, args.reason)
 
 

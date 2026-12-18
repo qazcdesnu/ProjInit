@@ -20,6 +20,7 @@ from projinit.check_tasks import (
     REVIEW_DOC,
     ROADMAP_DOC,
     WorkItem,
+    apply_fragments,
     check_dependencies,
     parse_issues,
     parse_reviews,
@@ -27,6 +28,7 @@ from projinit.check_tasks import (
 )
 from projinit.config import ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem, display_path
+from projinit.fragments import list_fragments
 
 # @doc: knowledge/semantic/design/Tasks.md#5-완료-조건-실행
 CRITERION_TIMEOUT = 600
@@ -106,7 +108,8 @@ def _read_items(project: Project) -> tuple[list[WorkItem], list[Problem]]:
         found, found_problems = parse(path)
         items += found
         problems += found_problems
-    return items, problems
+    fragments, fragment_problems = list_fragments(project)
+    return apply_fragments(items, fragments), problems + fragment_problems
 
 
 def _stopped_work(project: Project) -> tuple[dict[str, list[str]], list[Problem]]:
