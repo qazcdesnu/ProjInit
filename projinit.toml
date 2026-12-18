@@ -23,7 +23,7 @@ slots = 4
 
 [team.roles.records]
 description = "작업 관리 기록과 작업 필드: 로드맵 필드 읽기와 검사, 시작할 수 있는 작업 계산, 기록 명령"
-paths = ["src/projinit/records.py", "src/projinit/check_tasks.py", "src/projinit/tasks.py", "src/projinit/events.py", "src/projinit/facts.py", "tests/unit/test_records.py", "tests/unit/test_check_tasks.py", "tests/unit/test_tasks.py", "tests/unit/test_events.py", "tests/unit/test_facts.py", "tests/scenario/test_task_rules.py", "knowledge/semantic/design/Records.md", "knowledge/semantic/design/Tasks.md"]
+paths = ["src/projinit/records.py", "src/projinit/check_tasks.py", "src/projinit/tasks.py", "src/projinit/events.py", "src/projinit/facts.py", "src/projinit/check_docs.py", "tests/unit/test_records.py", "tests/unit/test_check_tasks.py", "tests/unit/test_tasks.py", "tests/unit/test_events.py", "tests/unit/test_facts.py", "tests/unit/test_check_docs.py", "tests/scenario/test_task_rules.py", "knowledge/semantic/design/Records.md", "knowledge/semantic/design/Tasks.md"]
 read = []
 model = ""
 slot = "worker-1"
