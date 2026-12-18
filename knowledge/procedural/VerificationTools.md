@@ -294,7 +294,7 @@ gh pr list --state open --json number,headRefName,headRefOid > open-prs.json
 작업 관리 기록을 [작업 관리 규칙](TaskRule.md#6-문서-형식)의 형식대로 쓰는 명령이다. 손으로 써도 [작업 관리 검사기](#6-작업-관리-검사기)가 같은 형식을 검사한다. 명령은 쓰기 전 검사가 실패하면 쓰지 않고, 쓴 뒤 검사가 실패하면 되돌린다.
 
 ```sh
-<projinit> task start|log|decide|files|done|cancel|show <작업 ID> …
+<projinit> task start|log|decide|files|done|cancel|show|fold <작업 ID> …
 <projinit> issue add|done …
 <projinit> event add <종류> <요약> --task <작업 ID> …
 <projinit> fact add|replace …
@@ -309,6 +309,7 @@ gh pr list --state open --json number,headRefName,headRefOid > open-prs.json
 - `task log`, `decide`, `files`는 진행 중 기록의 그 절에 줄을 덧붙이고 그 절의 자리표시 줄을 지운다. `--from-git`은 그 기록이 처음 커밋된 뒤 바뀐 파일(작업 관리 문서 제외)을 넣는다.
 - `task done <작업 ID> --result <글> --facts <글> --canon <글> [--verify <글>]`은 `--verify`가 없으면 일괄 검사를 통과해야 한다. 사실·결정 목록 절차 줄, 빈 절의 `- 없음`, 변경 파일(비어 있으면 위의 파일, 스테이징한 것이 있으면 그것만), 결과, 검증, `완료일`을 채워 완료 맨 위로 옮기고, 그 작업과 연결된 이슈를 `[x]`로 바꾸며, 마일스톤이 닫히면 [보관](TaskRule.md#47-완료-기록-보관)한다. `task cancel`은 줄 끝에 `(취소)`를 붙여 `[x]`로 바꾸고 사유를 결과에 적어 옮긴다. `task show`는 진행 중 목록이나 기록 하나를 보여 준다.
 
+- Orca 결합을 켠 프로젝트의 딸린 worktree에서 `task` 명령은 작업별 기록 조각(`knowledge/episodic/tasks/<작업 ID>.md`)만 쓰고, 병합 뒤 주 작업 트리에서 `task fold`가 조각을 기록과 로드맵·이슈에 합친다.
 - `issue add`는 다음 번호(`--hotfix`면 `H`)의 이슈를 덧붙인다(`--light` 경량, `--link` 연결 작업). `issue done`은 경량 이슈를 닫는다.
 - `event add`는 [진행 중인 마일스톤](TaskRule.md#414-사건-기록)의 사건 기록에 다음 번호로 적고, 문서가 없으면 만들어 인덱스에 링크한다. `사용자 요청`·`사용자 결정`이 아니면 `--by`와 `--to`, `반려`면 `--criterion`과 `--fix`가 있어야 한다.
 - `fact add`는 다음 번호 항목을, `fact replace`는 새 항목과 옛 항목의 `대체됨`을 쓴다. `run`은 [자율 실행 기록](TaskRule.md#69-자율-실행-기록)의 지금 실행을 시작·멈춤·재개하고, `end`로 지난 실행의 한 줄로 옮긴다.

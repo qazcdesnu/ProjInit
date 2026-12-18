@@ -560,6 +560,8 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 
 [tests/unit/test_team.py](../../../tests/unit/test_team.py)가 켜고 끄기와 팀 hook 설정을 확인한다.
 
+- [TEAM_REPORT_TIMEOUT](../../../src/projinit/template.py#TEAM_REPORT_TIMEOUT): 작업자 보고 hook(SubagentStop의 `team-report`)의 시간 제한 1800초. 보고 hook이 맡은 작업의 완료 조건 명령(하나에 600초까지)을 돌리므로, 다른 팀 hook의 60초로는 시간이 넘어 자동 반려 없이 통과한다(M17-T4, [팀 운영 설계 16절](Team.md)).
+
 ## 24. 작업자 칸과 팀 스펙 동기화
 
 [팀 운영 설계 3절](Team.md#3-팀-설정)의 작업자 칸과, 리드가 고친 팀 스펙에 `.claude/`를 맞추는 일을 구현한다(I43).

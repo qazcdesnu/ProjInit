@@ -5,11 +5,11 @@
 
 import io
 import subprocess
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 
 from tests.support import RepoTestCase
 from projinit.config import ConfigError, Role, TeamConfig, load_config, load_project
-from projinit.team import lead_paths, main, matches, replace_team_section, shared_read, unowned_files
+from projinit.team import EXPERIMENTAL_NOTICE, lead_paths, main, matches, replace_team_section, shared_read, unowned_files
 
 BASE = """[projinit]
 agents = ["claude"]
@@ -142,6 +142,24 @@ class TeamSettingsTest(RepoTestCase):
         self.assertEqual(load_config(self.root).team.lead_paths, ())
         self.assertIn('repository = "git@github.com:me/demo.git"', (self.root / "projinit.toml").read_text())
 
+    def test_isolation_is_set_kept_and_shown(self) -> None:
+        """@doc: knowledge/semantic/design/Team.md#165-테스트"""
+        self.write("projinit.toml", BASE)
+        code, output = self.run_team()
+        self.assertEqual(code, 0)
+        self.assertTrue(output.startswith(f"team: {EXPERIMENTAL_NOTICE}\n"))
+        self.assertIn("isolation = none\n", output)
+        code, output = self.run_team("set", "--isolation", "worktree")
+        self.assertEqual(code, 0)
+        self.assertIn('isolation = worktree (Agent 도구에 isolation: "worktree"를 넘겨 띄운다)', output)
+        self.run_team("role", "add", "api", "--paths", "src/api/**")
+        self.assertEqual(load_config(self.root).team.isolation, "worktree")
+        self.assertIn('\nisolation = "worktree"\n', (self.root / "projinit.toml").read_text())
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            main(["--root", str(self.root), "set", "--isolation", "docker"])
+        self.assertEqual(self.run_team("set", "--isolation", "none")[0], 0)
+        self.assertEqual(load_config(self.root).team.isolation, "none")
+
 
 class TeamSwitchTest(RepoTestCase):
     """@doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기"""
@@ -161,6 +179,7 @@ class TeamSwitchTest(RepoTestCase):
             self.assertEqual(main(["--root", str(self.root), "on"]), 0)
         self.assertIn("다시 씀: .claude/settings.json", output.getvalue())
         self.assertIn("team: 여러 작업을 함께 맡기도록 PR 단위를 milestone으로 바꿨다", output.getvalue())
+        self.assertIn(f"team: {EXPERIMENTAL_NOTICE}", output.getvalue())
         self.assertEqual(load_project(self.root).config.pr_unit, "milestone")
         hooks = json_module.loads(settings.read_text())["hooks"]
         self.assertEqual(sorted(hooks), ["PostToolUse", "PreToolUse", "SessionStart", "Stop", "SubagentStart", "SubagentStop"])
@@ -170,6 +189,8 @@ class TeamSwitchTest(RepoTestCase):
         self.assertEqual([group["hooks"][0]["command"].split()[-2] for group in hooks["SubagentStart"]], ["team-board", "team-report"])
         for relative in (".claude/skills/team-assign/SKILL.md", ".claude/skills/team-review/SKILL.md", ".claude/agents/worker-1.md", ".claude/agents/evaluator.md"):
             self.assertTrue((self.root / relative).is_file(), relative)
+        for relative in (".claude/skills/team-assign/SKILL.md", ".claude/skills/team-review/SKILL.md", ".claude/skills/team-setup/SKILL.md"):
+            self.assertIn(EXPERIMENTAL_NOTICE, (self.root / relative).read_text(), relative)
         project = load_project(self.root)
         self.assertEqual(check_common_files(project) + check_skills(project) + check_team_agents(project), [])
         with redirect_stdout(io.StringIO()):

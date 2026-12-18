@@ -4,12 +4,6 @@
 
 ## 맡긴 일
 
-### M17-T4 → team
-- 목표: 팀을 실험 기능으로 표시하고, 작업자를 git worktree에 격리하는 선택지와, 작업자가 끝낼 때 검사에 실패하면 리드를 거치지 않고 되돌리는 자동 반려를 만든다.
-- 범위: team의 쓰는 곳 안. `team.py`(`team on`의 안내), `guard.py`(worktree 안 경로), `report.py`(작업자 보고 hook), `templates/team/**`(역할 본문), 팀 skill(`team-assign`, `team-review`, `team-setup`). 설계 문서 `Team.md`에 절을 먼저 더한다.
-- 완료 조건: (1) `team on`과 `team`(값 없이)의 출력, 팀 skill이 팀을 실험 기능이라 알린다. (2) `config.team.isolation == "worktree"`면 `team-assign` skill이 리드에게 Agent 도구의 `isolation: "worktree"`로 띄우라고 하고, 범위 hook(`guard`)이 이 저장소의 git worktree 안 경로를 그 worktree의 루트 기준 경로로 판정한다. Claude Code가 그 worktree를 어디에 만드는지와 그때 hook 입력의 경로·`cwd`가 어떤지는 공식 문서로 확인해 설계에 출처를 적는다. 확인하지 못한 것은 확인하지 못했다고 적는다. (3) 작업자가 `결과: 완료`로 끝내려 할 때 보고 hook이 맡은 작업의 완료 조건을 `projinit.tasks.run_criteria(project, work_id)`로 돌리고, 하나라도 실패하면 실패 요약으로 그 작업자를 되돌린다(막기). 같은 작업자·같은 작업에 3번까지이고, 넘으면 통과시키되 보고에 리드가 볼 표시를 남긴다. 횟수는 git 폴더 안에 둔다. 완료 조건이 없으면 지금과 같다. (4) `isolation = "worktree"`면 (3)에 더해 그 worktree에서 바뀐 파일이 역할의 `paths` 안인지 보고 밖이면 같은 방식으로 되돌린다. (5) `isolation = "none"`(기본)에서 지금 동작은 그대로다. (6) 검사는 `uv run python -m projinit.check_docs`, `uv run python -m projinit.check_pointers`와 자기 테스트를 통과한다(다른 역할이 고치는 중인 파일의 문제는 빼고 본다). 설계 문서를 코드보다 먼저 쓴다.
-- 참고: `knowledge/semantic/design/Parallel.md` 1·5절, 결정 E58(완료 조건 실행은 task done과 작업자 보고 때만), S10(팀은 실험 기능). `projinit.tasks`는 이미 커밋되어 있다(`run_criteria`, `CriterionResult.describe`). 팀 규칙 문서와 README는 리드가 고친다. 필요한 문장은 보고에 적는다.
-
 ### M17-T5 → records
 - 목표: Orca 결합을 켠 프로젝트의 딸린 worktree에서 기록 명령이 작업별 기록 조각을 쓰고, 병합 뒤 `projinit task fold`로 합친다.
 - 범위: records의 쓰는 곳 안. `records.py`, `check_tasks.py`, `tasks.py`, `check_docs.py`(조각 폴더를 고아 문서에서 뺀다)와 그 테스트, 설계 `Records.md`·`Tasks.md`. 조각 형식과 함수는 이미 있는 `projinit.fragments`를 쓴다(그 모듈은 orca의 범위라 고치지 않는다. 바꿔야 하면 막힌 점에 적는다).
@@ -21,6 +15,18 @@
 - 범위: records의 쓰는 곳 안. `records.py`의 `task_start`와 테스트.
 - 완료 조건: (1) `task start`가 작업을 `[~]`로 바꿀 때 그 작업에 연결된 `[ ]` 이슈도 `[~]`로 바꾼다. (2) 쓴 뒤 작업 관리 검사를 통과한다. (3) 재현 테스트가 고치기 전에 실패하고 고친 뒤 통과한다. (4) 검사는 `uv run python -m projinit.check_docs`, `uv run python -m projinit.check_pointers`와 자기 테스트를 통과한다(다른 역할이 고치는 중인 파일의 문제는 빼고 본다). 설계 문서를 코드보다 먼저 쓴다.
 - 참고: 작업 관리 규칙 4.4절(연결 이슈는 상태를 연결 작업과 같게 맞춘다). M17-T5 → records를 먼저 하고 이어서 한다.
+
+### I55 → records
+- 목표: 딸린 worktree에서 조각으로 시작한 작업을 목업 표시 검사와 커밋 메시지 검사가 진행 중으로 본다.
+- 범위: records의 쓰는 곳 안. `check_pointers.check_stubs`, `check_commits.work_statuses`와 그 테스트, 그것을 설명하는 설계 문장(검사기 설계는 리드가 고치니 필요한 문장은 보고에 적는다).
+- 완료 조건: (1) 두 곳이 `check_tasks.apply_fragments`(또는 같은 일을 하는 공개 함수)로 조각 상태를 반영한다. (2) 조각으로 `[~]`인 작업의 `@stub:` 표시가 막히지 않고, 그 작업 ID로 커밋 메시지 검사를 통과하는 테스트가 있다. (3) 조각을 쓰지 않는 프로젝트는 그대로다. (4) 검사는 `uv run python -m projinit.check_docs`, `uv run python -m projinit.check_pointers`와 자기 테스트를 통과한다. 설계 문서를 코드보다 먼저 고친다.
+- 참고: M17-T5 보고(조각으로 시작한 작업의 `@stub:` 판정).
+
+### I56 → longrun
+- 목표: 맥락 인계(`projinit handoff`)가 기록 조각의 진행 중 작업도 보인다.
+- 범위: longrun의 쓰는 곳 안. `handoff.py`와 그 테스트, `LongRun.md` 9절.
+- 완료 조건: (1) 조각을 쓰는 worktree에서 `handoff`가 조각의 `진행` 작업을 진행 중 작업으로 보인다(마지막 진행 기록과 결정 포함). (2) 조각을 쓰지 않는 프로젝트는 그대로다. (3) 검사는 `uv run python -m projinit.check_docs`, `uv run python -m projinit.check_pointers`와 자기 테스트를 통과한다. 설계 문서를 코드보다 먼저 고친다.
+- 참고: `projinit.fragments`(`uses_fragments`, `list_fragments`)와 `check_tasks.apply_fragments`. 형식은 `Orca.md` 4절.
 
 ## 공유 요약
 

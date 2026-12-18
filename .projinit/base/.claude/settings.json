@@ -83,7 +83,7 @@
           {
             "type": "command",
             "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run projinit team-report \"$CLAUDE_PROJECT_DIR\"",
-            "timeout": 60
+            "timeout": 1800
           }
         ]
       }

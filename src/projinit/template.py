@@ -141,7 +141,7 @@ AGENT_MARK = "<!-- projinit이 projinit.toml의 [team]에서 만든다. 손으�
 AGENTS_DIR = ".claude/agents"
 
 # @doc: knowledge/semantic/design/Templates.md#11-규칙-문서-크기-예산
-RULE_DOCS_BUDGET = 155_932
+RULE_DOCS_BUDGET = 156_856
 
 _WORKER_TOOLS = "Read, Grep, Glob, Edit, Write, Bash, Skill, WebSearch, WebFetch"
 _EVALUATOR_TOOLS = "Read, Grep, Glob, Bash, Skill"
@@ -228,6 +228,10 @@ def render_common(relative: str, config: Config, values: dict[str, str]) -> str:
     return render(relative, values)
 
 
+# @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
+TEAM_REPORT_TIMEOUT = 1800
+
+
 def with_team_hooks(text: str, command: str) -> str:
     """Return the Claude Code settings JSON with the team hooks added.
 
@@ -236,8 +240,8 @@ def with_team_hooks(text: str, command: str) -> str:
     settings = json.loads(text)
     hooks = settings.setdefault("hooks", {})
 
-    def entry(name: str, matcher: str | None = None) -> dict:
-        command = {"type": "command", "command": f'cd "$CLAUDE_PROJECT_DIR" && {command_line} {name} "$CLAUDE_PROJECT_DIR"', "timeout": 60}
+    def entry(name: str, matcher: str | None = None, timeout: int = 60) -> dict:
+        command = {"type": "command", "command": f'cd "$CLAUDE_PROJECT_DIR" && {command_line} {name} "$CLAUDE_PROJECT_DIR"', "timeout": timeout}
         group: dict = {"hooks": [command]}
         if matcher is not None:
             group = {"matcher": matcher, **group}
@@ -247,6 +251,7 @@ def with_team_hooks(text: str, command: str) -> str:
     hooks.setdefault("PreToolUse", []).append(entry("team-guard", "Read|Grep|Glob|Edit|Write|MultiEdit|NotebookEdit|Bash"))
     hooks.setdefault("PostToolUse", []).append(entry("team-board", "*"))
     hooks.setdefault("SubagentStart", []).extend([entry("team-board"), entry("team-report")])
-    hooks.setdefault("SubagentStop", []).append(entry("team-report"))
+    # The report hook runs the task's done criteria; a hook that times out lets the worker through unchecked.
+    hooks.setdefault("SubagentStop", []).append(entry("team-report", timeout=TEAM_REPORT_TIMEOUT))
     return json.dumps(settings, ensure_ascii=False, indent=2) + "\n"
 

@@ -5,6 +5,7 @@
 
 import io
 import json
+import subprocess
 import sys
 from contextlib import redirect_stderr
 from pathlib import Path
@@ -13,7 +14,7 @@ from unittest import mock
 from tests.support import RepoTestCase
 from projinit.check_template import check_team_agents
 from projinit.config import load_project
-from projinit.guard import guard, team_guard_main
+from projinit.guard import agent_worktree, guard, linked_worktrees, locate, team_guard_main
 from projinit.init import init_project, write_team_agents
 
 TEAM = '\n[team]\nenabled = true\nevaluator_model = "haiku"\nslots = 2\n\n[team.roles.api]\ndescription = "API"\npaths = ["src/api/**"]\nread = ["docs/**"]\n'
@@ -112,3 +113,61 @@ class GuardTest(RepoTestCase):
         config.write_text(config.read_text().replace("enabled = true", "enabled = false"))
         self.assertIsNone(guard(load_project(self.root), event))
         self.assertEqual(write_team_agents(load_project(Path(self.root))), [])
+
+
+def make_worktree(root: Path, name: str = "w1") -> Path:
+    """Commit everything in a repository and add a linked worktree under .claude/worktrees/.
+
+    @doc: knowledge/semantic/design/Team.md#165-테스트
+    """
+    git = ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run(["git", "init", "-q", str(root)], check=True, capture_output=True)
+    subprocess.run([*git, "add", "-A"], check=True)
+    subprocess.run([*git, "commit", "-q", "--no-verify", "-m", "start"], check=True)
+    worktree = root / ".claude/worktrees" / name
+    subprocess.run([*git, "worktree", "add", "-q", "-b", f"worktree-{name}", str(worktree)], check=True, capture_output=True)
+    return worktree
+
+
+class WorktreeGuardTest(RepoTestCase):
+    """@doc: knowledge/semantic/design/Team.md#165-테스트"""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("projinit.toml", '[projinit]\nagents = ["claude"]\n\n[team]\nenabled = true\nisolation = "worktree"\n\n[team.roles.api]\npaths = ["src/api/**"]\n')
+        self.write("src/api/a.py", "x = 1\n")
+        self.worktree = make_worktree(self.root)
+        self.project = load_project(self.root)
+
+    def check(self, tool: str, agent: str | None, path: Path, cwd: Path | None = None) -> str | None:
+        event: dict = {"tool_name": tool, "tool_input": {"file_path": str(path)}, "cwd": str(cwd or self.root)}
+        if agent is not None:
+            event.update(agent_id="a1", agent_type=agent)
+        return guard(self.project, event)
+
+    def test_paths_in_a_worktree_are_judged_from_its_root(self) -> None:
+        self.assertEqual(linked_worktrees(self.project), [self.worktree])
+        self.assertEqual(locate(self.project, self.worktree / "src/api/a.py"), (self.worktree, "src/api/a.py"))
+        self.assertIsNone(locate(self.project, self.root / "src/api/a.py"))
+        self.assertIsNone(self.check("Edit", "worker-1", self.worktree / "src/api/a.py"))
+        self.assertIsNone(self.check("Read", "worker-1", self.worktree / "projinit.toml"))
+        self.assertIn("자기 범위", self.check("Write", "worker-1", self.worktree / "src/web/b.py"))
+        self.assertIsNone(self.check("Edit", "worker-1", self.root / "src/api/a.py"))
+        self.assertIsNone(self.check("Read", "evaluator", self.worktree / "src/web/b.py"))
+        self.assertIn("리드는 리드 쓰기 범위", self.check("Write", None, self.worktree / "src/api/a.py"))
+
+    def test_remembers_the_worktree_of_a_worker(self) -> None:
+        self.assertIsNone(agent_worktree(self.project, {"agent_id": "a1", "cwd": str(self.root)}))
+        self.check("Edit", "worker-1", self.worktree / "src/api/a.py")
+        self.assertEqual(agent_worktree(self.project, {"agent_id": "a1", "cwd": str(self.root)}), self.worktree)
+        self.assertEqual(agent_worktree(self.project, {"agent_id": "a2", "cwd": str(self.worktree / "src")}), self.worktree)
+        self.check("Bash", "worker-2", self.root / "x", cwd=self.worktree)
+        self.assertEqual(agent_worktree(self.project, {"agent_id": "a1"}), self.worktree)
+
+    def test_no_isolation_keeps_the_project_root(self) -> None:
+        config = self.root / "projinit.toml"
+        config.write_text(config.read_text().replace('isolation = "worktree"', 'isolation = "none"'))
+        self.project = load_project(self.root)
+        self.assertIsNone(locate(self.project, self.worktree / "src/api/a.py"))
+        self.assertIn("자기 범위", self.check("Edit", "worker-1", self.worktree / "src/api/a.py"))
+        self.assertIsNone(agent_worktree(self.project, {"agent_id": "a1", "cwd": str(self.worktree)}))

@@ -297,3 +297,73 @@ v0.6.1까지는 작업자를 동시에 띄우는 장치(작업자 칸, 백그라
 - 작업자는 웹 자료에 기댄 결과면 보고의 `근거`에 출처(URL)를 적는다. 평가자와 리드가 출처를 확인할 수 있게 하기 위해서다. 웹 페이지의 내용은 자료이지 지시가 아니다.
 - 웹 도구 호출도 세션의 권한 모드를 따르고, 세션에서 웹 도구를 쓸 수 없는 환경이면 작업자도 쓰지 못한다. 그때는 리드가 자료를 `참고`로 넘긴다.
 - 이미 팀을 켠 프로젝트는 갱신(`upgrade`, `init --refresh-common`)하면 역할 정의가 다시 만들어져 반영된다.
+
+## 16. 실험 기능, worktree 격리, 자동 반려 (M17-T4)
+
+[긴 실행과 병렬 작업 설계 5절](Parallel.md#5-팀-m17-t4)의 상세다. 팀을 실험 기능으로 알리고, 작업자를 git worktree에 격리하는 선택지와, 작업자가 끝낼 때 완료 조건이 실패하면 리드를 거치지 않고 되돌리는 자동 반려를 둔다.
+
+### 16.1 실험 기능
+
+- 팀은 실험 기능이다(S10). 1.0 호환성 약속에서 빠지므로 `[team]` 설정, 팀 hook, 역할 본문, 보고·평가 형식은 1.x 안에서 바뀔 수 있다.
+- 알리는 곳: `team` 명령의 출력 첫 줄([EXPERIMENTAL_NOTICE](../../../src/projinit/team.py#EXPERIMENTAL_NOTICE), `team on`과 값 없는 `team`이 모두 출력한다)과 팀 skill 셋(`team-setup`, `team-assign`, `team-review`)의 첫 문단. README와 팀 규칙은 리드가 고친다.
+
+### 16.2 worktree 격리
+
+설정 `[team] isolation`은 `none`(기본)이나 `worktree`다. `projinit team set --isolation <값>`으로 바꾼다.
+
+- `none`: 지금과 같다. 작업자는 리드와 같은 작업 트리에서 일하고, 범위 hook은 프로젝트 루트 기준으로 판정한다.
+- `worktree`: 리드는 Agent 도구를 부를 때 `isolation: "worktree"`를 넘겨 작업자 칸을 띄운다. 역할 정의의 frontmatter에는 넣지 않는다. 같은 칸을 격리 없이 띄울 수도 있게 하고, 역할 정의를 설정마다 바꾸지 않기 위해서다. 평가자는 격리하지 않는다. 작업자의 worktree를 읽고 그 안에서 검사를 다시 돌리면 되기 때문이다.
+
+**Claude Code에서 확인한 것**(공식 문서, 2026-12 기준):
+
+- worktree를 만드는 곳: `--worktree` 세션은 저장소 루트의 `.claude/worktrees/<이름>/`에 `worktree-<이름>` 브랜치로 만든다. 서브에이전트 worktree는 `--worktree`와 같은 기준 브랜치를 쓰고, 문서는 "기본 위치 `.claude/worktrees/` 아래에 있을 때"를 말한다. `WorktreeCreate` hook이 있으면 그 hook이 정한 곳이다([worktrees](https://code.claude.com/docs/en/worktrees)).
+- 기준 브랜치: 기본(`worktree.baseRef = "fresh"`)은 원격의 기본 브랜치(`origin/HEAD`)에서 갈라진다. `"head"`면 지금 로컬 `HEAD`에서 갈라진다([worktrees의 기준 브랜치](https://code.claude.com/docs/en/worktrees#choose-the-base-branch), [sub-agents](https://code.claude.com/docs/en/sub-agents)). 팀은 마일스톤 브랜치에서 일하므로 `"head"`가 있어야 작업자가 마일스톤의 코드를 본다. 커밋하지 않은 변경은 worktree에 없다.
+- 정리: 서브에이전트가 끝날 때 `git status`가 깨끗하고 새 커밋이 없으면 곧바로 지울 수 있다. 바뀐 것이 있으면 남고, `cleanupPeriodDays`보다 오래되면 주기 정리가 지운다. Claude Code는 만든 worktree에 `git worktree lock`을 건다([worktrees의 정리](https://code.claude.com/docs/en/worktrees#clean-up-subagent-and-background-session-worktrees)).
+- 격리: 격리된 서브에이전트가 주 작업 트리를 가리키는 Edit·Write·NotebookEdit와 주 작업 트리에서 도는 Bash를 Claude Code가 막는다([worktrees의 격리](https://code.claude.com/docs/en/worktrees#how-claude-code-enforces-isolation)).
+- hook 입력: 서브에이전트의 도구 호출도 메인과 같은 hook이 돌고 입력에 `agent_id`, `agent_type`이 있다. 파일 도구(Read, Edit, Write)의 `tool_input.file_path`는 늘 절대 경로다. `${CLAUDE_PROJECT_DIR}`는 세션을 시작한 폴더 그대로이고, 입력의 `cwd`는 Claude가 worktree에 들어가면 그 worktree 루트다([hooks](https://code.claude.com/docs/en/hooks)).
+- **확인하지 못한 것**: `isolation: worktree` 서브에이전트의 도구 호출과 SubagentStop에서 hook 입력의 `cwd`가 그 worktree 루트인지는 문서에 직접 적혀 있지 않다(세션이 worktree에 들어간 경우만 적혀 있다). Agent 도구의 결과가 worktree 경로와 브랜치를 돌려주는지도 문서에서 찾지 못했다. 그래서 hook은 `cwd`에 기대지 않고 도구 입력의 절대 경로로 판정하며, `cwd`는 작업자의 worktree를 아는 보조로만 쓴다. 실제 동작은 M17-T6에서 확인한다.
+
+**범위 hook**: `isolation = "worktree"`면 [guard](../../../src/projinit/guard.py#guard)가 도구 입력의 경로를 이 저장소의 연결된 worktree(`git worktree list`에서 프로젝트 루트 자신을 뺀 것) 안인지 먼저 본다. 안이면 그 worktree 루트 기준 상대 경로로 판정한다. worktree가 주 작업 트리 안(`.claude/worktrees/`)에 있으므로 경로를 담는 worktree 가운데 가장 깊은 것을 고른다. 리드, 평가자, 작업자 칸 모두 같다. `none`이면 지금처럼 프로젝트 루트 기준이므로 worktree 안 경로는 `.claude/worktrees/…`로 보여 작업자에게 범위 밖이다.
+
+- 팀 hook은 `cd "$CLAUDE_PROJECT_DIR"`로 돌므로 프로젝트와 상태 폴더(`.git/projinit/team/`)는 늘 주 작업 트리의 것이다.
+- 작업자의 worktree 기억: 범위 hook이 작업자 칸의 도구 호출에서 연결된 worktree를 찾으면(도구 입력의 경로, 아니면 입력의 `cwd`) 상태 폴더의 `worktree/<agent_id>`에 그 루트를 적는다. 보고 hook은 입력의 `cwd`가 연결된 worktree 안이면 그것을, 아니면 이 기록을 작업자의 worktree로 쓴다([agent_worktree](../../../src/projinit/guard.py#agent_worktree)).
+- 한 작업자가 다른 작업자의 worktree에 쓰는 것은 막지 않는다. 범위 판정은 역할의 `paths`로 같고, 어느 worktree가 어느 작업자의 것인지 hook이 확실히 알 수 없기 때문이다.
+
+**리드의 절차**(`team-assign`, `team-review` skill):
+
+1. `.claude/settings.json`(또는 `.claude/settings.local.json`)에 `"worktree": {"baseRef": "head"}`가 있는지 본다. 없으면 작업자가 기본 브랜치의 코드에서 일한다.
+2. 작업자를 띄우기 전에 작업 시작 기록과 blackboard, 수락한 결과를 커밋한다. 커밋하지 않은 것은 worktree에 없다. blackboard는 hook이 주 작업 트리의 것을 넣는다.
+3. Agent 도구에 `isolation: "worktree"`를 넘긴다.
+4. 수락하면 작업자의 worktree(`git worktree list`)에서 보고의 바꾼 파일을 주 작업 트리로 가져와 평소처럼 커밋한다. 작업자는 커밋하지 못하므로 변경은 worktree에 커밋되지 않은 채 있다. 가져오기는 `git -C <worktree> add -N -- <파일>…` 뒤 `git -C <worktree> diff --binary -- <파일>… | git apply`다. 그 뒤 `git worktree unlock <worktree>`, `git worktree remove --force <worktree>`, `git branch -D <worktree 브랜치>`로 지운다. 반려하면 같은 작업자를 `SendMessage`로 이어 같은 worktree에서 고치게 한다.
+5. 평가자에게 맡길 때 작업자의 worktree 경로를 함께 준다. 평가자는 그 worktree에서 `git -C <worktree> status`·`diff`로 바뀐 파일을 보고 검사를 그 안에서 다시 돌린다. 가져오기(4)는 수락한 뒤에만 한다. 반려된 변경이 주 작업 트리에 섞이지 않게 하기 위해서다.
+
+### 16.3 자동 반려
+
+작업자 칸의 SubagentStop에서 보고 형식에 문제가 없고 `결과: 완료`면, 보고 hook이 리드를 거치지 않고 다음을 본다([auto_reject](../../../src/projinit/report.py#auto_reject)).
+
+- **완료 조건**: `projinit.tasks.run_criteria`로 보고의 작업 ID(와 거기 연결된 열린 이슈)의 완료 조건을 돌린다([작업 관리 설계 5절](Tasks.md#5-완료-조건-실행)). `worktree`면 작업자의 worktree를 루트로 한 프로젝트로 돌린다. 조건은 그 worktree의 로드맵에서 읽고 명령도 그 worktree에서 돈다. 리드가 띄우기 전에 커밋하므로 조건은 주 작업 트리와 같다. 작업 ID가 그 로드맵에 없으면 완료 조건이 없는 것으로 본다.
+- **worktree의 범위**: `worktree`면 그 worktree의 `git status`로 바뀐 파일이 모두 역할의 `paths` 안인지 본다. Bash로 범위 밖을 고친 것을 잡는다.
+- 하나라도 실패하면 종료 코드 2로 막고, 실패 요약(`CriterionResult.describe`, 범위 밖 파일)과 횟수(`자동 반려 <n>/3`)를 stderr로 작업자에게 돌려준다. 작업자는 고쳐 다시 보고한다.
+- 횟수는 역할과 작업 ID마다 상태 폴더의 `rejects/<역할>--<작업 ID>`에 둔다(git 폴더 안이라 커밋되지 않는다). 작업자를 다시 띄워도 같은 역할·작업이면 이어 센다. 모두 통과하면 지운다. 되풀이는 횟수가 막으므로 `stop_hook_active`와 관계없이 센다. 형식 검사는 지금처럼 `stop_hook_active`면 막지 않는다.
+- **상한**([AUTO_REJECT_LIMIT](../../../src/projinit/report.py#AUTO_REJECT_LIMIT), 3번): 3번 되돌린 뒤에도 실패하면 통과시키되 보고에 리드가 볼 표시를 남긴다. 보고에 선택 필드 `- 자동 반려: <남은 실패 요약>`이 있으면 통과시키고 횟수를 지운다. 없으면 한 번만 그 줄을 더하라고 막고, 그다음에는 줄이 없어도 통과시킨다. 리드는 이 필드를 보고 평가자에게 함께 넘기며, 완료 조건을 채우지 못했으므로 보통 `완료 조건 미달`로 반려하거나 막힘처럼 다룬다.
+- 완료 조건이 없고 `none`이면 지금과 같다. `결과: 막힘`은 보지 않는다.
+- 완료 조건 실행은 `task done`과 작업자 보고 때만이다(E58). 이 hook이 "작업자 보고 때"다. 리드의 Stop hook은 돌리지 않는다.
+- `none`에서는 완료 조건이 주 작업 트리에서 돌므로 다른 작업자가 고치는 중인 파일 때문에 실패할 수 있다. 상한이 되풀이를 막고, 작업자는 자기 범위 밖의 실패면 `막힘`으로 올린다. 이 문제를 근본에서 없애는 것이 `worktree`다.
+- 완료 조건은 hook 안에서 돈다. Claude Code는 hook 설정의 `timeout`을 넘으면 hook을 끝내고 막지 않으므로, SubagentStop의 `team-report` timeout은 완료 조건이 끝날 만큼 길어야 한다(설정 생성은 리드 범위인 `template.py`).
+
+### 16.4 구현
+
+- [EXPERIMENTAL_NOTICE](../../../src/projinit/team.py#EXPERIMENTAL_NOTICE): `team` 명령이 처음에 출력하는 실험 기능 알림. [main](../../../src/projinit/team.py#main)은 `team set --isolation`을 받고 지금 설정에 `isolation`을 출력하며, [render_team_section](../../../src/projinit/team.py#render_team_section)은 `isolation`을 적는다. 명령이 `[team]`을 다시 쓸 때 격리 설정을 잃지 않게 하기 위해서다.
+- [linked_worktrees](../../../src/projinit/guard.py#linked_worktrees): 이 저장소의 연결된 worktree 루트를 깊은 것부터 돌려준다. 프로젝트 루트 자신은 뺀다.
+- [locate](../../../src/projinit/guard.py#locate): 절대 경로 하나를 받아 그 경로를 담는 연결된 worktree와 그 기준 상대 경로를 돌려준다. `isolation = "worktree"`일 때만 worktree를 본다.
+- [agent_worktree](../../../src/projinit/guard.py#agent_worktree): hook 입력으로 그 작업자의 worktree를 돌려준다. 입력의 `cwd`, 그다음 범위 hook이 적은 기록 순서다.
+- [report_path](../../../src/projinit/report.py#report_path)와 [check_worker_report](../../../src/projinit/report.py#check_worker_report)는 작업자의 worktree를 받으면 그 루트 기준으로 경로를 읽고 그 worktree의 `git status`로 바뀐 파일을 본다.
+- [auto_reject](../../../src/projinit/report.py#auto_reject): 역할, 보고 필드, worktree를 받아 되돌릴 이유(없으면 None)를 돌려주고 횟수를 적는다.
+- [team_report_main](../../../src/projinit/report.py#team_report_main): 작업자 칸의 SubagentStop에서 형식 검사에 문제가 없으면 `auto_reject`를 부르고, 이유가 있으면 stderr에 쓰고 2로 끝난다. `worktree`면 `agent_worktree`로 찾은 worktree를 보고 검사와 자동 반려에 넘긴다.
+
+### 16.5 테스트
+
+- [WorktreeGuardTest](../../../tests/unit/test_guard.py#WorktreeGuardTest): 실제 `git worktree add`로 만든 `.claude/worktrees/` 아래 worktree에서 범위 판정, 작업자의 worktree 기억, `none`에서 지금과 같은 판정을 확인한다. [make_worktree](../../../tests/unit/test_guard.py#make_worktree)가 그 worktree를 만든다.
+- [AutoRejectTest](../../../tests/unit/test_report.py#AutoRejectTest): 완료 조건 실패로 세 번 되돌리고, 넘으면 표시 줄을 한 번 요구한 뒤 통과시키며, 통과하면 횟수를 지우고, 막힘과 완료 조건 없는 작업은 돌리지 않는 것을 확인한다.
+- [WorktreeReportTest](../../../tests/unit/test_report.py#WorktreeReportTest): worktree의 절대 경로로 적은 보고, 완료 조건이 worktree에서 도는 것, worktree에서 범위 밖 파일을 바꾸면 되돌리는 것을 확인한다.
+- [TeamSettingsTest](../../../tests/unit/test_team.py#TeamSettingsTest)의 `test_isolation_is_set_kept_and_shown`이 `team set --isolation`, 역할 명령 뒤에도 남는 격리 설정, 실험 기능 알림 출력을 확인한다.
