@@ -29,6 +29,10 @@ class TaskRulesTest(ScenarioCase):
         self.append("knowledge/episodic/Ongoing.md", "\n## I77 모름\n\n- 시작일: 2026-11-01\n\n### 계획\n- x\n")
         self.assert_caught("check_tasks", "로드맵·이슈에 없는 작업의 기록: I77")
 
+    def test_dependency_on_unknown_work(self) -> None:
+        self.append("knowledge/prospective/Roadmap.md", "- [ ] M0-T3 셋째\n  - 의존: M7-T7\n")
+        self.assert_caught("check_tasks", "M0-T3: 로드맵·이슈에 없는 의존 작업: M7-T7")
+
     def test_changed_done_record(self) -> None:
         self.replace("knowledge/episodic/Done.md", "- 처음 상태.", "- 바꾼 상태.")
         self.assert_caught("check_tasks", "M0-T1: 완료 기록에서 지워진 줄")

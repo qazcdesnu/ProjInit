@@ -80,7 +80,7 @@ questions = "now"        # 질문 시점: now(생길 때마다 멈추고 물음)
 
 - Stop hook은 검사가 모두 통과한 뒤 자율 실행 기록을 읽는다. 지금 실행이 `진행`이고 범위 안에 끝나지 않은(`[x]`가 아닌) 태스크가 남았으면, 남은 태스크를 알려 주며 턴 종료를 막는다.
 - 범위 안의 태스크가 모두 끝났는데 지금 실행이 그대로 `진행`이면, 실행을 지난 실행으로 옮기고 `batch`면 모아 둔 검토를 하라고 알리며 막는다.
-- 막는 것은 한 번이다. 두 번째 종료(`stop_hook_active`)는 허용한다. 에이전트가 정말 멈춰야 할 때 갇히지 않게 하기 위해서다. 그때는 자율 실행 기록의 상태를 `멈춤`으로 바꾸고 이유를 적어야 한다.
+- 남은 태스크가 있으면 진척 없이 [반복 상한](#8-반복-상한-m17-t3)번까지 막고, 그다음은 허용한다. 에이전트가 정말 멈춰야 할 때 갇히지 않게 하기 위해서다. 멈춰야 하면 자율 실행 기록의 상태를 `멈춤`으로 바꾸고 이유를 적어야 한다. 마무리하라는 안내는 한 번만 막는다.
 
 ### 3.4 범위 안이라도 멈추는 때
 
@@ -199,3 +199,83 @@ projinit workflow [--root <폴더>] [--pr-unit task|milestone] [--questions now|
 
 테스트는 [tests/unit/test_workflow.py](../../../tests/unit/test_workflow.py)와 시나리오 테스트다.
 
+## 8. 반복 상한 (M17-T3)
+
+전체 약속은 [긴 실행과 병렬 작업 설계 3절](Parallel.md#3-완료-판정과-반복-상한-m17-t3)에 있다. 한 번만 막으면 에이전트가 태스크 하나를 끝낸 뒤 다시 멈출 때 막지 못하고, 끝없이 막으면 정말 막힌 에이전트가 갇힌다. 그래서 진척이 없을 때만 횟수를 센다.
+
+### 8.1 판정
+
+Stop hook은 검사를 먼저 돌린다.
+
+| 검사 | 자율 실행 | 동작 |
+| --- | --- | --- |
+| 실패 | 보지 않음 | 첫 시도는 막고, 이미 막힌 뒤(`stop_hook_active`)는 경고와 함께 허용한다. 횟수는 바꾸지 않는다. |
+| 통과 | 없음, `멈춤`, 범위가 풀리지 않음 | 허용한다. 이 세션의 횟수를 지운다. 그래서 `멈춤`에서 다시 이어 가면 처음부터 센다. |
+| 통과 | `진행`, 남은 태스크 있음 | 진척 없이 `workflow.stop_limit`번까지 막는다. `stop_hook_active`는 보지 않는다. 그다음은 허용하고, 상태를 `멈춤`으로 바꾸라고 `systemMessage`로 알린다. |
+| 통과 | `진행`, 남은 태스크 없음 | 마무리하라고 한 번 막는다. 같은 턴에서 마지막 태스크를 끝낸 경우에도 한 번 막는다. 새 턴이면 다시 한 번 막는다. |
+
+- 진척은 남은 태스크 ID 목록이나 `HEAD` 커밋이 앞의 막기 때와 달라진 것이다. 달라지면 0부터 다시 센다. 사용자가 새로 말한 것만으로는 진척이 아니다.
+- `systemMessage`는 사용자에게만 보이고 에이전트에게는 가지 않는다. 그래서 마지막으로 막을 때의 안내에, 더 나아갈 수 없으면 지금 상태를 `멈춤`으로 바꾸라고 미리 적는다.
+- Claude Code는 도구를 부르지 않은 채 Stop hook이 이어서 8번 막으면 스스로 턴을 끝낸다([Claude Code hooks](https://code.claude.com/docs/en/hooks)). `stop_limit`을 8보다 크게 해도 그때는 8번이 상한이다.
+- Codex도 같은 종료 코드와 `stop_hook_active`를 쓴다. 허용할 때는 표준 출력이 늘 JSON이다([Codex hooks](https://learn.chatgpt.com/docs/hooks)).
+
+### 8.2 횟수의 저장
+
+- 위치는 git 폴더 안의 `projinit/stop.json`이다. git 폴더는 `git rev-parse --git-dir`로 찾으므로 딸린 worktree는 자기 git 폴더(`.git/worktrees/<이름>/`)에 따로 둔다.
+- 내용은 세션 ID를 키로 하는 JSON 객체다. 값은 `left`(남은 태스크 ID 목록), `head`(커밋), `count`(막은 횟수)다. 마지막에 쓴 세션 20개만 남긴다.
+- 파일이 없거나 깨졌으면 빈 것으로 보고 새로 쓴다. 임시 파일에 쓴 뒤 바꿔 놓아 반쯤 쓰인 파일을 남기지 않는다.
+- 세션 ID가 없거나, git 저장소가 아니거나, 파일을 쓸 수 없으면 횟수를 셀 수 없다. 이때는 `stop_hook_active`로 한 번만 막는다. 횟수를 잃은 채 계속 막으면 세션이 갇히기 때문이다.
+
+### 8.3 구현
+
+[src/projinit/run_checks.py](../../../src/projinit/run_checks.py)에 둔다. 일괄 실행의 나머지는 [검사기 설계 9절](Checkers.md#9-일괄-실행과-자동-실행)에 있다.
+
+- [RunProgress](../../../src/projinit/run_checks.py#RunProgress): 진행 중인 자율 실행의 범위(`span`)와 남은 태스크 ID(`left`).
+- [run_progress](../../../src/projinit/run_checks.py#run_progress): `Project`를 받아 `RunProgress`를 돌려준다. 기록이 없거나, 실행이 없거나 `진행`이 아니거나, 범위가 풀리지 않으면 `None`이다.
+- [autonomous_run_reminder](../../../src/projinit/run_checks.py#autonomous_run_reminder): `run_progress`의 결과를 막을 때의 안내 문장으로 바꾼다.
+- [count_stop](../../../src/projinit/run_checks.py#count_stop): 루트, 세션 ID, 남은 태스크 목록을 받아 횟수를 하나 올려 쓰고 올린 값을 돌려준다. 진척이 있거나 `restart`가 참이면 1이다. 셀 수 없으면 `None`이다.
+- [clear_stop](../../../src/projinit/run_checks.py#clear_stop): 세션의 횟수를 지운다. 실패해도 조용히 넘어간다.
+- [autonomous_run_response](../../../src/projinit/run_checks.py#autonomous_run_response): 검사가 통과한 뒤의 Stop 응답을 만든다. 막을 때는 종료 코드 2와 표준 오류, 상한에 닿아 놓아 줄 때는 종료 코드 0과 `systemMessage` JSON이고, 자율 실행 때문에 할 말이 없으면 `None`이다.
+
+테스트는 [tests/unit/test_run_checks.py](../../../tests/unit/test_run_checks.py)다.
+
+## 9. 맥락 인계 (M17-T3)
+
+새 세션이나 압축 뒤의 세션이 하던 일을 잇는 데 필요한 것은 이미 기록에 있다. 인계 문서를 따로 쓰지 않고 기록에서 계산한다([긴 실행과 병렬 작업 설계 4절](Parallel.md#4-맥락-인계-m17-t3)).
+
+### 9.1 내용
+
+```text
+맥락 인계(기록에서 계산함):
+- 브랜치: m2-payment
+- 자율 실행: M2-T1 ~ M2, 상태 진행, 남은 태스크 M2-T3, M2-T4
+- 진행 중: M2-T3 결제 API 오류 처리
+  - 마지막 진행 기록: 2026-12-18: 재시도까지 구현
+  - 결정: 재시도는 3번
+- 미검토 항목: R4 결제 대행사 선택(M2-T4, 멈춤)
+- 다음에 시작할 수 있는 작업: M2-T5 환불
+```
+
+- 해당하는 것이 없는 줄은 뺀다. 진행 중인 작업이 없으면 `- 진행 중: 없음`이다. 자율 실행이 `멈춤`이면 멈춘 이유를 함께 적는다.
+- 진행 기록은 작업마다 마지막 하나, 결정은 마지막 세 개다. 들여 쓴 아래 줄은 그 항목에 이어 붙인다. 링크는 표시 이름만 남긴다. 기록 문서 기준의 상대 경로라 밖에서는 맞지 않기 때문이다.
+- 다음에 시작할 수 있는 작업은 `projinit tasks --ready --json`의 `result`다. 그 모듈이 없거나 실패하면 줄을 뺀다.
+- 길이: 작업은 5개, 검토 항목과 다음 작업은 8개까지이고 넘으면 남은 수를 적는다. 글 한 토막은 200자, 목록에 적는 검토 항목과 다음 작업의 제목은 60자, 전체는 2,000자까지이며 넘으면 줄 단위로 자르고 잘렸다고 적는다. Claude Code는 hook 출력이 10,000자를, Codex는 약 2,500토큰을 넘으면 파일로 빼고 일부만 맥락에 넣기 때문이다.
+
+### 9.2 세션 시작 안내에 넣기
+
+- [세션 시작 안내](Checkers.md#16-세션-시작-안내)는 진행 중 기록이 있거나 자율 실행이 있을 때(`멈춤` 포함)만 이 내용을 넣는다. SessionStart hook은 새 세션, 이어 열기, 지우기, 압축 뒤에 모두 돈다.
+- 자료 목록보다 앞에 둔다. 자료가 많아 출력이 잘려도 인계가 남게 하기 위해서다.
+- 안내 하나를 만들다 실패해도 나머지 안내는 출력한다.
+
+### 9.3 구현
+
+[src/projinit/handoff.py](../../../src/projinit/handoff.py)가 `projinit handoff`를 구현한다.
+
+- [MAX_CHARS](../../../src/projinit/handoff.py#MAX_CHARS): 전체 길이의 상한 2,000자.
+- [ready_tasks](../../../src/projinit/handoff.py#ready_tasks): `Project`를 받아 시작할 수 있는 작업의 `<ID> <제목>` 목록을 돌려준다. 알 수 없으면 빈 목록이다.
+- [handoff_text](../../../src/projinit/handoff.py#handoff_text): `Project`를 받아 9.1의 글을 돌려준다.
+- [handoff_context](../../../src/projinit/handoff.py#handoff_context): 진행 중 기록이나 자율 실행이 있으면 `handoff_text`, 없으면 빈 문자열이다.
+- [main](../../../src/projinit/handoff.py#main): `--root`를 받아 `handoff_text`를 출력한다. 설정 오류면 종료 코드 1이다.
+- [session_context.main](../../../src/projinit/session_context.py#main): `handoff_context`를 git hook 안내 뒤, 자료 안내 앞에 출력한다.
+
+테스트는 [tests/unit/test_handoff.py](../../../tests/unit/test_handoff.py)와 [tests/unit/test_session_context.py](../../../tests/unit/test_session_context.py)다.

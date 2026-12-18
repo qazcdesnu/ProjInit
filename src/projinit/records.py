@@ -33,6 +33,7 @@ from projinit.config import INDEX_NAME, ConfigError, Project, load_project, repo
 from projinit.doclib import Problem, display_path
 from projinit.events import EVENT_KINDS, EVENTS_GLOB, REJECT_CRITERIA, find_event_files, parse_events
 from projinit.facts import FACT_KINDS, FACTS_DOC, parse_facts
+from projinit.tasks import run_criteria, unfinished_dependencies, work_criteria
 
 _SECTION_ORDER = ("계획", "진행 기록", "결정 사항", "변경 파일", "결과", "검증")
 _TASK_ID_RE = re.compile(r"M(\d+)-T\d+")
@@ -207,6 +208,10 @@ def task_start(project: Project, work_id: str, today: str, **options: object) ->
         raise _stop(path, f"{work_id}: 경량 이슈는 시작하지 않는다. 끝나면 issue done을 쓴다", item.line)
     if item.status != " ":
         raise _stop(path, f"{work_id}: 상태가 [ ]가 아니라 시작할 수 없음([{item.status}])", item.line)
+    waiting = unfinished_dependencies(project, item)
+    if waiting:
+        shown = ", ".join(f"{target}([{status}])" for target, status in waiting)
+        raise _stop(path, f"{work_id}: 의존 작업이 끝나지 않아 시작할 수 없음: {shown}", item.line)
     work_text = _read(path)
     title = str(options.get("title") or _item_title(work_text, work_id))
     plans = [str(plan) for plan in (options.get("plan") or [])]
@@ -381,6 +386,29 @@ def _run_check(project: Project) -> subprocess.CompletedProcess[str]:
     )
 
 
+def _code_span(text: str) -> str:
+    """Quote a command as inline code with more backticks than it holds in a row."""
+    longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
+    if not longest:
+        return f"`{text}`"
+    fence = "`" * (longest + 1)
+    return f"{fence} {text} {fence}"
+
+
+def _check_criteria(project: Project, work_id: str, path: Path, line: int) -> list[str]:
+    """Run the done criteria of a task and return their verification lines, stopping on any failure."""
+    if not work_criteria(project, work_id):
+        return []
+    problems = collect_problems(project)
+    if problems:
+        raise RecordError(problems)
+    results = run_criteria(project, work_id)
+    failed = [Problem(path, line, f"{work_id}: {result.describe()}") for result in results if not result.passed]
+    if failed:
+        raise RecordError(failed)
+    return [f"- 완료 조건 {_code_span(result.command)} 통과." for result in results]
+
+
 def task_done(
     project: Project, work_id: str, today: str, result: str, facts: str, verify: str | None, canon: str = ""
 ) -> Change:
@@ -405,6 +433,12 @@ def task_done(
             tail = [line for line in checked.stdout.splitlines() if line.strip()][-12:]
             raise RecordError([Problem(project.root, 1, "일괄 검사가 실패해 완료하지 않았다:\n" + "\n".join(tail))])
         verify = "`projinit check` 통과."
+    criteria = _check_criteria(project, work_id, path, item.line)
+    if criteria:
+        # The commands may have written to the record.
+        _, blocks, _ = _split_records(ongoing_path, _read(ongoing_path))
+        if work_id not in blocks:
+            raise _stop(ongoing_path, f"{work_id}: 완료 조건을 돌리는 사이 진행 중 기록이 사라짐")
     block = blocks[work_id]
     facts_line = facts if facts.startswith("완료 절차") else f"완료 절차의 `facts` 절차: {facts}"
     block = append_to_section(block, "진행 기록", f"- {today}: {facts_line}")
@@ -417,7 +451,8 @@ def task_done(
     if review:
         shown = review[:_REVIEW_LIMIT] + ([f"… 외 {len(review) - _REVIEW_LIMIT}개"] if len(review) > _REVIEW_LIMIT else [])
         block = append_to_section(block, "결과", "- 다시 볼 문서 절: " + "; ".join(shown))
-    block = append_to_section(block, "검증", f"- {verify}")
+    for line in [f"- {verify}", *criteria]:
+        block = append_to_section(block, "검증", line)
     change = _finish(project, work_id, block, today)
     if review:
         change = Change(change.files, change.id, [*change.notes, "한쪽만 바뀐 포인터가 있다. 문서 절이나 구현이 아직 맞는지 다시 본다:", *review])

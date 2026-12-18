@@ -3,6 +3,100 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md), [M13 기록 명령과 가벼운 규칙](Done-M13.md), [M14 안전한 갱신](Done-M14.md), [M15 두 에이전트 같은 수준](Done-M15.md), [M16 추적과 어긋남, 기억 점검](Done-M16.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## I53 커밋 hook 안에서 도는 프로젝트 명령(테스트)이 hook의 git 환경 변수를 물려받아 임시 저장소를 쓰는 테스트가 실패한다
+
+- 시작일: 2026-12-18
+- 완료일: 2026-12-18
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-18: 작업을 시작했다.
+- 2026-12-18: longrun이 `run_all`의 프로젝트 명령에 hook 환경 변수를 뺀 환경을 넘기고 회귀 테스트를 더했다. 평가를 거쳐 수락했다.
+- 2026-12-18: 완료 절차의 `facts` 절차: 올리지 않음: 결함 수정이다
+- 2026-12-18: 완료 절차의 정본 병합: 검사기 설계 9절(run_all)에 적었다
+
+### 결정 사항
+- 없음
+
+### 변경 파일
+- `.DS_Store`, `.projinit/base/knowledge/procedural/TaskRule.md`, `.projinit/base/knowledge/procedural/VerificationTools.md`, `knowledge/episodic/Board.md`, `knowledge/procedural/TaskRule.md`, `knowledge/procedural/VerificationTools.md`, `knowledge/semantic/design/Checkers.md`, `knowledge/semantic/design/LongRun.md`, `knowledge/semantic/design/Parallel.md`, `knowledge/semantic/design/Records.md`, `knowledge/semantic/design/Tasks.md`, `knowledge/semantic/design/Templates.md`, `knowledge/semantic/vision/Integration.md`, `src/projinit/check_tasks.py`, `src/projinit/handoff.py`, `src/projinit/records.py`, `src/projinit/run_checks.py`, `src/projinit/session_context.py`, `src/projinit/tasks.py`, `src/projinit/template.py`, `src/projinit/templates/knowledge/procedural/TaskRule.md`, `src/projinit/templates/knowledge/procedural/VerificationTools.md`, `tests/scenario/test_task_rules.py`, `tests/unit/test_check_tasks.py`, `tests/unit/test_handoff.py`, `tests/unit/test_records.py`, `tests/unit/test_run_checks.py`, `tests/unit/test_session_context.py`, `tests/unit/test_tasks.py`
+
+### 결과
+- 커밋 hook 안에서 도는 프로젝트 명령이 hook의 git 환경 변수를 물려받지 않아, 임시 저장소를 쓰는 테스트가 커밋 때도 통과한다.
+- 다시 볼 문서 절: knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/run_checks.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/check_tasks.py#collect_problems: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#5-테스트 ↔ tests/unit/test_run_checks.py#AutonomousRunTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#5-테스트 ↔ tests/unit/test_run_checks.py#ProjectCommandsTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#5-테스트 ↔ tests/unit/test_run_checks.py#StagedSnapshotTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#51-시나리오-테스트 ↔ tests/scenario/test_task_rules.py#TaskRulesTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행 ↔ src/projinit/run_checks.py#autonomous_run_reminder: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행 ↔ src/projinit/run_checks.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Templates.md#11-규칙-문서-크기-예산 ↔ src/projinit/template.py#RULE_DOCS_BUDGET: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다
+
+### 검증
+- records·longrun 테스트와 문서·포인터·작업 관리 검사 통과(평가자가 다시 돌림). 커밋 hook을 흉내 낸 일괄 검사와 전체 테스트 통과(I53 평가)
+
+
+## M17-T2 작업의 완료 조건·의존성·쓰기 범위 필드와 `projinit tasks --ready --json`
+
+- 시작일: 2026-12-18
+- 완료일: 2026-12-18
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-18: 작업을 시작했다.
+- 2026-12-18: records가 작업 필드 읽기와 검사(`check_tasks`), `projinit tasks`, 완료 조건 실행(`tasks.run_criteria`)과 `task start`·`task done` 연결을 만들었고 평가를 거쳐 수락했다. JSON 바깥 모양은 사용자가 `result`로 정했다(E74). 작업 중 컴퓨터 잠자기로 한 번 끊겼다가 이어졌다.
+- 2026-12-18: 완료 절차의 `facts` 절차: 올리지 않음: 결정은 사건 기록(E58, E74)과 Tasks.md에 있다
+- 2026-12-18: 완료 절차의 정본 병합: Tasks.md를 새로 쓰고 Parallel.md 2절, Integration.md 5.3절, 검사기 설계 6·25절, 작업 관리 규칙 6.1절, 검증 도구 19절을 고쳤다
+
+### 결정 사항
+- `projinit tasks --json`은 `{ok, result, unknown_scopes}`다(사용자 결정, E74).
+
+### 변경 파일
+- `.projinit/base/knowledge/procedural/TaskRule.md`, `.projinit/base/knowledge/procedural/VerificationTools.md`, `knowledge/episodic/Board.md`, `knowledge/index.md`, `knowledge/procedural/TaskRule.md`, `knowledge/procedural/VerificationTools.md`, `knowledge/prospective/ReviewQueue.md`, `knowledge/semantic/design/Checkers.md`, `knowledge/semantic/design/Orca.md`, `knowledge/semantic/design/Parallel.md`, `src/projinit/cli.py`, `src/projinit/config.py`, `src/projinit/fragments.py`, `src/projinit/orca.py`, `src/projinit/templates/knowledge/procedural/TaskRule.md`, `src/projinit/templates/knowledge/procedural/VerificationTools.md`, `src/projinit/worktree.py`, `tests/unit/test_config.py`, `tests/unit/test_fragments.py`, `tests/unit/test_orca.py`, `tests/unit/test_worktree.py`
+
+### 결과
+- 로드맵·이슈의 의존·쓰기 범위·완료 조건 필드를 읽고 검사하며, projinit tasks가 지금 시작할 수 있는 작업을 계산하고, task start·done이 의존과 완료 조건을 본다.
+- 다시 볼 문서 절: knowledge/semantic/design/Checkers.md#1-실행-방법 ↔ src/projinit/cli.py#main: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#11-설정 ↔ src/projinit/config.py#Config.template_values: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#11-설정 ↔ src/projinit/config.py#load_config: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#19-팀-설정 ↔ src/projinit/config.py#TeamConfig: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#19-팀-설정 ↔ src/projinit/config.py#load_config: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/run_checks.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/config.py#TeamConfig: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/config.py#load_config: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/check_tasks.py#collect_problems: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#5-테스트 ↔ tests/unit/test_run_checks.py#AutonomousRunTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#5-테스트 ↔ tests/unit/test_run_checks.py#ProjectCommandsTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#5-테스트 ↔ tests/unit/test_run_checks.py#StagedSnapshotTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#51-시나리오-테스트 ↔ tests/scenario/test_task_rules.py#TaskRulesTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행 ↔ src/projinit/run_checks.py#autonomous_run_reminder: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행 ↔ src/projinit/run_checks.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Templates.md#11-규칙-문서-크기-예산 ↔ src/projinit/template.py#RULE_DOCS_BUDGET: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다
+
+### 검증
+- records·longrun 테스트와 문서·포인터·작업 관리 검사 통과(평가자가 다시 돌림). 커밋 hook을 흉내 낸 일괄 검사와 전체 테스트 통과(I53 평가)
+
+
+## M17-T3 Stop hook의 완료 판정, 반복 상한, 맥락 인계 절차
+
+- 시작일: 2026-12-18
+- 완료일: 2026-12-18
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-18: 작업을 시작했다.
+- 2026-12-18: longrun이 반복 상한(`run_checks`)과 `projinit handoff`, 세션 시작 안내를 만들었고 평가를 거쳐 수락했다. 리드는 검사기 설계 9·16절과 규칙 문서를 맞췄다. Claude Code에는 도구 호출 없이 8번 이어서 막으면 스스로 턴을 끝내는 상한이 따로 있다.
+- 2026-12-18: 완료 절차의 `facts` 절차: 올리지 않음: 결정은 사건 기록(E60)과 LongRun.md에 있고 R12는 검토 전이다
+- 2026-12-18: 완료 절차의 정본 병합: LongRun.md 8·9절, Checkers.md 9·16절, 작업 관리 규칙 4.11절, 검증 도구 9·11절을 고쳤다
+
+### 결정 사항
+- 맥락 인계는 기록에서 계산한다(R12 잠정 결정).
+- 규칙 문서 크기 예산을 155,382바이트로 올린다. 반복 상한은 새 규칙이다(리드 판단).
+
+### 변경 파일
+- `.projinit/base/knowledge/procedural/TaskRule.md`, `.projinit/base/knowledge/procedural/VerificationTools.md`, `knowledge/episodic/Board.md`, `knowledge/index.md`, `knowledge/procedural/TaskRule.md`, `knowledge/procedural/VerificationTools.md`, `knowledge/prospective/ReviewQueue.md`, `knowledge/semantic/design/Checkers.md`, `knowledge/semantic/design/LongRun.md`, `knowledge/semantic/design/Orca.md`, `knowledge/semantic/design/Parallel.md`, `knowledge/semantic/design/Templates.md`, `src/projinit/cli.py`, `src/projinit/config.py`, `src/projinit/fragments.py`, `src/projinit/handoff.py`, `src/projinit/orca.py`, `src/projinit/run_checks.py`, `src/projinit/session_context.py`, `src/projinit/template.py`, `src/projinit/templates/knowledge/procedural/TaskRule.md`, `src/projinit/templates/knowledge/procedural/VerificationTools.md`, `src/projinit/worktree.py`, `tests/unit/test_config.py`, `tests/unit/test_fragments.py`, `tests/unit/test_handoff.py`, `tests/unit/test_orca.py`, `tests/unit/test_run_checks.py`, `tests/unit/test_session_context.py`, `tests/unit/test_worktree.py`
+
+### 결과
+- 자율 실행에서 진척 없이 멈추려 하면 stop_limit번까지 막고, 새 세션은 기록에서 계산한 인계로 이어 간다.
+- 다시 볼 문서 절: knowledge/semantic/design/Checkers.md#1-실행-방법 ↔ src/projinit/cli.py#main: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#11-설정 ↔ src/projinit/config.py#Config.template_values: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#11-설정 ↔ src/projinit/config.py#load_config: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#19-팀-설정 ↔ src/projinit/config.py#TeamConfig: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#19-팀-설정 ↔ src/projinit/config.py#load_config: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/run_checks.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/config.py#TeamConfig: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/config.py#load_config: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/check_tasks.py#collect_problems: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#task_done: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#task_start: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ tests/unit/test_records.py#RecordsTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#5-테스트 ↔ tests/unit/test_run_checks.py#AutonomousRunTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#5-테스트 ↔ tests/unit/test_run_checks.py#StagedSnapshotTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#51-시나리오-테스트 ↔ tests/scenario/test_task_rules.py#TaskRulesTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#6-작업-관리-검사기 ↔ src/projinit/check_tasks.py#WorkItem: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#6-작업-관리-검사기 ↔ src/projinit/check_tasks.py#collect_problems: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#6-작업-관리-검사기 ↔ src/projinit/check_tasks.py#parse_issues: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#6-작업-관리-검사기 ↔ src/projinit/check_tasks.py#parse_roadmap: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행 ↔ src/projinit/run_checks.py#autonomous_run_reminder: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; … 외 2개
+
+### 검증
+- longrun 테스트 52개와 문서·포인터 검사 통과(평가자가 다시 돌림). 전체 테스트는 규칙 문서 예산 하나만 실패했고 예산을 맞췄다
+
+
 ## M17-T1 설계: 기계가 읽는 완료 조건, 반복 상한, 맥락 인계, 작업 의존성과 쓰기 범위 필드, 팀의 실험 표시와 worktree, Orca 최소 결합
 
 - 시작일: 2026-12-18

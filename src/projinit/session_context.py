@@ -1,4 +1,4 @@
-"""Print the session start context: the reference materials the agent should know about.
+"""Print the session start context: the work in progress and the materials the agent should know about.
 
 @doc: knowledge/semantic/design/Checkers.md#16-세션-시작-안내
 """
@@ -12,6 +12,7 @@ from projinit.check_hooks import HOOKS_PATH
 from projinit.check_materials import REFERENCE_DOC, material_files, unlisted_files
 from projinit.config import Project, load_project
 from projinit.doclib import display_path, iter_prose_lines
+from projinit.handoff import handoff_context
 
 _MATERIAL_RULE = "MaterialRule.md"
 
@@ -95,16 +96,17 @@ def main(argv: list[str] | None = None) -> int:
     """Print the session context and return 0 even when something goes wrong.
 
     @doc: knowledge/semantic/design/Checkers.md#16-세션-시작-안내
+    @doc: knowledge/semantic/design/LongRun.md#92-세션-시작-안내에-넣기
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))
     root = parser.parse_args(argv).root.resolve()
     parts = [ensure_hooks_path(root)]
-    try:
-        project = load_project(root)
-        parts += [reference_context(project), private_context(project)]
-    except Exception:  # noqa: BLE001 - the session must start even when the context cannot be built
-        pass
+    for build in (handoff_context, reference_context, private_context):
+        try:
+            parts.append(build(load_project(root)))
+        except Exception:  # noqa: BLE001 - the session must start even when a part cannot be built
+            continue
     text = "\n\n".join(part for part in parts if part)
     if text:
         print(text)

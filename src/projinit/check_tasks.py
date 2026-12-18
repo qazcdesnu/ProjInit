@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import sys
+from collections import deque
 from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
@@ -53,6 +54,9 @@ _DETAIL_RE = re.compile(r"^\s+- ([^:]+):\s*(.*)$")
 _RECORD_RE = re.compile(rf"^## ({_ID}) \S")
 _FIELD_RE = re.compile(r"^- ([^:]+): (.*)$")
 _SECTION_RE = re.compile(r"^### (.+?)\s*$")
+_CODE_SPAN_RE = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
+# Field name -> WorkItem attribute, for the fields whose values are inline code.
+_CODE_FIELDS = {"쓰기 범위": "write_scope", "완료 조건": "done_criteria"}
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _DONE_SECTIONS = ("계획", "진행 기록", "결정 사항", "변경 파일", "결과", "검증")
 # @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
@@ -76,6 +80,7 @@ class WorkItem:
     """A roadmap task or an issue with its status.
 
     @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Tasks.md#1-필드-읽기와-검사
     """
 
     id: str
@@ -85,6 +90,10 @@ class WorkItem:
     link: str | None = None
     light: str | None = None
     finished: str | None = None
+    title: str = ""
+    depends_on: tuple[str, ...] = ()
+    write_scope: tuple[str, ...] = ()
+    done_criteria: tuple[str, ...] = ()
 
 
 @dataclass
@@ -306,16 +315,90 @@ def _expect_next(numbers: dict[str, int], key: str, actual: int, first: int) -> 
     return expected if actual != expected else None
 
 
+def _split_codes(value: str) -> tuple[str, ...] | None:
+    """Return the inline code spans of a comma separated list, or None when anything else is in it."""
+    codes = tuple(match.group(2).strip() for match in _CODE_SPAN_RE.finditer(value))
+    rest = _CODE_SPAN_RE.sub("\0", value)
+    if not all(codes) or any(part.strip() != "\0" for part in rest.split(",")):
+        return None
+    return codes
+
+
+def _read_work_field(item: WorkItem, name: str, value: str, number: int) -> tuple[WorkItem, list[Problem]]:
+    """Add a dependency, write scope or done criterion line to an item; other fields leave it as it is."""
+    if name == "의존":
+        ids = tuple(part.strip() for part in value.split(","))
+        wrong = [part for part in ids if not _ID_RE.fullmatch(part)]
+        if wrong:
+            return item, [Problem(item.path, number, f"{item.id}: 의존은 쉼표로 나눈 작업 ID여야 함: {value or '(빈 값)'}")]
+        return replace(item, depends_on=tuple(dict.fromkeys(item.depends_on + ids))), []
+    if name in _CODE_FIELDS:
+        codes = _split_codes(value)
+        if codes is None:
+            return item, [Problem(item.path, number, f"{item.id}: {name} 값은 쉼표로 나눈 인라인 코드여야 함: {value or '(빈 값)'}")]
+        attribute = _CODE_FIELDS[name]
+        return replace(item, **{attribute: tuple(dict.fromkeys(getattr(item, attribute) + codes))}), []
+    return item, []
+
+
+def check_dependencies(items: list[WorkItem]) -> list[Problem]:
+    """Report dependencies on unknown work, on the work itself and in a cycle.
+
+    @doc: knowledge/semantic/design/Tasks.md#1-필드-읽기와-검사
+    """
+    problems = []
+    by_id = {item.id: item for item in items}
+    edges: dict[str, list[str]] = {}
+    for item in by_id.values():
+        for target in item.depends_on:
+            if target == item.id:
+                problems.append(Problem(item.path, item.line, f"{item.id}: 자기 자신에 의존함"))
+            elif target not in by_id:
+                problems.append(Problem(item.path, item.line, f"{item.id}: 로드맵·이슈에 없는 의존 작업: {target}"))
+        # A linked issue closes with its task, so it waits for that task too.
+        targets = dict.fromkeys([*item.depends_on, *([item.link] if item.link else [])])
+        edges[item.id] = [target for target in targets if target != item.id and target in by_id]
+    reported: set[str] = set()
+    for item in by_id.values():
+        cycle = None if item.id in reported else _find_cycle(item.id, edges)
+        if cycle is None or not any(target in by_id[source].depends_on for source, target in zip(cycle, cycle[1:])):
+            continue
+        reported.update(cycle)
+        problems.append(Problem(item.path, item.line, f"{item.id}: 순환 의존: {' → '.join(cycle)}"))
+    return problems
+
+
+def _find_cycle(start: str, edges: dict[str, list[str]]) -> list[str] | None:
+    """Return the shortest path from a work ID back to itself, or None."""
+    came_from: dict[str, str] = {}
+    queue = deque([start])
+    while queue:
+        current = queue.popleft()
+        for target in edges[current]:
+            if target == start:
+                path = [start, current]
+                while path[-1] != start:
+                    path.append(came_from[path[-1]])
+                return path[::-1]
+            if target not in came_from:
+                came_from[target] = current
+                queue.append(target)
+    return None
+
+
 def parse_roadmap(path: Path) -> tuple[list[WorkItem], list[Problem]]:
     """Read roadmap tasks and report format and numbering problems.
 
     @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Tasks.md#1-필드-읽기와-검사
     """
     items, problems = [], []
     numbers: dict[str, int] = {}
     milestone = None
+    in_task = False
     for number, line in _read_lines(path):
         if line.startswith("## "):
+            in_task = False
             match = _MILESTONE_RE.match(line)
             if not match:
                 problems.append(Problem(path, number, "마일스톤 제목 형식 오류: '## M<n> <이름>'이어야 함"))
@@ -326,12 +409,13 @@ def parse_roadmap(path: Path) -> tuple[list[WorkItem], list[Problem]]:
                 problems.append(Problem(path, number, f"마일스톤 번호 차례 오류: M{expected}이어야 함"))
         elif line.startswith("- ["):
             match = _TASK_RE.match(line)
+            in_task = match is not None
             if not match:
                 problems.append(Problem(path, number, "태스크 줄 형식 오류: '- [ ] M<n>-T<m> <설명>'이어야 함"))
                 continue
             status, task_id = match.group(1), match.group(2)
             task_milestone, task_number = int(match.group(3)), int(match.group(4))
-            items.append(WorkItem(task_id, status, path, number))
+            items.append(WorkItem(task_id, status, path, number, title=line[match.end() - 1 :].strip()))
             if task_milestone != milestone:
                 problems.append(Problem(path, number, f"{task_id}가 M{task_milestone} 마일스톤 아래에 있지 않음"))
                 continue
@@ -340,6 +424,9 @@ def parse_roadmap(path: Path) -> tuple[list[WorkItem], list[Problem]]:
                 problems.append(
                     Problem(path, number, f"태스크 번호 차례 오류: M{milestone}-T{expected}이어야 함")
                 )
+        elif in_task and (match := _DETAIL_RE.match(line)):
+            items[-1], field_problems = _read_work_field(items[-1], match.group(1).strip(), match.group(2).strip(), number)
+            problems += field_problems
     return items, problems
 
 
@@ -347,6 +434,7 @@ def parse_issues(path: Path) -> tuple[list[WorkItem], list[Problem]]:
     """Read issues with their detail fields and report format and numbering problems.
 
     @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Tasks.md#1-필드-읽기와-검사
     """
     items, problems = [], []
     numbers: dict[str, int] = {}
@@ -357,7 +445,7 @@ def parse_issues(path: Path) -> tuple[list[WorkItem], list[Problem]]:
                 problems.append(Problem(path, number, "이슈 줄 형식 오류: '- [ ] I<n> <제목>' 또는 H<n>이어야 함"))
                 continue
             prefix, issue_number = match.group(3), int(match.group(4))
-            items.append(WorkItem(match.group(2), match.group(1), path, number))
+            items.append(WorkItem(match.group(2), match.group(1), path, number, title=line[match.end() - 1 :].strip()))
             expected = _expect_next(numbers, prefix, issue_number, first=1)
             if expected is not None:
                 problems.append(Problem(path, number, f"이슈 번호 차례 오류: {prefix}{expected}이어야 함"))
@@ -375,6 +463,9 @@ def parse_issues(path: Path) -> tuple[list[WorkItem], list[Problem]]:
             items[-1] = replace(items[-1], light=value)
         elif name == "완료일":
             items[-1] = replace(items[-1], finished=value)
+        else:
+            items[-1], field_problems = _read_work_field(items[-1], name, value, number)
+            problems += field_problems
     return items, problems
 
 
@@ -869,6 +960,7 @@ def collect_problems(project: Project) -> list[Problem]:
         problems += (
             event_problems
             + issue_problems
+            + check_dependencies(items)
             + ongoing_problems
             + done_problems
             + check_states(items, ongoing, all_done)

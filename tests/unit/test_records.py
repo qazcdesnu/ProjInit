@@ -229,6 +229,62 @@ class RecordsTest(_RecordsBase):
         self.assertEqual(code, 1)
         self.assertIn("상태가 [~]가 아니라 완료할 수 없음([ ])", output)
 
+    def add_fields(self, work_id: str, *lines: str) -> None:
+        text = self.read("knowledge/prospective/Roadmap.md")
+        head, tail = text.split(f" {work_id} ", 1)
+        title, rest = tail.split("\n", 1)
+        self.write("knowledge/prospective/Roadmap.md", f"{head} {work_id} {title}\n" + "".join(f"  - {line}\n" for line in lines) + rest)
+
+    def finish(self, *extra: str) -> tuple[int, str]:
+        return self.run_task("done", "M0-T2", "--result", "됨.", "--facts", "없음.", "--canon", "없음.", *extra)
+
+    def test_start_refuses_unfinished_dependencies(self) -> None:
+        self.add_fields("M1-T1", "의존: M0-T1, M0-T2, M1-T2")
+        before = self.read("knowledge/episodic/Ongoing.md")
+        code, output = self.run_task("start", "M1-T1")
+        self.assertEqual(code, 1)
+        self.assertIn("의존 작업이 끝나지 않아 시작할 수 없음: M0-T2([~]), M1-T2([ ])", output)
+        self.assertEqual(self.read("knowledge/episodic/Ongoing.md"), before)
+
+    def test_start_with_finished_dependencies_keeps_the_fields(self) -> None:
+        self.add_fields("M1-T1", "의존: M0-T1", "쓰기 범위: `src/**`")
+        code, output = self.run_task("start", "M1-T1")
+        self.assertEqual(code, 0, output)
+        self.assertIn("- [~] M1-T1 할 일\n  - 의존: M0-T1\n  - 쓰기 범위: `src/**`\n", self.read("knowledge/prospective/Roadmap.md"))
+
+    def test_done_runs_criteria_even_with_verify_and_records_them(self) -> None:
+        self.add_fields("M0-T2", "완료 조건: `touch ran`, ``echo `echo M9-T9` ``")
+        code, output = self.finish("--verify", "통과")
+        self.assertEqual(code, 0, output)
+        self.assertTrue((self.root / "ran").exists())
+        self.assertIn("### 검증\n- 통과\n- 완료 조건 `touch ran` 통과.\n- 완료 조건 `` echo `echo M9-T9` `` 통과.", self.read("knowledge/episodic/Done-M0.md"))
+
+    def test_done_writes_nothing_when_a_criterion_fails(self) -> None:
+        self.add_fields("M0-T2", "완료 조건: `true`, `echo 깨짐; exit 1`")
+        names = ["prospective/Roadmap.md", "prospective/Issue.md", "episodic/Ongoing.md", "episodic/Done.md"]
+        before = [self.read(f"knowledge/{name}") for name in names]
+        code, output = self.finish("--verify", "통과")
+        self.assertEqual(code, 1)
+        self.assertIn("M0-T2: 완료 조건 실패(종료 코드 1): echo 깨짐; exit 1\n깨짐", output)
+        self.assertEqual([self.read(f"knowledge/{name}") for name in names], before)
+        self.assertFalse((self.root / "knowledge/episodic/Done-M0.md").exists())
+
+    def test_done_runs_criteria_only_after_the_checks(self) -> None:
+        self.add_fields("M0-T2", "완료 조건: `touch ran`")
+        with mock.patch("projinit.records._run_check", return_value=subprocess.CompletedProcess([], 1, "망가짐", "")):
+            self.assertEqual(self.finish()[0], 1)
+        self.add_fields("M1-T1", "의존: M9-T9")
+        code, output = self.finish("--verify", "통과")
+        self.assertEqual(code, 1)
+        self.assertIn("없는 의존 작업: M9-T9", output)
+        self.assertFalse((self.root / "ran").exists())
+
+    def test_done_keeps_what_a_criterion_wrote_to_the_record(self) -> None:
+        self.add_fields("M0-T2", "완료 조건: `sed -i.bak 's/^- 2026-10-31: 시작했다.$/&\\n- 2026-11-01: 조건이 적었다./' knowledge/episodic/Ongoing.md`")
+        code, output = self.finish("--verify", "통과")
+        self.assertEqual(code, 0, output)
+        self.assertIn("조건이 적었다.", self.read("knowledge/episodic/Done-M0.md"))
+
     def test_cancel_marks_cancelled_and_records_reason(self) -> None:
         code, output = self.run_task("cancel", "M1-T2", "--reason", "필요 없어졌다.")
         self.assertEqual(code, 0, output)

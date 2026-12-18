@@ -1,8 +1,11 @@
 """Tests for running every check at once and the Stop hook response.
 
 @doc: knowledge/semantic/design/Checkers.md#5-테스트
+@doc: knowledge/semantic/design/LongRun.md#8-반복-상한-m17-t3
 """
 
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -10,6 +13,7 @@ import unittest
 from unittest import mock
 
 from tests.support import RepoTestCase
+from projinit import run_checks
 from projinit.config import load_project
 
 from projinit.run_checks import (
@@ -17,6 +21,7 @@ from projinit.run_checks import (
     CheckResult,
     HookResponse,
     autonomous_run_reminder,
+    count_stop,
     post_edit_response,
     run_all,
     run_staged,
@@ -119,13 +124,144 @@ class AutonomousRunTest(RepoTestCase):
         self._log("M0-T2 ~ M0-T1")
         self.assertIsNone(autonomous_run_reminder(load_project(self.root)))
 
-    def test_reminder_blocks_once_after_checks_pass(self) -> None:
-        blocked = stop_hook_response([_PASS], stop_hook_active=False, reminder="이어 가세요")
-        self.assertEqual((blocked.exit_code, blocked.stderr), (2, "이어 가세요"))
-        allowed = stop_hook_response([_PASS], stop_hook_active=True, reminder="이어 가세요")
-        self.assertEqual(allowed.exit_code, 0)
-        failed = stop_hook_response([_FAIL], stop_hook_active=False, reminder="이어 가세요")
-        self.assertIn("검증 검사가 실패했습니다", failed.stderr)
+
+def _drop_git_environment(case: unittest.TestCase) -> None:
+    """Keep the index and folder that a git hook running these tests passes away from the test repository."""
+    clean = {key: value for key, value in os.environ.items() if key not in ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE")}
+    patcher = mock.patch.dict(os.environ, clean, clear=True)
+    patcher.start()
+    case.addCleanup(patcher.stop)
+
+
+class StopLimitTest(RepoTestCase):
+    """@doc: knowledge/semantic/design/LongRun.md#8-반복-상한-m17-t3"""
+
+    def setUp(self) -> None:
+        super().setUp()
+        _drop_git_environment(self)
+        self.git("init", "-q")
+        self.git("config", "user.email", "t@example.com")
+        self.git("config", "user.name", "t")
+        self.git("commit", "-q", "--allow-empty", "-m", "first")
+        self.write("projinit.toml", "")
+        self.roadmap("~", " ")
+        self.run_log("진행")
+        self.stop_file = self.root / ".git/projinit/stop.json"
+
+    def git(self, *args: str) -> None:
+        subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True)
+
+    def roadmap(self, first: str, second: str) -> None:
+        self.write("knowledge/prospective/Roadmap.md", f"# 로드맵\n\n## M0 기반\n\n- [{first}] M0-T1 첫\n- [{second}] M0-T2 둘\n")
+
+    def run_log(self, state: str) -> None:
+        self.write(
+            "knowledge/episodic/AutonomousRunLog.md",
+            f"# 자율 실행 기록\n\n## 지금 실행\n\n- 범위: M0-T1 ~ M0\n- 시작일: 2026-12-10\n- 상태: {state}\n",
+        )
+
+    def stop(self, active: bool = True, session: object = "s1", results=(_PASS,), agent: str = "claude", root=None):
+        payload = json.dumps({"session_id": session, "stop_hook_active": active})
+        out, err = io.StringIO(), io.StringIO()
+        with (
+            mock.patch.object(run_checks, "run_all", return_value=list(results)),
+            mock.patch("sys.stdin", io.StringIO(payload)),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
+            code = run_checks.main(["--root", str(root or self.root), "--hook", "stop", "--agent", agent])
+        return code, out.getvalue(), err.getvalue()
+
+    def codes(self, times: int, **options: object) -> list[int]:
+        return [self.stop(**options)[0] for _ in range(times)]
+
+    def test_blocks_up_to_the_limit_then_lets_go_with_advice(self) -> None:
+        first = self.stop(active=False)
+        self.assertEqual(first[0], 2)
+        self.assertIn("M0-T1, M0-T2", first[2])
+        self.assertNotIn("다음에는 막지 않습니다", first[2])
+        self.assertEqual(self.stop()[0], 2)
+        last = self.stop()
+        self.assertEqual(last[0], 2)
+        self.assertIn("다음에는 막지 않습니다", last[2])
+        for agent in ("claude", "codex"):
+            code, out, err = self.stop(agent=agent)
+            self.assertEqual((code, err), (0, ""))
+            self.assertIn("'멈춤'으로 바꾸고", json.loads(out)["systemMessage"])
+
+    def test_limit_comes_from_the_settings(self) -> None:
+        self.write("projinit.toml", "[workflow]\nstop_limit = 1\n")
+        self.assertEqual(self.codes(2), [2, 0])
+
+    def test_a_new_turn_alone_is_not_progress(self) -> None:
+        self.assertEqual(self.codes(4, active=False), [2, 2, 2, 0])
+
+    def test_a_finished_task_or_a_commit_starts_over(self) -> None:
+        self.assertEqual(self.codes(4), [2, 2, 2, 0])
+        self.roadmap("x", "~")
+        self.assertEqual(self.codes(4), [2, 2, 2, 0])
+        self.git("commit", "-q", "--allow-empty", "-m", "second")
+        self.assertEqual(self.codes(4), [2, 2, 2, 0])
+
+    def test_stopping_and_resuming_the_run_starts_over(self) -> None:
+        self.assertEqual(self.codes(4), [2, 2, 2, 0])
+        self.run_log("멈춤")
+        self.assertEqual(self.stop(), (0, "", ""))
+        self.assertEqual(json.loads(self.stop(agent="codex")[1]), {})
+        self.run_log("진행")
+        self.assertEqual(self.stop()[0], 2)
+
+    def test_sessions_are_counted_apart_and_old_ones_dropped(self) -> None:
+        self.assertEqual(self.codes(4), [2, 2, 2, 0])
+        self.assertEqual(self.stop(session="s2")[0], 2)
+        for number in range(30):
+            count_stop(self.root, f"n{number}", ())
+        stops = json.loads(self.stop_file.read_text(encoding="utf-8"))
+        self.assertEqual(len(stops), 20)
+        self.assertIn("n29", stops)
+
+    def test_failed_checks_block_once_and_keep_the_count(self) -> None:
+        self.assertEqual(self.codes(2), [2, 2])
+        self.assertIn("검증 검사가 실패했습니다", self.stop(active=False, results=(_FAIL,))[2])
+        code, out, _ = self.stop(results=(_FAIL,))
+        self.assertEqual(code, 0)
+        self.assertIn("check_pointers", json.loads(out)["systemMessage"])
+        self.assertEqual(self.codes(2), [2, 0])
+
+    def test_wrap_up_is_asked_once_even_in_the_same_turn(self) -> None:
+        self.assertEqual(self.stop(active=False)[0], 2)
+        self.roadmap("x", "x")
+        self.assertIn("모두 마쳤습니다", self.stop()[2])
+        self.assertEqual(self.stop(), (0, "", ""))
+        self.assertEqual(self.stop(active=False)[0], 2)
+        self.assertEqual(self.stop()[0], 0)
+
+    def test_broken_count_files_are_replaced(self) -> None:
+        self.stop_file.parent.mkdir(parents=True)
+        for text in ("{", "[]", '{"s1": 3}', '{"s1": {"left": ["M0-T1", "M0-T2"], "count": "x"}}'):
+            self.stop_file.write_text(text, encoding="utf-8")
+            self.assertEqual(self.codes(4), [2, 2, 2, 0], text)
+        self.stop_file.write_bytes(b"\xff")
+        self.assertEqual(self.codes(4), [2, 2, 2, 0])
+
+    def test_without_a_count_it_blocks_only_once(self) -> None:
+        self.assertEqual([self.stop(active=False, session=None)[0], self.stop(session=None)[0]], [2, 0])
+        self.write(".git/projinit", "a file where the folder should be\n")
+        self.assertEqual([self.stop(active=False)[0], self.stop()[0]], [2, 0])
+
+    def test_outside_git_it_blocks_only_once(self) -> None:
+        with mock.patch.dict(os.environ, {"GIT_CEILING_DIRECTORIES": str(self.root.parent)}):
+            (self.root / ".git").rename(self.root / "not-git")
+            self.assertEqual([self.stop(active=False)[0], self.stop()[0]], [2, 0])
+
+    def test_linked_worktree_keeps_its_own_count(self) -> None:
+        self.git("add", "projinit.toml", "knowledge")
+        self.git("commit", "-q", "-m", "records")
+        linked = self.root / "linked"
+        self.git("worktree", "add", "-q", "--detach", str(linked))
+        self.assertEqual(self.codes(4, root=linked), [2, 2, 2, 0])
+        self.assertTrue((self.root / ".git/worktrees/linked/projinit/stop.json").is_file())
+        self.assertFalse(self.stop_file.exists())
 
 
 class ProjectCommandsTest(RepoTestCase):
@@ -138,6 +274,22 @@ class ProjectCommandsTest(RepoTestCase):
         self.assertEqual((results[-2].returncode, results[-2].output), (0, "hi\n"))
         self.assertEqual(results[-1].returncode, 3)
 
+    def test_commands_do_not_inherit_the_hook_repository(self) -> None:
+        # A commit hook sets these for its own repository; a test that builds a throwaway repository must not see them.
+        hook = self.root / "hook"
+        subprocess.run(["git", "init", "-q", str(hook)], check=True)
+        command = (
+            "git init -q r && git -C r -c user.email=t@example.com -c user.name=t commit -q --allow-empty -m x"
+            " && git -C r worktree add -q --detach ../w && git -C w rev-parse --show-toplevel"
+        )
+        self.write("projinit.toml", f'[check]\ncommands = ["{command}"]\n')
+        hook_env = {"GIT_INDEX_FILE": str(hook / ".git/index"), "GIT_DIR": str(hook / ".git"), "GIT_WORK_TREE": str(hook)}
+        with mock.patch.dict(os.environ, hook_env):
+            results = run_all(load_project(self.root))
+            self.assertEqual(os.environ["GIT_INDEX_FILE"], str(hook / ".git/index"))
+        self.assertEqual((results[-1].returncode, results[-1].output), (0, f"{self.root / 'w'}\n"))
+        self.assertEqual([result.name for result in results][: len(CHECKS)], [name for name, _ in CHECKS])
+
 
 class StagedSnapshotTest(RepoTestCase):
     """@doc: knowledge/semantic/design/Checkers.md#5-테스트"""
@@ -147,11 +299,7 @@ class StagedSnapshotTest(RepoTestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        # A git hook running these tests passes its own index; keep it away from the test repository.
-        clean = {key: value for key, value in os.environ.items() if key not in ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE")}
-        patcher = mock.patch.dict(os.environ, clean, clear=True)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        _drop_git_environment(self)
         self.git("init", "-q")
         self.git("config", "user.email", "t@example.com")
         self.git("config", "user.name", "t")

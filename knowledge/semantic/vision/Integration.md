@@ -148,6 +148,7 @@ evaluator_agent = "codex" # 평가자로 띄울 에이전트. 비우면 agent와
 }
 ```
 
+- 실제 출력은 목록 키가 `tasks`가 아니라 `result`이고 `unknown_scopes`가 더해졌다(M17-T2, E74). 자세한 모양은 [긴 실행과 병렬 작업 설계 2절](../design/Parallel.md#2-작업-필드-m17-t2)에 있다.
 - `--ready`는 의존 작업이 모두 끝났고 진행 중인 작업과 `write_scope`가 겹치지 않는 작업만 낸다. 함께 맡겨도 되는 묶음은 `--batch`로 따로 낸다.
 - `branch`는 ProjInit 커밋·PR 규칙의 브랜치 이름이다. Orca에는 `orca worktree create --branch`로 넘겨 Orca의 브랜치 접두사를 쓰지 않게 한다([CLI reference](https://orca.dev/docs/cli/reference)).
 - `spec`은 작업자 프롬프트의 본문이다. 작업 ID, 쓰기 범위, 완료 조건, 끝낼 때 부를 명령(5.6절)을 담는다.
