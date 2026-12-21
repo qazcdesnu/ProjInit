@@ -194,7 +194,7 @@ def write_fragment(project: Project, fragment: Fragment) -> Path:
     if problems:
         raise FragmentError(problems)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    path.write_text(text, encoding="utf-8", newline="\n")
     return path
 
 

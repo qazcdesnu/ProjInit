@@ -118,7 +118,7 @@ def upgrade_project(root: Path, dry_run: bool = False) -> UpgradeReport:
         raise UpgradeError("설정에 실행 명령(projinit.command)이 있어 버전을 고정하지 않는 프로젝트다. init --refresh-common을 쓴다.")
     if dry_run:
         return in_scratch_copy(root, _upgrade)
-    status = subprocess.run(["git", "status", "--porcelain"], cwd=root, capture_output=True, text=True)
+    status = subprocess.run(["git", "status", "--porcelain"], cwd=root, capture_output=True, encoding="utf-8")
     if status.returncode == 0 and status.stdout.strip():
         raise UpgradeError(
             "커밋하지 않은 변경이 있다. 진행 중인 작업과 섞이지 않도록 먼저 커밋하거나 정리한다. "
@@ -142,7 +142,7 @@ def _upgrade(root: Path) -> UpgradeReport:
     project = load_project(root)
     new = package_version()
     path = project.root / CONFIG_FILE
-    path.write_text(set_version(path.read_text(encoding="utf-8"), new), encoding="utf-8")
+    path.write_text(set_version(path.read_text(encoding="utf-8"), new), encoding="utf-8", newline="\n")
     files.append(FileAction(WRITE, CONFIG_FILE))
     refreshed = load_project(project.root)
     # Files a migration just moved were written by ProjInit, though HEAD holds them elsewhere.

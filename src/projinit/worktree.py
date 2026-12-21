@@ -5,6 +5,7 @@
 
 import argparse
 import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -17,6 +18,7 @@ from projinit.doclib import Problem
 from projinit.fragments import IN_PROGRESS, list_fragments, uses_fragments
 from projinit.managed import git_env
 from projinit.orca import orca_status
+from projinit.system import find_sh
 
 
 def check_command(project: Project) -> list[Problem]:
@@ -35,10 +37,15 @@ def check_command(project: Project) -> list[Problem]:
     if not words:
         return [Problem(settings, 1, "실행 명령이 비었음")]
     # The shell looks the word up as the hooks will: builtins, PATH, and paths relative to the worktree root.
-    found = subprocess.run(
-        ["sh", "-c", 'command -v "$1"', "sh", words[0]], cwd=project.root, capture_output=True, stdin=subprocess.DEVNULL
-    )
-    if found.returncode != 0:
+    sh = find_sh()
+    if sh is None:
+        found = shutil.which(words[0]) is not None
+    else:
+        looked_up = subprocess.run(
+            [sh, "-c", 'command -v "$1"', "sh", words[0]], cwd=project.root, capture_output=True, stdin=subprocess.DEVNULL
+        )
+        found = looked_up.returncode == 0
+    if not found:
         return [Problem(settings, 1, f"실행 명령의 프로그램을 찾을 수 없음: {words[0]} (명령: {command})")]
     return []
 

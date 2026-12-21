@@ -19,7 +19,7 @@ BASE_DIR = ".projinit/base"
 # @doc: knowledge/semantic/design/Templates.md#103-관리-파일과-기준본
 QUESTIONS_DOC = ".projinit/questions.md"
 # @doc: knowledge/semantic/design/Templates.md#103-관리-파일과-기준본
-FIXED_FILES = (".githooks/pre-commit", ".githooks/commit-msg", ".github/workflows/verify.yml", ".github/workflows/projinit-upgrade.yml")
+FIXED_FILES = (".githooks/.gitattributes", ".githooks/pre-commit", ".githooks/commit-msg", ".github/workflows/verify.yml", ".github/workflows/projinit-upgrade.yml")
 
 _CONFLICT_RE = re.compile(r"^(<{7} |={7}$|>{7} )", re.MULTILINE)
 _QUESTION_RE = re.compile(r"^- `([^`]+)`: ([^.]+)\. (.+)$")
@@ -77,7 +77,7 @@ def write_base(root: Path, relative: str, text: str) -> None:
     if path.is_file() and path.read_text(encoding="utf-8") == text:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    path.write_text(text, encoding="utf-8", newline="\n")
 
 
 def remove_base(root: Path, relative: str) -> None:
@@ -90,6 +90,11 @@ def remove_base(root: Path, relative: str) -> None:
         path.unlink()
 
 
+def _lf(data: bytes) -> bytes:
+    # A checkout on Windows may hold CRLF where the commit holds LF.
+    return data.replace(b"\r\n", b"\n")
+
+
 def written_by_projinit(root: Path, relative: str, strict: bool) -> bool:
     """Return whether a managed file without a base copy can be taken as written by ProjInit.
 
@@ -97,7 +102,7 @@ def written_by_projinit(root: Path, relative: str, strict: bool) -> bool:
     """
     path = root / relative
     shown = subprocess.run(["git", "-C", str(root), "show", f"HEAD:{relative}"], capture_output=True, env=git_env())
-    if shown.returncode != 0 or not path.is_file() or path.read_bytes() != shown.stdout:
+    if shown.returncode != 0 or not path.is_file() or _lf(path.read_bytes()) != _lf(shown.stdout):
         return False
     if not strict:
         return True
@@ -130,7 +135,7 @@ def merge_texts(user: str, base: str, new: str, relative: str) -> tuple[str, boo
         paths = []
         for name, text in (("user", user), ("base", base), ("new", new)):
             path = Path(folder) / name
-            path.write_text(text, encoding="utf-8")
+            path.write_text(text, encoding="utf-8", newline="\n")
             paths.append(str(path))
         merged = subprocess.run(
             ["git", "merge-file", "-p", "-L", "프로젝트", "-L", "기준본", "-L", "새 템플릿", *paths],
@@ -190,4 +195,4 @@ def add_questions(root: Path, questions: list[Question]) -> None:
     lines = [f"- `{question.path}`: {question.kind}. {question.choices}" for question in kept.values()]
     path = root / QUESTIONS_DOC
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(_QUESTIONS_HEAD + "\n".join(lines) + "\n", encoding="utf-8")
+    path.write_text(_QUESTIONS_HEAD + "\n".join(lines) + "\n", encoding="utf-8", newline="\n")

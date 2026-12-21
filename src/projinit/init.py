@@ -66,7 +66,7 @@ def package_version() -> str:
 
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, env=git_env())
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, encoding="utf-8", env=git_env())
 
 
 def repository_url(root: Path, given: str | None) -> str:
@@ -131,13 +131,13 @@ def ensure_ignored(project: Project) -> bool:
         return False
     if text and not text.endswith("\n"):
         text += "\n"
-    path.write_text(f"{text}/{name}/\n", encoding="utf-8")
+    path.write_text(f"{text}/{name}/\n", encoding="utf-8", newline="\n")
     return True
 
 
 def _write(path: Path, text: str, executable: bool) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    path.write_text(text, encoding="utf-8", newline="\n")
     if executable:
         path.chmod(0o755)
 

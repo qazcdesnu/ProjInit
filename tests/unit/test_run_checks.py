@@ -287,7 +287,7 @@ class ProjectCommandsTest(RepoTestCase):
         with mock.patch.dict(os.environ, hook_env):
             results = run_all(load_project(self.root))
             self.assertEqual(os.environ["GIT_INDEX_FILE"], str(hook / ".git/index"))
-        self.assertEqual((results[-1].returncode, results[-1].output), (0, f"{self.root / 'w'}\n"))
+        self.assertEqual((results[-1].returncode, results[-1].output), (0, f"{(self.root / 'w').as_posix()}\n"))
         self.assertEqual([result.name for result in results][: len(CHECKS)], [name for name, _ in CHECKS])
 
 
@@ -321,10 +321,10 @@ class StagedSnapshotTest(RepoTestCase):
             self.assertTrue((snapshot / "new.txt").is_file())
             self.assertFalse((snapshot / "gone.txt").exists())
             self.assertFalse((snapshot / "draft.txt").exists())
-            listed = subprocess.run(["git", "-C", str(snapshot), "status", "--porcelain"], capture_output=True, text=True)
+            listed = subprocess.run(["git", "-C", str(snapshot), "status", "--porcelain"], capture_output=True, encoding="utf-8")
             self.assertEqual(listed.stdout, "M  a.txt\nD  gone.txt\nA  new.txt\n")
         self.assertFalse(snapshot.exists())
-        worktrees = subprocess.run(["git", "-C", str(self.root), "worktree", "list"], capture_output=True, text=True)
+        worktrees = subprocess.run(["git", "-C", str(self.root), "worktree", "list"], capture_output=True, encoding="utf-8")
         self.assertEqual(len(worktrees.stdout.splitlines()), 1)
         self.assertEqual((self.root / "a.txt").read_text(encoding="utf-8"), "unstaged\n")
 

@@ -27,7 +27,7 @@ class GuardTest(RepoTestCase):
         super().setUp()
         init_project(self.root, "git@github.com:me/demo.git")
         config = self.root / "projinit.toml"
-        config.write_text(config.read_text().replace("\n[template]", TEAM + "\n[template]"))
+        config.write_text(config.read_text(encoding="utf-8").replace("\n[template]", TEAM + "\n[template]"), encoding="utf-8")
         self.project = load_project(self.root)
 
     def check(self, tool: str, agent: str | None, **tool_input: str) -> str | None:
@@ -47,15 +47,15 @@ class GuardTest(RepoTestCase):
         self.assertEqual(check_team_agents(self.project), [])
         self.assertTrue((self.root / ".claude/agents/mine.md").is_file())
         self.assertFalse((self.root / ".claude/agents/api.md").exists())
-        worker = (self.root / ".claude/agents/worker-1.md").read_text()
+        worker = (self.root / ".claude/agents/worker-1.md").read_text(encoding="utf-8")
         self.assertTrue(worker.startswith("---\nname: worker-1\ndescription: \"리드·작업자 팀의 작업자 칸."))
         self.assertIn("tools: Read, Grep, Glob, Edit, Write, Bash, Skill, WebSearch, WebFetch\n---\n\n<!--", worker)
         self.assertNotIn("model:", worker)
         self.assertIn("작업자 칸 `worker-1`", worker)
         self.assertIn("`knowledge/procedural/**`", worker)
-        evaluator = (self.root / ".claude/agents/evaluator.md").read_text()
+        evaluator = (self.root / ".claude/agents/evaluator.md").read_text(encoding="utf-8")
         self.assertIn("tools: Read, Grep, Glob, Bash, Skill\nmodel: haiku\n", evaluator)
-        (self.root / ".claude/agents/worker-1.md").write_text(worker + "고침\n")
+        (self.root / ".claude/agents/worker-1.md").write_text(worker + "고침\n", encoding="utf-8")
         self.assertEqual([p.message for p in check_team_agents(self.project)], ["설정에서 만든 역할 정의와 다름 (init --refresh-common으로 다시 만든다)"])
 
     def test_lead_writes_only_lead_paths(self) -> None:
@@ -86,7 +86,7 @@ class GuardTest(RepoTestCase):
         self.assertIn("공통 읽기만", self.check("Read", "worker-2", file_path=str(self.root / "src/api/a.py")))
         self.assertIn("git commit", self.check("Bash", "worker-2", command="git commit -m x"))
         config = self.root / "projinit.toml"
-        config.write_text(config.read_text().replace('read = ["docs/**"]\n', 'read = ["docs/**"]\n\n[team.roles.web]\npaths = ["src/web/**"]\n'))
+        config.write_text(config.read_text(encoding="utf-8").replace('read = ["docs/**"]\n', 'read = ["docs/**"]\n\n[team.roles.web]\npaths = ["src/web/**"]\n'), encoding="utf-8")
         self.project = load_project(self.root)
         self.assertIsNone(self.check("Write", "worker-2", file_path=str(self.root / "src/web/a.py")))
         self.assertIn("web(worker-2)는 자기 범위", self.check("Write", "worker-2", file_path=str(self.root / "src/api/a.py")))
@@ -110,7 +110,7 @@ class GuardTest(RepoTestCase):
         with mock.patch.object(sys, "stdin", io.StringIO("{")):
             self.assertEqual(team_guard_main([]), 0)
         config = self.root / "projinit.toml"
-        config.write_text(config.read_text().replace("enabled = true", "enabled = false"))
+        config.write_text(config.read_text(encoding="utf-8").replace("enabled = true", "enabled = false"), encoding="utf-8")
         self.assertIsNone(guard(load_project(self.root), event))
         self.assertEqual(write_team_agents(load_project(Path(self.root))), [])
 
@@ -166,7 +166,7 @@ class WorktreeGuardTest(RepoTestCase):
 
     def test_no_isolation_keeps_the_project_root(self) -> None:
         config = self.root / "projinit.toml"
-        config.write_text(config.read_text().replace('isolation = "worktree"', 'isolation = "none"'))
+        config.write_text(config.read_text(encoding="utf-8").replace('isolation = "worktree"', 'isolation = "none"'), encoding="utf-8")
         self.project = load_project(self.root)
         self.assertIsNone(locate(self.project, self.worktree / "src/api/a.py"))
         self.assertIn("자기 범위", self.check("Edit", "worker-1", self.worktree / "src/api/a.py"))

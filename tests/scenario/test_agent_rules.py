@@ -9,6 +9,7 @@ import unittest
 
 from projinit.config import load_project
 from projinit.init import refresh_common
+from projinit.system import shell_arguments
 from tests.scenario.project import ScenarioCase, baseline
 
 _FEATURE = "knowledge/semantic/design/Feature.md"
@@ -25,7 +26,7 @@ class CodexRulesTest(ScenarioCase):
     def codex_hook(self, event: str, stdin: str) -> tuple[int, str, str]:
         """Run a hook command from .codex/hooks.json the way Codex does: from the session folder, here src/."""
         command = json.loads(self.read(".codex/hooks.json"))["hooks"][event][0]["hooks"][0]["command"]
-        done = subprocess.run(command, shell=True, cwd=self.root / "src", capture_output=True, text=True, input=stdin)
+        done = subprocess.run(**shell_arguments(command), cwd=self.root / "src", capture_output=True, encoding="utf-8", input=stdin)
         return done.returncode, done.stdout, done.stderr
 
     def test_codex_project_is_clean(self) -> None:

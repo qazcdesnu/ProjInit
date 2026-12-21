@@ -126,11 +126,11 @@ class TeamSettingsTest(RepoTestCase):
         for name in ("web", "ops"):
             self.run_team("role", "remove", name)
         self.assertEqual(self.run_team("role", "add", "web")[0], 1)
-        before = (self.root / "projinit.toml").read_text()
+        before = (self.root / "projinit.toml").read_text(encoding="utf-8")
         code, output = self.run_team("role", "add", "evaluator", "--paths", "x")
         self.assertEqual(code, 1)
         self.assertIn("설정 오류: evaluator는 평가자의 고정 이름", output)
-        self.assertEqual((self.root / "projinit.toml").read_text(), before)
+        self.assertEqual((self.root / "projinit.toml").read_text(encoding="utf-8"), before)
         self.assertEqual(self.run_team("role", "remove", "api")[0], 0)
         self.assertEqual(load_config(self.root).team.roles, ())
         self.assertEqual(self.run_team("role", "remove", "api")[0], 1)
@@ -140,7 +140,7 @@ class TeamSettingsTest(RepoTestCase):
         self.assertEqual(load_config(self.root).team.evaluator_model, "haiku")
         self.run_team("set", "--lead-paths")
         self.assertEqual(load_config(self.root).team.lead_paths, ())
-        self.assertIn('repository = "git@github.com:me/demo.git"', (self.root / "projinit.toml").read_text())
+        self.assertIn('repository = "git@github.com:me/demo.git"', (self.root / "projinit.toml").read_text(encoding="utf-8"))
 
     def test_isolation_is_set_kept_and_shown(self) -> None:
         """@doc: knowledge/semantic/design/Team.md#165-테스트"""
@@ -154,7 +154,7 @@ class TeamSettingsTest(RepoTestCase):
         self.assertIn('isolation = worktree (Agent 도구에 isolation: "worktree"를 넘겨 띄운다)', output)
         self.run_team("role", "add", "api", "--paths", "src/api/**")
         self.assertEqual(load_config(self.root).team.isolation, "worktree")
-        self.assertIn('\nisolation = "worktree"\n', (self.root / "projinit.toml").read_text())
+        self.assertIn('\nisolation = "worktree"\n', (self.root / "projinit.toml").read_text(encoding="utf-8"))
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             main(["--root", str(self.root), "set", "--isolation", "docker"])
         self.assertEqual(self.run_team("set", "--isolation", "none")[0], 0)
@@ -172,7 +172,7 @@ class TeamSwitchTest(RepoTestCase):
 
         init_project(self.root, "git@github.com:me/demo.git")
         settings = self.root / ".claude/settings.json"
-        before = settings.read_text()
+        before = settings.read_text(encoding="utf-8")
         output = io.StringIO()
         with redirect_stdout(output):
             self.assertEqual(main(["--root", str(self.root), "role", "add", "api", "--paths", "src/api/**"]), 0)
@@ -181,7 +181,7 @@ class TeamSwitchTest(RepoTestCase):
         self.assertIn("team: 여러 작업을 함께 맡기도록 PR 단위를 milestone으로 바꿨다", output.getvalue())
         self.assertIn(f"team: {EXPERIMENTAL_NOTICE}", output.getvalue())
         self.assertEqual(load_project(self.root).config.pr_unit, "milestone")
-        hooks = json_module.loads(settings.read_text())["hooks"]
+        hooks = json_module.loads(settings.read_text(encoding="utf-8"))["hooks"]
         self.assertEqual(sorted(hooks), ["PostToolUse", "PreToolUse", "SessionStart", "Stop", "SubagentStart", "SubagentStop"])
         guard_command = hooks["PreToolUse"][0]["hooks"][0]["command"]
         self.assertTrue(guard_command.startswith('cd "$CLAUDE_PROJECT_DIR" && '))
@@ -190,12 +190,12 @@ class TeamSwitchTest(RepoTestCase):
         for relative in (".claude/skills/team-assign/SKILL.md", ".claude/skills/team-review/SKILL.md", ".claude/agents/worker-1.md", ".claude/agents/evaluator.md"):
             self.assertTrue((self.root / relative).is_file(), relative)
         for relative in (".claude/skills/team-assign/SKILL.md", ".claude/skills/team-review/SKILL.md", ".claude/skills/team-setup/SKILL.md"):
-            self.assertIn(EXPERIMENTAL_NOTICE, (self.root / relative).read_text(), relative)
+            self.assertIn(EXPERIMENTAL_NOTICE, (self.root / relative).read_text(encoding="utf-8"), relative)
         project = load_project(self.root)
         self.assertEqual(check_common_files(project) + check_skills(project) + check_team_agents(project), [])
         with redirect_stdout(io.StringIO()):
             self.assertEqual(main(["--root", str(self.root), "off"]), 0)
-        self.assertEqual(settings.read_text(), before)
+        self.assertEqual(settings.read_text(encoding="utf-8"), before)
         for relative in (".claude/skills/team-assign/SKILL.md", ".claude/agents/worker-1.md", ".claude/agents/evaluator.md"):
             self.assertFalse((self.root / relative).exists(), relative)
         self.assertTrue((self.root / ".claude/skills/team-setup/SKILL.md").is_file())
@@ -252,20 +252,20 @@ class TeamSpecSyncTest(RepoTestCase):
             main(["--root", str(self.root), "on"])
         config = self.root / "projinit.toml"
         edit = {"hook_event_name": "PostToolUse", "tool_name": "Edit", "tool_input": {"file_path": str(config)}}
-        config.write_text(config.read_text().replace("slots = 4", "slots = 2"))
+        config.write_text(config.read_text(encoding="utf-8").replace("slots = 4", "slots = 2"), encoding="utf-8")
         context = self.run_board_hook(edit)
         self.assertIn("팀 스펙에 맞춰 다시 만들었다: .claude/agents/worker-3.md, .claude/agents/worker-4.md", context)
         self.assertFalse((self.root / ".claude/agents/worker-3.md").exists())
         self.assertEqual(check_team_agents(load_project(self.root)), [])
         self.assertEqual(self.run_board_hook({**edit, "tool_input": {"file_path": str(self.root / "README.md")}}), "")
         self.assertEqual(self.run_board_hook(edit), "")
-        config.write_text(config.read_text().replace("[template]", '[team.roles.notes]\npaths = ["notes/**"]\n\n[template]'))
+        config.write_text(config.read_text(encoding="utf-8").replace("[template]", '[team.roles.notes]\npaths = ["notes/**"]\n\n[template]'), encoding="utf-8")
         self.assertIn("projinit.toml", self.run_board_hook(edit))
-        self.assertIn('slot = "worker-1"', config.read_text())
+        self.assertIn('slot = "worker-1"', config.read_text(encoding="utf-8"))
         self.assertEqual(self.run_board_hook(edit), "")
-        config.write_text(config.read_text().replace("slots = 2", "slots = 0"))
+        config.write_text(config.read_text(encoding="utf-8").replace("slots = 2", "slots = 0"), encoding="utf-8")
         self.assertIn("설정 오류: team.slots는 1 이상의 정수여야 함. 팀 스펙을 고친다", self.run_board_hook(edit))
         self.assertTrue((self.root / ".claude/agents/worker-2.md").is_file())
-        config.write_text(config.read_text().replace("slots = 0", "slots = 2").replace("enabled = true", "enabled = false"))
+        config.write_text(config.read_text(encoding="utf-8").replace("slots = 0", "slots = 2").replace("enabled = true", "enabled = false"), encoding="utf-8")
         self.assertIn(".claude/settings.json", self.run_board_hook(edit))
         self.assertFalse((self.root / ".claude/agents/worker-1.md").exists())

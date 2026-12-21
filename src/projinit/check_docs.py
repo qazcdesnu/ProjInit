@@ -23,6 +23,7 @@ from projinit.doclib import (
     iter_prose_lines,
     resolve_link,
     strip_inline_code,
+    written_path,
 )
 
 
@@ -45,7 +46,7 @@ def check_links(project: Project) -> list[Problem]:
             if doc in references and project.in_materials(path):
                 # Links between materials may come from outside the project.
                 continue
-            actual = actual_case(path, project.root)
+            actual = actual_case(written_path(doc.parent, link.target), project.root)
             if actual is not None:
                 problems.append(Problem(doc, link.line, f"링크 대상의 대소문자가 다름: {link.target} (실제: {actual})"))
                 continue

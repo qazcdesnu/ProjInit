@@ -9,6 +9,7 @@ from collections.abc import Callable
 from importlib import import_module
 
 from projinit import board, check_commits, check_pr_order, guard, init, memory, records, report, run_checks, session_context, team, upgrade, workflow
+from projinit.system import use_utf8_streams
 
 _SUBCOMMANDS: dict[str, Callable[[list[str] | None], int]] = {
     "check": run_checks.main,
@@ -45,6 +46,7 @@ def main(argv: list[str] | None = None) -> int:
 
     @doc: knowledge/semantic/design/Checkers.md#1-실행-방법
     """
+    use_utf8_streams()
     parser = argparse.ArgumentParser(prog="projinit", description=__doc__.splitlines()[0])
     parser.add_argument("subcommand", choices=sorted(_SUBCOMMANDS))
     parser.add_argument("args", nargs=argparse.REMAINDER)

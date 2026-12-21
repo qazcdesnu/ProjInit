@@ -21,7 +21,7 @@ class CheckTemplateTest(RepoTestCase):
     def messages(self) -> list[tuple[str, str]]:
         project = load_project(self.root)
         problems = check_common_files(project) + check_version(project, package_version())
-        return [(str(Path(problem.path).relative_to(self.root)), problem.message) for problem in problems]
+        return [(Path(problem.path).relative_to(self.root).as_posix(), problem.message) for problem in problems]
 
     def test_freshly_initialized_folder_passes(self) -> None:
         self.assertEqual(self.messages(), [])
@@ -59,22 +59,22 @@ class CheckTemplateTest(RepoTestCase):
 
     def test_reports_missing_template_values(self) -> None:
         config = self.root / "projinit.toml"
-        config.write_text(config.read_text().replace('repository = "git@github.com:me/demo.git"\n', ""))
+        config.write_text(config.read_text(encoding="utf-8").replace('repository = "git@github.com:me/demo.git"\n', ""), encoding="utf-8")
         self.assertIn(("projinit.toml", "knowledge/procedural/PullRequestRule.md: 값이 없는 빈 자리: repository"), self.messages())
 
     def test_version_mismatch_unless_a_command_is_set(self) -> None:
         config = self.root / "projinit.toml"
-        config.write_text(config.read_text().replace(f'version = "{package_version()}"', 'version = "9.9.9"'))
+        config.write_text(config.read_text(encoding="utf-8").replace(f'version = "{package_version()}"', 'version = "9.9.9"'), encoding="utf-8")
         project = load_project(self.root)
         self.assertEqual(
             [problem.message for problem in check_version(project, package_version())],
             [f"설정의 버전 9.9.9과 실행 중인 검사기 버전 {package_version()}이 다름"],
         )
-        config.write_text(config.read_text().replace("[projinit]\n", '[projinit]\ncommand = "uv run projinit"\n'))
+        config.write_text(config.read_text(encoding="utf-8").replace("[projinit]\n", '[projinit]\ncommand = "uv run projinit"\n'), encoding="utf-8")
         self.assertEqual(check_version(load_project(self.root), package_version()), [])
 
     def skill_messages(self) -> list[tuple[str, str]]:
-        return [(str(Path(problem.path).relative_to(self.root)), problem.message) for problem in check_skills(load_project(self.root))]
+        return [(Path(problem.path).relative_to(self.root).as_posix(), problem.message) for problem in check_skills(load_project(self.root))]
 
     def test_project_skills_need_name_and_description(self) -> None:
         self.assertEqual(self.skill_messages(), [])
@@ -95,7 +95,7 @@ class CheckTemplateTest(RepoTestCase):
         self.write(".claude/skills/deploy/SKILL.md", "---\nname: deploy\ndescription: 배포. /deploy로 부른다.\n---\n\n단계.\n")
         self.assertEqual(self.skill_messages(), [])
         config = self.root / "projinit.toml"
-        config.write_text(config.read_text().replace('agents = ["claude"]', 'agents = ["claude", "codex"]'))
+        config.write_text(config.read_text(encoding="utf-8").replace('agents = ["claude"]', 'agents = ["claude", "codex"]'), encoding="utf-8")
         refresh_common(load_project(self.root))
         self.assertEqual(self.skill_messages(), [(".claude/skills/deploy/SKILL.md", "같은 이름의 Codex skill 없음: .agents/skills/deploy/SKILL.md")])
         self.write(".agents/skills/deploy/SKILL.md", "---\nname: deploy\ndescription: 배포. $deploy로 부른다.\n---\n\n다른 단계.\n")
@@ -105,8 +105,8 @@ class CheckTemplateTest(RepoTestCase):
 
     def test_team_skills_need_no_codex_twin(self) -> None:
         config = self.root / "projinit.toml"
-        text = config.read_text().replace('agents = ["claude"]', 'agents = ["claude", "codex"]')
-        config.write_text(text.rstrip("\n") + "\n\n[team]\nenabled = true\n")
+        text = config.read_text(encoding="utf-8").replace('agents = ["claude"]', 'agents = ["claude", "codex"]')
+        config.write_text(text.rstrip("\n") + "\n\n[team]\nenabled = true\n", encoding="utf-8")
         refresh_common(load_project(self.root))
         self.assertTrue((self.root / ".claude/skills/team-assign/SKILL.md").is_file())
         self.assertFalse((self.root / ".agents/skills/team-assign").exists())

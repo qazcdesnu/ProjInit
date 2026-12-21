@@ -128,7 +128,7 @@ _baseline: Path | None = None
 
 
 def _run(command: list[str], cwd: Path, stdin: str | None = None) -> tuple[int, str]:
-    completed = subprocess.run(command, cwd=cwd, capture_output=True, text=True, input=stdin)
+    completed = subprocess.run(command, cwd=cwd, capture_output=True, encoding="utf-8", input=stdin)
     return completed.returncode, completed.stdout + completed.stderr
 
 
@@ -136,13 +136,13 @@ def _replace(path: Path, old: str, new: str) -> None:
     text = path.read_text(encoding="utf-8")
     if old not in text:
         raise AssertionError(f"{path}: 바꿀 문자열 없음: {old!r}")
-    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+    path.write_text(text.replace(old, new, 1), encoding="utf-8", newline="\n")
 
 
 def _write(root: Path, relative: str, text: str) -> None:
     path = root / relative
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    path.write_text(text, encoding="utf-8", newline="\n")
 
 
 def _run_checks(root: Path) -> dict[str, tuple[int, str]]:
@@ -195,6 +195,8 @@ def baseline() -> Path:
     if failed:
         raise AssertionError(f"기준 프로젝트가 검사를 통과하지 않음: {failed}")
     _run(["git", "add", "-A"], root)
+    # Windows has no executable bit, so the hooks need it in the index before the first commit.
+    _run(["git", "update-index", "--chmod=+x", ".githooks/pre-commit", ".githooks/commit-msg"], root)
     code, output = _run(["git", "commit", "-q", "-m", "M0-T1: 첫 작업"], root)
     if code:
         raise AssertionError(f"기준 프로젝트를 커밋하지 못함:\n{output}")

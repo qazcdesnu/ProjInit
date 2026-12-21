@@ -66,7 +66,7 @@ glob의 문법은 팀 역할의 `paths`와 같다. `*`와 `?`는 `/`를 넘지 �
 - [work_criteria](../../../src/projinit/tasks.py#work_criteria): 작업 하나를 끝낼 때 채워야 할 명령 목록. 그 작업의 것 다음에, 함께 닫히는 연결 이슈 가운데 끝나지 않은 것의 완료 조건을 더하고 같은 명령은 한 번만 둔다. 로드맵·이슈에 없는 ID면 `ValueError`다.
 - [run_criteria](../../../src/projinit/tasks.py#run_criteria): 그 명령을 저장소 루트에서 셸로 차례로 돌리고 명령마다 결과를 돌려준다. 완료 조건이 없으면 빈 목록이다. 하나가 실패해도 나머지를 마저 돌려 고칠 것을 한 번에 알린다. 쓰는 일은 하지 않으므로 `task done` 밖(작업자 보고 검사)에서도 쓴다.
 - [CriterionResult](../../../src/projinit/tasks.py#CriterionResult): 명령, 종료 코드, 출력의 끝부분, 시간 초과 여부. `passed`는 시간 안에 종료 코드 0으로 끝났는지이고, `describe`는 실패를 알리는 글이다.
-- [CRITERION_TIMEOUT](../../../src/projinit/tasks.py#CRITERION_TIMEOUT): 명령 하나의 시간 제한, 600초. `run_criteria`의 `timeout`으로 바꾼다. 시간이 지나면 셸이 띄운 프로세스까지 묶음으로 끝내고 실패로 본다.
+- [CRITERION_TIMEOUT](../../../src/projinit/tasks.py#CRITERION_TIMEOUT): 명령 하나의 시간 제한, 600초. `run_criteria`의 `timeout`으로 바꾼다. 시간이 지나면 셸이 띄운 프로세스까지 묶음으로 끝내고 실패로 본다. 셸을 고르고 묶음을 끝내는 방법은 [운영체제](Package.md#10-운영체제)에 있다.
 - 표준 입력은 비워 둔다. 답을 기다리는 명령이 멈춰 있지 않게 하기 위해서다. 출력은 임시 파일로 받는다. 파이프로 받으면 명령이 남긴 백그라운드 프로세스가 파이프를 쥐고 있을 때 시간 제한이 듣지 않는다.
 
 `task done`이 이것을 부르는 자리는 [기록 명령 설계 3.2절](Records.md#32-task-done의-순서)에 있다. 경량 이슈를 닫는 `issue done`과 Stop hook, 일괄 검사는 완료 조건을 돌리지 않는다.

@@ -375,7 +375,7 @@ class FrozenRecordTest(PreservationTest):
     def commit(self, message: str) -> str:
         self.git("add", "-A")
         self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", message)
-        return subprocess.run(["git", "-C", str(self.root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        return subprocess.run(["git", "-C", str(self.root), "rev-parse", "HEAD"], capture_output=True, encoding="utf-8").stdout.strip()
 
     def test_committed_records_skip_format_checks_that_new_ones_get(self) -> None:
         self.write("knowledge/episodic/Done.md", self._OLD_DONE)
@@ -392,7 +392,7 @@ class FrozenRecordTest(PreservationTest):
         self.assert_reports("M0-T2: '검증' 절 없음")
 
     def test_base_from_the_environment_unfreezes_later_records(self) -> None:
-        base = subprocess.run(["git", "-C", str(self.root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        base = subprocess.run(["git", "-C", str(self.root), "rev-parse", "HEAD"], capture_output=True, encoding="utf-8").stdout.strip()
         self.finish_m0_t2(self.moved_record().replace("\n### 검증\n- 통과\n", ""))
         self.commit("old format after base")
         self.assertEqual(self.run_checker()[0], 0)

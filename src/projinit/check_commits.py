@@ -193,7 +193,7 @@ def commit_messages(root: Path, revision_range: str) -> list[tuple[str, str]]:
         ["git", "log", "--no-merges", f"--format=%h{_FIELD_SEP}%B{_RECORD_SEP}", revision_range],
         cwd=root,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=True,
     ).stdout
     commits = []

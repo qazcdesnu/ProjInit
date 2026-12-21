@@ -112,7 +112,7 @@ def apply_change(project: Project, change: Change) -> list[str]:
             path.unlink(missing_ok=True)
             continue
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        path.write_text(text, encoding="utf-8", newline="\n")
     after = collect_problems(project)
     if after:
         for path, text in old.items():
@@ -120,7 +120,7 @@ def apply_change(project: Project, change: Change) -> list[str]:
                 path.unlink(missing_ok=True)
             else:
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(text, encoding="utf-8")
+                path.write_text(text, encoding="utf-8", newline="\n")
         raise RecordError(after)
     return [path.relative_to(project.root).as_posix() for path in change.files]
 

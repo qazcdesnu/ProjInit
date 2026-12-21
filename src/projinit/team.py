@@ -198,7 +198,7 @@ def set_team_enabled(project: Project, enabled: bool) -> list[str]:
             print("team: 마일스톤 브랜치에서 `projinit workflow --pr-unit milestone`으로 바꾼다 (팀 규칙 2절).")
         else:
             path = project.root / CONFIG_FILE
-            path.write_text(set_workflow_value(path.read_text(encoding="utf-8"), "pr_unit", "milestone"), encoding="utf-8")
+            path.write_text(set_workflow_value(path.read_text(encoding="utf-8"), "pr_unit", "milestone"), encoding="utf-8", newline="\n")
             print("team: 여러 작업을 함께 맡기도록 PR 단위를 milestone으로 바꿨다 (팀 규칙 2절).")
             changed.append(CONFIG_FILE)
     return changed + refresh_common(load_project(project.root))
@@ -316,14 +316,14 @@ def main(argv: list[str] | None = None) -> int:
 def _write(root: Path, team: TeamConfig) -> int:
     path = root / CONFIG_FILE
     original = path.read_text(encoding="utf-8") if path.is_file() else None
-    path.write_text(replace_team_section(original or "", team), encoding="utf-8")
+    path.write_text(replace_team_section(original or "", team), encoding="utf-8", newline="\n")
     try:
         load_project(root)
     except ConfigError as error:
         if original is None:
             path.unlink()
         else:
-            path.write_text(original, encoding="utf-8")
+            path.write_text(original, encoding="utf-8", newline="\n")
         return report_config_error(error)
     return 0
 

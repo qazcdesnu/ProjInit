@@ -50,9 +50,10 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 - [extract_links](../../../src/projinit/doclib.py#extract_links): 문서 본문에서 링크를 찾는다. 이미지 링크(`![...](...)`), 펜스 코드 블록(```` ``` ````, `~~~`) 안, 인라인 코드 안의 링크는 제외한다.
 - [is_external](../../../src/projinit/doclib.py#is_external): `http://`, `https://`, `mailto:`로 시작하는 외부 링크인지 판정한다. 외부 링크는 검사하지 않는다.
 - [resolve_link](../../../src/projinit/doclib.py#resolve_link): 링크 대상을 (절대 경로, 앵커)로 나눈다. `#앵커`만 있는 링크는 출처 문서 자신을 가리킨다. 앵커는 URL 디코딩한다.
+- [written_path](../../../src/projinit/doclib.py#written_path): 기준 폴더와 링크 대상을 받아 적힌 그대로의 경로를 돌려준다. `.`과 `..`만 접고 `resolve()`하지 않는다. Windows의 `resolve()`는 대소문자를 실제 이름으로 고치므로, `actual_case`에는 이 경로를 넘긴다(I57).
 - [slugify](../../../src/projinit/doclib.py#slugify): 제목 문자열을 앵커로 바꾼다. 규칙은 [문서 작업 규칙](../../procedural/DocumentationRule.md#3-링크-규칙)에 있다.
 - [actual_case](../../../src/projinit/doclib.py#actual_case): 경로와 저장소 루트를 받아, 경로가 루트 안에 있고 실제로 있으며 대소문자만 다르면 디스크의 실제 이름으로 된 저장소 기준 경로를 돌려준다. 그 밖에는 `None`이다. 루트부터 경로의 각 부분을 디렉터리 목록과 정확히 비교하고, 정확한 이름이 없으면 대소문자를 무시하고 같은 이름을 찾는다. 대소문자를 구분하지 않는 파일 시스템에서는 `exists()`가 참이 되므로 디렉터리 목록으로 비교한다(M7-T2).
-- [display_path](../../../src/projinit/doclib.py#display_path): 출력용 경로 문자열. 저장소 루트 기준 상대 경로이며, 루트 밖이면 절대 경로다. [Problem.format](../../../src/projinit/doclib.py#Problem.format)과 검사기 메시지가 함께 쓴다.
+- [display_path](../../../src/projinit/doclib.py#display_path): 출력용 경로 문자열. 저장소 루트 기준 상대 경로이며, 루트 밖이면 절대 경로다. 어느 운영체제에서나 `/`로 쓴다. [Problem.format](../../../src/projinit/doclib.py#Problem.format)과 검사기 메시지가 함께 쓴다.
 - [heading_anchors](../../../src/projinit/doclib.py#heading_anchors): 문서의 모든 ATX 제목(`#` ~ `######`, 코드 블록 밖)의 앵커 집합. 같은 앵커가 반복되면 두 번째부터 `-1`, `-2`를 붙인다.
 - [section_anchor](../../../src/projinit/doclib.py#section_anchor): 문서 내용과 줄 번호를 받아, 그 줄이 속한 절(그 줄이나 그 위의 가장 가까운 제목)의 앵커를 돌려준다. 앵커는 `heading_anchors`와 같은 규칙으로 만든다. 제목이 없으면 빈 문자열이다.
 - [iter_prose_lines](../../../src/projinit/doclib.py#iter_prose_lines): 펜스 코드 블록 밖의 줄을 (줄 번호, 줄)로 차례로 돌려준다. 펜스 줄 자체도 제외한다.
@@ -269,7 +270,7 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 **자료형**
 
 - [SymbolRef](../../../src/projinit/code_index.py#SymbolRef): 코드 심볼 하나를 (파일 절대 경로, 한정 이름)으로 나타낸다. 모듈 자체는 한정 이름이 빈 문자열이다. [SymbolRef.is_related](../../../src/projinit/code_index.py#SymbolRef.is_related)는 [상호 참조 규칙](../../procedural/Traceability.md#5-상호-참조-규칙)의 "관련 있다"를 판정한다.
-- [DocPointer](../../../src/projinit/code_index.py#DocPointer): 코드 → 문서 포인터. 출처 심볼, 줄, 대상 문서 절대 경로, 앵커를 가진다.
+- [DocPointer](../../../src/projinit/code_index.py#DocPointer): 코드 → 문서 포인터. 출처 심볼, 줄, 대상 문서 절대 경로, 앵커와, 대소문자를 비교할 적힌 그대로의 경로(`written`)를 가진다.
 - [ModuleIndex](../../../src/projinit/code_index.py#ModuleIndex): 코드 파일 하나의 분석 결과. 한정 이름 → `Definition` 목록 사전(`symbols`, 모듈은 빈 이름), 코드 → 문서 포인터 목록(`doc_pointers`), 분석 중 발견한 문제 목록(`problems`), 주석 말고 코드가 있는지(`has_code`), 목업 표시 목록(`stubs`, (줄, 작업 ID))을 가진다.
 
 **함수**
@@ -312,7 +313,7 @@ hook이 실행할 명령은 고정하지 않고 [설정](#11-설정)에서 만�
 - [check_session_start_hook](../../../src/projinit/check_hooks.py#check_session_start_hook): `check_stop_hook`과 같은 검사를 `hooks.SessionStart`와 기대하는 SessionStart 명령으로 한다. 설정 파일이 없거나 JSON 형식 오류면 `check_stop_hook`이 이미 보고하므로 빈 목록이다.
 - [check_post_edit_hook](../../../src/projinit/check_hooks.py#check_post_edit_hook): 같은 검사를 `hooks.PostToolUse`와 기대하는 편집 뒤 검사 명령으로 한다.
 - [check_codex_hooks](../../../src/projinit/check_hooks.py#check_codex_hooks): `CODEX_HOOKS`가 있고 JSON으로 읽히며, `hooks.Stop`, `hooks.SessionStart`, `hooks.PostToolUse` 아래에 각각 기대하는 Codex 명령인 command hook이 있는지 검사한다. 기대하는 명령은 [hook 목록](Agents.md#83-hook-정규-이벤트-하나-어댑터-둘)에서 만든다. 설정 형식이 Claude Code와 같아 같은 해석 함수를 쓴다.
-- [check_pre_commit](../../../src/projinit/check_hooks.py#check_pre_commit): `PRE_COMMIT_HOOK`이 있고, 실행 권한이 있으며, 기대하는 pre-commit 명령을 담고 있는지 검사한다.
+- [check_pre_commit](../../../src/projinit/check_hooks.py#check_pre_commit): `PRE_COMMIT_HOOK`이 있고, 실행 권한이 있으며, 기대하는 pre-commit 명령을 담고 있는지 검사한다. Windows에서는 파일 권한 대신 git 인덱스의 모드를 본다([운영체제](Package.md#10-운영체제)).
 - [check_commit_msg_hook](../../../src/projinit/check_hooks.py#check_commit_msg_hook): `COMMIT_MSG_HOOK`에 대해 `check_pre_commit`과 같은 검사를 기대하는 commit-msg 명령으로 한다.
 - [check_hooks_path](../../../src/projinit/check_hooks.py#check_hooks_path): 루트가 git 저장소이고, git 설정 `core.hooksPath`가 `HOOKS_PATH`인지 검사한다. 이 설정은 저장소에 포함되지 않으므로 클론할 때마다 한 번 해 줘야 하며, 이 검사가 빠뜨린 것을 알려 준다.
 - [main](../../../src/projinit/check_hooks.py#main): 설정의 `agents`에 `claude`가 있으면 `check_stop_hook`, `check_session_start_hook`, `check_post_edit_hook`을, `codex`가 있으면 `check_codex_hooks`를, 그리고 언제나 git hook 검사 세 가지를 실행하고 결과를 [1. 실행 방법](#1-실행-방법)의 형식으로 출력한다.
@@ -431,7 +432,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [unlisted_files](../../../src/projinit/check_materials.py#unlisted_files): 자료 폴더와 목록 문서 경로를 받아, 목록 문서의 링크(외부 링크 제외)가 덮지 않는 파일을 돌려준다. 파일 자신이나 그 조상 폴더(자료 폴더 자신 포함)가 링크되면 덮인 것이다. 목록 문서가 없으면 모든 파일이다. [세션 시작 안내](#16-세션-시작-안내)도 쓴다.
 - [check_listed](../../../src/projinit/check_materials.py#check_listed): `Project`를 받아 `legacy/`에만, 파일이 있으면 `Legacy.md`가 있는지 보고 없으면 폴더의 첫 파일에 `목록 문서 없음`을 보고한다. 있으면 `unlisted_files`의 파일마다 1줄에 `목록 문서에 없는 자료`를 보고한다. `reference/`는 검사하지 않는다(I23).
 - [check_legacy_frozen](../../../src/projinit/check_materials.py#check_legacy_frozen): `git ls-tree --name-only HEAD <legacy>/`로 커밋된 기존 프로젝트 폴더를 얻고, `git status --porcelain --untracked-files=all -- <legacy>/`의 변경 중 그 폴더들 안의 경로를 `커밋된 기존 프로젝트를 바꿈`으로 보고한다. 옮김은 옛 경로와 새 경로를 모두 본다. git 저장소가 아니거나 `HEAD`가 없으면 빈 목록이다.
-- [check_private](../../../src/projinit/check_materials.py#check_private): `private/`에 파일이 없거나 git 저장소가 아니면 빈 목록이다. `git ls-files -- <private>/`의 파일마다 `로컬 자료가 git에 추적됨: git rm --cached로 빼고 커밋하지 않는다`를 보고한다. `git check-ignore --no-index --stdin`에 모든 파일을 넘겨 무시되지 않는 파일이 하나라도 있으면, 폴더에 한 번 `로컬 자료가 git에서 빠지지 않음: .gitignore에 /<private>/를 더한다`를 보고한다.
+- [check_private](../../../src/projinit/check_materials.py#check_private): `private/`에 파일이 없거나 git 저장소가 아니면 빈 목록이다. `git ls-files -- <private>/`의 파일마다 `로컬 자료가 git에 추적됨: git rm --cached로 빼고 커밋하지 않는다`를 보고한다. `git check-ignore --no-index -z --stdin`에 모든 파일을 NUL로 나눈 바이트로 넘겨 무시되지 않는 파일이 하나라도 있으면, 폴더에 한 번 `로컬 자료가 git에서 빠지지 않음: .gitignore에 /<private>/를 더한다`를 보고한다.
 - [check_nested_git](../../../src/projinit/check_materials.py#check_nested_git): `legacy/` 아래의 `.git`(파일이든 폴더든)을 `기존 프로젝트 안의 .git`으로 보고한다.
 - [main](../../../src/projinit/check_materials.py#main): 네 검사를 실행하고 결과를 [1. 실행 방법](#1-실행-방법)의 형식으로 출력한다.
 

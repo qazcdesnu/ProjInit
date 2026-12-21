@@ -43,9 +43,9 @@ read = []
 model = ""
 slot = "worker-3"
 
-[team.roles.orca]
-description = "Orca 결합: orca.yaml과 .worktreeinclude 만들기, worktree 점검, 실행기 어댑터, 작업별 기록 조각"
-paths = ["src/projinit/orca.py", "src/projinit/worktree.py", "src/projinit/fragments.py", "tests/unit/test_orca.py", "tests/unit/test_worktree.py", "tests/unit/test_fragments.py", "knowledge/semantic/design/Orca.md"]
+[team.roles.platform]
+description = "운영체제 차이(I57): 인코딩, 줄바꿈, 경로, 셸 명령, 실행 권한"
+paths = ["src/projinit/**", "tests/**", "knowledge/semantic/design/**"]
 read = []
 model = ""
 slot = "worker-4"

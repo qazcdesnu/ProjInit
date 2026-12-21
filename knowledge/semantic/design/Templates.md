@@ -13,7 +13,7 @@
 | 인덱스 | `knowledge/index.md` | 공통 문서 목록과, 프로젝트 고유 문서가 들어갈 자리 |
 | 작업 관리 문서 | `knowledge/prospective/Roadmap.md`, `knowledge/episodic/Ongoing.md`, `knowledge/episodic/Done.md`, `knowledge/prospective/Issue.md` | 처음에만 만든다. 로드맵에는 첫 세션이 할 태스크 하나(`M0-T1 제품 비전과 첫 로드맵 작성`)만 있다. |
 | 설정 | `projinit.toml` | ProjInit 버전과 출처, 쓸 에이전트, 빈 프로젝트 명령, 템플릿 값 |
-| 강제 장치 | `.claude/settings.json`(Claude를 켰을 때), `.codex/hooks.json`(Codex를 켰을 때), `.githooks/pre-commit`, `.githooks/commit-msg`, `.github/workflows/verify.yml`, `.github/pull_request_template.md` | 공통. 설정에서 만든 명령을 빈 자리에 넣는다. 버전이 바뀌면 명령도 바뀌므로 공통 문서와 함께 다시 만든다. |
+| 강제 장치 | `.claude/settings.json`(Claude를 켰을 때), `.codex/hooks.json`(Codex를 켰을 때), `.githooks/.gitattributes`, `.githooks/pre-commit`, `.githooks/commit-msg`, `.github/workflows/verify.yml`, `.github/pull_request_template.md` | 공통. 설정에서 만든 명령을 빈 자리에 넣는다. 버전이 바뀌면 명령도 바뀌므로 공통 문서와 함께 다시 만든다. |
 | 첫 세션 안내 | `.claude/skills/start/SKILL.md`(Claude, M15-T3 전에는 `.claude/commands/start.md`), `.agents/skills/start/SKILL.md`와 `.agents/skills/start/agents/openai.yaml`(Codex) | 공통. Claude의 `/start` 명령, Codex의 `$start` skill로, 작업 관리 규칙의 [첫 작업](../../procedural/TaskRule.md#48-첫-작업) 절차를 따르라고만 적는다. 절차 자체는 규칙 문서에 둔다. |
 
 - 프로젝트 고유 문서(제품 비전, 시스템 구조, 상세 설계)는 만들지 않는다. 인덱스에 자리만 두고, 첫 세션이 사용자와 대화해 만든다(M2-T4).
@@ -182,10 +182,10 @@ projinit upgrade [--root <폴더>] [--dry-run]
 
 - [BASE_DIR](../../../src/projinit/managed.py#BASE_DIR): 기준본 폴더 `.projinit/base`. 관리 파일과 같은 경로 구조로 ProjInit이 마지막으로 쓴 판을 담는다.
 - [QUESTIONS_DOC](../../../src/projinit/managed.py#QUESTIONS_DOC): 갱신 질문 문서 `.projinit/questions.md`.
-- [FIXED_FILES](../../../src/projinit/managed.py#FIXED_FILES): 고정 파일 `.githooks/pre-commit`, `.githooks/commit-msg`, `.github/workflows/verify.yml`. [is_fixed](../../../src/projinit/managed.py#is_fixed)는 이것과 팀 역할 정의(`.claude/agents/` 아래)에 참이다. 나머지 관리 파일은 고칠 수 있는 파일이다.
+- [FIXED_FILES](../../../src/projinit/managed.py#FIXED_FILES): 고정 파일 `.githooks/.gitattributes`, `.githooks/pre-commit`, `.githooks/commit-msg`, `.github/workflows/verify.yml`. [is_fixed](../../../src/projinit/managed.py#is_fixed)는 이것과 팀 역할 정의(`.claude/agents/` 아래)에 참이다. 나머지 관리 파일은 고칠 수 있는 파일이다.
 - [managed_texts](../../../src/projinit/managed.py#managed_texts): `Project`를 받아 관리 파일마다 새 판(설정으로 채운 템플릿과 팀 역할 정의)을 돌려준다.
 - [read_base](../../../src/projinit/managed.py#read_base), [write_base](../../../src/projinit/managed.py#write_base), [remove_base](../../../src/projinit/managed.py#remove_base): 관리 파일 하나의 기준본을 읽고(없으면 None), 쓰고, 지운다.
-- [written_by_projinit](../../../src/projinit/managed.py#written_by_projinit): 기준본이 없을 때 지금 파일을 ProjInit이 쓴 것으로 볼지 정한다([안전한 갱신 설계 11절](Upgrade.md#11-기준본이-없을-때)). 파일이 `HEAD`와 같아야 하고, `strict`(갱신)면 그 파일을 마지막으로 바꾼 커밋이 설정 파일도 바꿨어야 한다.
+- [written_by_projinit](../../../src/projinit/managed.py#written_by_projinit): 기준본이 없을 때 지금 파일을 ProjInit이 쓴 것으로 볼지 정한다([안전한 갱신 설계 11절](Upgrade.md#11-기준본이-없을-때)). 파일이 줄바꿈 차이(CRLF와 LF)를 빼고 `HEAD`와 같아야 하고, `strict`(갱신)면 그 파일을 마지막으로 바꾼 커밋이 설정 파일도 바꿨어야 한다.
 - [git_env](../../../src/projinit/managed.py#git_env): git hook이 자기 저장소를 위해 넣는 환경 변수(`GIT_INDEX_FILE`, `GIT_DIR`, `GIT_WORK_TREE`)를 뺀 환경. 관리 파일과 미리 보기 사본이 부르는 git은 이 환경으로 돈다. hook 안에서 돌 때(테스트를 포함한 검사) 바깥 저장소의 인덱스를 쓰지 않게 한다.
 - [has_conflict_markers](../../../src/projinit/managed.py#has_conflict_markers): 글에 git 충돌 표시 줄(`<<<<<<< `, `=======`, `>>>>>>> `로 시작하는 줄)이 있는지.
 - [merge_texts](../../../src/projinit/managed.py#merge_texts): 사용자 판, 기준본, 새 판, 경로를 받아 `git merge-file -p`로 3-way 병합하고 (결과, 충돌 여부)를 돌려준다. 충돌이면 결과에 충돌 표시가 있다. `.json` 파일은 결과를 JSON으로 읽을 수 없으면 충돌로 본다.

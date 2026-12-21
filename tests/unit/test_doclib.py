@@ -42,7 +42,7 @@ class ActualCaseTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name).resolve()
         (self.root / "knowledge/semantic/Design").mkdir(parents=True)
-        (self.root / "knowledge/semantic/Design/Rule.md").write_text("# R\n")
+        (self.root / "knowledge/semantic/Design/Rule.md").write_text("# R\n", encoding="utf-8")
 
     def tearDown(self) -> None:
         self.tmp.cleanup()

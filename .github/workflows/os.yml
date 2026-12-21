@@ -1,0 +1,52 @@
+# knowledge/semantic/design/Package.md 10절의 운영체제 확인. Ubuntu의 전체 검사는 verify.yml이 한다.
+name: os
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install-flow:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: 설치부터 커밋까지 (UTF-8 설정 없이)
+        run: sh .github/install-flow.sh "$PWD"
+
+  windows-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - name: 테스트 모듈을 다섯 묶음으로 나눠 실행
+        run: |
+          i=0; modules=""
+          for f in tests/unit/test_*.py tests/scenario/test_*.py; do
+            if [ $((i % 5)) = "${{ matrix.part }}" ]; then m=${f%.py}; modules="$modules ${m//\//.}"; fi
+            i=$((i + 1))
+          done
+          uv run python -m unittest $modules

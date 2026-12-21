@@ -107,7 +107,7 @@ class HooksPathTest(RepoTestCase):
     """@doc: knowledge/semantic/design/Checkers.md#16-세션-시작-안내"""
 
     def hooks_path(self) -> str:
-        return subprocess.run(["git", "-C", str(self.root), "config", "--get", "core.hooksPath"], capture_output=True, text=True).stdout.strip()
+        return subprocess.run(["git", "-C", str(self.root), "config", "--get", "core.hooksPath"], capture_output=True, encoding="utf-8").stdout.strip()
 
     def test_sets_an_unset_hooks_path_in_a_fresh_clone(self) -> None:
         self.assertEqual(ensure_hooks_path(self.root), "")

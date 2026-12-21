@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,6 +20,7 @@ from pathlib import Path
 from projinit.check_tasks import BASE_ENV, ROADMAP_DOC, RUN_LOG_DOC, parse_roadmap, parse_run_log, run_tasks
 from projinit.config import AGENTS, ConfigError, Project, load_project, report_config_error
 from projinit.report import running_agents
+from projinit.system import shell_arguments, utf8_env
 
 # @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
 CHECKS = (
@@ -75,6 +76,18 @@ class HookResponse:
     stderr: str = ""
 
 
+def _run_checker(name: str, module: str, root: Path, env: Mapping[str, str]) -> CheckResult:
+    completed = subprocess.run(
+        [sys.executable, "-m", module, "--root", str(root)],
+        cwd=root,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        env=utf8_env(env),
+    )
+    return CheckResult(name, completed.returncode, completed.stdout + completed.stderr)
+
+
 def run_all(project: Project) -> list[CheckResult]:
     """Run every checker, then the project's own commands, continuing past failures.
 
@@ -83,12 +96,12 @@ def run_all(project: Project) -> list[CheckResult]:
     root = project.root
     results = []
     for name, module in CHECKS:
-        command = [sys.executable, "-m", module, "--root", str(root)]
-        completed = subprocess.run(command, cwd=root, capture_output=True, text=True)
-        results.append(CheckResult(name, completed.returncode, completed.stdout + completed.stderr))
+        results.append(_run_checker(name, module, root, os.environ))
     for command in project.config.check_commands:
         # A commit hook's git variables point at this repository; tests that build their own repositories must not inherit them.
-        completed = subprocess.run(command, shell=True, cwd=root, capture_output=True, text=True, env=_clean_env())
+        completed = subprocess.run(
+            **shell_arguments(command, _clean_env()), cwd=root, capture_output=True, encoding="utf-8", errors="replace"
+        )
         results.append(CheckResult(command, completed.returncode, completed.stdout + completed.stderr))
     return results
 
@@ -149,10 +162,9 @@ def run_staged(project: Project) -> list[CheckResult] | None:
             return None
         results = []
         for name, module in CHECKS:
-            command = [sys.executable, "-m", module, "--root", str(snapshot)]
-            completed = subprocess.run(command, cwd=snapshot, capture_output=True, text=True, env=_clean_env())
-            output = (completed.stdout + completed.stderr).replace(str(snapshot), str(project.root))
-            results.append(CheckResult(name, completed.returncode, output))
+            result = _run_checker(name, module, snapshot, _clean_env())
+            output = result.output.replace(str(snapshot), str(project.root)).replace(snapshot.as_posix(), project.root.as_posix())
+            results.append(CheckResult(name, result.returncode, output))
         return results
 
 
@@ -210,8 +222,7 @@ def post_edit_response(project: Project, payload: object, agent: str = "claude")
     results = []
     for name, module in CHECKS:
         if name in _POST_EDIT_CHECKS:
-            completed = subprocess.run([sys.executable, "-m", module, "--root", str(project.root)], cwd=project.root, capture_output=True, text=True)
-            results.append(CheckResult(name, completed.returncode, completed.stdout + completed.stderr))
+            results.append(_run_checker(name, module, project.root, os.environ))
     if all(result.returncode == 0 for result in results):
         return quiet
     return HookResponse(2, stderr=f"편집 뒤 빠른 검사가 실패했다. 편집 중이면 계속해도 된다.\n\n{summarize(results)}")
@@ -294,7 +305,7 @@ def _write_stops(path: Path, stops: dict[str, object]) -> bool:
     temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        temporary.write_text(json.dumps(stops, ensure_ascii=False), encoding="utf-8")
+        temporary.write_text(json.dumps(stops, ensure_ascii=False), encoding="utf-8", newline="\n")
         temporary.replace(path)
     except (OSError, ValueError):
         try:

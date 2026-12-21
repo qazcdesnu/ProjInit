@@ -187,7 +187,7 @@ def _read_state(path: Path) -> tuple[int, bool]:
 
 def _write_state(path: Path, count: int, asked: bool) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"count": count, "asked": asked}) + "\n", encoding="utf-8")
+    path.write_text(json.dumps({"count": count, "asked": asked}) + "\n", encoding="utf-8", newline="\n")
 
 
 def check_evaluation(project: Project, text: str) -> list[str]:
@@ -284,7 +284,7 @@ def team_report_main(argv: list[str] | None = None) -> int:
     marker = _marker(project, agent_id)
     if event.get("hook_event_name") == "SubagentStart":
         marker.parent.mkdir(parents=True, exist_ok=True)
-        marker.write_text(agent_type + "\n", encoding="utf-8")
+        marker.write_text(agent_type + "\n", encoding="utf-8", newline="\n")
         return 0
     text = last_message(event)
     role = role_of(team, agent_type)

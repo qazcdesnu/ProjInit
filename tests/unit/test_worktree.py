@@ -15,7 +15,7 @@ from projinit.check_hooks import CLAUDE_SETTINGS, CODEX_HOOKS, COMMIT_MSG_HOOK, 
 from projinit.config import load_project
 from projinit.fragments import FINISHED, IN_PROGRESS, Fragment, write_fragment
 from projinit.orca import OrcaStatus
-from projinit.worktree import main
+from projinit.worktree import check_command, main
 from tests.support import RepoTestCase
 
 _ROADMAP = "# 로드맵\n\n## M2 결제\n\n- [x] M2-T1 앞 일\n- [~] M2-T2 다른 일\n- [ ] M2-T3 오류 처리\n"
@@ -37,6 +37,8 @@ class _WorktreeCase(RepoTestCase):
         self.write("main/knowledge/prospective/Roadmap.md", _ROADMAP)
         self.write("main/knowledge/episodic/Ongoing.md", _ONGOING)
         self.git("add", ".")
+        # Windows has no executable bit, so the hooks get it in the index.
+        self.git("update-index", "--chmod=+x", PRE_COMMIT_HOOK, COMMIT_MSG_HOOK)
         self.git("commit", "-qm", "x")
         self.git("config", "core.hooksPath", ".githooks")
         self.git("worktree", "add", "-q", "-b", "m2-t3-errors", str(self.linked))
@@ -91,6 +93,14 @@ class WorktreeSetupTest(_WorktreeCase):
         code, output = self.run_main("setup")
         self.assertEqual(code, 1)
         self.assertIn("프로그램을 찾을 수 없음: no-such-program-projinit", output)
+
+    def test_without_sh_the_program_is_looked_up_on_path(self) -> None:
+        with mock.patch("projinit.worktree.find_sh", return_value=None), mock.patch("projinit.worktree.subprocess.run") as run:
+            self.assertEqual(check_command(load_project(self.linked)), [])
+            self.settings("linked", command="no-such-program-projinit run")
+            (problem,) = check_command(load_project(self.linked))
+        self.assertIn("프로그램을 찾을 수 없음: no-such-program-projinit", problem.message)
+        run.assert_not_called()
 
     def test_program_path_is_relative_to_the_worktree(self) -> None:
         self.settings("linked", command="./run.sh")

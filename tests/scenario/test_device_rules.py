@@ -29,6 +29,7 @@ class DeviceRulesTest(ScenarioCase):
 
     def test_pre_commit_not_executable(self) -> None:
         (self.root / ".githooks/pre-commit").chmod(0o644)
+        self.git("update-index", "--chmod=-x", ".githooks/pre-commit")
         self.assert_caught("check_hooks", "pre-commit hook에 실행 권한 없음")
 
     def test_pre_commit_without_the_check(self) -> None:

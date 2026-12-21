@@ -7,7 +7,6 @@ import argparse
 import json
 import os
 import re
-import signal
 import subprocess
 import sys
 import tempfile
@@ -29,6 +28,7 @@ from projinit.check_tasks import (
 from projinit.config import ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem, display_path
 from projinit.fragments import list_fragments
+from projinit.system import end_process_tree, shell_arguments
 
 # @doc: knowledge/semantic/design/Tasks.md#5-완료-조건-실행
 CRITERION_TIMEOUT = 600
@@ -303,8 +303,7 @@ def run_criteria(project: Project, work_id: str, timeout: float = CRITERION_TIME
 def _run_command(command: str, root: Path, timeout: float) -> CriterionResult:
     with tempfile.TemporaryFile() as output:
         process = subprocess.Popen(
-            command,
-            shell=True,
+            **shell_arguments(command),
             cwd=root,
             stdin=subprocess.DEVNULL,
             stdout=output,
@@ -314,24 +313,13 @@ def _run_command(command: str, root: Path, timeout: float) -> CriterionResult:
         try:
             process.wait(timeout)
         except subprocess.TimeoutExpired:
-            _kill_group(process)
+            end_process_tree(process)
             return CriterionResult(command, None, _tail(output), timed_out=True)
         except BaseException:
             # The command runs in its own session, so Ctrl-C does not reach it.
-            _kill_group(process)
+            end_process_tree(process)
             raise
         return CriterionResult(command, process.returncode, _tail(output))
-
-
-def _kill_group(process: subprocess.Popen[bytes]) -> None:
-    if hasattr(os, "killpg"):
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            process.kill()
-    else:
-        process.kill()
-    process.wait()
 
 
 def _tail(output: BinaryIO) -> str:

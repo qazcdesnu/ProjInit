@@ -212,7 +212,7 @@ def migrate(root: Path, mode: str) -> list[Path]:
     for old, new in moves:
         new.parent.mkdir(parents=True, exist_ok=True)
         if old.suffix == ".md":
-            new.write_text(rewrite_links(old.read_text(encoding="utf-8"), old, new, mapping), encoding="utf-8")
+            new.write_text(rewrite_links(old.read_text(encoding="utf-8"), old, new, mapping), encoding="utf-8", newline="\n")
         else:
             shutil.copy2(old, new)
         changed.append(new)
@@ -221,7 +221,7 @@ def migrate(root: Path, mode: str) -> list[Path]:
         text = settings.read_text(encoding="utf-8")
         fixed = rewrite_plain_paths(text, Config.knowledge, old_name)
         if fixed != text:
-            settings.write_text(fixed, encoding="utf-8")
+            settings.write_text(fixed, encoding="utf-8", newline="\n")
             changed.append(settings)
     project = load_project(root)
     for doc in (*project.entry_docs, root / README_DOC, *find_reference_docs(project)):
@@ -229,7 +229,7 @@ def migrate(root: Path, mode: str) -> list[Path]:
             text = doc.read_text(encoding="utf-8")
             fixed = rewrite_links(text, doc, doc, mapping)
             if fixed != text:
-                doc.write_text(fixed, encoding="utf-8")
+                doc.write_text(fixed, encoding="utf-8", newline="\n")
                 changed.append(doc)
     for code_root in project.code_roots:
         if not code_root.is_dir():
@@ -239,7 +239,7 @@ def migrate(root: Path, mode: str) -> list[Path]:
                 text = path.read_text(encoding="utf-8")
                 fixed = rewrite_pointers(text, project.config.knowledge, old_name)
                 if fixed != text:
-                    path.write_text(fixed, encoding="utf-8")
+                    path.write_text(fixed, encoding="utf-8", newline="\n")
                     changed.append(path)
     if mode == "move":
         for old, _ in moves:
@@ -255,4 +255,4 @@ def _rename_settings_key(root: Path) -> None:
     text = path.read_text(encoding="utf-8")
     if "docs" not in tomllib.loads(text).get("paths", {}):
         return
-    path.write_text(_DOCS_KEY_RE.sub(rf'\1knowledge\2"{Config.knowledge}"', text, count=1), encoding="utf-8")
+    path.write_text(_DOCS_KEY_RE.sub(rf'\1knowledge\2"{Config.knowledge}"', text, count=1), encoding="utf-8", newline="\n")

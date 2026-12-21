@@ -164,7 +164,7 @@ def _remember_worktree(project: Project, event: dict, tool_input: dict) -> None:
     record = _worktree_record(project, agent_id)
     try:
         record.parent.mkdir(parents=True, exist_ok=True)
-        record.write_text(str(found[0]) + "\n", encoding="utf-8")
+        record.write_text(found[0].as_posix() + "\n", encoding="utf-8", newline="\n")
     except OSError:
         pass
 

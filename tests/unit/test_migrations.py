@@ -60,7 +60,7 @@ class AgentsEntryTest(RepoTestCase):
         found = [item for item in pending_migrations(self.root, "0.8.0") if item.id == "agents-entry"]
         self.assertEqual(len(found), 1)
         self.assertEqual(found[0].apply(self.root), (["projinit.toml"], []))
-        self.assertIn('entry = "AGENTS.md"   # 진입 문서', (self.root / "projinit.toml").read_text())
+        self.assertIn('entry = "AGENTS.md"   # 진입 문서', (self.root / "projinit.toml").read_text(encoding="utf-8"))
         self.assertEqual([item.id for item in pending_migrations(self.root, "0.8.0")], [])
         self.write("projinit.toml", '[projinit]\nversion = "0.8.0"\n\n[paths]\nentry = "README.md"\n')
         self.assertEqual([item.id for item in pending_migrations(self.root, "0.8.0")], [])

@@ -1,3 +1,33 @@
 # 완료
 
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md), [M13 기록 명령과 가벼운 규칙](Done-M13.md), [M14 안전한 갱신](Done-M14.md), [M15 두 에이전트 같은 수준](Done-M15.md), [M16 추적과 어긋남, 기억 점검](Done-M16.md), [M17 긴 실행, 팀, Orca 결합](Done-M17.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
+
+
+## I57 Ubuntu와 Windows에서 작동하는지 확인하지 않았다: CI가 Linux에서만 돌고 설치부터 커밋까지의 흐름은 확인하지 않는다
+
+- 시작일: 2026-12-21
+- 완료일: 2026-12-21
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-21: 작업을 시작했다.
+- 2026-12-21: 완료 절차의 `facts` 절차: 올리지 않음: 운영체제 설계는 Package.md 10절에 있다
+- 2026-12-21: 완료 절차의 정본 병합: Package.md 10절을 새로 쓰고 Checkers.md, Templates.md, Tasks.md, Upgrade.md 11절을 고쳤다
+
+### 결정 사항
+- Windows의 셸은 Git for Windows의 sh를 쓴다. 완료 조건과 검사 명령의 뜻이 운영체제마다 달라지지 않게 하기 위해서다
+
+### 변경 파일
+- `README.md`, `knowledge/semantic/design/Checkers.md`, `knowledge/semantic/design/Package.md`, `knowledge/semantic/design/Tasks.md`, `knowledge/semantic/design/Templates.md`, `knowledge/semantic/design/Upgrade.md`, `projinit.toml`, `src/projinit/board.py`, `src/projinit/check_commits.py`, `src/projinit/check_docs.py`, `src/projinit/check_hooks.py`, `src/projinit/check_materials.py`, `src/projinit/check_pointers.py`, `src/projinit/cli.py`, `src/projinit/code_index.py`, `src/projinit/doclib.py`, `src/projinit/fragments.py`, `src/projinit/guard.py`, `src/projinit/init.py`, `src/projinit/managed.py`, `src/projinit/migrate.py`, `src/projinit/migrations.py`, `src/projinit/records.py`, `src/projinit/report.py`, `src/projinit/run_checks.py`, `src/projinit/tasks.py`, `src/projinit/team.py`, `src/projinit/template.py`, `src/projinit/upgrade.py`, `src/projinit/workflow.py`, `src/projinit/worktree.py`, `tests/scenario/project.py`, `tests/scenario/test_agent_rules.py`, `tests/scenario/test_device_rules.py`, `tests/support.py`, `tests/unit/test_check_commits.py`, `tests/unit/test_check_hooks.py`, `tests/unit/test_check_pr_order.py`, `tests/unit/test_check_tasks.py`, `tests/unit/test_check_template.py`, `tests/unit/test_doclib.py`, `tests/unit/test_guard.py`, `tests/unit/test_init.py`, `tests/unit/test_managed.py`, `tests/unit/test_migrate.py`, `tests/unit/test_migrations.py`, `tests/unit/test_report.py`, `tests/unit/test_run_checks.py`, `tests/unit/test_session_context.py`, `tests/unit/test_team.py`, `tests/unit/test_template.py`, `tests/unit/test_upgrade.py`, `tests/unit/test_workflow.py`, `tests/unit/test_worktree.py`, `.githooks/.gitattributes`, `.github/install-flow.sh`, `.github/workflows/os.yml`, `.projinit/base/.githooks/.gitattributes`, `src/projinit/system.py`, `src/projinit/templates/.githooks/.gitattributes`, `tests/unit/test_system.py`
+
+### 결과
+- Windows에서 init부터 멈추던 문제를 고쳤다. 세 운영체제에서 설치부터 첫 커밋까지, Windows에서 전체 테스트가 CI로 통과하고 os.yml로 계속 확인한다
+- 다시 볼 문서 절: knowledge/semantic/design/Checkers.md#1-실행-방법 ↔ src/projinit/cli.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기 ↔ src/projinit/check_commits.py#commit_messages: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기 ↔ src/projinit/check_docs.py#check_links: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#16-세션-시작-안내 ↔ tests/unit/test_session_context.py#HooksPathTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#17-지식-저장소-이관 ↔ src/projinit/migrate.py#migrate: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#17-지식-저장소-이관 ↔ src/projinit/upgrade.py#upgrade_project: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#17-지식-저장소-이관 ↔ tests/unit/test_migrate.py#MigrateTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#17-지식-저장소-이관 ↔ tests/unit/test_migrate.py#UpgradeMigrationTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#19-팀-설정 ↔ tests/unit/test_team.py#TeamSettingsTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#2-공통-모듈 ↔ src/projinit/doclib.py#Problem.format: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#20-blackboard ↔ src/projinit/board.py#board_context: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제 ↔ tests/unit/test_guard.py#GuardTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/report.py#team_report_main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기 ↔ src/projinit/team.py#set_team_enabled: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기 ↔ tests/unit/test_team.py#TeamSwitchTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/board.py#board_context: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/board.py#sync_team_spec: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/report.py#team_report_main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ tests/unit/test_team.py#TeamSpecSyncTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#apply_change: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; … 외 49개
+
+### 검증
+- macOS 테스트 617개 통과. CI에서 설치 흐름(Ubuntu, macOS, Windows)과 Windows 전체 테스트 통과. 실제 Windows에서 Claude Code와 Codex가 hook을 부르는 것, 한국어 Windows는 확인하지 않음

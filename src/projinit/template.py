@@ -26,6 +26,7 @@ COMMON_FILES = (
     "knowledge/procedural/VerificationTools.md",
     "knowledge/procedural/MaterialRule.md",
     "knowledge/procedural/TeamRule.md",
+    ".githooks/.gitattributes",
     ".githooks/pre-commit",
     ".githooks/commit-msg",
     ".github/workflows/verify.yml",

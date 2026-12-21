@@ -23,6 +23,12 @@ ProjInit은 **Claude Code 프로젝트 초기화 CLI**다. 빈 폴더에 문서�
 - [Claude Code](https://code.claude.com/)
 - GitHub CLI `gh` — PR을 만들 때 (선택)
 
+macOS, Ubuntu, Windows에서 쓸 수 있다. 세 운영체제에서 설치부터 첫 커밋까지를 CI로 확인한다. Windows에서는 다음을 알아 둔다.
+
+- [Git for Windows](https://gitforwindows.org/)가 있어야 한다. git hook과 완료 조건, 프로젝트의 검사 명령이 그 안의 `sh`로 돈다.
+- 첫 커밋 때 hook에 실행 권한이 없다는 안내가 나오면 `git update-index --chmod=+x .githooks/pre-commit .githooks/commit-msg`를 한 번 실행한다. 다른 운영체제와 CI에서도 hook이 돌게 하기 위해서다.
+- Windows의 Claude Code와 Codex가 hook을 부르는 것까지는 아직 확인하지 않았다.
+
 ## 사용법
 
 ### 새 프로젝트 시작하기
