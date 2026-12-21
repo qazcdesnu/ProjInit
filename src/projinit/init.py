@@ -26,6 +26,7 @@ from projinit.template import (
     common_files,
     RETIRED_FILES,
     TEAM_FILES,
+    ORCA_FILES,
     UPGRADE_FILES,
     render,
     render_common,
@@ -185,7 +186,7 @@ def refresh_actions(project: Project, strict_origin: bool = False, trusted: froz
         if not relative.startswith(f"{AGENTS_DIR}/")
         if (action := _apply_file(project.root, relative, text, strict_origin, questions, relative in trusted))
     ]
-    retired = RETIRED_FILES + (() if project.config.team.enabled else TEAM_FILES) + (() if project.config.upgrade_pr else UPGRADE_FILES)
+    retired = RETIRED_FILES + (() if project.config.team.enabled else TEAM_FILES) + (() if project.config.upgrade_pr else UPGRADE_FILES) + (() if project.config.orca else ORCA_FILES)
     for relative in retired:
         if action := _retire_file(project.root, relative, questions, strict_origin):
             actions.append(action)

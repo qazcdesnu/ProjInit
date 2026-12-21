@@ -579,7 +579,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 
 [src/projinit/records.py](../../../src/projinit/records.py)는 [검증 도구의 기록 명령](../../procedural/VerificationTools.md#19-기록-명령)을 구현한다. 설계는 [기록 명령 설계](Records.md)다. 문서를 해석하는 일은 [작업 관리 검사기](#6-작업-관리-검사기)의 해석 함수를 쓰고, 쓰는 일은 줄 단위로 넣고 바꾼다.
 
-- [collect_problems](../../../src/projinit/check_tasks.py#collect_problems): `Project`를 받아 작업 관리 검사기의 모든 검사를 돌려 문제 목록을 돌려준다. `check_tasks`의 `main`과 기록 명령이 함께 쓴다.
+- [collect_problems](../../../src/projinit/check_tasks.py#collect_problems): `Project`를 받아 작업 관리 검사기의 모든 검사를 돌려 문제 목록을 돌려준다. `check_tasks`의 `main`과 기록 명령이 함께 쓴다. 작업별 기록 조각이 있으면 조각의 형식과 보존을 먼저 검사하고([Orca 결합 설계](Orca.md)) 조각의 상태를 로드맵과 이슈에 반영한 뒤 나머지를 검사하며, 작업 필드의 의존은 있는 작업인지와 순환이 없는지를 검사한다([작업 필드 설계](Tasks.md)).
 - [PLACEHOLDER_LINES](../../../src/projinit/check_tasks.py#PLACEHOLDER_LINES): 자리표시 줄 `- 아직 없음`, `- 없음`. 기록 보존 검사가 비교하지 않는다([기록 명령 설계 4절](Records.md#4-자리표시-줄)).
 - [RecordError](../../../src/projinit/records.py#RecordError): 명령이 쓰지 않고 멈출 때의 예외. 문제 목록(`Problem`)을 담는다.
 - [Change](../../../src/projinit/records.py#Change): 명령 하나가 바꿀 파일과 새 내용의 묶음. 새 내용이 `None`이면 그 파일을 지운다(`task fold`가 조각을 지울 때, M17-T5). 기록 조각과 `task fold`는 [기록 명령 설계 9절](Records.md)에 있다. 모두 만든 뒤 [apply_change](../../../src/projinit/records.py#apply_change)가 쓴다.
