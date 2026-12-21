@@ -39,6 +39,8 @@
 | 단위 | `tests/unit/` | `test_<대상 모듈>.py` | 모듈 하나를 임시 저장소에서 검사한다. 검사기는 `main`이나 검사 함수를 직접 부른다. |
 | 종단(시나리오) | `tests/scenario/` | `test_<규칙 영역>.py` | 초기화로 실제 프로젝트를 만들고 규칙을 하나씩 일부러 깨뜨려, 검사기가 맞는 메시지로 잡는지 본다. 실제 git hook과 Stop hook도 실행한다([검사기 설계의 시나리오 테스트](design/Checkers.md#51-시나리오-테스트)). |
 
+에이전트를 실제로 부르는 재생 시나리오(`tests/replay/`)와 비용 지표(`tests/metrics/`)는 자동 테스트가 아니라 필요할 때 부르는 개발 도구다([재생 시나리오 설계](design/Replay.md), [비용 지표 설계](design/Metrics.md)). 에이전트 없이 확인할 수 있는 부분만 단위 테스트가 본다.
+
 - `src/projinit/`는 평평한 패키지라 단위 테스트 폴더 안에 하위 폴더를 두지 않는다.
 - 공통 도구는 `tests/support.py`(임시 저장소 `RepoTestCase`)에 둔다.
 - 테스트 프레임워크는 표준 라이브러리 `unittest`를 사용한다. 설정의 프로젝트 명령으로 `uv run python -m unittest discover -s tests -t .`를 실행하며, 두 종류를 모두 찾는다.

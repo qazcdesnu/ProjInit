@@ -3,6 +3,36 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md), [M13 기록 명령과 가벼운 규칙](Done-M13.md), [M14 안전한 갱신](Done-M14.md), [M15 두 에이전트 같은 수준](Done-M15.md), [M16 추적과 어긋남, 기억 점검](Done-M16.md), [M17 긴 실행, 팀, Orca 결합](Done-M17.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## M18-T1 설계: 재생 시나리오 묶음의 형식, 비대화형 실행, 결정적 판정, 비용 지표
+
+- 시작일: 2026-12-21
+- 완료일: 2026-12-21
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-21: 작업을 시작했다.
+- 2026-12-21: Claude Code 2.1.353이 임시 폴더에서도 프로젝트 hook을 돌리고, 결과 JSON에 시간, 토큰, 비용 환산값을 주는 것을 확인했다
+- 2026-12-21: 완료 절차의 `facts` 절차: 올리지 않음: 결정은 설계 문서에 있다
+- 2026-12-21: 완료 절차의 정본 병합: Replay.md, Metrics.md, Measurements.md를 새로 쓰고 Architecture.md와 인덱스를 고쳤다
+
+### 결정 사항
+- 재생 시나리오와 비용 지표는 패키지 명령이 아니라 이 저장소의 개발 도구(tests/replay, tests/metrics)로 둔다. 비전 9절의 표가 ProjInit 쪽 기능으로 정했다
+
+### 변경 파일
+- `knowledge/semantic/design/Replay.md`, `knowledge/semantic/design/Metrics.md`, `knowledge/semantic/Measurements.md`, `knowledge/semantic/Architecture.md`, `knowledge/index.md`, `projinit.toml`
+
+### 결과
+- 재생 시나리오와 비용 지표의 설계 문서를 쓰고, 뒤 태스크에 의존, 쓰기 범위, 완료 조건을 적었다
+
+### 검증
+- 검사기 통과. 코드는 바꾸지 않았고 테스트는 커밋 hook이 돌린다
+
+
 ## I57 Ubuntu와 Windows에서 작동하는지 확인하지 않았다: CI가 Linux에서만 돌고 설치부터 커밋까지의 흐름은 확인하지 않는다
 
 - 시작일: 2026-12-21

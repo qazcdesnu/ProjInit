@@ -42,6 +42,7 @@ ProjInit이 무엇을 만드는지 이해할 때 읽는다. 제품 기능에 관
 | [사건 기록 M15](episodic/Events-M15.md) | M15 두 에이전트 같은 수준 진행 중의 사건 |
 | [사건 기록 M16](episodic/Events-M16.md) | M16 추적과 어긋남, 기억 점검 진행 중의 사건 |
 | [사건 기록 M17](episodic/Events-M17.md) | M17 긴 실행, 팀, Orca 결합 진행 중의 사건 |
+| [사건 기록 M18](episodic/Events-M18.md) | M18 측정 진행 중의 사건 |
 | [팀 규칙](procedural/TeamRule.md) | 리드·작업자·평가자 팀을 켰을 때의 구성, 범위, 보고·평가 형식, 수락과 반려, 커밋 |
 | [커밋 규칙](procedural/CommitRule.md) | 작업 ID 기준 커밋 단위·시점·메시지 형식, `commit-msg` hook |
 | [PR 규칙](procedural/PullRequestRule.md) | 쌓는 작업 브랜치, 커밋 후 push, PR 제목·본문, 번호 순서 merge commit, CI |
@@ -64,6 +65,9 @@ ProjInit이 무엇을 만드는지 이해할 때 읽는다. 제품 기능에 관
 | [긴 실행과 병렬 작업 설계](semantic/design/Parallel.md) | 작업의 의존·쓰기 범위·완료 조건 필드, Stop 반복 상한, 맥락 인계, 팀 격리와 자동 반려, Orca 결합, 작업별 기록 조각 | M17 |
 | [작업 필드 설계](semantic/design/Tasks.md "선택") | 의존·쓰기 범위·완료 조건 필드의 읽기와 검사, `projinit tasks`, 완료 조건 실행 | M17-T2 |
 | [Orca 결합 설계](semantic/design/Orca.md "선택") | `orca.yaml`·`.worktreeinclude`, `projinit worktree`, 실행기 어댑터, 기록 조각 형식 | M17-T5 |
+| [재생 시나리오 설계](semantic/design/Replay.md) | 지난 이슈에서 뽑은 과제를 에이전트에게 비대화형으로 시키고 결정적으로 판정하는 도구, 시나리오 형식, 회귀 판단 | M18 |
+| [비용 지표 설계](semantic/design/Metrics.md) | 규칙 크기, 작업당 기록 줄 수, 검사 시간을 릴리스마다 재는 방법 | M18 |
+| [측정 기록](semantic/Measurements.md) | 릴리스마다 잰 비용 지표와 재생 시나리오 결과 | M18 |
 | [장기 메모리 설계](semantic/design/Memory.md) | procedural·semantic·episodic·prospective 메모리, 지식 저장소 `knowledge/`로 옮기기, 문서 정본과 로컬 검색 색인, 팀 검토와의 연결 | M11-T1~T7 |
 
 ### 문서 작업

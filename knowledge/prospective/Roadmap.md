@@ -149,10 +149,17 @@
 
 ## M18 측정
 
-- [ ] M18-T1 설계: 재생 시나리오 묶음의 형식, 비대화형 실행, 결정적 판정, 비용 지표
-- [ ] M18-T2 재생 시나리오 실행기와 첫 시나리오(지난 이슈에서 뽑기)
-- [ ] M18-T3 릴리스마다 비용 지표(규칙 크기, 기록 줄 수, 검사 시간) 재기
+- [x] M18-T1 설계: 재생 시나리오 묶음의 형식, 비대화형 실행, 결정적 판정, 비용 지표
+- [~] M18-T2 재생 시나리오 실행기와 첫 시나리오(지난 이슈에서 뽑기)
+  - 의존: M18-T1
+  - 쓰기 범위: `tests/replay/**`, `tests/unit/test_replay*.py`, `knowledge/semantic/design/Replay.md`
+  - 완료 조건: `uv run python -m tests.replay verify`
+- [~] M18-T3 릴리스마다 비용 지표(규칙 크기, 기록 줄 수, 검사 시간) 재기
+  - 의존: M18-T1
+  - 쓰기 범위: `tests/metrics/**`, `tests/unit/test_metrics.py`, `knowledge/semantic/design/Metrics.md`
+  - 완료 조건: `uv run python -m tests.metrics --json`
 - [ ] M18-T4 팀과 혼자 비교를 시나리오 묶음으로 다시 돌리고 릴리스
+  - 의존: M18-T2, M18-T3
 
 ## M19 배우는 고리와 개선 보고
 
