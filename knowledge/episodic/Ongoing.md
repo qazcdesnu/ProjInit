@@ -29,3 +29,9 @@
 
 ### 진행 기록
 - 2026-12-21: 작업을 시작했다.
+
+### 결정 사항
+- 전체 검사 통과는 M18-T2가 끝난 뒤 리드가 확인한다. 실패의 원인이 이 작업의 파일이 아니다
+
+### 변경 파일
+- `knowledge/semantic/design/Metrics.md`, `tests/metrics/__init__.py`, `tests/metrics/__main__.py`, `tests/metrics/measure.py`, `tests/unit/test_metrics.py`

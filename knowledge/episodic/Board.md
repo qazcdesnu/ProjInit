@@ -17,17 +17,6 @@
   - 새 의존성이 없고 `uv run projinit check`가 통과한다.
 - 참고: `tests/support.py`, `tests/scenario/project.py`에 임시 프로젝트를 만드는 도우미가 있다. 권한 검사를 끄거나 샌드박스를 끄거나 hook 신뢰를 건너뛰는 옵션은 쓰지 않는다. `claude`와 `codex`의 옵션은 `--help`로 확인한다.
 
-### M18-T3 → metrics
-- 목표: 비용 지표를 재는 도구를 만든다. 설계는 `knowledge/semantic/design/Metrics.md`다.
-- 범위: `tests/metrics/`, `tests/unit/test_metrics.py`, `Metrics.md`. 표(`knowledge/semantic/Measurements.md`)는 리드가 채운다.
-- 완료 조건: 아래를 모두 채운다.
-  - `uv run python -m tests.metrics`가 기본, `--json`, `--ref`로 설계 2절대로 돈다. 1분 안에 끝난다.
-  - 규칙 크기는 `template.py`의 예산 테스트(`tests/unit/test_template.py`의 `RuleBudgetTest`)와 같은 파일을 같은 방법으로 센다. 다르면 이유를 설계에 적는다.
-  - `--ref`가 `v0.8.0`부터 `v0.11.0`까지 네 태그에서 돈다. 그 네 줄과 작업 트리의 한 줄을 보고에 싣는다.
-  - 기록 줄 수는 기존 기록 파서를 쓴다. 단위 테스트가 작은 임시 저장소로 세 지표를 본다. Windows CI에서도 돈다(`Package.md` 10절).
-  - 새 의존성이 없고 `uv run projinit check`가 통과한다.
-- 참고: `tests/unit/test_template.py`, `src/projinit/check_tasks.py`의 기록 파서, `tests/scenario/project.py`의 새 프로젝트 도우미.
-
 ## 공유 요약
 
 ### 작업 순서
