@@ -154,7 +154,7 @@
   - 의존: M18-T1
   - 쓰기 범위: `tests/replay/**`, `tests/unit/test_replay*.py`, `knowledge/semantic/design/Replay.md`
   - 완료 조건: `uv run python -m tests.replay verify`
-- [~] M18-T3 릴리스마다 비용 지표(규칙 크기, 기록 줄 수, 검사 시간) 재기
+- [x] M18-T3 릴리스마다 비용 지표(규칙 크기, 기록 줄 수, 검사 시간) 재기
   - 의존: M18-T1
   - 쓰기 범위: `tests/metrics/**`, `tests/unit/test_metrics.py`, `knowledge/semantic/design/Metrics.md`
   - 완료 조건: `uv run python -m tests.metrics --json`

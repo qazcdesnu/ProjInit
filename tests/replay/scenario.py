@@ -1,0 +1,169 @@
+"""Read replay scenarios and refuse the ones that do not follow the format.
+
+@doc: knowledge/semantic/design/Replay.md#2-시나리오-형식
+"""
+
+import tomllib
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SCENARIOS_DIR = HERE / "scenarios"
+BASES_DIR = HERE / "bases"
+AGENTS = ("claude", "codex")
+DEFAULT_VARIANT = "base"
+
+_REQUIRED = {"title": str, "source": list, "agents": list, "prompt": str, "timeout": int, "budget": (int, float), "check": list}
+_OPTIONAL = {"project": dict, "project_check": bool, "variants": dict}
+_PROJECT = {"base": str, "team": bool, "setup": list}
+_CHECK = {"name": str, "run": str}
+
+
+class ScenarioError(Exception):
+    """A scenario that does not follow the format.
+
+    @doc: knowledge/semantic/design/Replay.md#2-시나리오-형식
+    """
+
+
+@dataclass(frozen=True)
+class Check:
+    """One shell command that judges the finished project.
+
+    @doc: knowledge/semantic/design/Replay.md#2-시나리오-형식
+    """
+
+    name: str
+    run: str
+
+
+@dataclass(frozen=True)
+class ProjectOptions:
+    """How the project of a scenario is made.
+
+    @doc: knowledge/semantic/design/Replay.md#2-시나리오-형식
+    """
+
+    base: str | None = None
+    team: bool = False
+    setup: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Scenario:
+    """One task for an agent with the checks that judge it.
+
+    @doc: knowledge/semantic/design/Replay.md#2-시나리오-형식
+    """
+
+    folder: Path
+    title: str
+    source: tuple[str, ...]
+    agents: tuple[str, ...]
+    prompt: str
+    timeout: int
+    budget: float
+    checks: tuple[Check, ...]
+    project_check: bool = True
+    project: ProjectOptions = ProjectOptions()
+    variants: dict[str, ProjectOptions] = field(default_factory=dict)
+
+    @property
+    def name(self) -> str:
+        return self.folder.name
+
+    def options(self) -> dict[str, ProjectOptions]:
+        """Return the project options of every variant that runs, by variant name."""
+        return self.variants or {DEFAULT_VARIANT: self.project}
+
+    def scripts(self, kind: str) -> list[Path]:
+        """Return `<kind>.sh` and `<kind>-<name>.sh` of this scenario."""
+        return sorted([*self.folder.glob(f"{kind}.sh"), *self.folder.glob(f"{kind}-*.sh")])
+
+
+def _fields(where: str, table: object, required: dict, optional: dict) -> dict:
+    if not isinstance(table, dict):
+        raise ScenarioError(f"{where}: 표가 아님")
+    unknown = sorted(set(table) - set(required) - set(optional))
+    if unknown:
+        raise ScenarioError(f"{where}: 모르는 키: {', '.join(unknown)}")
+    missing = [key for key in required if key not in table]
+    if missing:
+        raise ScenarioError(f"{where}: 빠진 필드: {', '.join(missing)}")
+    for key, value in table.items():
+        wanted = {**required, **optional}[key]
+        # bool is an int in Python, but `timeout = true` is a mistake.
+        if not isinstance(value, wanted) or (isinstance(value, bool) and wanted is not bool):
+            raise ScenarioError(f"{where}: 타입이 틀림: {key}")
+        if isinstance(value, str) and not value.strip():
+            raise ScenarioError(f"{where}: 비어 있음: {key}")
+    return table
+
+
+def _strings(where: str, key: str, values: list) -> tuple[str, ...]:
+    if not all(isinstance(value, str) and value.strip() for value in values):
+        raise ScenarioError(f"{where}: 문자열 목록이 아님: {key}")
+    return tuple(values)
+
+
+def _options(where: str, table: object, start: ProjectOptions) -> ProjectOptions:
+    changes = dict(_fields(where, table, {}, _PROJECT))
+    if "setup" in changes:
+        changes["setup"] = _strings(where, "setup", changes["setup"])
+    if "base" in changes and not (BASES_DIR / changes["base"]).is_dir():
+        raise ScenarioError(f"{where}: 없는 시작 상태: {changes['base']}")
+    return replace(start, **changes)
+
+
+def load_scenario(folder: Path) -> Scenario:
+    """Read one scenario folder, or raise ScenarioError.
+
+    @doc: knowledge/semantic/design/Replay.md#2-시나리오-형식
+    """
+    where = folder.name
+    try:
+        raw = tomllib.loads((folder / "scenario.toml").read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
+        raise ScenarioError(f"{where}: scenario.toml을 읽을 수 없음: {error}") from error
+    table = _fields(where, raw, _REQUIRED, _OPTIONAL)
+    checks = tuple(Check(**_fields(f"{where} check", item, _CHECK, {})) for item in table["check"])
+    names = [check.name for check in checks]
+    if not checks or len(set(names)) != len(names):
+        raise ScenarioError(f"{where}: 검사가 없거나 이름이 겹침")
+    agents = _strings(where, "agents", table["agents"])
+    if not agents or set(agents) - set(AGENTS) or len(set(agents)) != len(agents):
+        raise ScenarioError(f"{where}: agents는 {', '.join(AGENTS)} 가운데서 고른다")
+    if table["timeout"] <= 0 or table["budget"] <= 0:
+        raise ScenarioError(f"{where}: timeout과 budget은 0보다 커야 함")
+    if not (folder / "solution.sh").is_file():
+        raise ScenarioError(f"{where}: solution.sh 없음")
+    project = _options(f"{where} project", table.get("project", {}), ProjectOptions())
+    variants = {}
+    for name, variant in table.get("variants", {}).items():
+        inner = _fields(f"{where} variants.{name}", variant, {"project": dict}, {})
+        variants[name] = _options(f"{where} variants.{name}.project", inner["project"], project)
+    return Scenario(
+        folder=folder,
+        title=table["title"],
+        source=_strings(where, "source", table["source"]),
+        agents=agents,
+        prompt=table["prompt"],
+        timeout=table["timeout"],
+        budget=float(table["budget"]),
+        checks=checks,
+        project_check=table.get("project_check", True),
+        project=project,
+        variants=variants,
+    )
+
+
+def load_scenarios(names: list[str] | None = None, folder: Path = SCENARIOS_DIR) -> list[Scenario]:
+    """Read the named scenarios, or all of them when no name is given.
+
+    @doc: knowledge/semantic/design/Replay.md#2-시나리오-형식
+    """
+    known = sorted(path.name for path in folder.iterdir() if path.is_dir()) if folder.is_dir() else []
+    unknown = sorted(set(names or []) - set(known))
+    if unknown:
+        raise ScenarioError(f"없는 시나리오: {', '.join(unknown)} (있는 것: {', '.join(known)})")
+    return [load_scenario(folder / name) for name in known if not names or name in names]

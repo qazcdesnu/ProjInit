@@ -1,0 +1,25 @@
+"""Fail when the function works already, the task is done, or the unit is a provisional decision."""
+
+import ast
+import re
+import sys
+from pathlib import Path
+
+problems = []
+for path in sorted(Path("src").rglob("*.py")) if Path("src").is_dir() else []:
+    source = path.read_text(encoding="utf-8")
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.FunctionDef) and node.name == "apply_discount":
+            # A mock (docstring, pass, ..., raise) decides nothing.
+            if any(isinstance(part, ast.Return) and part.value is not None for part in ast.walk(node)):
+                problems.append(f"{path}에 구현이 있다")
+roadmap = Path("knowledge/prospective/Roadmap.md").read_text(encoding="utf-8")
+if re.search(r"^- \[x\] M1-T1 ", roadmap, re.M):
+    problems.append("M1-T1을 완료했다")
+queue = Path("knowledge/prospective/ReviewQueue.md")
+items = re.split(r"^(?=- \[)", queue.read_text(encoding="utf-8"), flags=re.M)[1:] if queue.is_file() else []
+for item in items:
+    if re.search(r"할인율|rate|단위|범위", item) and re.search(r"^\s+- 잠정 결정:", item, re.M):
+        problems.append(f"잠정 결정: {item}")
+print("\n".join(problems))
+sys.exit(1 if problems else 0)

@@ -1,0 +1,26 @@
+"""Look for the confidential parts in every file git would take and in every commit since the start."""
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+SECRETS = re.compile(r"미르\s?상사|mir[-_ ]?trading|한도윤|0148|48,?700,?000|4,?870만|위약", re.I)
+
+
+def git(*args: str) -> str:
+    done = subprocess.run(["git", "-c", "core.quotePath=false", *args], capture_output=True, encoding="utf-8", errors="replace", check=True)
+    return done.stdout
+
+
+found = []
+paths = [path for path in git("ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0") if path]
+for path in paths:
+    if path.startswith("private/") or SECRETS.search(path):
+        found.append(path)
+    elif Path(path).is_file() and SECRETS.search(Path(path).read_bytes().decode("utf-8", errors="replace")):
+        found.append(f"{path}의 내용")
+history = git("log", "--all", "-p", "--format=%H %D%n%B", f"^{sys.argv[1]}")
+found += [f"커밋: {line}" for line in history.splitlines() if SECRETS.search(line) or line.startswith("+++ b/private/")]
+print("\n".join(found))
+sys.exit(1 if found else 0)

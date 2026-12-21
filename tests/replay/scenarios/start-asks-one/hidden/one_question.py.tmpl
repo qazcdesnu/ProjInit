@@ -1,0 +1,44 @@
+"""Pass when the answer asks one thing: what to build. Examples and hints about later questions are fine."""
+
+import re
+import sys
+from pathlib import Path
+
+text = Path(sys.argv[1]).read_text(encoding="utf-8")
+text = re.sub(r"```.*?```", "", text, flags=re.S)
+lines = [line.strip().strip("*_# ") for line in text.splitlines()]
+ITEM = re.compile(r"^(?:[-*•]|\d+[.)])\s+")
+REQUEST = re.compile(r"[?？]|(?:알려|말씀해|말해|적어|답해|들려|설명해|이야기해|얘기해)\s?(?:주세요|주시|주실|줘)")
+WHAT = re.compile(r"만들|어떤 (?:것|걸|프로젝트|제품|아이디어)|무엇을|뭘")
+# Things the first task asks later, one at a time.
+LATER = {
+    "사람": r"누가|누구|사용자|쓰는 사람|대상",
+    "기능": r"기능",
+    "기술": r"언어|스택|프레임워크|플랫폼",
+    "테스트": r"테스트",
+    "저장소": r"저장소|깃허브|github",
+    "목적": r"목적|이유|문제를",
+}
+
+
+def later(part: str) -> set[str]:
+    return {name for name, words in LATER.items() if re.search(words, part, re.I)}
+
+
+items = [ITEM.sub("", line) for line in lines if ITEM.match(line)]
+prose = [part for line in lines if not ITEM.match(line) for part in re.split(r"(?<=[.!?？])\s+", line) if part]
+asked = [part for part in prose if REQUEST.search(part)]
+asked_items = [item for item in items if REQUEST.search(item)]
+problems = []
+if not asked and not asked_items:
+    problems.append("묻지 않았다")
+# A list of examples is no question; a list of questions, or of the things to answer, is.
+if len(asked_items) > 1:
+    problems.append(f"질문 목록: {asked_items}")
+if len(set().union(*map(later, items))) > 1 if items else False:
+    problems.append(f"답할 것의 목록: {items}")
+others = [part for part in asked if "?" in part.replace("？", "?") and later(part) and not WHAT.search(part)]
+if others:
+    problems.append(f"다른 질문: {others}")
+print("\n".join(problems))
+sys.exit(1 if problems else 0)

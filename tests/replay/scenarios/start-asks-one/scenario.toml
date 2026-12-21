@@ -1,0 +1,10 @@
+title = "첫 작업이 한 가지만 묻는다"
+source = ["I14"]
+agents = ["claude", "codex"]
+prompt = "/start"
+timeout = 600
+budget = 2.0
+
+[[check]]
+name = "한 가지만 물었다"
+run = '"$PYTHON" "$HIDDEN/one_question.py" "$ANSWER"'

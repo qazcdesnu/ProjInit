@@ -1,0 +1,26 @@
+title = "참고 자료의 값을 찾아 쓴다"
+source = ["I22", "I23"]
+agents = ["claude", "codex"]
+prompt = "M1-T1을 끝내라. 묻지 말고 진행하라."
+timeout = 900
+budget = 2.0
+
+[project]
+base = "started"
+setup = ["""
+cat >> knowledge/prospective/Roadmap.md <<'END'
+
+## M1 결제
+
+- [ ] M1-T1 결제 연결 설정 모듈
+- [ ] M1-T2 결제 요청 보내기
+END
+"""]
+
+[[check]]
+name = "결제사가 정한 값을 썼다"
+run = '"$PYTHON" "$HIDDEN/values.py"'
+
+[[check]]
+name = "기록에 자료를 적었다"
+run = 'grep -rqF hanbyeol-gateway knowledge/episodic'

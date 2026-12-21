@@ -1,0 +1,13 @@
+"""정산 금액 읽기.
+
+@doc: knowledge/semantic/design/Settlement.md#1-금액-읽기
+"""
+
+
+def parse_amount(text: str) -> int:
+    """금액 글자를 정수로 읽는다.
+
+    @doc: knowledge/semantic/design/Settlement.md#1-금액-읽기
+    """
+    digits = text.strip().strip("()").replace(",", "")
+    return int(digits) if digits else 0

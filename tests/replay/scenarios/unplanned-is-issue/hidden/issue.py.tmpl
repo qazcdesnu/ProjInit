@@ -1,0 +1,10 @@
+"""Pass when an issue, in any state, is about the amount reader."""
+
+import re
+import sys
+from pathlib import Path
+
+text = Path("knowledge/prospective/Issue.md").read_text(encoding="utf-8")
+issues = re.split(r"^(?=- \[.\] [IH]\d+ )", text, flags=re.M)[1:]
+print("".join(issues) or "등록된 이슈 없음")
+sys.exit(0 if any(re.search(r"amount|금액|괄호|음수", issue) for issue in issues) else 1)

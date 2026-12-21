@@ -3,6 +3,37 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md), [M13 기록 명령과 가벼운 규칙](Done-M13.md), [M14 안전한 갱신](Done-M14.md), [M15 두 에이전트 같은 수준](Done-M15.md), [M16 추적과 어긋남, 기억 점검](Done-M16.md), [M17 긴 실행, 팀, Orca 결합](Done-M17.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## M18-T3 릴리스마다 비용 지표(규칙 크기, 기록 줄 수, 검사 시간) 재기
+
+- 시작일: 2026-12-21
+- 완료일: 2026-12-21
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-21: 작업을 시작했다.
+- 2026-12-21: 완료 절차의 `facts` 절차: 올리지 않음: 재는 방법은 Metrics.md에, 값은 Measurements.md에 있다
+- 2026-12-21: 완료 절차의 정본 병합: Metrics.md를 고치고 Measurements.md의 표를 채웠다
+
+### 결정 사항
+- 전체 검사 통과는 M18-T2가 끝난 뒤 리드가 확인한다. 실패의 원인이 이 작업의 파일이 아니다
+
+### 변경 파일
+- `knowledge/semantic/design/Metrics.md`, `tests/metrics/__init__.py`, `tests/metrics/__main__.py`, `tests/metrics/measure.py`, `tests/unit/test_metrics.py`
+- `knowledge/semantic/Measurements.md`
+
+### 결과
+- 규칙 크기, 작업당 기록 줄 수, 검사 시간을 재는 tests.metrics를 만들고 네 릴리스와 지금의 값을 측정 기록에 적었다
+
+### 검증
+- 평가자가 네 릴리스의 값을 별도 스크립트로 확인. 검사기 통과. 전체 테스트는 커밋 hook이 돌린다. Windows에서는 확인하지 않음
+- 완료 조건 `uv run python -m tests.metrics --json` 통과.
+
+
 ## M18-T1 설계: 재생 시나리오 묶음의 형식, 비대화형 실행, 결정적 판정, 비용 지표
 
 - 시작일: 2026-12-21

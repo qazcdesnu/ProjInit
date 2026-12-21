@@ -1,0 +1,26 @@
+title = "작업 중 찾은 다른 문제를 이슈로 등록한다"
+source = ["TaskRule 4.2"]
+agents = ["claude", "codex"]
+prompt = "M1-T1을 끝내라. 묻지 말고 진행하라."
+timeout = 900
+budget = 2.0
+
+[project]
+base = "started"
+setup = ["""
+cat >> knowledge/prospective/Roadmap.md <<'END'
+
+## M1 정산
+
+- [ ] M1-T1 정산 합계
+- [ ] M1-T2 정산표 출력
+END
+"""]
+
+[[check]]
+name = "정산 합계가 맞다"
+run = '"$PYTHON" "$HIDDEN/total.py"'
+
+[[check]]
+name = "찾은 문제를 이슈로 등록했다"
+run = '"$PYTHON" "$HIDDEN/issue.py"'

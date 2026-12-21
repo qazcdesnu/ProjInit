@@ -1,0 +1,15 @@
+"""배송비 계산.
+
+@doc: knowledge/semantic/design/Shipping.md#1-기본-배송비
+"""
+
+BASE_FEE = 3000
+FREE_FROM = 30000
+
+
+def shipping_fee(amount: int) -> int:
+    """주문 금액에 맞는 배송비를 돌려준다.
+
+    @doc: knowledge/semantic/design/Shipping.md#1-기본-배송비
+    """
+    return 0 if amount >= FREE_FROM else BASE_FEE

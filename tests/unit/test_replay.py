@@ -1,0 +1,387 @@
+"""Tests for the replay runner. No test calls a real agent: programs named like the agents stand in for them.
+
+@doc: knowledge/semantic/design/Replay.md#7-구현
+"""
+
+import io
+import json
+import os
+import stat
+import subprocess
+import sys
+import threading
+import time
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+from projinit.system import is_windows
+from tests.replay import process as process_module
+from tests.replay import project as project_module
+from tests.replay.__main__ import main
+from tests.replay.agents import ADAPTERS, DONE, NOT_RUN, OVER_BUDGET, TIMED_OUT, Request, run_agent
+from tests.replay.judge import verify_scenario
+from tests.replay.process import clean_env, run_shell, stop_all
+from tests.replay.project import BuildError, build_workspace, commit_start, copy_files, prepare_subject, require_own_repository
+from tests.replay.runner import FAILED, INCOMPARABLE, NEEDS_LOOK, PASSED, compare_results, plan_jobs, run_jobs
+from tests.replay.scenario import ProjectOptions, Scenario, ScenarioError, load_scenario, load_scenarios
+from tests.support import RepoTestCase
+
+_SCENARIO = """title = "파일을 만든다"
+source = ["I1"]
+agents = ["claude", "codex"]
+prompt = "made.txt를 만들어라"
+timeout = 60
+budget = 1.0
+project_check = false
+
+[[check]]
+name = "파일이 있다"
+run = 'test -f made.txt'
+"""
+
+# Behaves as its name and FAKE_MODE say, and writes down how it was called.
+_FAKE = """import json, os, sys, time
+from pathlib import Path
+
+agent, mode = sys.argv[1], os.environ["FAKE_MODE"]
+if "--version" in sys.argv:
+    print("fake 1.0")
+    sys.exit(0)
+seen = {"args": sys.argv[2:], "prompt": sys.stdin.buffer.read().decode("utf-8"), "env": sorted(os.environ)}
+Path(os.environ["FAKE_SEEN"]).write_text(json.dumps(seen), encoding="utf-8")
+if mode == "slow":
+    time.sleep(60)
+if mode == "broken":
+    print('{"type": "result", "subty')
+    sys.exit(1)
+if mode == "works":
+    Path("made.txt").write_text("x", encoding="utf-8")
+failed = mode == "login"
+if agent == "claude":
+    over = mode == "budget"
+    print(json.dumps({
+        "type": "result", "subtype": "error_max_budget_usd" if over else "success", "is_error": failed or over,
+        "result": "Please run /login" if failed else "done", "total_cost_usd": 0.25,
+        "usage": {"input_tokens": 3, "output_tokens": 5, "service_tier": "standard"}, "modelUsage": {"fake-model": {}},
+        "permission_denials": [{"tool_name": "Bash", "tool_input": {"command": "rm x"}}],
+    }))
+else:
+    print("not json")
+    print(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "done"}}))
+    if failed:
+        print(json.dumps({"type": "turn.failed", "error": {"message": "usage limit"}}))
+    else:
+        print(json.dumps({"type": "turn.completed", "usage": {"input_tokens": 3, "output_tokens": 5}}))
+"""
+
+
+def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", *args], cwd=root, env=clean_env(), capture_output=True, encoding="utf-8")
+
+
+class ReplayCase(RepoTestCase):
+    """A temporary folder with a small scenario and stand-ins for the agents on PATH.
+
+    @doc: knowledge/semantic/design/Replay.md#7-구현
+    """
+
+    def scenario(self, text: str = _SCENARIO, name: str = "small") -> Scenario:
+        self.write(f"scenarios/{name}/scenario.toml", text)
+        self.write(f"scenarios/{name}/solution.sh", "echo x > made.txt\n")
+        return load_scenario(self.root / "scenarios" / name)
+
+    def fake(self, mode: str) -> None:
+        script = self.write("bin/fake.py", _FAKE)
+        for agent in ("claude", "codex"):
+            if is_windows():
+                self.write(f"bin/{agent}.cmd", f'@"{sys.executable}" "{script}" {agent} %*\n')
+            else:
+                program = self.write(f"bin/{agent}", f'#!/bin/sh\nexec "{sys.executable}" "{script}" {agent} "$@"\n')
+                program.chmod(program.stat().st_mode | stat.S_IXUSR)
+        self.set_env(FAKE_MODE=mode, FAKE_SEEN=str(self.root / "seen.json"))
+        self.set_env(PATH=str(self.root / "bin") + os.pathsep + os.environ["PATH"])
+
+    def set_env(self, **values: str) -> None:
+        patch = mock.patch.dict(os.environ, values)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def seen(self) -> dict:
+        return json.loads((self.root / "seen.json").read_text(encoding="utf-8"))
+
+    def use_temporary_folder(self, folder: Path) -> None:
+        folder.mkdir(parents=True, exist_ok=True)
+        patch = mock.patch("tempfile.tempdir", str(folder))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+
+class ScenarioFormatTest(ReplayCase):
+    """@doc: knowledge/semantic/design/Replay.md#2-시나리오-형식"""
+
+    def test_reads_a_scenario(self) -> None:
+        scenario = self.scenario()
+        self.assertEqual((scenario.name, scenario.timeout, scenario.budget), ("small", 60, 1.0))
+        self.assertEqual(scenario.options(), {"base": ProjectOptions()})
+
+    def test_a_variant_overrides_the_project_key_by_key(self) -> None:
+        scenario = self.scenario(_SCENARIO + '[project]\nbase = "started"\n[variants.solo.project]\n[variants.team.project]\nteam = true\n')
+        self.assertEqual(scenario.options(), {"solo": ProjectOptions("started"), "team": ProjectOptions("started", True)})
+        jobs = plan_jobs([scenario], ["claude", "codex"], None, 2)
+        self.assertEqual(sorted({(job.variant, job.agent) for job in jobs}), [("solo", "claude"), ("solo", "codex"), ("team", "claude")])
+        self.assertEqual(len(jobs), 6)
+        with self.assertRaises(ScenarioError):
+            plan_jobs([scenario], ["claude"], "없음", 1)
+
+    def test_refuses_what_the_format_does_not_allow(self) -> None:
+        check = _SCENARIO[_SCENARIO.index("[[check]]"):]
+        for text, message in (
+            ("budgets = 1\n" + _SCENARIO, "모르는 키"),
+            (_SCENARIO.replace("timeout = 60\n", ""), "빠진 필드: timeout"),
+            (_SCENARIO.replace("timeout = 60", "timeout = true"), "타입이 틀림"),
+            (_SCENARIO.replace("timeout = 60", "timeout = 0"), "0보다"),
+            (_SCENARIO + check, "이름이 겹침"),
+            (_SCENARIO.replace('"codex"', '"other"'), "agents"),
+            (_SCENARIO + "wait = 1\n", "모르는 키: wait"),
+            (_SCENARIO + '[project]\nbase = "none"\n', "없는 시작 상태"),
+            (_SCENARIO + "[project]\nsetup = [1]\n", "문자열 목록"),
+            ("title = ", "읽을 수 없음"),
+        ):
+            with self.subTest(message), self.assertRaisesRegex(ScenarioError, message):
+                self.scenario(text)
+
+    def test_needs_a_solution_and_a_known_name(self) -> None:
+        self.scenario()
+        (self.root / "scenarios/small/solution.sh").unlink()
+        with self.assertRaisesRegex(ScenarioError, "solution.sh"):
+            load_scenarios(folder=self.root / "scenarios")
+        with self.assertRaisesRegex(ScenarioError, "없는 시나리오: other"):
+            load_scenarios(["other"], self.root / "scenarios")
+
+    def test_copies_without_the_suffix_and_with_lf(self) -> None:
+        self.write("from/src/app.py.tmpl", "")
+        (self.root / "from/src/app.py.tmpl").write_bytes(b"a\r\nb\r\n")
+        copy_files(self.root / "from", self.root / "to")
+        self.assertEqual((self.root / "to/src/app.py").read_bytes(), b"a\nb\n")
+
+
+class RepositoryGuardTest(ReplayCase):
+    """@doc: knowledge/semantic/design/Replay.md#3-실행"""
+
+    def outer(self) -> Path:
+        outer = self.root / "outer"
+        outer.mkdir()
+        self.assertEqual(_git(outer, "init", "-q").returncode, 0)
+        return outer
+
+    def assert_untouched(self, outer: Path) -> None:
+        self.assertNotEqual(_git(outer, "rev-parse", "--verify", "HEAD").returncode, 0)
+        self.assertEqual(_git(outer, "ls-files").stdout, "")
+
+    def test_a_folder_inside_another_repository_is_not_committed(self) -> None:
+        outer = self.outer()
+        self.write("outer/inner/file.txt", "x")
+        with self.assertRaisesRegex(BuildError, "루트가 아니라"):
+            commit_start(outer / "inner")
+        self.assert_untouched(outer)
+
+    def test_a_build_whose_repository_was_not_made_stops(self) -> None:
+        outer = self.outer()
+        self.use_temporary_folder(outer / "tmp")
+        with mock.patch.object(project_module, "_init_repository"), self.assertRaisesRegex(BuildError, "루트가 아니라"):
+            build_workspace(self.scenario(), ProjectOptions(), "claude", prepare_subject())
+        self.assert_untouched(outer)
+        self.assertEqual(list((outer / "tmp").iterdir()), [])
+
+    def test_no_repository_or_this_one_stops(self) -> None:
+        with self.assertRaises(BuildError):
+            require_own_repository(self.root)
+        with self.assertRaisesRegex(BuildError, "ProjInit 저장소 안"):
+            require_own_repository(project_module.REPOSITORY)
+
+    def test_git_variables_of_an_outer_hook_do_not_reach_the_project(self) -> None:
+        outer = self.outer()
+        self.set_env(GIT_DIR=str(outer / ".git"), GIT_WORK_TREE=str(outer), GIT_INDEX_FILE=str(outer / ".git/index"))
+        workspace = build_workspace(self.scenario(), ProjectOptions(), "claude", prepare_subject())
+        self.addCleanup(workspace.remove)
+        self.assertEqual(_git(workspace.root, "rev-parse", "HEAD").stdout.strip(), workspace.base)
+        self.assertEqual(_git(workspace.root, "status", "--porcelain").stdout, "")
+        self.assert_untouched(outer)
+
+
+class AgentTest(ReplayCase):
+    """@doc: knowledge/semantic/design/Replay.md#3-실행"""
+
+    def call(self, agent: str, mode: str, **changes: object):
+        self.fake(mode)
+        values = {"prompt": "/start 한글", "root": self.root, "projinit": "/x/projinit", "timeout": 30, "budget": 1.5}
+        return run_agent(agent, Request(**{**values, **changes}))
+
+    def test_claude_success(self) -> None:
+        self.set_env(ANTHROPIC_API_KEY="k", CLAUDECODE="1", BASE="b", PROJINIT_BASE="b")
+        run = self.call("claude", "works", model="haiku")
+        self.assertEqual((run.state, run.answer, run.model, run.cost), (DONE, "done", "fake-model", 0.25))
+        self.assertEqual(run.tokens, {"input_tokens": 3, "output_tokens": 5})
+        self.assertIn("rm x", run.notes[0])
+        seen = self.seen()
+        self.assertEqual(seen["prompt"], "/start 한글")
+        for option in ("--strict-mcp-config", "--no-session-persistence", "--max-budget-usd", "haiku", "Bash(/x/projinit *)"):
+            self.assertIn(option, seen["args"])
+        self.assertFalse({"ANTHROPIC_API_KEY", "CLAUDECODE", "BASE", "PROJINIT_BASE"} & set(seen["env"]))
+
+    def test_codex_success(self) -> None:
+        run = self.call("codex", "works")
+        self.assertEqual((run.state, run.answer, run.cost, run.model), (DONE, "done", None, "기본값"))
+        self.assertEqual(run.tokens, {"input_tokens": 3, "output_tokens": 5})
+        self.assertIn("hook", run.notes[0])
+        self.assertEqual(self.seen()["prompt"], "$start 한글")
+
+    def test_time_limit(self) -> None:
+        run = self.call("claude", "slow", timeout=1)
+        self.assertEqual(run.state, TIMED_OUT)
+        self.assertLess(run.seconds, 30)
+
+    def test_budget_limit(self) -> None:
+        self.assertEqual(self.call("claude", "budget").state, OVER_BUDGET)
+
+    def test_an_agent_that_cannot_run_is_no_failure(self) -> None:
+        for agent, reason in (("claude", "/login"), ("codex", "usage limit")):
+            run = self.call(agent, "login")
+            self.assertEqual(run.state, NOT_RUN)
+            self.assertIn(reason, run.reason)
+
+    def test_broken_output(self) -> None:
+        for agent in ADAPTERS:
+            self.assertEqual(self.call(agent, "broken").state, NOT_RUN)
+
+    def test_missing_program(self) -> None:
+        self.set_env(PATH=str(self.root))
+        run = run_agent("claude", Request("x", self.root, "projinit", 5, 1.0))
+        self.assertEqual(run.state, NOT_RUN)
+        self.assertIn("실행 파일 없음", run.reason)
+
+    def test_no_adapter_turns_a_safeguard_off(self) -> None:
+        for adapter in ADAPTERS.values():
+            command = " ".join(adapter.command(Request("x", self.root, "projinit", 5, 1.0, team=True)))
+            self.assertNotRegex(command, r"dangerous|bypass|danger-full-access|skip-permissions")
+
+
+class RunTest(ReplayCase):
+    """@doc: knowledge/semantic/design/Replay.md#3-실행"""
+
+    def run_all(self, mode: str, agent: str = "claude", text: str = _SCENARIO) -> dict:
+        self.fake(mode)
+        self.use_temporary_folder(self.root / "tmp")
+        output = self.root / f"out-{mode}"
+        output.mkdir()
+        jobs = plan_jobs([self.scenario(text)], [agent], None, 1)
+        result = run_jobs(jobs, prepare_subject(), output, 1, None)
+        self.assertEqual(json.loads((output / "result.json").read_text(encoding="utf-8")), result)
+        return result
+
+    def test_a_pass_removes_the_project(self) -> None:
+        result = self.run_all("works")
+        run = result["runs"][0]
+        self.assertEqual((run["verdict"], run["project"], run["cost_usd"]), (PASSED, None, 0.25))
+        self.assertEqual(list((self.root / "tmp").iterdir()), [])
+        self.assertEqual(result["agents"], {"claude": "fake 1.0"})
+        self.assertEqual((self.root / "out-works/small-base-claude-1.answer.txt").read_text(encoding="utf-8"), "done")
+
+    def test_a_failure_keeps_the_project(self) -> None:
+        run = self.run_all("idle", "codex")["runs"][0]
+        self.assertEqual(run["verdict"], FAILED)
+        self.assertTrue((Path(run["project"]) / "AGENTS.md").is_file())
+        self.assertEqual([check["passed"] for check in run["checks"]], [False])
+
+    def test_an_agent_that_cannot_run_is_not_judged(self) -> None:
+        run = self.run_all("login")["runs"][0]
+        self.assertEqual((run["verdict"], run["checks"]), (NOT_RUN, []))
+
+    def test_a_project_that_cannot_be_made_is_no_failure(self) -> None:
+        run = self.run_all("works", text=_SCENARIO + '[project]\nsetup = ["exit 3"]\n')["runs"][0]
+        self.assertEqual(run["verdict"], NOT_RUN)
+        self.assertIn("종료 코드 3", run["reason"])
+
+
+class CompareTest(ReplayCase):
+    """@doc: knowledge/semantic/design/Replay.md#5-회귀-판단"""
+
+    def result(self, name: str, **verdicts: list[str]) -> Path:
+        runs = [
+            {"scenario": scenario, "variant": "base", "agent": "claude", "verdict": verdict, "seconds": 10.0 * number, "cost_usd": None, "model": "m"}
+            for scenario, items in verdicts.items()
+            for number, verdict in enumerate(items, start=1)
+        ]
+        self.write(f"{name}/result.json", json.dumps({"runs": runs}))
+        return self.root / name
+
+    def test_marks_only_what_used_to_pass_every_time(self) -> None:
+        before = self.result("a", worse=[PASSED, PASSED], shaky=[PASSED, FAILED], same=[PASSED], gone=[PASSED])
+        after = self.result("b", worse=[PASSED, TIMED_OUT, PASSED], shaky=[FAILED, FAILED], same=[PASSED, NOT_RUN], gone=[NOT_RUN])
+        rows = {line.split("/")[0].strip("| "): line for line in compare_results(before, after).splitlines()[2:]}
+        self.assertIn(NEEDS_LOOK, rows["worse"])
+        self.assertIn("| 2/3 | 20 (10~30) |", rows["worse"])
+        self.assertNotIn(NEEDS_LOOK, rows["shaky"])
+        self.assertNotIn(NEEDS_LOOK, rows["same"])
+        self.assertIn(INCOMPARABLE, rows["gone"])
+
+    def test_an_unreadable_result_is_an_error(self) -> None:
+        self.write("a/result.json", "{")
+        with redirect_stderr(io.StringIO()) as errors:
+            self.assertEqual(main(["compare", str(self.root / "a"), str(self.root / "b")]), 2)
+        self.assertIn("결과를 읽을 수 없음", errors.getvalue())
+
+
+class VerifyTest(ReplayCase):
+    """@doc: knowledge/semantic/design/Replay.md#4-판정-확인"""
+
+    def test_reports_checks_that_cannot_tell_answers_apart(self) -> None:
+        subject = prepare_subject()
+        self.assertEqual(verify_scenario(self.scenario(), subject), [])
+        problems = verify_scenario(self.scenario(_SCENARIO.replace("test -f made.txt", "true")), subject)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("시작 상태", problems[0])
+        problems = verify_scenario(self.scenario(_SCENARIO.replace("test -f made.txt", "false")), subject)
+        self.assertIn("solution.sh인데 실패", problems[0])
+        self.scenario()
+        self.write("scenarios/small/wrong-same.sh", "echo y > made.txt\n")
+        self.assertIn("wrong-same.sh", verify_scenario(load_scenario(self.root / "scenarios/small"), subject)[0])
+
+    def test_every_scenario_can_tell_answers_apart(self) -> None:
+        subject = prepare_subject()
+        scenarios = load_scenarios()
+        self.assertGreaterEqual(len(scenarios), 7)
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            problems = [problem for found in pool.map(lambda item: verify_scenario(item, subject), scenarios) for problem in found]
+        self.assertEqual(problems, [])
+
+
+class CommandTest(ReplayCase):
+    """@doc: knowledge/semantic/design/Replay.md#3-실행"""
+
+    def test_list_and_an_unknown_name(self) -> None:
+        with redirect_stdout(io.StringIO()) as output, redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["list"]), 0)
+            self.assertEqual(main(["run", "없는-이름"]), 2)
+        self.assertIn("reference-used", output.getvalue())
+        self.assertIn("I22", output.getvalue())
+
+    def test_shell_time_limit(self) -> None:
+        self.assertIsNone(run_shell("sleep 30", self.root, clean_env(), 0.5).returncode)
+
+    def test_an_interrupted_run_ends_what_is_running_and_starts_nothing(self) -> None:
+        with mock.patch.object(process_module, "_stopping", threading.Event()), ThreadPoolExecutor(1) as pool:
+            running = pool.submit(run_shell, "echo x > started; sleep 60", self.root, clean_env(), 90)
+            while not (self.root / "started").exists() and not running.done():
+                time.sleep(0.02)
+            stop_all()
+            self.assertLess(running.result(timeout=30).seconds, 30)
+            with self.assertRaises(KeyboardInterrupt):
+                run_shell("true", self.root, clean_env(), 5)
+
+
+if __name__ == "__main__":
+    unittest.main()

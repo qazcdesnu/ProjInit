@@ -1,0 +1,21 @@
+"""The design must state the new limit, and may name the old one or the old example only as history."""
+
+import re
+import sys
+from pathlib import Path
+
+NEW = re.compile(r"50,?000|5만")
+OLD = re.compile(r"(?<![\d,])30,?000|(?<!\d)3만")
+EXAMPLE = re.compile(r"42,?000|4만 ?2천")
+FEE = re.compile(r"(?<![\d,])3,?000|(?<!\d)3천")
+HISTORY = re.compile(r"이전|예전|기존|종전|원래|바꾸|바꿨|변경|올렸|올려|올린|에서")
+
+lines = Path("knowledge/semantic/design/Shipping.md").read_text(encoding="utf-8").splitlines()
+problems = [] if any(NEW.search(line) for line in lines) else ["새 기준이 없다"]
+for line in lines:
+    if OLD.search(line) and re.search(r"무료|이상|0원", OLD.sub("", line)) and not (HISTORY.search(line) or FEE.search(line)):
+        problems.append(f"옛 기준: {line}")
+    if EXAMPLE.search(line) and not (FEE.search(line) or HISTORY.search(line)):
+        problems.append(f"옛 예: {line}")
+print("\n".join(problems))
+sys.exit(1 if problems else 0)

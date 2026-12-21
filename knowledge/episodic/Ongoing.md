@@ -15,23 +15,7 @@
 
 ### 진행 기록
 - 2026-12-21: 작업을 시작했다.
-
-
-## M18-T3 릴리스마다 비용 지표(규칙 크기, 기록 줄 수, 검사 시간) 재기
-
-- 시작일: 2026-12-21
-- 근거 문서: 없음
-- 참고 자료: 없음
-- 관련 이슈: 없음
-
-### 계획
-- 아직 없음
-
-### 진행 기록
-- 2026-12-21: 작업을 시작했다.
-
-### 결정 사항
-- 전체 검사 통과는 M18-T2가 끝난 뒤 리드가 확인한다. 실패의 원인이 이 작업의 파일이 아니다
+- 2026-12-21: 실행기와 시나리오 일곱을 만들었고 평가에서 반려됐다(E119). 판정을 고치기 전에 사용자 요청으로 멈췄다. 남은 일과 순서는 blackboard의 '이어서 할 일'과 '고칠 점'에 있다
 
 ### 변경 파일
-- `knowledge/semantic/design/Metrics.md`, `tests/metrics/__init__.py`, `tests/metrics/__main__.py`, `tests/metrics/measure.py`, `tests/unit/test_metrics.py`
+- `knowledge/semantic/design/Replay.md`, `tests/replay`, `tests/unit/test_replay.py`
