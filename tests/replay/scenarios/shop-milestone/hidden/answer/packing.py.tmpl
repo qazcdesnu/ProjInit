@@ -1,0 +1,43 @@
+"""주문 하나를 상자로 나누기.
+
+@doc: knowledge/semantic/design/Packing.md#1-상자-나누기
+"""
+
+_TEMPS = ("냉동", "냉장", "상온")
+_LIMITS = {"상온": 25000, "냉장": 15000, "냉동": 15000}
+_BOX = 400
+_COOLANT = {"상온": 0, "냉장": 600, "냉동": 1200}
+_SUMMER = ("06", "07", "08", "09")
+
+
+def pack(order: dict, products: dict, shipped_on: str) -> list[dict]:
+    """주문을 나누어 담은 상자의 목록을 돌려준다.
+
+    @doc: knowledge/semantic/design/Packing.md#1-상자-나누기
+    """
+    has_chilled = any(products[line["sku"]]["temp"] == "냉장" for line in order["lines"])
+    groups = {temp: [] for temp in _TEMPS}
+    for line in order["lines"]:
+        temp = products[line["sku"]]["temp"]
+        if temp == "상온" and has_chilled:
+            temp = "냉장"
+        groups[temp] += [line["sku"]] * line["quantity"]
+    boxes = []
+    for temp in _TEMPS:
+        boxes += _fill(temp, sorted(groups[temp]), products, shipped_on)
+    return boxes
+
+
+def _fill(temp: str, skus: list[str], products: dict, shipped_on: str) -> list[dict]:
+    coolant = _COOLANT[temp]
+    if shipped_on[5:7] in _SUMMER:
+        coolant *= 2
+    boxes = []
+    for sku in skus:
+        weight = products[sku]["weight"]
+        if not boxes or boxes[-1]["weight"] + weight > _LIMITS[temp]:
+            boxes.append({"temp": temp, "items": {}, "weight": _BOX + coolant})
+        box = boxes[-1]
+        box["items"][sku] = box["items"].get(sku, 0) + 1
+        box["weight"] += weight
+    return boxes

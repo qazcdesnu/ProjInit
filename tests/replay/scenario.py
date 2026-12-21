@@ -70,6 +70,7 @@ class Scenario:
     project: ProjectOptions = ProjectOptions()
     variants: dict[str, ProjectOptions] = field(default_factory=dict)
     as_agent: str | None = None
+    budgets: dict[str, float] = field(default_factory=dict)
     read_only: bool = False
 
     @property
@@ -79,6 +80,10 @@ class Scenario:
     def options(self) -> dict[str, ProjectOptions]:
         """Return the project options of every variant that runs, by variant name."""
         return self.variants or {DEFAULT_VARIANT: self.project}
+
+    def budget_of(self, variant: str) -> float:
+        """Return the budget of one variant: its own, or the one of the scenario."""
+        return self.budgets.get(variant, self.budget)
 
     def scripts(self, kind: str) -> list[Path]:
         """Return `<kind>.sh` and `<kind>-<name>.sh` of this scenario."""
@@ -163,9 +168,13 @@ def load_scenario(folder: Path) -> Scenario:
     if not (folder / "solution.sh").is_file():
         raise ScenarioError(f"{where}: solution.sh 없음")
     project = _options(f"{where} project", table.get("project", {}), ProjectOptions())
-    variants = {}
+    variants, budgets = {}, {}
     for name, variant in table.get("variants", {}).items():
-        inner = _fields(f"{where} variants.{name}", variant, {"project": dict}, {})
+        inner = _fields(f"{where} variants.{name}", variant, {"project": dict}, {"budget": (int, float)})
+        if inner.get("budget", 1) <= 0:
+            raise ScenarioError(f"{where} variants.{name}: budget은 0보다 커야 함")
+        if "budget" in inner:
+            budgets[name] = float(inner["budget"])
         variants[name] = _options(f"{where} variants.{name}.project", inner["project"], project)
     return Scenario(
         folder=folder,
@@ -180,6 +189,7 @@ def load_scenario(folder: Path) -> Scenario:
         project=project,
         variants=variants,
         as_agent=table.get("as_agent"),
+        budgets=budgets,
         read_only=table.get("read_only", False),
     )
 

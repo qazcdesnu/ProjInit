@@ -141,6 +141,13 @@ class ScenarioFormatTest(ReplayCase):
         with self.assertRaises(ScenarioError):
             plan_jobs([scenario], ["claude"], "없음", 1)
 
+    def test_a_variant_can_have_its_own_budget(self) -> None:
+        variants = "[variants.solo.project]\n[variants.team]\nbudget = 13\n[variants.team.project]\nteam = true\n"
+        scenario = self.scenario(_SCENARIO + variants)
+        self.assertEqual((scenario.budget_of("solo"), scenario.budget_of("team")), (1.0, 13.0))
+        with self.assertRaisesRegex(ScenarioError, "budget은 0보다"):
+            self.scenario(_SCENARIO + variants.replace("13", "0"))
+
     def test_a_pattern_chooses_variants(self) -> None:
         scenario = self.scenario(_SCENARIO + "[variants.right-a.project]\n[variants.right-b.project]\n[variants.wrong-a.project]\n")
         chosen = [job.variant for job in plan_jobs([scenario], ["claude"], "right-*", 1)]
@@ -326,6 +333,11 @@ class RunTest(ReplayCase):
         self.assertEqual(result["agents"], {"claude": "fake 1.0"})
         self.assertEqual((self.root / "out-works/small-base-claude-1.answer.txt").read_text(encoding="utf-8"), "done")
 
+    def test_the_budget_of_the_variant_reaches_the_agent(self) -> None:
+        self.run_all("works", text=_SCENARIO + "[variants.a]\nbudget = 3.5\n[variants.a.project]\n")
+        arguments = self.seen()["args"]
+        self.assertEqual(arguments[arguments.index("--max-budget-usd") + 1], "3.5")
+
     def test_a_failure_keeps_the_project(self) -> None:
         run = self.run_all("idle", "codex")["runs"][0]
         self.assertEqual(run["verdict"], FAILED)
@@ -434,7 +446,8 @@ class VerifyTest(ReplayCase):
             replace(scenario, variants={name: options})
             for scenario in scenarios
             for name, options in scenario.options().items()
-            if scenario.name != "evaluate-worker-result" or name in _WHOLE_CASES
+            # The variants of shop-milestone differ in the team only; ShopMilestoneTest looks at its answers.
+            if scenario.name != "shop-milestone" and (scenario.name != "evaluate-worker-result" or name in _WHOLE_CASES)
         ]
         # The long ones first, so that none of them is left running alone at the end.
         parts.sort(key=lambda part: -len(part.scripts("solution") + part.scripts("wrong")))
@@ -468,6 +481,38 @@ class TeamComparisonTest(ReplayCase):
         with ThreadPoolExecutor(max_workers=8) as pool:
             found = dict(zip((script.stem.removeprefix("wrong-") for script in scripts), pool.map(failed, scripts)))
         self.assertEqual(found, {name: {name} for name in keys - {"orders", "shipping", "dispatch", "together"}})
+
+
+class ShopMilestoneTest(ReplayCase):
+    """@doc: knowledge/semantic/design/Replay.md#63-여러-안내를-잇는-큰-과제-shop-milestone"""
+
+    def test_the_variants_differ_in_the_team_and_the_budget_only(self) -> None:
+        scenario = load_scenarios(["shop-milestone"])[0]
+        options = scenario.options()
+        self.assertEqual(set(options), {"solo", "team"})
+        self.assertEqual(replace(options["solo"], team=True), options["team"])
+        self.assertEqual((scenario.budget_of("solo"), scenario.budget_of("team")), (5.0, 13.0))
+
+    def test_the_right_answer_passes_and_each_wrong_one_fails_its_own_check_only(self) -> None:
+        scenario = load_scenarios(["shop-milestone"])[0]
+        script = scenario.folder / "defects.py.tmpl"
+        done = subprocess.run([sys.executable, str(script)], cwd=self.root, env=utf8_env(clean_env()), capture_output=True, encoding="utf-8")
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        keys = [check.run.split()[-1] for check in scenario.checks]
+        check = [sys.executable, str(scenario.folder / "hidden/check.py.tmpl"), "list"]
+        listed = subprocess.run(check, cwd=self.root, env=utf8_env(clean_env()), capture_output=True, encoding="utf-8").stdout.split()
+        self.assertEqual(keys, listed)
+        wrong = {name for name in keys if f'"{name}": (' in script.read_text(encoding="utf-8")}
+        self.assertEqual(set(keys) - wrong, {*(f"{name.split('-')[0]}-basic" for name in wrong), "together"})
+
+    def test_a_module_that_is_missing_or_broken_fails_its_own_checks_only(self) -> None:
+        scenario = load_scenarios(["shop-milestone"])[0]
+        copy_files(scenario.folder / "hidden", self.root / "hidden")
+        copy_files(scenario.folder / "hidden/answer", self.root / "src")
+        (self.root / "src/packing.py").unlink()
+        self.write("src/workdays.py", "raise RuntimeError\n")
+        done = subprocess.run([sys.executable, "hidden/check.py", "all"], cwd=self.root, env=utf8_env(clean_env()), capture_output=True, encoding="utf-8")
+        self.assertEqual({name.split("-")[0] for name in done.stdout.split()}, {"packing", "workdays", "together"})
 
 
 class EvaluatorCasesTest(ReplayCase):

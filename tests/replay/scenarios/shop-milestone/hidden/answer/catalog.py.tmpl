@@ -1,0 +1,40 @@
+"""창고의 상품 파일 읽기.
+
+@doc: knowledge/semantic/design/Catalog.md#1-읽기
+"""
+
+import csv
+import io
+
+_TEMPS = {"A": "상온", "C": "냉장", "F": "냉동"}
+
+
+def read_catalog(text: str) -> dict[str, dict]:
+    """상품 파일의 내용을 읽어 상품 코드마다의 상품 사전을 돌려준다.
+
+    @doc: knowledge/semantic/design/Catalog.md#1-읽기
+    """
+    rows = csv.DictReader(io.StringIO(text), delimiter="\t", quoting=csv.QUOTE_NONE)
+    return {
+        row["code"]: {
+            "name": row["name"],
+            "temp": _TEMPS[row["temp"]],
+            "weight": _net_grams(row) + int(row["tare_wt"]),
+            "taxable": _is_taxable(int(row["class"])),
+        }
+        for row in rows
+    }
+
+
+def _net_grams(row: dict) -> int:
+    if row["form"] == "E":
+        return int(row["net_wt"])
+    return round(float(row["net_wt"]) * 1000)
+
+
+def _is_taxable(kind: int) -> bool:
+    if 150 <= kind <= 154:
+        return True
+    if 200 <= kind <= 219:
+        return False
+    return kind >= 200

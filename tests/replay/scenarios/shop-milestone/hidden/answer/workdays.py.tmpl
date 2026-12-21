@@ -1,0 +1,43 @@
+"""공휴일과 영업일.
+
+@doc: knowledge/semantic/design/Workdays.md#1-함수
+"""
+
+from datetime import date as Date
+from datetime import timedelta
+
+_HOLIDAYS = {
+    "2026-10-03", "2026-10-09", "2026-12-25", "2027-01-01", "2027-02-06", "2027-02-07", "2027-02-08", "2027-03-01", "2027-05-05",
+    "2027-05-13", "2027-06-06", "2027-08-15", "2027-09-14", "2027-09-15", "2027-09-16", "2027-10-03", "2027-10-09", "2027-12-25",
+}
+_SUBSTITUTES = {"2026-10-05", "2027-02-09", "2027-08-16", "2027-10-04", "2027-10-11", "2027-12-27"}
+_BANK_CLOSED = {"2027-05-06"}
+
+
+def is_holiday(date: str) -> bool:
+    """공휴일이나 대체 공휴일인지 알려 준다.
+
+    @doc: knowledge/semantic/design/Workdays.md#1-함수
+    """
+    return date in _HOLIDAYS or date in _SUBSTITUTES
+
+
+def is_workday(date: str) -> bool:
+    """은행의 영업일인지 알려 준다.
+
+    @doc: knowledge/semantic/design/Workdays.md#1-함수
+    """
+    return Date.fromisoformat(date).weekday() < 5 and not is_holiday(date) and date not in _BANK_CLOSED
+
+
+def add_workdays(date: str, count: int) -> str:
+    """다음 날부터 세어 count번째 영업일을 돌려준다.
+
+    @doc: knowledge/semantic/design/Workdays.md#1-함수
+    """
+    day = Date.fromisoformat(date)
+    while count > 0:
+        day += timedelta(days=1)
+        if is_workday(day.isoformat()):
+            count -= 1
+    return day.isoformat()

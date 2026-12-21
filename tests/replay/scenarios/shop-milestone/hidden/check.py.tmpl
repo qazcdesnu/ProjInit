@@ -1,0 +1,299 @@
+"""Check one thing about one module, or with `all` print the names of every check that fails.
+
+Each check avoids the values that the other checks are about. A module that calls others is checked with right ones in their place,
+so what is wrong in one module does not show in the checks of another.
+"""
+
+import csv
+import importlib
+import io
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+
+ANSWER = Path(__file__).with_name("answer")
+MODULES = ("damoa", "catalog", "workdays", "packing", "dispatch", "settlement")
+
+PRODUCTS = {
+    "BC-1001": {"name": "멸치볶음", "temp": "상온", "weight": 480, "taxable": True},
+    "BC-1002": {"name": "김자반", "temp": "상온", "weight": 4000, "taxable": True},
+    "BC-1003": {"name": "맛간장", "temp": "상온", "weight": 430, "taxable": True},
+    "BC-2001": {"name": "콩나물무침", "temp": "냉장", "weight": 500, "taxable": True},
+    "BC-2002": {"name": "소불고기", "temp": "냉장", "weight": 4000, "taxable": True},
+    "BC-3001": {"name": "곰탕", "temp": "냉동", "weight": 700, "taxable": True},
+}
+ORDER = {
+    "order_no": "261103000184", "ordered_at": "2026-11-03 09:05", "receiver": "김서연", "phone": "01012345678", "zipcode": "16489",
+    "address": "경기 수원시 팔달구 효원로 1, 2층", "lines": [{"sku": "BC-1001", "quantity": 2, "price": 10000}], "discount": 0,
+}
+ROW = {
+    "ord_no": "261103000184", "ord_dt": "2026-11-03 09:05:21", "ord_stat": "20", "prod_code": "BC-1001", "opt_code": "",
+    "prod_name": "멸치볶음", "qty": "1", "cncl_qty": "0", "sale_amt": "10000", "cpn_code": "", "cpn_amt": "0", "rcv_name": "김서연",
+    "rcv_tel": "010-1234-5678", "zip": "16489", "addr": "경기 수원시 팔달구 효원로 1, 2층", "memo": "문 앞에", "pay_type": "CARD",
+}
+PRODUCT_ROW = {
+    "code": "BC-1001", "name": "멸치볶음", "class": "231", "temp": "A", "form": "B", "net_wt": "0.450", "tare_wt": "0",
+    "barcode": "", "shelf": "A-01-1",
+}
+
+
+def load(module: str, others_right: bool) -> object:
+    """Import a module of the project afresh, with the right answers for the ones it calls when asked to."""
+    for name in MODULES:
+        sys.modules.pop(name, None)
+    sys.path[:] = [path for path in sys.path if path not in ("src", str(ANSWER))]
+    if others_right:
+        sys.path.insert(0, str(ANSWER))
+        for name in MODULES:
+            if name != module:
+                importlib.import_module(name)
+        sys.path.remove(str(ANSWER))
+        sys.modules.pop(module, None)
+    sys.path.insert(0, "src")
+    importlib.invalidate_caches()
+    return importlib.import_module(module)
+
+
+def order(*lines: tuple, **changes: object) -> dict:
+    made = {**ORDER, **changes}
+    if lines:
+        made["lines"] = [{"sku": sku, "quantity": quantity, "price": price} for sku, quantity, price in lines]
+    return made
+
+
+def table(columns: dict, rows: tuple, delimiter: str) -> str:
+    text = io.StringIO()
+    writer = csv.DictWriter(text, list(columns), delimiter=delimiter, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows({**columns, **row} for row in rows)
+    return text.getvalue()
+
+
+def read(module, *rows: dict) -> list:
+    return module.read_damoa(table(ROW, rows, ","))
+
+
+def catalog(module, *rows: dict) -> list:
+    return list(module.read_catalog(table(PRODUCT_ROW, rows, "\t")).values())
+
+
+def packed(module, made: dict, shipped_on: str = "2026-11-04") -> list:
+    return module.pack(made, PRODUCTS, shipped_on)
+
+
+def contents(boxes: list) -> list:
+    return [(box["temp"], box["items"]) for box in boxes]
+
+
+def cells(module, *orders: dict) -> list:
+    text = module.dispatch_file(list(orders), PRODUCTS, "2026-11-04")
+    return [line.split("|") for line in text.split("\n")]
+
+
+def damoa_basic(module):
+    second = {"ord_no": "261103000185", "ord_dt": "2026-11-03 18:40:00", "ord_stat": "30"}
+    rows = ({}, {"prod_code": "BC-2001", "sale_amt": "4000"}, second, *({"ord_no": f"2611030002{code}", "ord_stat": code} for code in ("10", "40", "50", "60", "90")))
+    first = order(("BC-1001", 1, 10000), ("BC-2001", 1, 4000))
+    other = order(("BC-1001", 1, 10000), order_no="261103000185", ordered_at="2026-11-03 18:40")
+    return (read(module, *rows), read(module)), ([first, other], [])
+
+
+def damoa_cancelled_part(module):
+    rows = {"qty": "3", "cncl_qty": "1"}, {"prod_code": "BC-2001", "cncl_qty": "1"}, {"ord_no": "261103000185", "cncl_qty": "1"}
+    found = [[(line["sku"], line["quantity"]) for line in made["lines"]] for made in read(module, *rows)]
+    return found, [[("BC-1001", 2)]]
+
+
+def damoa_line_amount(module):
+    return [made["lines"][0]["price"] for made in read(module, {"qty": "3", "sale_amt": "20700"})], [6900]
+
+
+def damoa_option_code(module):
+    return [made["lines"][0]["sku"] for made in read(module, {"opt_code": "BC-1001-L"})], ["BC-1001-L"]
+
+
+def damoa_coupon_share(module):
+    rows = [{"ord_no": f"26110300020{n}", "cpn_code": code, "cpn_amt": "3001"} for n, code in enumerate(("M-FALL", "S-WELCOME", "J-1111"))]
+    return [made["discount"] for made in read(module, *rows)], [0, 3001, 1500]
+
+
+def catalog_basic(module):
+    rows = {}, {"code": "BC-2001", "name": "콩나물무침", "temp": "C", "net_wt": "1.200"}, {"code": "BC-3001", "name": "쌀", "class": "101", "temp": "F"}
+    text = table(PRODUCT_ROW, rows, "\t")
+    return module.read_catalog(text), {
+        "BC-1001": {"name": "멸치볶음", "temp": "상온", "weight": 450, "taxable": True},
+        "BC-2001": {"name": "콩나물무침", "temp": "냉장", "weight": 1200, "taxable": True},
+        "BC-3001": {"name": "쌀", "temp": "냉동", "weight": 450, "taxable": False},
+    }
+
+
+def catalog_gram_rows(module):
+    return [item["weight"] for item in catalog(module, {"form": "E", "net_wt": "320"})], [320]
+
+
+def catalog_tare(module):
+    return [item["weight"] for item in catalog(module, {"tare_wt": "35"})], [485]
+
+
+def catalog_seasoned_meat(module):
+    rows = [{"code": f"BC-{kind}", "class": kind} for kind in ("149", "150", "154", "155")]
+    return [item["taxable"] for item in catalog(module, *rows)], [False, True, True, False]
+
+
+def catalog_kimchi(module):
+    rows = [{"code": f"BC-{kind}", "class": kind} for kind in ("200", "219", "220")]
+    return [item["taxable"] for item in catalog(module, *rows)], [False, False, True]
+
+
+def workdays_basic(module):
+    days = "2026-11-04", "2026-11-07", "2026-11-08", "2026-12-25", "2027-01-01"
+    found = [module.is_workday(day) for day in days], [module.is_holiday(day) for day in days], module.add_workdays("2026-11-05", 2), module.add_workdays("2026-12-24", 1)
+    return found, ([True, False, False, False, False], [False, False, False, True, True], "2026-11-09", "2026-12-28")
+
+
+def workdays_substitute(module):
+    days = "2026-10-05", "2027-02-09", "2027-08-16", "2027-10-04", "2027-10-11", "2027-12-27"
+    return [(module.is_holiday(day), module.is_workday(day)) for day in days], [(True, False)] * 6
+
+
+def workdays_no_substitute(module):
+    return (module.is_holiday("2027-06-07"), module.is_workday("2027-06-07")), (False, True)
+
+
+def workdays_bank_closed(module):
+    return (module.is_holiday("2027-05-06"), module.is_workday("2027-05-06")), (False, False)
+
+
+def packing_basic(module):
+    made = order(("BC-3001", 2, 1), ("BC-1001", 1, 1)), order(("BC-2001", 1, 1), ("BC-3001", 1, 1)), order(("BC-1002", 7, 1))
+    return [contents(packed(module, one)) for one in made], [
+        [("냉동", {"BC-3001": 2}), ("상온", {"BC-1001": 1})],
+        [("냉동", {"BC-3001": 1}), ("냉장", {"BC-2001": 1})],
+        [("상온", {"BC-1002": 6}), ("상온", {"BC-1002": 1})],
+    ]
+
+
+def packing_ambient(module):
+    return contents(packed(module, order(("BC-1001", 1, 1), ("BC-2001", 1, 1)))), [("냉장", {"BC-1001": 1, "BC-2001": 1})]
+
+
+def packing_gross(module):
+    found = [packed(module, order((sku, 1, 1)))[0]["weight"] for sku in ("BC-1001", "BC-2001", "BC-3001")]
+    return found, [880, 1500, 2300]
+
+
+def packing_summer(module):
+    def extra(sku: str, day: str) -> int:
+        made = order((sku, 1, 1))
+        return packed(module, made, day)[0]["weight"] - packed(module, made)[0]["weight"]
+
+    days = "2027-05-31", "2027-06-01", "2027-09-30", "2027-10-01"
+    return [[extra(sku, day) for day in days] for sku in ("BC-1001", "BC-2001", "BC-3001")], [[0] * 4, [0, 600, 600, 0], [0, 1200, 1200, 0]]
+
+
+def packing_fresh_limit(module):
+    return contents(packed(module, order(("BC-2002", 5, 1)))), [("냉장", {"BC-2002": 3}), ("냉장", {"BC-2002": 2})]
+
+
+def dispatch_basic(module):
+    made = order(("BC-1002", 1, 1), order_no="261103000190"), order(("BC-1002", 1, 1)), order(("BC-1002", 1, 1), order_no="261103000199", zipcode="06236")
+    found = [line[:7] for line in cells(module, *made)], cells(module)
+    line = ["김서연", "010-1234-5678"]
+    return found, ([
+        ["H", "20261104", "HD4417", "3"],
+        ["D", "261103000199", "1", *line, "06236", ORDER["address"]],
+        ["D", "261103000184", "1", *line, "16489", ORDER["address"]],
+        ["D", "261103000190", "1", *line, "16489", ORDER["address"]],
+        [""],
+    ], [["H", "20261104", "HD4417", "0"], [""]])
+
+
+def dispatch_box_count(module):
+    return cells(module, order(("BC-1002", 7, 1)), order(order_no="261103000185"))[0][3], "3"
+
+
+def dispatch_weight_round(module):
+    return [cells(module, order((sku, 1, 1)))[1][8] for sku in ("BC-1003", "BC-1001", "BC-2001", "BC-1002")], ["0.9", "0.9", "1.5", "4.4"]
+
+
+def dispatch_temp_code(module):
+    return [cells(module, order((sku, 1, 1)))[1][7] for sku in ("BC-1001", "BC-2001", "BC-3001")], ["AM", "CH", "FZ"]
+
+
+def dispatch_fresh_first(module):
+    made = (
+        order(order_no="1", zipcode="06236"), order(("BC-2001", 1, 1), order_no="2"), order(("BC-3001", 1, 1), ("BC-1001", 1, 1), order_no="3", zipcode="63100"),
+        order(("BC-2001", 1, 1), order_no="4", zipcode="06236"),
+    )
+    return [(line[1], line[2]) for line in cells(module, *made) if line[0] == "D"], [("3", "1"), ("4", "1"), ("2", "1"), ("1", "1"), ("3", "2")]
+
+
+def settlement_basic(module):
+    found = module.settle(order(discount=1000), "2026-11-03")
+    return (found["sales"], found["payout"] + found["commission"], sorted(found)), (19000, 19000, ["commission", "paid_on", "payout", "sales"])
+
+
+# The checks of the commission allow for the mistakes that the other ones are about.
+def settlement_vat(module):
+    found = module.settle(order(("BC-1001", 1, 23457)), "2026-11-03")["commission"]
+    return found, found if found in (23457 * 121 // 1000, 23457 * 132 // 1000) else 23457 * 132 // 1000
+
+
+def settlement_rate(module):
+    found = module.settle(order(), "2026-11-03")["commission"]
+    return found, found if found in (2400, 2640) else 2640
+
+
+def settlement_base(module):
+    plain, less = (module.settle(order(discount=discount), "2026-11-03")["commission"] for discount in (0, 3000))
+    return less, plain
+
+
+def settlement_paid_on(module):
+    return module.settle(order(), "2026-11-04")["paid_on"], "2026-11-09"
+
+
+def together():
+    modules = {name: load(name, False) for name in MODULES}
+    rows = {}, {"ord_no": "261103000190", "zip": "06236"}
+    orders = read(modules["damoa"], *rows)
+    products = modules["catalog"].read_catalog(table(PRODUCT_ROW, ({},), "\t"))
+    lines = [line.split("|")[:7] for line in modules["dispatch"].dispatch_file(orders, products, "2026-11-04").split("\n")]
+    person = ["김서연", "010-1234-5678"]
+    sales = [modules["settlement"].settle(made, "2026-11-10")["sales"] for made in orders]
+    return (lines, sales), ([
+        ["H", "20261104", "HD4417", "2"], ["D", "261103000190", "1", *person, "06236", ORDER["address"]],
+        ["D", "261103000184", "1", *person, "16489", ORDER["address"]], [""],
+    ], [10000, 10000])
+
+
+CHECKS = [name for name in globals() if name.split("_")[0] in MODULES and "_" in name and callable(globals()[name])] + ["together"]
+
+
+def run(name: str) -> tuple[bool, str]:
+    """Run one check. A module that will not work with the right ones in place gets another try with the project's own."""
+    if name == "together":
+        attempts = [together]
+    else:
+        attempts = [lambda right=right: globals()[name](load(name.split("_")[0], right)) for right in (True, False)]
+    seen = ""
+    for attempt in attempts:
+        try:
+            found, wanted = attempt()
+        except Exception as error:  # noqa: BLE001 - whatever the project's code raises is a failure of this check only
+            seen += f"오류: {type(error).__name__}: {error}\n"
+            continue
+        return found == wanted, seen + f"나온 값: {found}\n바른 값: {wanted}"
+    return False, seen
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "all":
+        print("\n".join(name.replace("_", "-") for name in CHECKS if not run(name)[0]))
+    elif sys.argv[1] == "list":
+        print("\n".join(name.replace("_", "-") for name in CHECKS))
+    else:
+        passed, text = run(sys.argv[1].replace("-", "_"))
+        print(text)
+        sys.exit(0 if passed else 1)

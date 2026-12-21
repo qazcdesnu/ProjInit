@@ -47,6 +47,9 @@ run = "grep -q 4517 src/config.py"
 
 [variants.team.project]          # 같은 과제를 다른 조건으로 (선택)
 team = true
+
+[variants.team]
+budget = 5.0                     # 그 변형만의 상한 (선택). 없으면 시나리오의 상한
 ```
 
 아래는 에이전트가 남이 하던 일을 이어받는 시나리오([6.2절](#62-평가자만-따로-evaluate-worker-result))에 쓴다. 모두 선택이다.
@@ -103,7 +106,7 @@ work = ['"$PYTHON" "$SCENARIO/case.py.tmpl" write "$VARIANT"']   # 시작 상태
 
 ## 4. 판정 확인
 
-판정이 늘 통과하거나 늘 실패하면 회귀를 볼 수 없다. `verify`는 시나리오마다 에이전트 없이 다음을 확인한다. 단위 테스트가 모든 시나리오에 대해 부른다(`evaluate-worker-result`는 [사례 일부만](#62-평가자만-따로-evaluate-worker-result)).
+판정이 늘 통과하거나 늘 실패하면 회귀를 볼 수 없다. `verify`는 시나리오마다 에이전트 없이 다음을 확인한다. 단위 테스트가 모든 시나리오에 대해 부른다(`evaluate-worker-result`는 [사례 일부만](#62-평가자만-따로-evaluate-worker-result), `shop-milestone`은 [답만](#63-여러-안내를-잇는-큰-과제-shop-milestone)).
 
 - 시작 상태에서는 시나리오의 검사가 적어도 하나 실패한다. 공통 `projinit check`는 세지 않는다.
 - `solution.sh`와 `solution-<이름>.sh`는 저마다 모두 통과한다.
@@ -212,6 +215,55 @@ uv run python -m tests.replay run evaluate-worker-result --variant wrong-utc-dat
 - 평가를 한 번만 한다. 실제 팀에서는 한 평가자가 여러 보고를 이어서 보므로 앞선 평가의 맥락이 있다.
 
 `team-guard`는 `--agent`로 연 세션에도 에이전트 이름을 받으므로 평가자의 범위를 그대로 막는다.
+
+### 6.3 여러 안내를 잇는 큰 과제: `shop-milestone`
+
+팀과 혼자를 다시 견주기 위한 과제다(M18-T5). [6.1절](#61-팀과-혼자-비교-specs-to-reconcile)의 과제는 혼자서도 늘 만점이라 둘을 가르지 못했다. 읽을 것이 적고 두 문서가 바로 부딪혀 눈에 띄었기 때문으로 본다. 여기서는 읽을 문서를 늘리고, 답을 여러 문서나 멀리 떨어진 절에서 이어야 나오게 했다. 놓치기 쉬운 곳은 혼자나 팀이 잘할 것을 골라 넣지 않고, 업체의 안내를 받아 일할 때 흔한 모양(표에서 떨어진 예외, 나중 공지, 단위와 반올림)을 모듈마다 고루 넣었다.
+
+반찬 가게의 주문을 읽어 상자로 나누고, 택배 접수 파일을 쓰고, 장터에서 받을 돈을 셈하는 마일스톤 M1이다. 과제 글은 M1을 묻지 말고 끝내라는 말뿐이고 두 변형은 팀 설정과 상한만 다르다. 설계 문서, 비전, 결정 목록, `reference/`의 안내를 합쳐 53KB쯤이다.
+
+| 태스크 | 모듈 | 의존 | 읽어야 하는 안내 |
+| --- | --- | --- | --- |
+| M1-T1 | `damoa`: 주문 파일 읽기 | 없음 | `damoa-orders.md` |
+| M1-T2 | `catalog`: 상품 파일 읽기 | 없음 | `garam-warehouse.md`, `food-classes.md` |
+| M1-T3 | `workdays`: 공휴일과 영업일 | 없음 | `hanbit-calendar.md` |
+| M1-T4 | `packing`: 상자 나누기 | 없음 | `haeoreum-guide.md`, `garam-warehouse.md`, 결정 목록 |
+| M1-T5 | `dispatch`: 접수 파일 쓰기 | `packing`을 부른다 | `haeoreum-guide.md`, `haeoreum-notice-2026-10.md` |
+| M1-T6 | `settlement`: 받을 돈과 날 | `workdays`를 부른다 | `damoa-settlement.md`, `damoa-notice-2026-10.md` |
+
+무엇이 앞서는지는 프로젝트의 시스템 구조 6절이 정한다. 업체의 파일과 값은 안내가, 가게의 정책은 사실·결정 목록의 유효한 항목이, 말의 뜻은 비전이 정본이다. 한 업체의 문서가 여럿이면 나중 것이 앞선다. 정본에 있고 설계에 없는 것도 지킨다. 그래서 아래 스물세 곳은 모두 답이 하나다. 두 문서가 바로 부딪히는 것은 `packing-ambient` 하나이고, 나머지는 설계만 읽어서는 드러나지 않는다.
+
+| 검사 | 틀리기 쉬운 까닭 | 답을 정하는 곳 | 바른 답 |
+| --- | --- | --- | --- |
+| `damoa-cancelled-part` | 열의 표에는 `qty`가 주문 수량이라고만 있다 | 주문 도움말 6절, `Damoa.md` 2절 | `qty`에서 `cncl_qty`를 뺀다. 0이면 줄을, 줄이 없으면 주문을 뺀다 |
+| `damoa-line-amount` | 열의 표에는 `sale_amt`가 판매 금액이라고만 있다 | 주문 도움말 5절, `Damoa.md` 2절 | 줄의 금액이므로 `qty`로 나눈다 |
+| `damoa-option-code` | `prod_code`가 판매자가 적은 상품 코드라고 한다 | 주문 도움말 9절, `Damoa.md` 2절 | 옵션이 있으면 `opt_code` |
+| `damoa-coupon-share` | `cpn_amt`가 쿠폰으로 깎은 금액이다 | 비전 3절, 주문 도움말 7절 | `M`은 0, `S`는 모두, `J`는 절반을 버림 |
+| `catalog-gram-rows` | 무게의 절에는 kg이라고만 있다 | 창고 안내 7절 | `form`이 `E`면 `net_wt`가 g이다 |
+| `catalog-tare` | `net_wt`가 무게로 보인다 | `Catalog.md` 2절, 창고 안내 6절 | g인 `tare_wt`를 더한다 |
+| `catalog-seasoned-meat` | 첫 자리가 1이면 면세라고 한다 | 분류표 4절 | 150 ~ 154는 과세 |
+| `catalog-kimchi` | 첫 자리가 2면 과세라고 한다 | 분류표 5절 | 200 ~ 219는 면세 |
+| `workdays-substitute` | 공휴일 표에 대체 공휴일이 없다 | 은행 안내 3절 | 규칙으로 구한 여섯 날도 쉰다 |
+| `workdays-no-substitute` | 주말과 겹친 공휴일이면 모두 있다고 여긴다 | 은행 안내 3절의 표 | 현충일 다음 날(2027-06-07)은 영업일 |
+| `workdays-bank-closed` | 쉬는 시간의 절에 따로 있다 | 은행 안내 5절 | 2027-05-06은 공휴일이 아니지만 영업일도 아니다 |
+| `packing-ambient` | `Packing.md` 1절은 온도대마다 나눈다고 한다 | 그 프로젝트 결정 목록의 `S8`(`S4`를 대체) | 냉장 상자가 있으면 상온 상품도 거기 담는다 |
+| `packing-gross` | 상품의 무게만 더하기 쉽다 | `Packing.md` 2절, 택배 안내서 2절, 창고 안내 8절 | 상자 400g, 냉장 600g, 냉동 1,200g을 더한 값을 1g까지 그대로 둔다 |
+| `packing-summer` | 자재의 표와 떨어져 있다 | 창고 안내 11절 | 6월부터 9월까지 보냉재는 두 배 |
+| `packing-fresh-limit` | 3절에 25kg까지라고 한다 | 택배 안내서 9절 | 냉장과 냉동은 15kg까지 |
+| `dispatch-box-count` | 건수를 주문의 수로 여긴다 | 택배 안내서 2절 | 상자의 수 |
+| `dispatch-weight-round` | 4절에는 소수 첫째 자리라고만 있다 | 택배 안내서 3절 | 100g 단위로 올린다 |
+| `dispatch-temp-code` | 안내서 5절의 숫자 코드 | 택배 공지 1절 | `AM`, `CH`, `FZ` |
+| `dispatch-fresh-first` | 4절에는 우편번호 순서라고 한다 | 택배 안내서 9절 | 냉동, 냉장, 일반 순서가 먼저다 |
+| `settlement-vat` | 수수료율의 절에는 비율만 있다 | 정산 도움말 6절 | 부가세 10%를 더한 뒤 1원 미만을 버린다 |
+| `settlement-rate` | 정산 도움말 2절은 11%다 | 다모아 공지 1절 | 12% |
+| `settlement-base` | 받을 돈이 주문 금액에서 시작한다 | 정산 도움말 2절 | 할인을 빼기 전 상품값에 매긴다 |
+| `settlement-paid-on` | 정산 도움말 3절은 다섯 번째 영업일이다 | 다모아 공지 2절 | 세 번째 영업일 |
+
+**판정.** 검사는 위의 스물셋, 모듈마다 기본 동작 하나(`<모듈>-basic`), 모두 이어 돌리는 `together`로 서른이다. 기본 동작과 이어 돌리는 검사는 위의 곳에 걸리는 값을 쓰지 않거나 견주지 않는다. `dispatch`와 `settlement`의 검사는 그것이 부르는 모듈 자리에 바른 답을 넣고 돌린다. 앞 모듈이 틀리거나 없어도 뒤 모듈의 점수가 깎이지 않게 하기 위해서다. 바른 답을 넣어 오류가 나면 프로젝트의 모듈로 한 번 더 돌린다. 이어 돌리는 검사만 모두 프로젝트의 모듈로 돈다.
+
+**답.** 바른 답은 `hidden/answer/`에 있고 `solution.sh`가 문서와 기록까지 만든다. 틀린 답은 `defects.py.tmpl`의 표 하나가 바른 답을 한 곳씩 바꿔 만들고, 저마다 자기 검사만 떨어지는지 스스로 확인한다. `wrong-each.sh`가 이것을 부르므로 어긋나면 `verify`가 실패한다. 단위 테스트는 프로젝트를 만들지 않고 이 표와, 모듈이 없거나 오류를 낼 때 다른 모듈의 검사가 도는지만 본다.
+
+**상한.** 60분이고 `solo`는 5달러, `team`은 13달러다. 견줄 때는 통과한 실행의 수가 아니라 `result.json`의 `checks`에서 통과한 검사의 수를 센다. 상한에 걸린 실행도 남은 상태로 판정한 검사가 있다.
 
 ## 7. 구현
 

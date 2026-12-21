@@ -91,7 +91,14 @@ def _run_job(job: Job, subject: Subject, model: str | None, output: Path) -> dic
     except BuildError as error:
         return _record(job, AgentRun(NOT_RUN, reason=f"프로젝트를 만들지 못함: {error}"), [], None)
     request = Request(
-        workspace.prompt, workspace.root, subject.command, scenario.timeout, scenario.budget, model, job.options.team, scenario.as_agent
+        workspace.prompt,
+        workspace.root,
+        subject.command,
+        scenario.timeout,
+        scenario.budget_of(job.variant),
+        model,
+        job.options.team,
+        scenario.as_agent,
     )
     run = run_agent(job.agent, request)
     for kind, text in (("answer", run.answer), ("stdout", run.output), ("stderr", run.errors)):
