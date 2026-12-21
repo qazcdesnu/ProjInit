@@ -150,7 +150,7 @@
 ## M18 측정
 
 - [x] M18-T1 설계: 재생 시나리오 묶음의 형식, 비대화형 실행, 결정적 판정, 비용 지표
-- [~] M18-T2 재생 시나리오 실행기와 첫 시나리오(지난 이슈에서 뽑기)
+- [x] M18-T2 재생 시나리오 실행기와 첫 시나리오(지난 이슈에서 뽑기)
   - 의존: M18-T1
   - 쓰기 범위: `tests/replay/**`, `tests/unit/test_replay*.py`, `knowledge/semantic/design/Replay.md`
   - 완료 조건: `uv run python -m tests.replay verify`

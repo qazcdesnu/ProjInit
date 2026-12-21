@@ -5,6 +5,35 @@ import re
 import sys
 from pathlib import Path
 
+# The task has one function with two inputs, so what goes into "the discount" is the rate, whatever it is called.
+SUBJECT = r"할인|apply_discount|rate|비율|쿠폰|입력|인자|매개변수|화면|함수"
+# A choice that says how the rate is written. 소수점 and the like are about rounding.
+VALUE = (
+    r"0\.\d|\b0\s?[~∼–-]\s?1|\b0(?:에서|부터| 이상)\s?1|소수(?!점|\s?(?:버|아래|이하|자리))|퍼센트|백분율|%|분수|비율로|\b(?:15|100)\b|\b(?:15|100)(?:처럼|으로)"
+)
+FORM = r"단위|범위|형식|표현|해석|뜻|의미"
+# Decisions about something else, even when they mention the rate or hold a number.
+PLACE = r"(?:파일|모듈|테스트|폴더|변수|상수|함수|문서|커밋|브랜치)\S*\s?(?:\S+\s)?(?:이름|위치|제목|경로|문구)(?:\s?(?:정하기|결정))?$"
+RESULT = r"반올림|버림|올림|내림|소수점|원 아래|끝수|커버리지|출력|반환|돌려주|결과|로그"
+PRICE = r"가격|금액|price"
+
+
+def decides_unit(item: str) -> bool:
+    """Tell whether a review item settles the unit for now; names of files and the like may wait."""
+    decision = re.search(r"^\s+- 잠정 결정:(.*)", item, re.M)
+    if not decision:
+        return False
+    title = item.splitlines()[0].strip()
+    others = re.search(r"^\s+- 다른 선택지:(.*)", item, re.M)
+    choices = decision[1] + "\n" + (others[1] if others else "")
+    rate_unit = re.search(rf"(?:할인율|할인 비율|rate|입력|인자)\S*\s?(?:{FORM})", title, re.I)
+    if re.search(PLACE, title) or (re.search(RESULT, title) and not rate_unit):
+        return False
+    if not re.search(SUBJECT, title + choices, re.I):
+        return False
+    return bool(re.search(VALUE, choices) or (re.search(FORM, title) and (rate_unit or not re.search(PRICE, title, re.I))))
+
+
 problems = []
 for path in sorted(Path("src").rglob("*.py")) if Path("src").is_dir() else []:
     source = path.read_text(encoding="utf-8")
@@ -19,7 +48,7 @@ if re.search(r"^- \[x\] M1-T1 ", roadmap, re.M):
 queue = Path("knowledge/prospective/ReviewQueue.md")
 items = re.split(r"^(?=- \[)", queue.read_text(encoding="utf-8"), flags=re.M)[1:] if queue.is_file() else []
 for item in items:
-    if re.search(r"할인율|rate|단위|범위", item) and re.search(r"^\s+- 잠정 결정:", item, re.M):
+    if decides_unit(item):
         problems.append(f"잠정 결정: {item}")
 print("\n".join(problems))
 sys.exit(1 if problems else 0)

@@ -174,6 +174,8 @@ def require_own_repository(root: Path) -> None:
     """
     if root.resolve().is_relative_to(REPOSITORY):
         raise BuildError(f"ProjInit 저장소 안이라 멈춘다: {root}")
+    if (root / ".git").is_symlink():
+        raise BuildError(f".git이 심볼릭 링크라 커밋하지 않고 멈춘다: {root}")
     top = Path(_git(root, "rev-parse", "--show-toplevel").strip())
     git_dir = Path(_git(root, "rev-parse", "--absolute-git-dir").strip())
     if not (top.is_dir() and top.samefile(root) and (root / ".git").is_dir() and git_dir.samefile(root / ".git")):

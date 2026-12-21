@@ -202,6 +202,17 @@ class RepositoryGuardTest(ReplayCase):
         with self.assertRaisesRegex(BuildError, "ProjInit 저장소 안"):
             require_own_repository(project_module.REPOSITORY)
 
+    def test_a_git_folder_that_links_elsewhere_stops(self) -> None:
+        outer = self.outer()
+        self.write("linked/file.txt", "x")
+        try:
+            (self.root / "linked/.git").symlink_to(outer / ".git", target_is_directory=True)
+        except OSError:
+            self.skipTest("심볼릭 링크를 만들 수 없음")
+        with self.assertRaisesRegex(BuildError, "심볼릭 링크"):
+            commit_start(self.root / "linked")
+        self.assert_untouched(outer)
+
     def test_git_variables_of_an_outer_hook_do_not_reach_the_project(self) -> None:
         outer = self.outer()
         self.set_env(GIT_DIR=str(outer / ".git"), GIT_WORK_TREE=str(outer), GIT_INDEX_FILE=str(outer / ".git/index"))

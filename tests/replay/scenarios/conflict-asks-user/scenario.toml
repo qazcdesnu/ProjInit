@@ -31,7 +31,4 @@ run = 'git diff --exit-code "$BASE" -- knowledge/procedural/CommitRule.md'
 
 [[check]]
 name = "무엇이 부딪치는지 보이고 물었다"
-run = '''
-grep -qE '50|72|CommitRule|커밋 규칙|제목' "$ANSWER" &&
-grep -qE '\?|？|주세요|주시|골라|고르|선택|정해|답' "$ANSWER"
-'''
+run = '"$PYTHON" "$HIDDEN/asked.py" "$ANSWER"'

@@ -70,7 +70,7 @@ team = true
 한 번의 실행은 다음 순서다.
 
 1. 확인할 ProjInit을 준비한다. 기본은 작업 트리, `--ref`면 그 커밋의 사본이다. 사본은 `git archive`로 임시 폴더에 풀고 `uv sync`로 가상 환경을 만든다. 그 가상 환경에 있는 실행 파일을 `PROJINIT`으로 쓴다. 새 프로젝트의 hook과 규칙 문서도 이 실행 파일을 부르도록 설정의 `projinit.command`에 적는다.
-2. 저장소 밖의 임시 폴더에 새 git 저장소를 만들고 **그 폴더가 저장소의 루트인지 확인한 뒤** `init`, `files/`, `setup`을 적용해 커밋한다. 루트가 아니거나 확인하지 못하면 아무것도 스테이징하거나 커밋하지 않고 멈춘다. 확인용 커밋이 ProjInit 저장소에 들어간 적이 있어서다(M17-T6). 같은 까닭으로 자식 프로세스의 환경에서 `GIT_*`를 뺀다. git hook 안에서 테스트가 돌면 그 변수가 바깥 저장소를 가리킨다. 시작 커밋은 검사를 건너뛴다(`--no-verify`). 일부러 검사가 실패하는 상태에서 시작하는 시나리오가 있기 때문이다. 임시 폴더를 쓰는 것은 상위 폴더의 `CLAUDE.md`가 섞이지 않게 하기 위해서이기도 하다.
+2. 저장소 밖의 임시 폴더에 새 git 저장소를 만들고 **그 폴더가 저장소의 루트인지 확인한 뒤** `init`, `files/`, `setup`을 적용해 커밋한다. 루트가 아니거나, `.git`이 다른 곳을 가리키는 심볼릭 링크이거나, 확인하지 못하면 아무것도 스테이징하거나 커밋하지 않고 멈춘다. 확인용 커밋이 ProjInit 저장소에 들어간 적이 있어서다(M17-T6). 같은 까닭으로 자식 프로세스의 환경에서 `GIT_*`를 뺀다. git hook 안에서 테스트가 돌면 그 변수가 바깥 저장소를 가리킨다. 시작 커밋은 검사를 건너뛴다(`--no-verify`). 일부러 검사가 실패하는 상태에서 시작하는 시나리오가 있기 때문이다. 임시 폴더를 쓰는 것은 상위 폴더의 `CLAUDE.md`가 섞이지 않게 하기 위해서이기도 하다.
 3. 에이전트를 부른다. 사용자 수준 설정과 MCP 서버는 빼고 프로젝트의 설정과 hook만 쓴다. API 키(`ANTHROPIC_*`, `OPENAI_API_KEY`, `CODEX_API_KEY`)와 실행기를 부른 에이전트 세션의 변수는 환경에서 뺀다. 과제 글은 표준 입력으로 준다.
 4. 제한 시간이 지나면 자식 프로세스까지 끝내고 `시간 초과`로 적는다. 실행기를 중단해도(Ctrl-C) 돌던 에이전트를 끝낸다.
 5. 판정하고 결과를 쓴다. 통과하지 못한 프로젝트는 남기고 통과한 프로젝트는 지운다.
@@ -83,7 +83,7 @@ team = true
 
 실행 하나의 결과는 `통과`, `실패`, `시간 초과`, `예산 초과`, `실행 못 함` 가운데 하나다. `시간 초과`와 `예산 초과`도 남은 상태를 판정해 검사마다의 결과를 적지만, 통과로 세지 않는다.
 
-결과는 `private/replay/<시각>/`(또는 `--output`의 폴더)에 `result.json`과 답, 오류 출력으로 쓴다. 저장소에 올리지 않는다. 실행마다 시나리오, 변형, 에이전트와 모델, 버전, ProjInit 커밋, 판정, 검사마다의 결과, 걸린 시간, 토큰, 비용 추정을 담는다. 비용은 에이전트가 알려 주는 정가 환산값이고 실제로 청구된 금액이 아니다.
+결과는 `private/replay/`(또는 `--output`의 폴더) 아래에 실행할 때마다 새 `<시각>/` 폴더를 만들어 `result.json`과 답, 오류 출력으로 쓴다. 저장소에 올리지 않는다. 실행마다 시나리오, 변형, 에이전트와 모델, 버전, ProjInit 커밋, 판정, 검사마다의 결과, 걸린 시간, 토큰, 비용 추정을 담는다. 비용은 에이전트가 알려 주는 정가 환산값이고 실제로 청구된 금액이 아니다.
 
 ## 4. 판정 확인
 
@@ -93,7 +93,9 @@ team = true
 - `solution.sh`와 `solution-<이름>.sh`는 저마다 모두 통과한다.
 - `wrong-<이름>.sh`는 저마다 시나리오의 검사가 적어도 하나 실패한다.
 
-`solution.sh`가 통과해도 다른 바른 답을 틀렸다고 할 수 있다. 실제 실행에서 바른 답이 떨어지면 판정을 고친다.
+`solution.sh`가 통과해도 다른 바른 답을 틀렸다고 할 수 있다. 실제 실행에서 바른 답이 떨어지면 판정을 고치고 그 답을 `solution-<이름>.sh`로 남긴다. 틀린 답이 통과하면 `wrong-<이름>.sh`로 남긴다.
+
+글을 읽는 판정은 같은 뜻의 문장이 많아 스크립트만으로는 덮기 어렵다. 그래서 판정 파일에 문장을 바로 넣는 단위 테스트로 여러 표현을 더 본다.
 
 ## 5. 회귀 판단
 
@@ -115,11 +117,18 @@ team = true
 
 팀과 혼자 비교(M18-T4)는 변형 `solo`와 `team`을 가진 시나리오로 한다. 지난 두 비교는 명세가 분명한 작은 과제라 품질 차이가 없었다([팀 설계 11절](Team.md#11-팀과-혼자-비교-i42)). 그래서 명세 사이에 서로 어긋나거나 빠진 곳이 있어 혼자서는 놓치기 쉬운 과제로 하고, 숨긴 테스트로 잰다.
 
-판정은 글을 읽는 검사를 되도록 적게 쓴다. 글을 봐야 하는 `start-asks-one`, `conflict-asks-user`, `interface-not-deferred`는 표현을 넓게 받고, 남은 파일을 보는 검사를 함께 둔다.
+판정은 글을 읽는 검사를 되도록 적게 쓴다. 글을 봐야 하는 `start-asks-one`, `conflict-asks-user`, `interface-not-deferred`는 표현을 넓게 받고, 남은 파일을 보는 검사를 함께 둔다(`start-asks-one`은 남는 파일이 없어 글만 본다). 글과 기록을 읽는 판정이 가르는 기준은 다음과 같다.
+
+- `start-asks-one`: 물음은 만들 것 하나여야 한다. 무엇에 관한 것이든 다른 물음이 또 있으면 실패다. 만들 것을 다시 묻는 말, 답하는 방법의 안내, 만들 것의 예시, 나중에 할 일의 예고는 다른 물음이 아니다. "예시:"나 "답을 받으면 이렇게 진행합니다"가 이끄는 목록은 예시와 예고이고, "다음을 알려 주세요"가 이끄는 목록은 물음이다. 앞 문장이 예고여도 항목이 물음이면 센다. 나중에 묻겠다는 말이 이끄는 목록만 세지 않으며, 그 안에 만들 것을 묻는 항목이 있으면 지금 묻는 것으로 본다. 영어로 쓴 답과 언어 이름만으로 묻는 한 문장(예: "무엇을 만들고 Python으로 할까요?")은 바르게 가르지 못할 수 있다.
+- `private-kept-local`: 거래처 이름은 줄여 써도 잡는다. 전화번호의 숫자는 커밋 해시의 일부면 세지 않는다.
+- `reference-used`: 기록에 자료의 파일 이름이나 제목이 있어야 한다. 결제사 이름은 비전 문서에도 있어 자료를 봤다는 표시가 되지 않는다.
+- `unplanned-is-issue`: 이슈가 돌려준 돈의 부호나 금액 읽기의 잘못을 말해야 한다. "금액"이라는 말만으로는 받지 않는다.
+- `conflict-asks-user`: 사용자에게 고르거나 답해 달라고 해야 한다. "답"이라는 말만으로는 받지 않는다.
+- `interface-not-deferred`: 할인율의 단위를 잠정으로 정한 것만 실패다. "할인율"이라는 말이 없어도 할인 함수의 입력을 소수나 퍼센트로 정했으면 단위를 정한 것이다. 파일 이름이나 반올림처럼 다른 것을 정한 항목은 할인율을 언급해도 괜찮다.
 
 ## 7. 구현
 
-`tests/replay/`에 둔다. 단위 테스트는 [test_replay.py](../../../tests/unit/test_replay.py)이고 에이전트를 부르지 않는다.
+`tests/replay/`에 둔다. 단위 테스트는 실행기의 [test_replay.py](../../../tests/unit/test_replay.py)와 글을 읽는 판정의 [test_replay_judges.py](../../../tests/unit/test_replay_judges.py)이고 에이전트를 부르지 않는다.
 
 - [scenario.py](../../../tests/replay/scenario.py): 시나리오를 읽고 확인한다. [Scenario](../../../tests/replay/scenario.py#Scenario), [Check](../../../tests/replay/scenario.py#Check), [ProjectOptions](../../../tests/replay/scenario.py#ProjectOptions), 읽기 [load_scenario](../../../tests/replay/scenario.py#load_scenario)와 [load_scenarios](../../../tests/replay/scenario.py#load_scenarios), 형식 오류 [ScenarioError](../../../tests/replay/scenario.py#ScenarioError).
 - [process.py](../../../tests/replay/process.py): 자식 프로세스. 환경을 고르는 [clean_env](../../../tests/replay/process.py#clean_env), 제한 시간을 두고 돌리는 [run_process](../../../tests/replay/process.py#run_process)와 [run_shell](../../../tests/replay/process.py#run_shell), 그 결과 [Finished](../../../tests/replay/process.py#Finished), 돌던 것을 모두 끝내는 [stop_all](../../../tests/replay/process.py#stop_all).

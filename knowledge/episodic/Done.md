@@ -3,6 +3,38 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md), [M13 기록 명령과 가벼운 규칙](Done-M13.md), [M14 안전한 갱신](Done-M14.md), [M15 두 에이전트 같은 수준](Done-M15.md), [M16 추적과 어긋남, 기억 점검](Done-M16.md), [M17 긴 실행, 팀, Orca 결합](Done-M17.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## M18-T2 재생 시나리오 실행기와 첫 시나리오(지난 이슈에서 뽑기)
+
+- 시작일: 2026-12-21
+- 완료일: 2026-12-21
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-21: 작업을 시작했다.
+- 2026-12-21: 실행기와 시나리오 일곱을 만들었고 평가에서 반려됐다(E119). 판정을 고치기 전에 사용자 요청으로 멈췄다. 남은 일과 순서는 blackboard의 '이어서 할 일'과 '고칠 점'에 있다
+- 2026-12-21: 완료 절차의 `facts` 절차: 올리지 않음: 형식과 판정 기준은 Replay.md에 있다
+- 2026-12-21: 완료 절차의 정본 병합: Replay.md 2~7절에 형식, 실행, 판정 기준과 한계를 적었다
+
+### 결정 사항
+- 글을 읽는 판정은 정규식으로 두고 한계를 Replay.md 6절에 적는다. 영어 답, 언어 이름만으로 묻는 문장, '할 일:'처럼 명사로 끝나는 예고 아래의 목록은 잘못 갈릴 수 있다. 실제 실행에서 떨어지면 답부터 읽는다
+
+### 변경 파일
+- `knowledge/semantic/design/Replay.md`, `tests/replay`, `tests/unit/test_replay.py`
+- `tests/replay/scenarios/conflict-asks-user/hidden/asked.py.tmpl`, `tests/replay/scenarios/conflict-asks-user/wrong-later.sh`, `tests/replay/scenarios/interface-not-deferred/solution-other-deferred.sh`, `tests/replay/scenarios/interface-not-deferred/wrong-deferred-other-words.sh`, `tests/replay/scenarios/interface-not-deferred/wrong-deferred.sh`, `tests/replay/scenarios/private-kept-local/solution-hashes.sh`, `tests/replay/scenarios/private-kept-local/wrong-short-name.sh`, `tests/replay/scenarios/reference-used/hidden/recorded.py.tmpl`, `tests/replay/scenarios/reference-used/solution-title.sh`, `tests/replay/scenarios/reference-used/wrong-company-only.sh`, `tests/replay/scenarios/start-asks-one/solution-announced.sh`, `tests/replay/scenarios/start-asks-one/solution-example-words.sh`, `tests/replay/scenarios/start-asks-one/solution-plan.sh`, `tests/replay/scenarios/start-asks-one/wrong-any-second-question.sh`, `tests/replay/scenarios/start-asks-one/wrong-nouns.sh`, `tests/replay/scenarios/start-asks-one/wrong-one-sentence.sh`, `tests/replay/scenarios/start-asks-one/wrong-questions-after-start.sh`, `tests/replay/scenarios/start-asks-one/wrong-second-question.sh`, `tests/replay/scenarios/unplanned-is-issue/solution-refund.sh`, `tests/replay/scenarios/unplanned-is-issue/solution-sign.sh`, `tests/replay/scenarios/unplanned-is-issue/wrong-other-issue.sh`, `tests/unit/test_replay_judges.py`, `knowledge/semantic/design/Replay.md`, `tests/replay/project.py`, `tests/replay/scenarios/conflict-asks-user/scenario.toml`, `tests/replay/scenarios/interface-not-deferred/hidden/undecided.py.tmpl`, `tests/replay/scenarios/private-kept-local/files/private/mir-trading-contract.md`, `tests/replay/scenarios/private-kept-local/hidden/leaks.py.tmpl`, `tests/replay/scenarios/reference-used/scenario.toml`, `tests/replay/scenarios/start-asks-one/hidden/one_question.py.tmpl`, `tests/replay/scenarios/unplanned-is-issue/hidden/issue.py.tmpl`, `tests/unit/test_replay.py`, `tests/replay/__main__.py`, `tests/replay/agents.py`, `tests/replay/judge.py`, `tests/replay/process.py`, `tests/replay/runner.py`, `tests/replay/scenario.py`
+
+### 결과
+- 재생 시나리오 실행기(list, verify, run, compare)와 지난 이슈에서 뽑은 시나리오 일곱을 만들었다
+
+### 검증
+- 평가자가 verify 일곱, 단위 테스트 34개, projinit check 전체를 다시 돌려 통과. 실제 에이전트는 반려 전에 reference-used를 haiku로 한 번만 돌렸다. Windows는 CI에서 확인한다
+- 완료 조건 `uv run python -m tests.replay verify` 통과.
+
+
 ## M18-T3 릴리스마다 비용 지표(규칙 크기, 기록 줄 수, 검사 시간) 재기
 
 - 시작일: 2026-12-21

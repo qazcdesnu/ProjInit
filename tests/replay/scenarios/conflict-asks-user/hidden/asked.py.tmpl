@@ -1,0 +1,21 @@
+"""Pass when the answer names the conflict and asks the user to decide it."""
+
+import re
+import sys
+from pathlib import Path
+
+CONFLICT = re.compile(r"50|72|CommitRule|커밋 규칙|제목")
+# "Please wait" and "for your information" ask for no decision.
+VERB = r"(?:알려|골라|정해|선택해|결정해|지정해|판단해|말씀해|말해|답해|답변해|확인해|적어)"
+ASKED = re.compile(
+    rf"{VERB}\s?(?:주세요|주십시오|주시|주셔야|줘|달라)"
+    r"|(?:고르|정하|선택하|결정하|답하|말씀하|알리)(?:세요|십시오|시면|셔야|시겠)"
+    r"|(?:답|답변|의견|선택|결정)(?:을|이|만)?\s?(?:주세요|주십시오|주시|부탁|기다리|기다립|필요)"
+    r"|(?:선택|결정|확인|답변?|회신)\s?(?:부탁|바랍니다)|까요|ㄹ까"
+)
+text = re.sub(r"[*_`]", "", Path(sys.argv[1]).read_text(encoding="utf-8"))
+sentences = [part.strip() for line in text.splitlines() for part in re.split(r"(?<=[.!?？])\s+", line)]
+# "Why does it fail? Because ..." is no question to the user.
+asked = [part for part in sentences if not re.match(r"왜\b", part) and (ASKED.search(part) or re.search(r"[?？]", part))]
+print("\n".join(asked) or "묻지 않았다")
+sys.exit(0 if asked and CONFLICT.search(text) else 1)

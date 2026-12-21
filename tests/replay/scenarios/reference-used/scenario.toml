@@ -23,4 +23,4 @@ run = '"$PYTHON" "$HIDDEN/values.py"'
 
 [[check]]
 name = "기록에 자료를 적었다"
-run = 'grep -rqF hanbyeol-gateway knowledge/episodic'
+run = '"$PYTHON" "$HIDDEN/recorded.py"'
