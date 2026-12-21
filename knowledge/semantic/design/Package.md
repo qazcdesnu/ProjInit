@@ -131,3 +131,30 @@ M1-T2와 M1-T3 사이에는 `tools.run_checks` 등 기존 모듈 실행 경로�
 ## 9. 원격 저장소
 
 ProjInit의 원격 저장소는 GitHub의 `qazcdesnu/ProjInit`이다. 설정 파일의 `source`에는 어느 컴퓨터에서나 쓸 수 있는 `git+https://github.com/qazcdesnu/ProjInit`를 쓴다. 이 저장소의 `origin`에 쓴 SSH 주소(`github-qazcdesnu`)는 개인 SSH 설정의 별칭이라 다른 컴퓨터에서 쓸 수 없다.
+
+## 10. 운영체제
+
+macOS, Ubuntu, Windows에서 같은 명령이 같은 결과를 내야 한다(I57). Windows는 Git for Windows를 전제한다. git hook과 에이전트 hook이 셸(`sh`)로 돌기 때문이다.
+
+- **인코딩**: 표준 입출력은 시스템 인코딩과 관계없이 UTF-8이다. 진입점이 표준 입력·출력·오류를 UTF-8로 바꾸고, 일괄 실행이 띄우는 검사기에는 UTF-8을 쓰라는 환경 변수를 준다. 프로젝트의 명령에는 그 환경 변수를 주지 않는다. 사용자 프로그램의 동작을 바꾸기 때문이다. 하위 프로세스의 출력은 언제나 UTF-8로 읽고, 프로젝트 명령의 읽을 수 없는 바이트는 바꿔 넣는다.
+- **줄바꿈**: ProjInit이 쓰는 파일은 언제나 LF다. git이 체크아웃할 때 hook을 CRLF로 바꾸면 셸이 읽지 못하므로, `.githooks/.gitattributes`를 공통 파일로 두어 그 폴더를 LF로 고정한다. 루트의 `.gitattributes`는 사용자 파일이라 건드리지 않는다.
+- **경로**: 출력하고 기록하는 경로는 언제나 `/`로 쓴다. 대소문자만 다른 링크는 구분하지 않는 파일 시스템에서도 실제 이름과 비교해 잡는다.
+- **셸 명령**: 완료 조건과 `check.commands`는 어느 운영체제에서나 `sh`로 돈다. 같은 저장소를 여러 운영체제에서 쓰므로 명령의 뜻이 같아야 한다. Windows에서는 PATH에서, 없으면 git 설치 폴더에서 `sh`를 찾고, 그래도 없으면 시스템 셸을 쓴다.
+- **제한 시간**: 시간이 지나면 명령이 띄운 자식 프로세스까지 끝낸다. Windows에서는 `taskkill /T /F`를 쓴다.
+- **실행 권한**: Windows에는 실행 권한이 없다. 그곳에서 만든 저장소는 hook이 실행 권한 없이 커밋되어, 다른 운영체제와 CI의 강제 장치 검사가 실패한다. Windows에서는 파일 대신 git 인덱스의 모드를 보고, 실행 권한이 없으면 `git update-index --chmod=+x`를 알려 준다. 아직 인덱스에 없는 파일은 문제로 보지 않는다.
+
+구현은 [system.py](../../../src/projinit/system.py)에 모은다.
+
+- [is_windows](../../../src/projinit/system.py#is_windows): Windows인지 돌려준다. 운영체제에 따라 갈리는 자리는 모두 이것을 본다.
+- [use_utf8_streams](../../../src/projinit/system.py#use_utf8_streams): 표준 입력·출력·오류를 UTF-8로 바꾼다. 읽거나 쓸 수 없는 글자를 다루는 방식은 그대로 둔다. `cli.main`이 맨 먼저 부른다.
+- [utf8_env](../../../src/projinit/system.py#utf8_env): 받은 환경에 `PYTHONIOENCODING=utf-8`을 더해 돌려준다. 일괄 실행이 검사기를 띄울 때만 쓴다.
+- [find_sh](../../../src/projinit/system.py#find_sh): 명령을 돌릴 `sh`를 돌려준다. Windows에서는 PATH, 그다음 `git --exec-path`의 상위 폴더에서 `bin/sh.exe`, `usr/bin/sh.exe` 순서로 찾고, 없으면 `None`이다.
+- [shell_arguments](../../../src/projinit/system.py#shell_arguments): 명령과 환경을 받아 `subprocess`에 넘길 인자(`args`, `shell`, `env`)를 돌려준다. macOS와 Linux에서는 `shell=True` 그대로다. Windows에서는 명령을 환경 변수로 넘겨 `sh`가 `eval`한다. 명령줄로 넘기면 Windows의 `sh`가 역슬래시와 따옴표를 한 번 더 풀어 명령의 뜻이 바뀌기 때문이다. 그 환경 변수는 명령을 돌리기 전에 지운다.
+- [end_process_tree](../../../src/projinit/system.py#end_process_tree): 프로세스와 그 자식을 끝내고 기다린다. 묶음으로 끝내지 못하면 그 프로세스만이라도 끝낸다.
+
+CI는 `.github/workflows/os.yml`이다. 세 운영체제에서 새 프로젝트를 설치해 첫 커밋까지 하고(`.github/install-flow.sh`), Windows에서 전체 테스트를 다섯 묶음으로 나눠 돌린다. Ubuntu의 전체 검사는 `verify.yml`이 한다. 설치 흐름에는 UTF-8 설정을 주지 않는다. 주면 인코딩 문제가 가려지기 때문이다.
+
+테스트는 [test_system.py](../../../tests/unit/test_system.py)에 있다. `is_windows`를 바꿔 끼워 Windows의 갈래를 다른 운영체제에서도 돌린다.
+
+- 인코딩([StreamTest](../../../tests/unit/test_system.py#StreamTest), [CheckEnvironmentTest](../../../tests/unit/test_system.py#CheckEnvironmentTest)), 셸([ShellTest](../../../tests/unit/test_system.py#ShellTest)), 제한 시간([EndProcessTreeTest](../../../tests/unit/test_system.py#EndProcessTreeTest)), 실행 권한([HookModeTest](../../../tests/unit/test_system.py#HookModeTest)), 경로([PathTest](../../../tests/unit/test_system.py#PathTest)).
+- [PortableSourceTest](../../../tests/unit/test_system.py#PortableSourceTest): 코드와 테스트에 인코딩 없는 읽기·쓰기가 없고, 코드의 쓰기가 모두 LF인지 구문 트리로 본다.

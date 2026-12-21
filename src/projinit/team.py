@@ -10,10 +10,22 @@ import subprocess
 from dataclasses import replace
 from pathlib import Path
 
-from projinit.config import CONFIG_FILE, ConfigError, Project, Role, TeamConfig, load_project, report_config_error, slot_names
+from projinit.config import (
+    CONFIG_FILE,
+    TEAM_ISOLATIONS,
+    ConfigError,
+    Project,
+    Role,
+    TeamConfig,
+    load_project,
+    report_config_error,
+    slot_names,
+)
 
 # @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
 EVALUATOR = "evaluator"
+# @doc: knowledge/semantic/design/Team.md#161-실험-기능
+EXPERIMENTAL_NOTICE = "팀은 실험 기능이다. 설정과 hook, 역할 본문, 보고 형식이 1.x 안에서 바뀔 수 있고 1.0 호환성 약속에 들지 않는다."
 # @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
 DEFAULT_LEAD_PATHS = (
     "{knowledge}/prospective/**",
@@ -107,6 +119,7 @@ def render_team_section(team: TeamConfig) -> list[str]:
     """Return the TOML lines of the team table and its role tables.
 
     @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
+    @doc: knowledge/semantic/design/Team.md#164-구현
     """
     lines = [
         "[team]",
@@ -115,6 +128,7 @@ def render_team_section(team: TeamConfig) -> list[str]:
         f"shared_read = {_toml_list(team.shared_read)}",
         f"evaluator_model = {json.dumps(team.evaluator_model, ensure_ascii=False)}",
         f"slots = {team.slots}",
+        f"isolation = {json.dumps(team.isolation)}",
     ]
     for role in team.roles:
         lines += [
@@ -184,7 +198,7 @@ def set_team_enabled(project: Project, enabled: bool) -> list[str]:
             print("team: 마일스톤 브랜치에서 `projinit workflow --pr-unit milestone`으로 바꾼다 (팀 규칙 2절).")
         else:
             path = project.root / CONFIG_FILE
-            path.write_text(set_workflow_value(path.read_text(encoding="utf-8"), "pr_unit", "milestone"), encoding="utf-8")
+            path.write_text(set_workflow_value(path.read_text(encoding="utf-8"), "pr_unit", "milestone"), encoding="utf-8", newline="\n")
             print("team: 여러 작업을 함께 맡기도록 PR 단위를 milestone으로 바꿨다 (팀 규칙 2절).")
             changed.append(CONFIG_FILE)
     return changed + refresh_common(load_project(project.root))
@@ -196,17 +210,19 @@ def main(argv: list[str] | None = None) -> int:
     @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
     @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
     @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
+    @doc: knowledge/semantic/design/Team.md#164-구현
     """
     parser = argparse.ArgumentParser(prog="projinit team", description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))
     commands = parser.add_subparsers(dest="command")
     commands.add_parser("on", help="팀을 켜고 공통 파일을 다시 만든다")
     commands.add_parser("off", help="팀을 끄고 공통 파일을 다시 만든다")
-    settings = commands.add_parser("set", help="리드 쓰기 범위, 공통 읽기, 평가자 모델, 작업자 칸 수를 바꾼다")
+    settings = commands.add_parser("set", help="리드 쓰기 범위, 공통 읽기, 평가자 모델, 작업자 칸 수, 격리 방식을 바꾼다")
     settings.add_argument("--lead-paths", nargs="*")
     settings.add_argument("--shared-read", nargs="*")
     settings.add_argument("--evaluator-model")
     settings.add_argument("--slots", type=int)
+    settings.add_argument("--isolation", choices=TEAM_ISOLATIONS, help="작업자를 같은 작업 트리(none)나 git worktree(worktree)에서 띄운다")
     role = commands.add_parser("role", help="역할을 더하거나 바꾸거나 지운다")
     role_commands = role.add_subparsers(dest="role_command", required=True)
     add = role_commands.add_parser("add", help="역할을 더하거나 바꾼다")
@@ -241,6 +257,7 @@ def main(argv: list[str] | None = None) -> int:
                 ("shared_read", args.shared_read),
                 ("evaluator_model", args.evaluator_model),
                 ("slots", args.slots),
+                ("isolation", args.isolation),
             )
             if value is not None
         }
@@ -299,25 +316,27 @@ def main(argv: list[str] | None = None) -> int:
 def _write(root: Path, team: TeamConfig) -> int:
     path = root / CONFIG_FILE
     original = path.read_text(encoding="utf-8") if path.is_file() else None
-    path.write_text(replace_team_section(original or "", team), encoding="utf-8")
+    path.write_text(replace_team_section(original or "", team), encoding="utf-8", newline="\n")
     try:
         load_project(root)
     except ConfigError as error:
         if original is None:
             path.unlink()
         else:
-            path.write_text(original, encoding="utf-8")
+            path.write_text(original, encoding="utf-8", newline="\n")
         return report_config_error(error)
     return 0
 
 
 def _show(project: Project) -> None:
     team = project.config.team
+    print(f"team: {EXPERIMENTAL_NOTICE}")
     print(f"enabled = {'true' if team.enabled else 'false'}")
     print(f"lead_paths = {', '.join(lead_paths(project))}")
     print(f"shared_read = {', '.join(shared_read(project))}")
     print(f"{EVALUATOR}: 모델 {team.evaluator_model or '리드와 같음'}")
     print(f"작업자 칸: {', '.join(slot_names(team))}")
+    print(f"isolation = {team.isolation}" + (" (Agent 도구에 isolation: \"worktree\"를 넘겨 띄운다)" if team.isolation == "worktree" else ""))
     for role in team.roles:
         extra = f"; read {', '.join(role.read)}" if role.read else ""
         model = f"; model {role.model}" if role.model else ""

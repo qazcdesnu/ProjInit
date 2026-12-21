@@ -5,12 +5,17 @@
 
 import io
 import json
+import shutil
 import subprocess
+import tempfile
 from contextlib import redirect_stdout
+from pathlib import Path
 from unittest import mock
 
 from projinit.check_tasks import main as check_main
 from projinit.config import load_project
+from projinit.check_tasks import collect_problems
+from projinit.tasks import load_tasks
 from projinit.records import Change, RecordError, append_to_section, apply_change, archive_milestone, command_main, main
 from tests.support import RepoTestCase
 
@@ -129,6 +134,16 @@ class RecordsTest(_RecordsBase):
         self.assertTrue(ongoing.index("## M0-T2") < ongoing.index("## M1-T1"))
         self.assert_checks_pass()
 
+    def test_start_also_starts_the_linked_issues_waiting(self) -> None:
+        self.write("knowledge/prospective/Issue.md", _ISSUE + "- [ ] I3 할 일에 딸린 문제\n  - 연결 작업: M1-T1\n- [ ] I4 다른 일에 딸린 문제\n  - 연결 작업: M1-T2\n")
+        code, output = self.run_task("start", "M1-T1")
+        self.assertEqual(code, 0, output)
+        self.assertEqual(output.strip(), "M1-T1: knowledge/prospective/Roadmap.md, knowledge/episodic/Ongoing.md, knowledge/prospective/Issue.md")
+        issues = self.read("knowledge/prospective/Issue.md")
+        self.assertIn("- [~] I3 할 일에 딸린 문제\n", issues)
+        self.assertIn("- [ ] I4 다른 일에 딸린 문제\n", issues)
+        self.assert_checks_pass()
+
     def test_start_refuses_work_not_waiting(self) -> None:
         code, output = self.run_task("start", "M0-T2")
         self.assertEqual(code, 1)
@@ -228,6 +243,62 @@ class RecordsTest(_RecordsBase):
         code, output = self.run_task("done", "M1-T1", "--result", "됨.", "--facts", "없음.", "--canon", "고칠 정본이 없다.", "--verify", "통과")
         self.assertEqual(code, 1)
         self.assertIn("상태가 [~]가 아니라 완료할 수 없음([ ])", output)
+
+    def add_fields(self, work_id: str, *lines: str) -> None:
+        text = self.read("knowledge/prospective/Roadmap.md")
+        head, tail = text.split(f" {work_id} ", 1)
+        title, rest = tail.split("\n", 1)
+        self.write("knowledge/prospective/Roadmap.md", f"{head} {work_id} {title}\n" + "".join(f"  - {line}\n" for line in lines) + rest)
+
+    def finish(self, *extra: str) -> tuple[int, str]:
+        return self.run_task("done", "M0-T2", "--result", "됨.", "--facts", "없음.", "--canon", "없음.", *extra)
+
+    def test_start_refuses_unfinished_dependencies(self) -> None:
+        self.add_fields("M1-T1", "의존: M0-T1, M0-T2, M1-T2")
+        before = self.read("knowledge/episodic/Ongoing.md")
+        code, output = self.run_task("start", "M1-T1")
+        self.assertEqual(code, 1)
+        self.assertIn("의존 작업이 끝나지 않아 시작할 수 없음: M0-T2([~]), M1-T2([ ])", output)
+        self.assertEqual(self.read("knowledge/episodic/Ongoing.md"), before)
+
+    def test_start_with_finished_dependencies_keeps_the_fields(self) -> None:
+        self.add_fields("M1-T1", "의존: M0-T1", "쓰기 범위: `src/**`")
+        code, output = self.run_task("start", "M1-T1")
+        self.assertEqual(code, 0, output)
+        self.assertIn("- [~] M1-T1 할 일\n  - 의존: M0-T1\n  - 쓰기 범위: `src/**`\n", self.read("knowledge/prospective/Roadmap.md"))
+
+    def test_done_runs_criteria_even_with_verify_and_records_them(self) -> None:
+        self.add_fields("M0-T2", "완료 조건: `touch ran`, ``echo `echo M9-T9` ``")
+        code, output = self.finish("--verify", "통과")
+        self.assertEqual(code, 0, output)
+        self.assertTrue((self.root / "ran").exists())
+        self.assertIn("### 검증\n- 통과\n- 완료 조건 `touch ran` 통과.\n- 완료 조건 `` echo `echo M9-T9` `` 통과.", self.read("knowledge/episodic/Done-M0.md"))
+
+    def test_done_writes_nothing_when_a_criterion_fails(self) -> None:
+        self.add_fields("M0-T2", "완료 조건: `true`, `echo 깨짐; exit 1`")
+        names = ["prospective/Roadmap.md", "prospective/Issue.md", "episodic/Ongoing.md", "episodic/Done.md"]
+        before = [self.read(f"knowledge/{name}") for name in names]
+        code, output = self.finish("--verify", "통과")
+        self.assertEqual(code, 1)
+        self.assertIn("M0-T2: 완료 조건 실패(종료 코드 1): echo 깨짐; exit 1\n깨짐", output)
+        self.assertEqual([self.read(f"knowledge/{name}") for name in names], before)
+        self.assertFalse((self.root / "knowledge/episodic/Done-M0.md").exists())
+
+    def test_done_runs_criteria_only_after_the_checks(self) -> None:
+        self.add_fields("M0-T2", "완료 조건: `touch ran`")
+        with mock.patch("projinit.records._run_check", return_value=subprocess.CompletedProcess([], 1, "망가짐", "")):
+            self.assertEqual(self.finish()[0], 1)
+        self.add_fields("M1-T1", "의존: M9-T9")
+        code, output = self.finish("--verify", "통과")
+        self.assertEqual(code, 1)
+        self.assertIn("없는 의존 작업: M9-T9", output)
+        self.assertFalse((self.root / "ran").exists())
+
+    def test_done_keeps_what_a_criterion_wrote_to_the_record(self) -> None:
+        self.add_fields("M0-T2", "완료 조건: `sed -i.bak 's/^- 2026-10-31: 시작했다.$/&\\n- 2026-11-01: 조건이 적었다./' knowledge/episodic/Ongoing.md`")
+        code, output = self.finish("--verify", "통과")
+        self.assertEqual(code, 0, output)
+        self.assertIn("조건이 적었다.", self.read("knowledge/episodic/Done-M0.md"))
 
     def test_cancel_marks_cancelled_and_records_reason(self) -> None:
         code, output = self.run_task("cancel", "M1-T2", "--reason", "필요 없어졌다.")
@@ -370,3 +441,143 @@ class PlaceholderPreservationTest(_RecordsBase):
         code, output = self.run_task("files", "M0-T2", "--from-git")
         self.assertEqual(code, 0, output)
         self.assertIn("### 변경 파일\n- `src/new.py`", self.read("knowledge/episodic/Ongoing.md"))
+
+
+class FragmentRecordsTest(_RecordsBase):
+    """@doc: knowledge/semantic/design/Records.md#9-기록-조각-m17-t5"""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("projinit.toml", "[integrations.orca]\nenabled = true\n")
+        self.write("knowledge/prospective/Issue.md", _ISSUE + "- [ ] I3 할 일에 딸린 문제\n  - 연결 작업: M1-T1\n")
+        self.git(self.root, "init", "-q")
+        self.commit(self.root, "base")
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.linked = Path(holder.name).resolve() / "wt"
+        self.git(self.root, "worktree", "add", "-q", str(self.linked))
+
+    def git(self, root: Path, *args: str) -> None:
+        identity = ("-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=/dev/null")
+        subprocess.run(["git", "-C", str(root), *identity, *args], check=True, capture_output=True)
+
+    def commit(self, root: Path, message: str) -> None:
+        self.git(root, "add", "-A")
+        self.git(root, "commit", "-q", "-m", message)
+
+    def run_at(self, root: Path, *args: str) -> tuple[int, str]:
+        output = io.StringIO()
+        with redirect_stdout(output):
+            code = main([*args, "--root", str(root), "--date", "2026-11-01"])
+        return code, output.getvalue()
+
+    def problems(self, root: Path) -> list[str]:
+        return [problem.message for problem in collect_problems(load_project(root))]
+
+    def fragment(self, work_id: str, root: Path | None = None) -> Path:
+        return (root or self.linked) / "knowledge/episodic/tasks" / f"{work_id}.md"
+
+    def bring_fragments(self) -> None:
+        """Stand in for merging the worktree branch: copy its fragments into the main working tree."""
+        shutil.copytree(self.linked / "knowledge/episodic/tasks", self.root / "knowledge/episodic/tasks", dirs_exist_ok=True)
+
+    def test_commands_write_only_the_fragment(self) -> None:
+        shared = ["prospective/Roadmap.md", "prospective/Issue.md", "episodic/Ongoing.md", "episodic/Done.md"]
+        before = [(self.linked / "knowledge" / name).read_text(encoding="utf-8") for name in shared]
+        for args in (
+            ("start", "M1-T1", "--plan", "한다."),
+            ("log", "M1-T1", "반쯤 했다."),
+            ("decide", "M1-T1", "방식 A로 한다.", "--event", "E1"),
+            ("files", "M1-T1", "src/a.py"),
+        ):
+            code, output = self.run_at(self.linked, *args)
+            self.assertEqual(code, 0, output)
+        self.assertEqual(output.strip(), "M1-T1: knowledge/episodic/tasks/M1-T1.md")
+        self.assertEqual([(self.linked / "knowledge" / name).read_text(encoding="utf-8") for name in shared], before)
+        text = self.fragment("M1-T1").read_text(encoding="utf-8")
+        self.assertIn("## M1-T1 할 일\n\n- 상태: 진행\n- 시작일: 2026-11-01\n", text)
+        self.assertIn("- 2026-11-01: 반쯤 했다.\n\n### 결정 사항\n- 방식 A로 한다. (사용자 결정, E1)\n\n### 변경 파일\n- `src/a.py`", text)
+        self.assertEqual(self.problems(self.linked), [])
+        statuses = {view.item.id: view.item.status for view in load_tasks(load_project(self.linked))}
+        self.assertEqual((statuses["M1-T1"], statuses["I3"]), ("~", "~"))
+        code, output = self.run_at(self.linked, "done", "M1-T1", "--result", "됨.", "--facts", "없음.", "--canon", "없음.", "--verify", "통과")
+        self.assertEqual(code, 0, output)
+        self.assertEqual([(self.linked / "knowledge" / name).read_text(encoding="utf-8") for name in shared], before)
+        text = self.fragment("M1-T1").read_text(encoding="utf-8")
+        self.assertIn("- 상태: 완료\n- 시작일: 2026-11-01\n- 완료일: 2026-11-01\n", text)
+        self.assertIn("### 결과\n- 됨.\n\n### 검증\n- 통과", text)
+        self.assertEqual(self.problems(self.linked), [])
+        self.assertIn("기록 조각", self.run_at(self.linked, "show")[1] + self.run_at(self.linked, "show", "M1-T1")[1])
+
+    def test_refusals_keep_records_apart(self) -> None:
+        code, output = self.run_at(self.linked, "log", "M0-T2", "글.")
+        self.assertEqual(code, 1)
+        self.assertIn("주 작업 트리에서 시작한 작업은 주 작업 트리에서 기록한다", output)
+        self.assertEqual(self.run_at(self.linked, "fold")[0], 1)
+        self.assertEqual(self.run_at(self.linked, "start", "M1-T1")[0], 0)
+        self.assertIn("기록 조각이 이미 있음", self.run_at(self.linked, "start", "M1-T1")[1])
+        self.bring_fragments()
+        code, output = self.run_at(self.root, "log", "M1-T1", "글.")
+        self.assertEqual(code, 1)
+        self.assertIn("먼저 task fold로 합친다", output)
+        self.assertIn("기록 조각이 없는 작업: M1-T2", self.run_at(self.root, "fold", "M1-T2")[1])
+
+    def test_checker_reports_fragments_out_of_place(self) -> None:
+        self.assertEqual(self.run_at(self.linked, "start", "M1-T1")[0], 0)
+        self.bring_fragments()
+        roadmap = self.root / "knowledge/prospective/Roadmap.md"
+        roadmap.write_text(roadmap.read_text(encoding="utf-8").replace("- [ ] M1-T1", "- [~] M1-T1"), encoding="utf-8")
+        ongoing = self.root / "knowledge/episodic/Ongoing.md"
+        ongoing.write_text(ongoing.read_text(encoding="utf-8") + "\n## M1-T1 할 일\n\n- 시작일: 2026-11-01\n\n### 계획\n- 한다.\n", encoding="utf-8")
+        problems = self.problems(self.root)
+        self.assertIn("M1-T1: 기록 조각과 진행 중·완료 기록에 함께 있음", problems)
+        self.assertTrue(any("기록 조각이 있는데 로드맵·이슈 줄이 [ ]가 아님([~])" in problem for problem in problems))
+
+    def test_fold_moves_fragments_marks_lines_and_archives(self) -> None:
+        for args in (
+            ("start", "M1-T1"),
+            ("done", "M1-T1", "--result", "됨.", "--facts", "없음.", "--canon", "없음.", "--verify", "통과"),
+            ("cancel", "M1-T2", "--reason", "필요 없어졌다."),
+        ):
+            code, output = self.run_at(self.linked, *args)
+            self.assertEqual(code, 0, output)
+        self.bring_fragments()
+        self.commit(self.root, "merge")
+        code, output = self.run_at(self.root, "fold")
+        self.assertEqual(code, 0, output)
+        self.assertIn("M1이 닫혀 완료 기록을 Done-M1.md로 보관했다", output)
+        roadmap = self.read("knowledge/prospective/Roadmap.md")
+        self.assertIn("- [x] M1-T1 할 일\n- [x] M1-T2 다른 일 (취소)\n", roadmap)
+        self.assertIn("- [x] I3 할 일에 딸린 문제", self.read("knowledge/prospective/Issue.md"))
+        archive = self.read("knowledge/episodic/Done-M1.md")
+        self.assertIn("## M1-T1 할 일\n\n- 시작일: 2026-11-01\n- 완료일: 2026-11-01\n", archive)
+        self.assertIn("- 취소: 필요 없어졌다.", archive)
+        self.assertFalse((self.root / "knowledge/episodic/tasks/M1-T1.md").exists())
+        self.assertEqual(self.problems(self.root), [])
+
+    def test_fold_of_work_in_progress_starts_it_and_its_issue(self) -> None:
+        self.assertEqual(self.run_at(self.linked, "start", "M1-T1", "--plan", "한다.")[0], 0)
+        self.bring_fragments()
+        self.commit(self.root, "merge")
+        code, output = self.run_at(self.root, "fold", "M1-T1")
+        self.assertEqual(code, 0, output)
+        self.assertIn("- [~] M1-T1 할 일", self.read("knowledge/prospective/Roadmap.md"))
+        self.assertIn("- [~] I3 할 일에 딸린 문제", self.read("knowledge/prospective/Issue.md"))
+        ongoing = self.read("knowledge/episodic/Ongoing.md")
+        self.assertTrue(ongoing.index("## M0-T2") < ongoing.index("## M1-T1 할 일\n\n- 시작일: 2026-11-01"))
+        self.assertEqual(self.problems(self.root), [])
+        self.assertEqual(self.run_at(self.root, "log", "M1-T1", "이어서 한다.")[0], 0)
+
+    def test_removing_a_committed_fragment_without_folding_is_caught(self) -> None:
+        self.assertEqual(self.run_at(self.linked, "start", "M1-T1", "--plan", "한다.")[0], 0)
+        self.bring_fragments()
+        self.commit(self.root, "merge")
+        self.fragment("M1-T1", self.root).unlink()
+        self.assertIn("M1-T1: 기록 조각이 진행 중·완료 기록에 합쳐지지 않고 사라짐", self.problems(self.root))
+
+    def test_main_working_tree_keeps_writing_the_shared_records(self) -> None:
+        code, output = self.run_at(self.root, "start", "M1-T2")
+        self.assertEqual(code, 0, output)
+        self.assertIn("- [~] M1-T2 다른 일", self.read("knowledge/prospective/Roadmap.md"))
+        self.assertFalse((self.root / "knowledge/episodic/tasks").exists())
+

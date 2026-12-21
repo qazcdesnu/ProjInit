@@ -14,8 +14,9 @@ from unittest import mock
 
 from tests.support import RepoTestCase
 from projinit.config import load_project
-from projinit.report import check_evaluation, check_worker_report, report_path, last_message, parse_section, running_agents, team_report_main
+from projinit.report import AUTO_REJECT_LIMIT, auto_reject, check_evaluation, check_worker_report, report_path, last_message, parse_section, running_agents, team_report_main
 from projinit.run_checks import main as run_checks_main
+from tests.unit.test_guard import make_worktree
 
 SETTINGS = '[projinit]\nagents = ["claude"]\n\n[team]\nenabled = true\n\n[team.roles.api]\npaths = ["src/api/**"]\n'
 BOARD = "# blackboard\n\n## 맡긴 일\n\n### M1-T3 → api\n- 목표: a\n- 범위: b\n- 완료 조건: c\n- 참고: d\n\n## 공유 요약\n\n없음\n"
@@ -131,3 +132,97 @@ class ReportTest(RepoTestCase):
         old = time.time() - 7200
         os.utime(marker, (old, old))
         self.assertEqual(running_agents(self.project), [])
+
+
+ROADMAP = "# 로드맵\n\n## M1 기반\n\n- [~] M1-T3 작업\n  - 완료 조건: `test -f src/api/ok`\n"
+
+
+class AutoRejectTest(RepoTestCase):
+    """@doc: knowledge/semantic/design/Team.md#165-테스트"""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("projinit.toml", SETTINGS)
+        self.write("knowledge/episodic/Board.md", BOARD)
+        self.write("knowledge/prospective/Roadmap.md", ROADMAP)
+        self.write("knowledge/prospective/Issue.md", "# 이슈\n")
+        self.write("src/api/a.py", "x = 1\n")
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+
+    def stop(self, report: str = REPORT, **event: object) -> tuple[int, str]:
+        error = io.StringIO()
+        payload = {"hook_event_name": "SubagentStop", "agent_id": "w1", "agent_type": "worker-1", "cwd": str(self.root), "last_assistant_message": report, **event}
+        with mock.patch.object(sys, "stdin", io.StringIO(json.dumps(payload))), redirect_stderr(error):
+            code = team_report_main([])
+        return code, error.getvalue()
+
+    def test_failing_criteria_send_the_worker_back_three_times(self) -> None:
+        for count in (1, 2, 3):
+            code, error = self.stop(stop_hook_active=count > 1)
+            self.assertEqual(code, 2)
+            self.assertIn(f"team-report: api의 M1-T3 완료 조건이 채워지지 않아 되돌린다 (자동 반려 {count}/{AUTO_REJECT_LIMIT})", error)
+            self.assertIn("- 완료 조건 실패(종료 코드 1): test -f src/api/ok", error)
+        code, error = self.stop(stop_hook_active=True)
+        self.assertEqual(code, 2)
+        self.assertIn("자동 반려가 3번을 넘었다", error)
+        self.assertIn("'- 자동 반려: <남은 실패 요약>'", error)
+        self.assertEqual(self.stop(stop_hook_active=True), (0, ""))
+        self.assertEqual(self.stop()[0], 2)
+
+    def test_the_mark_lets_the_report_through_and_passing_resets(self) -> None:
+        for _ in range(AUTO_REJECT_LIMIT):
+            self.stop()
+        marked = REPORT.replace("- 막힌 점: 없음\n", "- 막힌 점: 없음\n- 자동 반려: test -f src/api/ok 실패\n")
+        self.assertEqual(self.stop(marked), (0, ""))
+        self.assertIn("1/3", self.stop()[1])
+        self.write("src/api/ok", "")
+        self.assertEqual(self.stop(), (0, ""))
+        (self.root / "src/api/ok").unlink()
+        self.assertIn("1/3", self.stop()[1])
+
+    def test_blocked_reports_and_work_without_criteria_are_not_run(self) -> None:
+        self.assertEqual(self.stop(REPORT.replace("결과: 완료", "결과: 막힘")), (0, ""))
+        self.write("knowledge/prospective/Roadmap.md", "# 로드맵\n\n## M1 기반\n\n- [~] M1-T3 작업\n")
+        self.assertEqual(self.stop(), (0, ""))
+        project = load_project(self.root)
+        fields = {"작업": "M9-T9", "결과": "완료"}
+        self.assertIsNone(auto_reject(project, project.config.team.roles[0], fields))
+
+
+class WorktreeReportTest(RepoTestCase):
+    """@doc: knowledge/semantic/design/Team.md#165-테스트"""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("projinit.toml", SETTINGS.replace("enabled = true\n", 'enabled = true\nisolation = "worktree"\n'))
+        self.write("knowledge/episodic/Board.md", BOARD)
+        self.write("knowledge/prospective/Roadmap.md", ROADMAP)
+        self.write("knowledge/prospective/Issue.md", "# 이슈\n")
+        self.write("src/api/a.py", "x = 1\n")
+        self.worktree = make_worktree(self.root)
+        self.project = load_project(self.root)
+
+    def stop(self, report: str) -> tuple[int, str]:
+        error = io.StringIO()
+        payload = {"hook_event_name": "SubagentStop", "agent_id": "w1", "agent_type": "worker-1", "cwd": str(self.worktree), "last_assistant_message": report}
+        with mock.patch.object(sys, "stdin", io.StringIO(json.dumps(payload))), redirect_stderr(error):
+            code = team_report_main([str(self.root)])
+        return code, error.getvalue()
+
+    def test_report_is_read_and_checked_in_the_worktree(self) -> None:
+        (self.worktree / "src/api/a.py").write_text("x = 2\n", encoding="utf-8")
+        report = REPORT.replace("`src/api/a.py`", f"`{self.worktree / 'src/api/a.py'}`")
+        self.assertEqual(report_path(self.project, str(self.worktree / "src/api/a.py"), self.worktree), "src/api/a.py")
+        self.assertEqual(check_worker_report(self.project, self.project.config.team.roles[0], report, self.worktree), [])
+        code, error = self.stop(report)
+        self.assertEqual(code, 2)
+        self.assertIn("완료 조건 실패(종료 코드 1): test -f src/api/ok", error)
+        (self.root / "src/api/ok").write_text("", encoding="utf-8")
+        self.assertEqual(self.stop(report)[0], 2)
+        (self.worktree / "src/api/ok").write_text("", encoding="utf-8")
+        self.assertEqual(self.stop(report), (0, ""))
+        (self.worktree / "src/web.py").write_text("", encoding="utf-8")
+        code, error = self.stop(report)
+        self.assertEqual(code, 2)
+        self.assertIn("- 역할 범위 밖 파일이 worktree에서 바뀜: src/web.py", error)
+        self.assertNotIn("완료 조건 실패", error)

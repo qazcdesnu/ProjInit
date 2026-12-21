@@ -88,7 +88,7 @@ def _describe_entry(root: Path) -> list[str]:
 
 def _apply_entry(root: Path) -> tuple[list[str], list[str]]:
     path = root / CONFIG_FILE
-    path.write_text(_ENTRY_RE.sub(r'\1"AGENTS.md"', path.read_text(encoding="utf-8"), count=1), encoding="utf-8")
+    path.write_text(_ENTRY_RE.sub(r'\1"AGENTS.md"', path.read_text(encoding="utf-8"), count=1), encoding="utf-8", newline="\n")
     return [CONFIG_FILE], []
 
 

@@ -10,7 +10,7 @@ import unittest.mock
 from contextlib import redirect_stdout
 
 from tests.support import RepoTestCase
-from projinit.check_tasks import main
+from projinit.check_tasks import main, parse_issues, parse_roadmap
 
 _ROADMAP = """# 로드맵
 
@@ -102,6 +102,51 @@ class _TaskDocsTestCase(RepoTestCase):
         self.assertEqual(code, 1, output)
         for message in messages:
             self.assertIn(message, output)
+
+
+class WorkFieldsTest(_TaskDocsTestCase):
+    """@doc: knowledge/semantic/design/Tasks.md#6-테스트"""
+
+    def add_roadmap(self, text: str) -> None:
+        self.write("knowledge/prospective/Roadmap.md", _ROADMAP + text)
+
+    def test_reads_fields_of_tasks_and_issues(self) -> None:
+        self.add_roadmap("  - 의존: M0-T1, I2\n  - 쓰기 범위: `src/**`, `tests/**`\n  - 완료 조건: `a, b`\n  - 완료 조건: ``echo `x` ``\n  - 메모: 아무 글\n")
+        self.write("knowledge/prospective/Issue.md", _ISSUE.replace("미정 문제\n", "미정 문제\n  - 의존: M0-T2\n  - 완료 조건: `true`\n"))
+        self.assertEqual(self.run_checker()[0], 0, self.run_checker()[1])
+        task = parse_roadmap(self.root / "knowledge/prospective/Roadmap.md")[0][-1]
+        self.assertEqual((task.title, task.depends_on, task.write_scope), ("할 일", ("M0-T1", "I2"), ("src/**", "tests/**")))
+        self.assertEqual(task.done_criteria, ("a, b", "echo `x`"))
+        issue = parse_issues(self.root / "knowledge/prospective/Issue.md")[0][1]
+        self.assertEqual((issue.depends_on, issue.done_criteria), (("M0-T2",), ("true",)))
+
+    def test_reports_values_of_the_wrong_form(self) -> None:
+        for line, message in (
+            ("의존: M0-T1 M0-T2", "M1-T1: 의존은"),
+            ("의존:", "M1-T1: 의존은"),
+            ("쓰기 범위: src/**", "M1-T1: 쓰기 범위 값은"),
+            ("쓰기 범위: `a` `b`", "M1-T1: 쓰기 범위 값은"),
+            ("완료 조건: 테스트가 `uv run x`로 통과", "M1-T1: 완료 조건 값은"),
+            ("완료 조건: ` `", "M1-T1: 완료 조건 값은"),
+            ("완료 조건:", "M1-T1: 완료 조건 값은"),
+        ):
+            with self.subTest(line=line):
+                self.add_roadmap(f"  - {line}\n")
+                self.assert_reports(message)
+
+    def test_reports_unknown_self_and_cyclic_dependencies(self) -> None:
+        self.add_roadmap("  - 의존: M9-T9, M1-T1, M1-T2\n- [ ] M1-T2 둘\n  - 의존: M1-T3\n- [ ] M1-T3 셋\n  - 의존: M1-T1\n- [ ] M1-T4 넷\n  - 의존: M1-T1\n")
+        self.assert_reports("M1-T1: 로드맵·이슈에 없는 의존 작업: M9-T9", "M1-T1: 자기 자신에 의존함", "순환 의존: M1-T1 → M1-T2 → M1-T3 → M1-T1")
+        self.assertEqual(self.run_checker()[1].count("순환 의존"), 1)
+
+    def test_a_linked_issue_waits_for_its_task(self) -> None:
+        self.add_roadmap("  - 의존: I2\n")
+        self.write("knowledge/prospective/Issue.md", _ISSUE.replace("미정 문제\n", "미정 문제\n  - 연결 작업: M1-T1\n"))
+        self.assert_reports("순환 의존: M1-T1 → I2 → M1-T1")
+
+    def test_lines_under_a_milestone_heading_belong_to_no_task(self) -> None:
+        self.add_roadmap("\n## M2 셋째\n\n  - 의존: 아무 글\n\n- [ ] M2-T1 일\n")
+        self.assertEqual(self.run_checker()[0], 0, self.run_checker()[1])
 
 
 class CheckTasksTest(_TaskDocsTestCase):
@@ -330,7 +375,7 @@ class FrozenRecordTest(PreservationTest):
     def commit(self, message: str) -> str:
         self.git("add", "-A")
         self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", message)
-        return subprocess.run(["git", "-C", str(self.root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        return subprocess.run(["git", "-C", str(self.root), "rev-parse", "HEAD"], capture_output=True, encoding="utf-8").stdout.strip()
 
     def test_committed_records_skip_format_checks_that_new_ones_get(self) -> None:
         self.write("knowledge/episodic/Done.md", self._OLD_DONE)
@@ -347,7 +392,7 @@ class FrozenRecordTest(PreservationTest):
         self.assert_reports("M0-T2: '검증' 절 없음")
 
     def test_base_from_the_environment_unfreezes_later_records(self) -> None:
-        base = subprocess.run(["git", "-C", str(self.root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        base = subprocess.run(["git", "-C", str(self.root), "rev-parse", "HEAD"], capture_output=True, encoding="utf-8").stdout.strip()
         self.finish_m0_t2(self.moved_record().replace("\n### 검증\n- 통과\n", ""))
         self.commit("old format after base")
         self.assertEqual(self.run_checker()[0], 0)

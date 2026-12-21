@@ -99,14 +99,14 @@ def main(argv: list[str] | None = None) -> int:
         text = original or ""
         for key, value in changes.items():
             text = set_workflow_value(text, key, value)
-        path.write_text(text, encoding="utf-8")
+        path.write_text(text, encoding="utf-8", newline="\n")
         try:
             config = load_project(root).config
         except ConfigError as error:
             if original is None:
                 path.unlink()
             else:
-                path.write_text(original, encoding="utf-8")
+                path.write_text(original, encoding="utf-8", newline="\n")
             return report_config_error(error)
     if "upgrade_pr" in changes:
         from projinit.init import refresh_actions

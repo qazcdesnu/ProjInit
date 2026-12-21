@@ -1,6 +1,7 @@
 """Run every check at once, directly or as the Stop and pre-commit hooks.
 
 @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
+@doc: knowledge/semantic/design/LongRun.md#8-반복-상한-m17-t3
 """
 
 import argparse
@@ -11,7 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,6 +20,7 @@ from pathlib import Path
 from projinit.check_tasks import BASE_ENV, ROADMAP_DOC, RUN_LOG_DOC, parse_roadmap, parse_run_log, run_tasks
 from projinit.config import AGENTS, ConfigError, Project, load_project, report_config_error
 from projinit.report import running_agents
+from projinit.system import shell_arguments, utf8_env
 
 # @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
 CHECKS = (
@@ -32,6 +34,7 @@ CHECKS = (
 )
 
 _SUMMARY_LINES = 40
+_STOP_SESSIONS = 20
 
 # @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
 FIX_HINTS = {
@@ -73,6 +76,18 @@ class HookResponse:
     stderr: str = ""
 
 
+def _run_checker(name: str, module: str, root: Path, env: Mapping[str, str]) -> CheckResult:
+    completed = subprocess.run(
+        [sys.executable, "-m", module, "--root", str(root)],
+        cwd=root,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        env=utf8_env(env),
+    )
+    return CheckResult(name, completed.returncode, completed.stdout + completed.stderr)
+
+
 def run_all(project: Project) -> list[CheckResult]:
     """Run every checker, then the project's own commands, continuing past failures.
 
@@ -81,11 +96,12 @@ def run_all(project: Project) -> list[CheckResult]:
     root = project.root
     results = []
     for name, module in CHECKS:
-        command = [sys.executable, "-m", module, "--root", str(root)]
-        completed = subprocess.run(command, cwd=root, capture_output=True, text=True)
-        results.append(CheckResult(name, completed.returncode, completed.stdout + completed.stderr))
+        results.append(_run_checker(name, module, root, os.environ))
     for command in project.config.check_commands:
-        completed = subprocess.run(command, shell=True, cwd=root, capture_output=True, text=True)
+        # A commit hook's git variables point at this repository; tests that build their own repositories must not inherit them.
+        completed = subprocess.run(
+            **shell_arguments(command, _clean_env()), cwd=root, capture_output=True, encoding="utf-8", errors="replace"
+        )
         results.append(CheckResult(command, completed.returncode, completed.stdout + completed.stderr))
     return results
 
@@ -146,10 +162,9 @@ def run_staged(project: Project) -> list[CheckResult] | None:
             return None
         results = []
         for name, module in CHECKS:
-            command = [sys.executable, "-m", module, "--root", str(snapshot)]
-            completed = subprocess.run(command, cwd=snapshot, capture_output=True, text=True, env=_clean_env())
-            output = (completed.stdout + completed.stderr).replace(str(snapshot), str(project.root))
-            results.append(CheckResult(name, completed.returncode, output))
+            result = _run_checker(name, module, snapshot, _clean_env())
+            output = result.output.replace(str(snapshot), str(project.root)).replace(snapshot.as_posix(), project.root.as_posix())
+            results.append(CheckResult(name, result.returncode, output))
         return results
 
 
@@ -207,17 +222,27 @@ def post_edit_response(project: Project, payload: object, agent: str = "claude")
     results = []
     for name, module in CHECKS:
         if name in _POST_EDIT_CHECKS:
-            completed = subprocess.run([sys.executable, "-m", module, "--root", str(project.root)], cwd=project.root, capture_output=True, text=True)
-            results.append(CheckResult(name, completed.returncode, completed.stdout + completed.stderr))
+            results.append(_run_checker(name, module, project.root, os.environ))
     if all(result.returncode == 0 for result in results):
         return quiet
     return HookResponse(2, stderr=f"편집 뒤 빠른 검사가 실패했다. 편집 중이면 계속해도 된다.\n\n{summarize(results)}")
 
 
-def autonomous_run_reminder(project: Project) -> str | None:
-    """Say what the agent must still do in its autonomous run, or None when it may stop.
+@dataclass(frozen=True)
+class RunProgress:
+    """The range of the autonomous run in progress and the task IDs left in it.
 
-    @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
+    @doc: knowledge/semantic/design/LongRun.md#83-구현
+    """
+
+    span: str
+    left: tuple[str, ...]
+
+
+def run_progress(project: Project) -> RunProgress | None:
+    """Read the autonomous run in progress, or None when there is none or its range does not resolve.
+
+    @doc: knowledge/semantic/design/LongRun.md#83-구현
     """
     log = project.doc_path(RUN_LOG_DOC)
     roadmap = project.doc_path(ROADMAP_DOC)
@@ -229,37 +254,148 @@ def autonomous_run_reminder(project: Project) -> str | None:
     tasks = run_tasks(run, parse_roadmap(roadmap)[0])
     if tasks is None:
         return None
-    span = run.fields["범위"]
-    left = [task.id for task in tasks if task.status != "x"]
-    if left:
+    return RunProgress(run.fields["범위"], tuple(task.id for task in tasks if task.status != "x"))
+
+
+def autonomous_run_reminder(project: Project) -> str | None:
+    """Say what the agent must still do in its autonomous run, or None when it may stop.
+
+    @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
+    @doc: knowledge/semantic/design/LongRun.md#83-구현
+    """
+    progress = run_progress(project)
+    if progress is None:
+        return None
+    if progress.left:
         return (
-            f"자율 실행 범위({span}) 안에 끝나지 않은 태스크가 남았습니다: {', '.join(left)}. "
+            f"자율 실행 범위({progress.span}) 안에 끝나지 않은 태스크가 남았습니다: {', '.join(progress.left)}. "
             "사용자에게 묻지 말고 다음 태스크를 이어 가세요. 정말 멈춰야 하면 자율 실행 기록의 상태를 "
             "'멈춤'으로 바꾸고 멈춘 이유를 적은 뒤 사용자에게 보고하세요."
         )
     batch = " 모아 둔 검토 대기 항목을 작업 관리 규칙의 4.13 모아서 검토대로 하나씩 물으세요." if project.config.questions == "batch" else ""
     return (
-        f"자율 실행 범위({span})의 태스크를 모두 마쳤습니다. 지금 실행을 지난 실행의 한 줄로 옮기고, "
+        f"자율 실행 범위({progress.span})의 태스크를 모두 마쳤습니다. 지금 실행을 지난 실행의 한 줄로 옮기고, "
         f"PR 규칙대로 PR을 연 뒤 사용자에게 보고하세요.{batch}"
     )
 
 
-def stop_hook_response(
-    results: list[CheckResult], stop_hook_active: bool, agent: str = "claude", reminder: str | None = None
-) -> HookResponse:
-    """Block the first attempt to stop on failure or with an autonomous run left; let a repeated attempt through.
+def _git_line(root: Path, *args: str) -> str:
+    try:
+        done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, encoding="utf-8")
+    except OSError:
+        return ""
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def _stop_file(root: Path) -> Path | None:
+    git_dir = _git_line(root, "rev-parse", "--git-dir")
+    return root / git_dir / "projinit" / "stop.json" if git_dir else None
+
+
+def _read_stops(path: Path) -> dict[str, object]:
+    try:
+        stops = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return {}
+    return stops if isinstance(stops, dict) else {}
+
+
+def _write_stops(path: Path, stops: dict[str, object]) -> bool:
+    """Replace the stop file in one step and say whether it worked."""
+    temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary.write_text(json.dumps(stops, ensure_ascii=False), encoding="utf-8", newline="\n")
+        temporary.replace(path)
+    except (OSError, ValueError):
+        try:
+            temporary.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return False
+    return True
+
+
+def count_stop(root: Path, session_id: str, left: tuple[str, ...], restart: bool = False) -> int | None:
+    """Count one more stop without progress in a session; None when the count cannot be kept.
+
+    @doc: knowledge/semantic/design/LongRun.md#83-구현
+    """
+    path = _stop_file(root) if session_id else None
+    if path is None:
+        return None
+    stops = _read_stops(path)
+    # Popping moves the session to the end, so the oldest sessions are the ones dropped.
+    entry = stops.pop(session_id, None)
+    state = {"left": list(left), "head": _git_line(root, "rev-parse", "--verify", "-q", "HEAD")}
+    count = 0
+    if not restart and isinstance(entry, dict) and all(entry.get(key) == value for key, value in state.items()):
+        kept = entry.get("count")
+        count = kept if type(kept) is int and kept > 0 else 0
+    stops[session_id] = {**state, "count": count + 1}
+    return count + 1 if _write_stops(path, dict(list(stops.items())[-_STOP_SESSIONS:])) else None
+
+
+def clear_stop(root: Path, session_id: str) -> None:
+    """Forget the stop count of a session.
+
+    @doc: knowledge/semantic/design/LongRun.md#83-구현
+    """
+    path = _stop_file(root) if session_id else None
+    if path is None:
+        return
+    stops = _read_stops(path)
+    if stops.pop(session_id, None) is not None:
+        _write_stops(path, stops)
+
+
+def _system_message(message: str) -> HookResponse:
+    return HookResponse(0, stdout=json.dumps({"systemMessage": message}, ensure_ascii=False))
+
+
+def autonomous_run_response(project: Project, session_id: str, stop_hook_active: bool) -> HookResponse | None:
+    """Block a stop while the autonomous run has work left, up to the limit without progress.
+
+    @doc: knowledge/semantic/design/LongRun.md#81-판정
+    """
+    progress = run_progress(project)
+    reminder = autonomous_run_reminder(project)
+    if progress is None or reminder is None:
+        clear_stop(project.root, session_id)
+        return None
+    limit = project.config.stop_limit if progress.left else 1
+    # Wrapping up is asked once per turn, so a new turn starts over; unfinished tasks need progress for that.
+    count = count_stop(project.root, session_id, progress.left, restart=not progress.left and not stop_hook_active)
+    if count is None:
+        # Without a count, blocking again could hold the session forever.
+        return None if stop_hook_active else HookResponse(2, stderr=reminder)
+    if count <= limit:
+        if progress.left and count == limit:
+            reminder += (
+                f" 진척 없이 멈추려 한 것이 {count}번째라 다음에는 막지 않습니다. 더 나아갈 수 없으면 "
+                "지금 상태를 '멈춤'으로 바꾸고 이유를 적으세요(projinit run stop --reason <이유>)."
+            )
+        return HookResponse(2, stderr=reminder)
+    if not progress.left:
+        return None
+    return _system_message(
+        f"자율 실행({progress.span})이 진척 없이 {limit}번 막혀 턴 종료를 허용했습니다. "
+        f"남은 태스크: {', '.join(progress.left)}. 자율 실행 기록의 상태를 '멈춤'으로 바꾸고 멈춘 이유를 "
+        "적으세요(projinit run stop --reason <이유>)."
+    )
+
+
+def stop_hook_response(results: list[CheckResult], stop_hook_active: bool, agent: str = "claude") -> HookResponse:
+    """Block the first attempt to stop on a failed check; let a repeated attempt through.
 
     @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
     """
     failed = [result.name for result in results if result.returncode != 0]
     if not failed:
-        if reminder and not stop_hook_active:
-            return HookResponse(2, stderr=reminder)
         # Codex reads stdout as JSON when a Stop hook exits with 0.
         return HookResponse(0, stdout="{}" if agent == "codex" else "")
     if stop_hook_active:
-        message = f"검사 실패가 남은 채 턴이 끝났습니다: {', '.join(failed)}"
-        return HookResponse(0, stdout=json.dumps({"systemMessage": message}, ensure_ascii=False))
+        return _system_message(f"검사 실패가 남은 채 턴이 끝났습니다: {', '.join(failed)}")
     guide = (
         "검증 검사가 실패했습니다. 실패를 고치거나, 진행 중인 작업이라 일부러 남기는 실패면 "
         "그 이유를 사용자에게 보고하세요."
@@ -267,12 +403,16 @@ def stop_hook_response(
     return HookResponse(2, stderr=f"{guide}\n\n{summarize(results)}")
 
 
-def _read_stop_hook_active() -> bool:
+def _read_stop_input() -> tuple[str, bool]:
+    """Return the session ID and stop_hook_active of the Stop hook input."""
     try:
         payload = json.loads(sys.stdin.read() or "{}")
     except json.JSONDecodeError:
-        return False
-    return isinstance(payload, dict) and bool(payload.get("stop_hook_active"))
+        payload = None
+    if not isinstance(payload, dict):
+        return "", False
+    session_id = payload.get("session_id")
+    return session_id if isinstance(session_id, str) else "", bool(payload.get("stop_hook_active"))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -311,10 +451,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.agent == "claude" and project.config.team.enabled and running_agents(project):
             # Workers and the evaluator are editing the tree; the lead checks once they report.
             return 0
-        stop_hook_active = _read_stop_hook_active()
-        response = stop_hook_response(
-            run_all(project), stop_hook_active, args.agent, autonomous_run_reminder(project)
-        )
+        session_id, stop_hook_active = _read_stop_input()
+        results = run_all(project)
+        response = stop_hook_response(results, stop_hook_active, args.agent)
+        if all(result.returncode == 0 for result in results):
+            response = autonomous_run_response(project, session_id, stop_hook_active) or response
         if response.stdout:
             print(response.stdout)
         if response.stderr:

@@ -15,6 +15,8 @@ from pathlib import Path
 from projinit.board import BOARD_DOC, parse_board, team_state_dir
 from projinit.config import ConfigError, Project, Role, load_project, role_of, slot_names
 from projinit.events import REJECT_CRITERIA
+from projinit.guard import agent_worktree, locate
+from projinit.tasks import run_criteria
 from projinit.team import EVALUATOR, matches
 
 _REPORT_FIELDS = ("작업", "결과", "바꾼 파일", "검사", "근거", "막힌 점")
@@ -24,6 +26,9 @@ _VERDICTS = ("수락 권고", "반려 권고")
 _FIELD_RE = re.compile(r"^\s*- ([^:]+):\s*(.*)$")
 _CODE_PATH_RE = re.compile(r"`([^`]+)`")
 _STALE_SECONDS = 3600
+# @doc: knowledge/semantic/design/Team.md#163-자동-반려
+AUTO_REJECT_LIMIT = 3
+_AUTO_REJECT_FIELD = "자동 반려"
 
 
 def parse_section(text: str, title: str) -> dict[str, str] | None:
@@ -50,10 +55,11 @@ def _missing(fields: dict[str, str], names: tuple[str, ...]) -> list[str]:
     return [f"필드 없음: {', '.join(absent)}"] if absent else []
 
 
-def check_worker_report(project: Project, role: Role, text: str) -> list[str]:
-    """Return the problems of a worker report.
+def check_worker_report(project: Project, role: Role, text: str, worktree: Path | None = None) -> list[str]:
+    """Return the problems of a worker report; paths and changes are read in the worker's worktree when given.
 
     @doc: knowledge/semantic/design/Checkers.md#22-보고와-평가-검사
+    @doc: knowledge/semantic/design/Team.md#164-구현
     """
     fields = parse_section(text, "보고")
     if fields is None:
@@ -69,9 +75,9 @@ def check_worker_report(project: Project, role: Role, text: str) -> list[str]:
         problems.append(f"blackboard에 {work} → {role.name}로 맡긴 일이 없음")
     changed_text = fields.get("바꾼 파일", "")
     if changed_text and changed_text != "없음":
-        changed = _changed_files(project)
+        changed = _changed_files(worktree or project.root)
         for path in _CODE_PATH_RE.findall(changed_text) or [part.strip() for part in changed_text.split(",")]:
-            path = report_path(project, path)
+            path = report_path(project, path, worktree)
             if not matches(path, role.paths):
                 problems.append(f"바꾼 파일이 범위 밖: {path}")
             elif changed is not None and path not in changed:
@@ -81,14 +87,18 @@ def check_worker_report(project: Project, role: Role, text: str) -> list[str]:
     return problems
 
 
-def report_path(project: Project, raw: str) -> str:
-    """Return a path from a report relative to the project root.
+def report_path(project: Project, raw: str, worktree: Path | None = None) -> str:
+    """Return a path from a report relative to the project root, or to the worker's worktree when given.
 
     @doc: knowledge/semantic/design/Checkers.md#22-보고와-평가-검사
+    @doc: knowledge/semantic/design/Team.md#164-구현
     """
     text = raw.strip()
     path = Path(text)
     if path.is_absolute():
+        found = locate(project, Path(os.path.normpath(path)))
+        if found is not None:
+            return found[1]
         roots = (project.root, project.root.resolve())
         for candidate in (Path(os.path.normpath(path)), path.resolve()):
             for root in roots:
@@ -98,9 +108,9 @@ def report_path(project: Project, raw: str) -> str:
     return posixpath.normpath(inner) if inner else text
 
 
-def _changed_files(project: Project) -> set[str] | None:
+def _changed_files(root: Path) -> set[str] | None:
     listed = subprocess.run(
-        ["git", "-C", str(project.root), "status", "--porcelain", "--untracked-files=all"],
+        ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
         capture_output=True,
         encoding="utf-8",
     )
@@ -113,6 +123,71 @@ def _changed_files(project: Project) -> set[str] | None:
             path = path.split(" -> ", 1)[1]
         changed.add(path.strip().strip('"'))
     return changed
+
+
+def auto_reject(project: Project, role: Role, fields: dict[str, str], worktree: Path | None = None) -> str | None:
+    """Return why a finished worker goes back without the lead, or None; count the times per role and work item.
+
+    Runs the done criteria of the reported work item (in the worker's worktree when given) and, in a
+    worktree, checks that every changed file lies in the role's paths. After AUTO_REJECT_LIMIT times the
+    report passes, once it carries the field that tells the lead.
+
+    @doc: knowledge/semantic/design/Team.md#163-자동-반려
+    """
+    work = fields.get("작업", "")
+    if fields.get("결과") != "완료" or not work:
+        return None
+    failures = _criteria_failures(project, work, worktree)
+    if worktree is not None:
+        changed = _changed_files(worktree) or set()
+        failures += [f"역할 범위 밖 파일이 worktree에서 바뀜: {path}" for path in sorted(changed) if not matches(path, role.paths)]
+    state = _reject_state(project, role.name, work)
+    if not failures:
+        state.unlink(missing_ok=True)
+        return None
+    count, asked = _read_state(state)
+    who = f"team-report: {role.name}의 {work}"
+    summary = "\n".join(f"- {failure}" for failure in failures)
+    if count < AUTO_REJECT_LIMIT:
+        _write_state(state, count + 1, False)
+        return (
+            f"{who} 완료 조건이 채워지지 않아 되돌린다 (자동 반려 {count + 1}/{AUTO_REJECT_LIMIT}). "
+            f"고친 뒤 다시 보고한다. 자기 범위 밖 때문이면 결과를 막힘으로 보고한다.\n{summary}"
+        )
+    if fields.get(_AUTO_REJECT_FIELD) or asked:
+        state.unlink(missing_ok=True)
+        return None
+    _write_state(state, count, True)
+    return (
+        f"{who} 자동 반려가 {AUTO_REJECT_LIMIT}번을 넘었다. 더 고치지 말고 보고에 "
+        f"'- {_AUTO_REJECT_FIELD}: <남은 실패 요약>' 줄을 더해 다시 끝낸다. 리드가 이 줄을 본다.\n{summary}"
+    )
+
+
+def _criteria_failures(project: Project, work: str, worktree: Path | None) -> list[str]:
+    target = Project(worktree, project.config) if worktree is not None else project
+    try:
+        results = run_criteria(target, work)
+    except ValueError:
+        return []
+    return [result.describe() for result in results if not result.passed]
+
+
+def _reject_state(project: Project, role: str, work: str) -> Path:
+    return team_state_dir(project) / "rejects" / re.sub(r"[^A-Za-z0-9_.-]", "_", f"{role}--{work}")
+
+
+def _read_state(path: Path) -> tuple[int, bool]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return int(data.get("count", 0)), bool(data.get("asked", False))
+    except (OSError, ValueError, AttributeError):
+        return 0, False
+
+
+def _write_state(path: Path, count: int, asked: bool) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"count": count, "asked": asked}) + "\n", encoding="utf-8", newline="\n")
 
 
 def check_evaluation(project: Project, text: str) -> list[str]:
@@ -194,6 +269,7 @@ def team_report_main(argv: list[str] | None = None) -> int:
 
     @doc: knowledge/semantic/design/Checkers.md#22-보고와-평가-검사
     @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
+    @doc: knowledge/semantic/design/Team.md#163-자동-반려
     """
     try:
         event = json.loads(sys.stdin.read() or "{}")
@@ -208,19 +284,25 @@ def team_report_main(argv: list[str] | None = None) -> int:
     marker = _marker(project, agent_id)
     if event.get("hook_event_name") == "SubagentStart":
         marker.parent.mkdir(parents=True, exist_ok=True)
-        marker.write_text(agent_type + "\n", encoding="utf-8")
+        marker.write_text(agent_type + "\n", encoding="utf-8", newline="\n")
         return 0
     text = last_message(event)
     role = role_of(team, agent_type)
+    worktree = agent_worktree(project, event) if role else None
     if agent_type == EVALUATOR:
         problems = check_evaluation(project, text)
     else:
-        problems = check_worker_report(project, role, text) if role else []
+        problems = check_worker_report(project, role, text, worktree) if role else []
+    who = f"{role.name}({agent_type})" if role else agent_type
     if problems and not event.get("stop_hook_active"):
-        who = f"{role.name}({agent_type})" if role else agent_type
         print(f"team-report: {who}의 마지막 응답을 고쳐 다시 끝낸다.", file=sys.stderr)
         for problem in problems:
             print(f"- {problem}", file=sys.stderr)
         return 2
+    if role and not problems:
+        reason = auto_reject(project, role, parse_section(text, "보고") or {}, worktree)
+        if reason:
+            print(reason, file=sys.stderr)
+            return 2
     marker.unlink(missing_ok=True)
     return 0

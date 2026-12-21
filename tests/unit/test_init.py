@@ -30,11 +30,11 @@ class InitTest(RepoTestCase):
         created = init_project(target, "git@github.com:me/demo.git")
         self.assertEqual(created, list(common_files(Config()) + INITIAL_FILES) + [".gitignore"])
         self.assertEqual(load_config(target).agents, ("claude",))
-        self.assertEqual((target / ".gitignore").read_text(), "/private/\n")
+        self.assertEqual((target / ".gitignore").read_text(encoding="utf-8"), "/private/\n")
         self.assertTrue((target / ".git").is_dir())
         config = load_config(target)
         self.assertEqual((config.version, config.template_values), (package_version(), {"repository": "git@github.com:me/demo.git"}))
-        hooks_path = subprocess.run(["git", "config", "core.hooksPath"], cwd=target, capture_output=True, text=True)
+        hooks_path = subprocess.run(["git", "config", "core.hooksPath"], cwd=target, capture_output=True, encoding="utf-8")
         self.assertEqual(hooks_path.stdout.strip(), ".githooks")
         for relative in EXECUTABLE_FILES:
             self.assertTrue(os.access(target / relative, os.X_OK), relative)
@@ -59,9 +59,19 @@ class InitTest(RepoTestCase):
         self.assertTrue((self.root / "AGENTS.md").is_file())
         self.assertEqual(output.splitlines()[-1], CODEX_START_HINT)
 
+    def test_hooks_folder_is_pinned_to_lf_in_new_and_older_projects(self) -> None:
+        self.run_main()
+        attributes = self.root / ".githooks/.gitattributes"
+        self.assertEqual(attributes.read_bytes(), b"* text eol=lf\n")
+        attributes.unlink()
+        (self.root / ".projinit/base/.githooks/.gitattributes").unlink()
+        self.assertEqual(refresh_common(load_project(self.root)), [".githooks/.gitattributes"])
+        shown = subprocess.run(["git", "check-attr", "eol", ".githooks/pre-commit"], cwd=self.root, capture_output=True, encoding="utf-8")
+        self.assertEqual(shown.stdout, ".githooks/pre-commit: eol: lf\n")
+
     def test_refresh_common_adds_the_files_of_a_newly_enabled_agent(self) -> None:
         self.run_main()
-        self.write("projinit.toml", self.root.joinpath("projinit.toml").read_text().replace('agents = ["claude"]', 'agents = ["claude", "codex"]'))
+        self.write("projinit.toml", self.root.joinpath("projinit.toml").read_text(encoding="utf-8").replace('agents = ["claude"]', 'agents = ["claude", "codex"]'))
         changed = refresh_common(load_project(self.root))
         self.assertEqual(
             changed,
@@ -82,12 +92,12 @@ class InitTest(RepoTestCase):
         code, output = self.run_main()
         self.assertEqual(code, 0, output)
         self.assertIn("만듦: .gitignore", output)
-        self.assertEqual((self.root / ".gitignore").read_text(), "node_modules/\n.env\n/private/\n")
+        self.assertEqual((self.root / ".gitignore").read_text(encoding="utf-8"), "node_modules/\n.env\n/private/\n")
 
     def test_ensure_ignored(self) -> None:
         self.write("projinit.toml", "")
         self.assertTrue(ensure_ignored(load_project(self.root)))
-        self.assertEqual((self.root / ".gitignore").read_text(), "/private/\n")
+        self.assertEqual((self.root / ".gitignore").read_text(encoding="utf-8"), "/private/\n")
         self.assertFalse(ensure_ignored(load_project(self.root)))
         for line in ("private/", "/private", "private", "  /private/  "):
             self.write(".gitignore", f"a\n{line}\n")
@@ -95,13 +105,13 @@ class InitTest(RepoTestCase):
         self.write("projinit.toml", '[paths]\nprivate = "secret-docs/"\n')
         self.write(".gitignore", "a\n/private/\n")
         self.assertTrue(ensure_ignored(load_project(self.root)))
-        self.assertEqual((self.root / ".gitignore").read_text(), "a\n/private/\n/secret-docs/\n")
+        self.assertEqual((self.root / ".gitignore").read_text(encoding="utf-8"), "a\n/private/\n/secret-docs/\n")
 
     def test_refresh_common_adds_a_missing_gitignore_line(self) -> None:
         self.run_main()
         self.write(".gitignore", "dist/\n")
         self.assertEqual(refresh_common(load_project(self.root)), [".gitignore"])
-        self.assertEqual((self.root / ".gitignore").read_text(), "dist/\n/private/\n")
+        self.assertEqual((self.root / ".gitignore").read_text(encoding="utf-8"), "dist/\n/private/\n")
 
     def test_repository_comes_from_argument_then_origin(self) -> None:
         self.assertEqual(repository_url(self.root, None), NO_REPOSITORY)
@@ -116,17 +126,17 @@ class InitTest(RepoTestCase):
         self.assertEqual(code, 1)
         self.assertIn("init: 이미 있는 파일이 있어 초기화하지 않음: knowledge/index.md", output)
         self.assertFalse((self.root / "AGENTS.md").exists())
-        self.assertEqual((self.root / "knowledge/index.md").read_text(), "# 내 인덱스\n")
+        self.assertEqual((self.root / "knowledge/index.md").read_text(encoding="utf-8"), "# 내 인덱스\n")
 
     def test_refresh_common_restores_missing_files_and_keeps_user_changes(self) -> None:
         code, output = self.run_main()
         self.assertEqual((code, output.splitlines()[-1]), (0, START_HINT))
         self.write("knowledge/procedural/CodeRule.md", "손으로 고침\n")
         (self.root / ".githooks/pre-commit").unlink()
-        self.write("knowledge/prospective/Roadmap.md", self.root.joinpath("knowledge/prospective/Roadmap.md").read_text() + "- [ ] M0-T2 더함\n")
+        self.write("knowledge/prospective/Roadmap.md", self.root.joinpath("knowledge/prospective/Roadmap.md").read_text(encoding="utf-8") + "- [ ] M0-T2 더함\n")
         self.assertEqual(refresh_common(load_project(self.root)), [".githooks/pre-commit"])
-        self.assertEqual((self.root / "knowledge/procedural/CodeRule.md").read_text(), "손으로 고침\n")
-        self.assertIn("M0-T2 더함", (self.root / "knowledge/prospective/Roadmap.md").read_text())
+        self.assertEqual((self.root / "knowledge/procedural/CodeRule.md").read_text(encoding="utf-8"), "손으로 고침\n")
+        self.assertIn("M0-T2 더함", (self.root / "knowledge/prospective/Roadmap.md").read_text(encoding="utf-8"))
         self.assertTrue((self.root / ".claude/skills/start/SKILL.md").is_file())
 
     def test_refresh_common_removes_retired_command_files_and_their_empty_folder(self) -> None:

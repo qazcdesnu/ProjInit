@@ -10,7 +10,7 @@ from urllib.parse import unquote
 
 from tree_sitter import Node
 
-from projinit.doclib import LANGUAGE_SUFFIXES, Problem
+from projinit.doclib import LANGUAGE_SUFFIXES, Problem, written_path
 from projinit.languages import LANGUAGES, Definition, parse
 
 _DOC_TAG_RE = re.compile(r"@doc:\s*(\S+)")
@@ -51,6 +51,7 @@ class DocPointer:
     line: int
     doc: Path
     anchor: str
+    written: Path
 
 
 @dataclass
@@ -160,7 +161,7 @@ def _scan(root: Node, comment_types: frozenset[str]) -> _Layout:
 
 def _make_doc_pointer(symbol: SymbolRef, line: int, target: str, root: Path) -> DocPointer:
     path_part, _, anchor = target.partition("#")
-    return DocPointer(symbol, line, (root / unquote(path_part)).resolve(), unquote(anchor))
+    return DocPointer(symbol, line, (root / unquote(path_part)).resolve(), unquote(anchor), written_path(root, target))
 
 
 def _add_docstring_pointers(index: ModuleIndex, root: Path, qualname: str, docstring: tuple[int, str]) -> None:

@@ -11,6 +11,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from projinit import system
 from projinit.config import CONFIG_FILE, Config, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem
 
@@ -229,11 +230,20 @@ def _check_git_hook(root: Path, relative: str, command: str) -> list[Problem]:
     if not path.is_file():
         return [Problem(path, 1, f"{name} hook 없음: {relative}")]
     problems = []
-    if not os.access(path, os.X_OK):
+    if system.is_windows():
+        if _index_mode(root, relative) == "100644":
+            problems.append(Problem(path, 1, f"{name} hook에 실행 권한 없음 (git update-index --chmod=+x {relative})"))
+    elif not os.access(path, os.X_OK):
         problems.append(Problem(path, 1, f"{name} hook에 실행 권한 없음"))
     if command not in path.read_text(encoding="utf-8"):
         problems.append(Problem(path, 1, f"{name} hook에 검사 명령 없음: {command}"))
     return problems
+
+
+def _index_mode(root: Path, relative: str) -> str:
+    """Return the file mode in the git index, or an empty string when the file is not there."""
+    listed = subprocess.run(["git", "-C", str(root), "ls-files", "--stage", "--", relative], capture_output=True, encoding="utf-8")
+    return listed.stdout.partition(" ")[0] if listed.returncode == 0 else ""
 
 
 def check_hooks_path(root: Path) -> list[Problem]:
@@ -242,12 +252,12 @@ def check_hooks_path(root: Path) -> list[Problem]:
     @doc: knowledge/semantic/design/Checkers.md#8-강제-장치-검사기
     """
     inside = subprocess.run(
-        ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"], capture_output=True, text=True
+        ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"], capture_output=True, encoding="utf-8"
     )
     if inside.returncode != 0:
         return [Problem(root, 1, "git 저장소가 아님")]
     configured = subprocess.run(
-        ["git", "-C", str(root), "config", "--get", "core.hooksPath"], capture_output=True, text=True
+        ["git", "-C", str(root), "config", "--get", "core.hooksPath"], capture_output=True, encoding="utf-8"
     ).stdout.strip()
     if configured != HOOKS_PATH:
         return [

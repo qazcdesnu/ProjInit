@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 from projinit.check_hooks import agent_hooks, projinit_command
+from projinit.orca import ORCA_YAML, WORKTREE_INCLUDE, orca_yaml, worktree_include
 from projinit.config import AGENTS, Config, Project, slot_names
 from projinit.team import EVALUATOR, shared_read
 
@@ -25,6 +26,7 @@ COMMON_FILES = (
     "knowledge/procedural/VerificationTools.md",
     "knowledge/procedural/MaterialRule.md",
     "knowledge/procedural/TeamRule.md",
+    ".githooks/.gitattributes",
     ".githooks/pre-commit",
     ".githooks/commit-msg",
     ".github/workflows/verify.yml",
@@ -68,6 +70,8 @@ CLAUDE_SKILL_FIELDS = {
 # @doc: knowledge/semantic/design/Templates.md#8-구현
 HOOK_FILES = {".claude/settings.json": "claude", ".codex/hooks.json": "codex"}
 # @doc: knowledge/semantic/design/Templates.md#8-구현
+ORCA_FILES = (ORCA_YAML, WORKTREE_INCLUDE)
+# @doc: knowledge/semantic/design/Templates.md#8-구현
 UPGRADE_FILES = (".github/workflows/projinit-upgrade.yml",)
 # @doc: knowledge/semantic/design/Templates.md#8-구현
 TEAM_FILES = (".claude/skills/team-assign/SKILL.md", ".claude/skills/team-review/SKILL.md")
@@ -81,7 +85,8 @@ def common_files(config: Config) -> tuple[str, ...]:
     agents = [agent for agent in AGENTS if agent in config.agents]
     team = TEAM_FILES if config.team.enabled else ()
     upgrade = UPGRADE_FILES if config.upgrade_pr else ()
-    return COMMON_FILES + upgrade + tuple(relative for agent in agents for relative in AGENT_FILES[agent]) + team
+    orca = ORCA_FILES if config.orca else ()
+    return COMMON_FILES + upgrade + orca + tuple(relative for agent in agents for relative in AGENT_FILES[agent]) + team
 
 
 # @doc: knowledge/semantic/design/Templates.md#8-구현
@@ -141,7 +146,7 @@ AGENT_MARK = "<!-- projinit이 projinit.toml의 [team]에서 만든다. 손으�
 AGENTS_DIR = ".claude/agents"
 
 # @doc: knowledge/semantic/design/Templates.md#11-규칙-문서-크기-예산
-RULE_DOCS_BUDGET = 155_203
+RULE_DOCS_BUDGET = 156_856
 
 _WORKER_TOOLS = "Read, Grep, Glob, Edit, Write, Bash, Skill, WebSearch, WebFetch"
 _EVALUATOR_TOOLS = "Read, Grep, Glob, Bash, Skill"
@@ -217,6 +222,12 @@ def render_common(relative: str, config: Config, values: dict[str, str]) -> str:
             head, _, body = text[4:].partition("\n---\n")
             text = "---\n" + head + "\n" + "\n".join(extra) + "\n---\n" + body
         return text
+    if relative == ORCA_YAML:
+        if "projinit" not in values:
+            raise TemplateError(f"{relative}: 값이 없는 빈 자리: projinit")
+        return orca_yaml(values["projinit"])
+    if relative == WORKTREE_INCLUDE:
+        return worktree_include()
     agent = HOOK_FILES.get(relative)
     if agent is not None:
         if "projinit" not in values:
@@ -228,6 +239,10 @@ def render_common(relative: str, config: Config, values: dict[str, str]) -> str:
     return render(relative, values)
 
 
+# @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
+TEAM_REPORT_TIMEOUT = 1800
+
+
 def with_team_hooks(text: str, command: str) -> str:
     """Return the Claude Code settings JSON with the team hooks added.
 
@@ -236,8 +251,8 @@ def with_team_hooks(text: str, command: str) -> str:
     settings = json.loads(text)
     hooks = settings.setdefault("hooks", {})
 
-    def entry(name: str, matcher: str | None = None) -> dict:
-        command = {"type": "command", "command": f'cd "$CLAUDE_PROJECT_DIR" && {command_line} {name} "$CLAUDE_PROJECT_DIR"', "timeout": 60}
+    def entry(name: str, matcher: str | None = None, timeout: int = 60) -> dict:
+        command = {"type": "command", "command": f'cd "$CLAUDE_PROJECT_DIR" && {command_line} {name} "$CLAUDE_PROJECT_DIR"', "timeout": timeout}
         group: dict = {"hooks": [command]}
         if matcher is not None:
             group = {"matcher": matcher, **group}
@@ -247,6 +262,7 @@ def with_team_hooks(text: str, command: str) -> str:
     hooks.setdefault("PreToolUse", []).append(entry("team-guard", "Read|Grep|Glob|Edit|Write|MultiEdit|NotebookEdit|Bash"))
     hooks.setdefault("PostToolUse", []).append(entry("team-board", "*"))
     hooks.setdefault("SubagentStart", []).extend([entry("team-board"), entry("team-report")])
-    hooks.setdefault("SubagentStop", []).append(entry("team-report"))
+    # The report hook runs the task's done criteria; a hook that times out lets the worker through unchecked.
+    hooks.setdefault("SubagentStop", []).append(entry("team-report", timeout=TEAM_REPORT_TIMEOUT))
     return json.dumps(settings, ensure_ascii=False, indent=2) + "\n"
 

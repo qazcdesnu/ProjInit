@@ -116,6 +116,22 @@ class RuleBudgetTest(unittest.TestCase):
 
     def test_rule_documents_stay_within_budget(self) -> None:
         folder = Path(template.__file__).parent / "templates" / "knowledge" / "procedural"
-        total = sum(path.stat().st_size for path in folder.glob("*.md"))
+        total = sum(len(path.read_text(encoding="utf-8").encode("utf-8")) for path in folder.glob("*.md"))
         self.assertLessEqual(total, template.RULE_DOCS_BUDGET, f"공통 규칙 문서 {total}바이트가 예산 {template.RULE_DOCS_BUDGET}바이트를 넘음")
+
+
+class OrcaFilesTest(RepoTestCase):
+    """@doc: knowledge/semantic/design/Templates.md#8-구현"""
+
+    def test_orca_files_follow_the_setting_and_carry_the_command(self) -> None:
+        self.assertNotIn("orca.yaml", common_files(Config()))
+        config = Config(orca=True, command="uv run projinit")
+        self.assertEqual([name for name in common_files(config) if name in ("orca.yaml", ".worktreeinclude")], ["orca.yaml", ".worktreeinclude"])
+        from projinit.template import render_values
+
+        text = render_common("orca.yaml", config, render_values(config))
+        self.assertIn("uv run projinit worktree setup", text)
+        self.assertIn("setupAgentStartupPolicy: wait-for-setup", text)
+        with self.assertRaises(TemplateError):
+            render_common("orca.yaml", Config(orca=True), {})
 

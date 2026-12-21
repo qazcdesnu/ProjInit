@@ -8,6 +8,7 @@ import sys
 from collections import deque
 from pathlib import Path
 
+from projinit.fragments import fragments_dir
 from projinit.config import CLAUDE_ENTRY, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import (
     CODE_SUFFIXES,
@@ -22,6 +23,7 @@ from projinit.doclib import (
     iter_prose_lines,
     resolve_link,
     strip_inline_code,
+    written_path,
 )
 
 
@@ -44,7 +46,7 @@ def check_links(project: Project) -> list[Problem]:
             if doc in references and project.in_materials(path):
                 # Links between materials may come from outside the project.
                 continue
-            actual = actual_case(path, project.root)
+            actual = actual_case(written_path(doc.parent, link.target), project.root)
             if actual is not None:
                 problems.append(Problem(doc, link.line, f"링크 대상의 대소문자가 다름: {link.target} (실제: {actual})"))
                 continue
@@ -154,9 +156,10 @@ def _is_entry_item(entry: Path, docs_dir: Path, line: str) -> bool:
 
 
 def find_orphans(project: Project) -> list[Problem]:
-    """Report documents under the docs directory, and the README, unreachable from the index.
+    """Report documents under the docs directory, and the README, unreachable from the index, leaving out record fragments.
 
     @doc: knowledge/semantic/design/Checkers.md#3-문서-링크-검사기
+    @doc: knowledge/semantic/design/Records.md#92-검사기가-보는-상태
     """
     index = project.index_doc.resolve()
     if not index.is_file():
@@ -173,10 +176,12 @@ def find_orphans(project: Project) -> list[Problem]:
                 reachable.add(path)
                 queue.append(path)
     entries = {entry.resolve() for entry in project.entry_docs}
+    # Fragments are folded into the records and removed, so the index never links them.
+    fragments = fragments_dir(project).resolve()
     return [
         Problem(doc, 1, f"고아 문서: {display_path(index, project.root)}에서 도달할 수 없음")
         for doc in find_doc_files(project)
-        if doc.resolve() not in entries and doc.resolve() not in reachable
+        if doc.resolve() not in entries and doc.resolve() not in reachable and fragments not in doc.resolve().parents
     ]
 
 

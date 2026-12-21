@@ -92,14 +92,14 @@ def actual_case(path: Path, root: Path) -> str | None:
 
 
 def display_path(path: Path, root: Path) -> str:
-    """Return the path relative to the repository root when it lies inside it.
+    """Return the path, relative to the repository root when it lies inside it, with / on every system.
 
     @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
     """
     try:
-        return str(path.relative_to(root))
+        return path.relative_to(root).as_posix()
     except ValueError:
-        return str(path)
+        return path.as_posix()
 
 
 @dataclass(frozen=True)
@@ -214,6 +214,16 @@ def resolve_link(link: Link) -> tuple[Path, str]:
     else:
         path = link.source.resolve()
     return path, unquote(anchor)
+
+
+def written_path(folder: Path, target: str) -> Path:
+    """Return the path of a link target as it is spelled, with only . and .. folded.
+
+    Resolving a path on Windows also corrects its case, so case checks need this one.
+
+    @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
+    """
+    return Path(os.path.normpath(folder / unquote(target.partition("#")[0])))
 
 
 def slugify(heading: str) -> str:

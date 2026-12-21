@@ -140,12 +140,12 @@
 
 ## M17 긴 실행, 팀, Orca 결합
 
-- [ ] M17-T1 설계: 기계가 읽는 완료 조건, 반복 상한, 맥락 인계, 작업 의존성과 쓰기 범위 필드, 팀의 실험 표시와 worktree, Orca 최소 결합
-- [ ] M17-T2 작업의 완료 조건·의존성·쓰기 범위 필드와 `projinit tasks --ready --json`
-- [ ] M17-T3 Stop hook의 완료 판정, 반복 상한, 맥락 인계 절차
-- [ ] M17-T4 팀을 실험 기능으로 표시하고 worktree 격리 선택지와 검사 실패의 자동 반려
-- [ ] M17-T5 Orca 결합: `[integrations.orca]`로 `orca.yaml`·`.worktreeinclude` 만들기, worktree 점검, 작업별 기록 조각, 어댑터
-- [ ] M17-T6 Orca worktree 둘에서 Claude Code와 Codex로 확인하고 릴리스
+- [x] M17-T1 설계: 기계가 읽는 완료 조건, 반복 상한, 맥락 인계, 작업 의존성과 쓰기 범위 필드, 팀의 실험 표시와 worktree, Orca 최소 결합
+- [x] M17-T2 작업의 완료 조건·의존성·쓰기 범위 필드와 `projinit tasks --ready --json`
+- [x] M17-T3 Stop hook의 완료 판정, 반복 상한, 맥락 인계 절차
+- [x] M17-T4 팀을 실험 기능으로 표시하고 worktree 격리 선택지와 검사 실패의 자동 반려
+- [x] M17-T5 Orca 결합: `[integrations.orca]`로 `orca.yaml`·`.worktreeinclude` 만들기, worktree 점검, 작업별 기록 조각, 어댑터
+- [x] M17-T6 Orca worktree 둘에서 Claude Code와 Codex로 확인하고 릴리스
 
 ## M18 측정
 

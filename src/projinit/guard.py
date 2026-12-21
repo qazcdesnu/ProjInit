@@ -6,9 +6,11 @@
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
+from projinit.board import team_state_dir
 from projinit.config import ConfigError, Project, load_project, role_of, slot_names
 from projinit.team import EVALUATOR, lead_paths, matches, shared_read
 
@@ -25,6 +27,7 @@ def guard(project: Project, event: dict) -> str | None:
 
     @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
     @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
+    @doc: knowledge/semantic/design/Team.md#162-worktree-격리
     """
     team = project.config.team
     if not team.enabled:
@@ -36,6 +39,8 @@ def guard(project: Project, event: dict) -> str | None:
     if has_agent and not agent_type:
         return None
     is_slot = agent_type in slot_names(team)
+    if is_slot and team.isolation == "worktree":
+        _remember_worktree(project, event, tool_input)
     if not has_agent:
         if tool in _WRITE_TOOLS:
             relative = _relative(project, tool_input)
@@ -82,16 +87,106 @@ def guard(project: Project, event: dict) -> str | None:
 
 
 def _relative(project: Project, tool_input: dict) -> str | None:
-    """Return the root-relative path of a tool call, '.' for the root, or None when it points outside the root."""
-    raw = next((tool_input[key] for key in _PATH_KEYS if isinstance(tool_input.get(key), str) and tool_input[key]), None)
-    if raw is None:
+    """Return the root-relative path of a tool call, '.' for the root, or None when it points outside the root.
+
+    With worktree isolation, a path inside a linked worktree is relative to that worktree's root.
+    """
+    absolute = _absolute(project, tool_input)
+    if absolute is None:
         return "."
-    path = Path(raw)
-    absolute = Path(os.path.normpath(path if path.is_absolute() else project.root / path))
+    found = locate(project, absolute)
+    if found is not None:
+        return found[1]
     if not absolute.is_relative_to(project.root):
         return None
     relative = absolute.relative_to(project.root).as_posix()
     return relative or "."
+
+
+def _absolute(project: Project, tool_input: dict) -> Path | None:
+    raw = next((tool_input[key] for key in _PATH_KEYS if isinstance(tool_input.get(key), str) and tool_input[key]), None)
+    if raw is None:
+        return None
+    path = Path(raw)
+    return Path(os.path.normpath(path if path.is_absolute() else project.root / path))
+
+
+def linked_worktrees(project: Project) -> list[Path]:
+    """Return the roots of this repository's git worktrees other than the project root, deepest first.
+
+    @doc: knowledge/semantic/design/Team.md#164-구현
+    """
+    listed = subprocess.run(
+        ["git", "-C", str(project.root), "worktree", "list", "--porcelain"], capture_output=True, encoding="utf-8"
+    )
+    if listed.returncode != 0:
+        return []
+    own = {project.root, project.root.resolve()}
+    roots = [Path(line[len("worktree ") :]) for line in listed.stdout.splitlines() if line.startswith("worktree ")]
+    roots = [root for root in roots if root not in own and root.resolve() not in own]
+    return sorted(roots, key=lambda root: len(root.parts), reverse=True)
+
+
+def locate(project: Project, absolute: Path) -> tuple[Path, str] | None:
+    """Return the linked worktree holding an absolute path and the path relative to it, or None.
+
+    Only looks with worktree isolation on.
+
+    @doc: knowledge/semantic/design/Team.md#164-구현
+    """
+    if project.config.team.isolation != "worktree":
+        return None
+    candidates = (Path(os.path.normpath(absolute)), absolute.resolve())
+    for root in linked_worktrees(project):
+        for base in dict.fromkeys((root, root.resolve())):
+            for candidate in candidates:
+                if candidate.is_relative_to(base):
+                    return root, candidate.relative_to(base).as_posix() or "."
+    return None
+
+
+def _worktree_record(project: Project, agent_id: str) -> Path:
+    return team_state_dir(project) / "worktree" / re.sub(r"[^A-Za-z0-9_.-]", "_", agent_id)
+
+
+def _remember_worktree(project: Project, event: dict, tool_input: dict) -> None:
+    agent_id = event.get("agent_id")
+    if not agent_id:
+        return
+    found = None
+    absolute = _absolute(project, tool_input)
+    if absolute is not None:
+        found = locate(project, absolute)
+    if found is None and isinstance(event.get("cwd"), str) and event["cwd"]:
+        found = locate(project, Path(event["cwd"]))
+    if found is None:
+        return
+    record = _worktree_record(project, agent_id)
+    try:
+        record.parent.mkdir(parents=True, exist_ok=True)
+        record.write_text(found[0].as_posix() + "\n", encoding="utf-8", newline="\n")
+    except OSError:
+        pass
+
+
+def agent_worktree(project: Project, event: dict) -> Path | None:
+    """Return the linked worktree a worker works in: the hook input's cwd, else the one the guard recorded.
+
+    @doc: knowledge/semantic/design/Team.md#164-구현
+    """
+    if project.config.team.isolation != "worktree":
+        return None
+    cwd = event.get("cwd")
+    if isinstance(cwd, str) and cwd:
+        found = locate(project, Path(cwd))
+        if found is not None:
+            return found[0]
+    agent_id = event.get("agent_id")
+    record = _worktree_record(project, agent_id) if agent_id else None
+    if record is None or not record.is_file():
+        return None
+    root = Path(record.read_text(encoding="utf-8").strip())
+    return root if root.is_dir() else None
 
 
 def _readable(relative: str, globs: tuple[str, ...]) -> bool:

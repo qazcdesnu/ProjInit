@@ -22,7 +22,7 @@ class UpgradeTest(RepoTestCase):
         super().setUp()
         init_project(self.root, "git@github.com:me/demo.git")
         config = self.root / "projinit.toml"
-        config.write_text(config.read_text().replace(f'version = "{package_version()}"', 'version = "0.0.9"'))
+        config.write_text(config.read_text(encoding="utf-8").replace(f'version = "{package_version()}"', 'version = "0.0.9"'), encoding="utf-8")
         self.write("knowledge/procedural/CodeRule.md", "이전 버전의 규칙\n")
         # A project from before base copies: the common files are what that version wrote.
         subprocess.run(["rm", "-rf", str(self.root / ".projinit")], check=True)
@@ -47,7 +47,7 @@ class UpgradeTest(RepoTestCase):
         self.assertTrue(output.rstrip().endswith(NEXT_STEP))
         config = load_config(self.root)
         self.assertEqual((config.version, config.template_values), (package_version(), {"repository": "git@github.com:me/demo.git"}))
-        self.assertNotEqual((self.root / "knowledge/procedural/CodeRule.md").read_text(), "이전 버전의 규칙\n")
+        self.assertNotEqual((self.root / "knowledge/procedural/CodeRule.md").read_text(encoding="utf-8"), "이전 버전의 규칙\n")
 
     def test_refuses_with_uncommitted_changes(self) -> None:
         self.write("knowledge/prospective/Roadmap.md", "작업 중\n")
@@ -58,7 +58,7 @@ class UpgradeTest(RepoTestCase):
 
     def test_refuses_when_a_command_is_set(self) -> None:
         config = self.root / "projinit.toml"
-        config.write_text(config.read_text().replace("[projinit]\n", '[projinit]\ncommand = "uv run projinit"\n'))
+        config.write_text(config.read_text(encoding="utf-8").replace("[projinit]\n", '[projinit]\ncommand = "uv run projinit"\n'), encoding="utf-8")
         self.commit_all()
         code, output = self.run_main()
         self.assertEqual(code, 1)
@@ -143,11 +143,11 @@ class MultiVersionTest(RepoTestCase):
         # 0.4.0: the docs/ layout, before base copies.
         init_project(self.root, None)
         config = self.root / "projinit.toml"
-        config.write_text(config.read_text().replace('knowledge = "knowledge"', 'docs = "docs"').replace(f'version = "{package_version()}"', 'version = "0.4.0"'))
+        config.write_text(config.read_text(encoding="utf-8").replace('knowledge = "knowledge"', 'docs = "docs"').replace(f'version = "{package_version()}"', 'version = "0.4.0"'), encoding="utf-8")
         (self.root / "knowledge").rename(self.root / "old")
         (self.root / "docs").mkdir()
         for path in sorted((self.root / "old").rglob("*.md")):
-            (self.root / "docs" / path.name).write_text(path.read_text())
+            (self.root / "docs" / path.name).write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
         subprocess.run(["rm", "-rf", str(self.root / "old"), str(self.root / ".projinit")], check=True)
         self.commit("M0-T1: 0.4.0")
         # First upgrade: layout migration, base copies, no questions.
@@ -159,31 +159,31 @@ class MultiVersionTest(RepoTestCase):
         self.commit("I1: 0.8.0")
         # The user adds a project rule to a common document.
         rule = self.root / self._RULE
-        rule.write_text(rule.read_text() + "\n프로젝트 규칙: 배포 전에 스테이징에서 확인한다.\n")
+        rule.write_text(rule.read_text(encoding="utf-8") + "\n프로젝트 규칙: 배포 전에 스테이징에서 확인한다.\n", encoding="utf-8")
         self.assertEqual(self.problems(), [])
         self.commit("I2: 프로젝트 규칙")
         # 0.9.0 changes the first line: merged cleanly with the user's rule.
-        first = rule.read_text().splitlines()[0]
+        first = rule.read_text(encoding="utf-8").splitlines()[0]
         self.release("0.9.0", lambda text: text.replace(first, first + " (0.9)", 1))
         self.assertIn(f"병합: {self._RULE}", self.upgrade())
-        text = rule.read_text()
+        text = rule.read_text(encoding="utf-8")
         self.assertIn(first + " (0.9)", text)
         self.assertIn("프로젝트 규칙: 배포 전에", text)
         self.assertEqual(self.problems(), [])
         self.commit("I3: 0.9.0")
         # The user rewrites that first line; 1.0.0 changes it too: a conflict is asked, not decided.
-        rule.write_text(text.replace(first + " (0.9)", "# 우리 작업 규칙", 1))
+        rule.write_text(text.replace(first + " (0.9)", "# 우리 작업 규칙", 1), encoding="utf-8")
         self.commit("I4: 제목")
         self.release("1.0.0", lambda text: text.replace(first, first + " (1.0)", 1))
         self.assertIn(f"질문: {self._RULE}", self.upgrade())
-        self.assertIn("<<<<<<< 프로젝트", rule.read_text())
+        self.assertIn("<<<<<<< 프로젝트", rule.read_text(encoding="utf-8"))
         self.assertTrue(any("충돌 표시" in message for message in self.problems()))
         self.assertTrue(any("갱신 질문이 남아 있음" in message for message in self.problems()))
         # The user's answer: keep their title. The agent resolves and removes the question.
-        resolved = re.sub(r"<<<<<<< 프로젝트\n(.*?)\n=======\n.*?\n>>>>>>> 새 템플릿\n", r"\1\n", rule.read_text(), flags=re.S)
-        rule.write_text(resolved)
+        resolved = re.sub(r"<<<<<<< 프로젝트\n(.*?)\n=======\n.*?\n>>>>>>> 새 템플릿\n", r"\1\n", rule.read_text(encoding="utf-8"), flags=re.S)
+        rule.write_text(resolved, encoding="utf-8")
         questions = self.root / ".projinit/questions.md"
-        questions.write_text("\n".join(line for line in questions.read_text().splitlines() if not line.startswith("- `")) + "\n")
+        questions.write_text("\n".join(line for line in questions.read_text(encoding="utf-8").splitlines() if not line.startswith("- `")) + "\n", encoding="utf-8")
         self.assertEqual(self.problems(), [])
-        self.assertTrue(rule.read_text().startswith("# 우리 작업 규칙"))
-        self.assertIn("프로젝트 규칙: 배포 전에", rule.read_text())
+        self.assertTrue(rule.read_text(encoding="utf-8").startswith("# 우리 작업 규칙"))
+        self.assertIn("프로젝트 규칙: 배포 전에", rule.read_text(encoding="utf-8"))

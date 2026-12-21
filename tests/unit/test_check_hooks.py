@@ -25,6 +25,7 @@ from projinit.check_hooks import (
     projinit_command,
 )
 from projinit.config import Config, load_project
+from projinit.system import is_windows
 
 _COMMANDS = hook_commands(Config(command="uv run projinit"))
 
@@ -117,10 +118,12 @@ class CheckHooksTest(RepoTestCase):
 
     def test_reports_pre_commit_problems(self) -> None:
         hook = self.root / ".githooks/pre-commit"
-        hook.write_text("#!/bin/sh\nexit 0\n")
+        hook.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         hook.chmod(0o644)
         messages = self.messages()
-        self.assertIn("pre-commit hook에 실행 권한 없음", messages)
+        if not is_windows():
+            # Windows has no executable bit; tests/unit/test_system.py covers the mode in the index.
+            self.assertIn("pre-commit hook에 실행 권한 없음", messages)
         self.assertIn(f"pre-commit hook에 검사 명령 없음: {_COMMANDS.pre_commit}", messages)
         hook.unlink()
         self.assertIn("pre-commit hook 없음: .githooks/pre-commit", self.messages())

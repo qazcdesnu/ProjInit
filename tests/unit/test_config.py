@@ -113,3 +113,25 @@ class AgentsTest(RepoTestCase):
         with self.assertRaises(ConfigError) as raised:
             load_config(self.root)
         self.assertIn("모르는 에이전트: cursor", str(raised.exception))
+
+
+class ParallelSettingsTest(RepoTestCase):
+    """@doc: knowledge/semantic/design/Checkers.md#11-설정"""
+
+    def test_defaults_and_values(self) -> None:
+        config = load_config(self.root)
+        self.assertEqual((config.stop_limit, config.team.isolation, config.orca), (3, "none", False))
+        self.write("projinit.toml", '[workflow]\nstop_limit = 5\n\n[team]\nisolation = "worktree"\n\n[integrations.orca]\nenabled = true\n')
+        config = load_config(self.root)
+        self.assertEqual((config.stop_limit, config.team.isolation, config.orca), (5, "worktree", True))
+
+    def test_bad_values(self) -> None:
+        for text, message in (
+            ("[workflow]\nstop_limit = 0\n", "workflow.stop_limit는 1 이상의 정수여야 함"),
+            ('[team]\nisolation = "vm"\n', "모르는 팀 격리 방식: vm"),
+            ("[integrations.paradev]\nenabled = true\n", "모르는 키: integrations.paradev"),
+            ("[integrations.orca]\nenabled = 1\n", "integrations.orca.enabled는 true나 false여야 함"),
+        ):
+            self.write("projinit.toml", text)
+            with self.assertRaisesRegex(ConfigError, message):
+                load_config(self.root)

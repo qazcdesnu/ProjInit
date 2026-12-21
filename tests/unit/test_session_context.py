@@ -1,6 +1,7 @@
 """Tests for the session start context.
 
 @doc: knowledge/semantic/design/Checkers.md#16-세션-시작-안내
+@doc: knowledge/semantic/design/LongRun.md#9-맥락-인계-m17-t3
 """
 
 import contextlib
@@ -76,11 +77,37 @@ class ReferenceContextTest(RepoTestCase):
         self.assertEqual(self.run_main(), (0, ""))
 
 
+class HandoffInContextTest(RepoTestCase):
+    """@doc: knowledge/semantic/design/LongRun.md#92-세션-시작-안내에-넣기"""
+
+    def output(self) -> str:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(session_context.main(["--root", str(self.root)]), 0)
+        return out.getvalue()
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("reference/notes.md", "x")
+
+    def test_comes_before_the_materials_only_while_work_is_under_way(self) -> None:
+        self.write("knowledge/episodic/Ongoing.md", "# 진행 중\n\n없음\n")
+        self.assertTrue(self.output().startswith("참고 자료:"))
+        self.write("knowledge/episodic/Ongoing.md", "# 진행 중\n\n## M0-T1 첫\n\n- 시작일: 2026-12-10\n")
+        output = self.output()
+        self.assertTrue(output.startswith("맥락 인계"))
+        self.assertIn("- 진행 중: M0-T1 첫\n\n참고 자료:", output)
+
+    def test_a_failing_handoff_keeps_the_other_parts(self) -> None:
+        self.write("knowledge/episodic/Ongoing.md", "").write_bytes(b"\xff")
+        self.assertTrue(self.output().startswith("참고 자료:"))
+
+
 class HooksPathTest(RepoTestCase):
     """@doc: knowledge/semantic/design/Checkers.md#16-세션-시작-안내"""
 
     def hooks_path(self) -> str:
-        return subprocess.run(["git", "-C", str(self.root), "config", "--get", "core.hooksPath"], capture_output=True, text=True).stdout.strip()
+        return subprocess.run(["git", "-C", str(self.root), "config", "--get", "core.hooksPath"], capture_output=True, encoding="utf-8").stdout.strip()
 
     def test_sets_an_unset_hooks_path_in_a_fresh_clone(self) -> None:
         self.assertEqual(ensure_hooks_path(self.root), "")

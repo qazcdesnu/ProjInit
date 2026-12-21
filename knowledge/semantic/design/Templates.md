@@ -13,7 +13,7 @@
 | 인덱스 | `knowledge/index.md` | 공통 문서 목록과, 프로젝트 고유 문서가 들어갈 자리 |
 | 작업 관리 문서 | `knowledge/prospective/Roadmap.md`, `knowledge/episodic/Ongoing.md`, `knowledge/episodic/Done.md`, `knowledge/prospective/Issue.md` | 처음에만 만든다. 로드맵에는 첫 세션이 할 태스크 하나(`M0-T1 제품 비전과 첫 로드맵 작성`)만 있다. |
 | 설정 | `projinit.toml` | ProjInit 버전과 출처, 쓸 에이전트, 빈 프로젝트 명령, 템플릿 값 |
-| 강제 장치 | `.claude/settings.json`(Claude를 켰을 때), `.codex/hooks.json`(Codex를 켰을 때), `.githooks/pre-commit`, `.githooks/commit-msg`, `.github/workflows/verify.yml`, `.github/pull_request_template.md` | 공통. 설정에서 만든 명령을 빈 자리에 넣는다. 버전이 바뀌면 명령도 바뀌므로 공통 문서와 함께 다시 만든다. |
+| 강제 장치 | `.claude/settings.json`(Claude를 켰을 때), `.codex/hooks.json`(Codex를 켰을 때), `.githooks/.gitattributes`, `.githooks/pre-commit`, `.githooks/commit-msg`, `.github/workflows/verify.yml`, `.github/pull_request_template.md` | 공통. 설정에서 만든 명령을 빈 자리에 넣는다. 버전이 바뀌면 명령도 바뀌므로 공통 문서와 함께 다시 만든다. |
 | 첫 세션 안내 | `.claude/skills/start/SKILL.md`(Claude, M15-T3 전에는 `.claude/commands/start.md`), `.agents/skills/start/SKILL.md`와 `.agents/skills/start/agents/openai.yaml`(Codex) | 공통. Claude의 `/start` 명령, Codex의 `$start` skill로, 작업 관리 규칙의 [첫 작업](../../procedural/TaskRule.md#48-첫-작업) 절차를 따르라고만 적는다. 절차 자체는 규칙 문서에 둔다. |
 
 - 프로젝트 고유 문서(제품 비전, 시스템 구조, 상세 설계)는 만들지 않는다. 인덱스에 자리만 두고, 첫 세션이 사용자와 대화해 만든다(M2-T4).
@@ -94,8 +94,9 @@ ProjInit 자신도 같은 경계를 따른다. 이 저장소의 `knowledge/seman
 - [HOOK_FILES](../../../src/projinit/template.py#HOOK_FILES): 템플릿 대신 [agent_hooks](../../../src/projinit/check_hooks.py#agent_hooks)로 만드는 hook 설정 파일. `.claude/settings.json`(Claude, 팀을 켜면 팀 hook을 더한다)과 `.codex/hooks.json`(Codex)이다(M15-T4).
 - [RETIRED_FILES](../../../src/projinit/template.py#RETIRED_FILES): 예전 버전의 관리 파일이었지만 지금은 아닌 파일. Claude Code 사용자 명령 `.claude/commands/start.md`, `workflow.md`, `review.md`이며 skill로 옮겼다(M15-T3). 다시 만들 때 지운다(고쳤거나 출처를 모르면 질문). 지워서 빈 폴더가 되면 그 폴더도 지운다.
 - [SKILL_DIRS](../../../src/projinit/template.py#SKILL_DIRS), [skill_source](../../../src/projinit/template.py#skill_source), [CLAUDE_SKILL_FIELDS](../../../src/projinit/template.py#CLAUDE_SKILL_FIELDS): skill은 템플릿 `skills/<이름>/SKILL.md` 한 벌이다. `.claude/skills/<이름>/SKILL.md`와 `.agents/skills/<이름>/SKILL.md`는 그 원본을 부르는 방법(`{{call}}`, Claude는 `/`, Codex는 `$`)만 채워 만들고, Claude 위치에는 `CLAUDE_SKILL_FIELDS`의 frontmatter 줄(`start`의 `disable-model-invocation: true`, `workflow`의 `argument-hint`)을 더한다([에이전트 지원 설계 8.2절](Agents.md#82-skill-원본-한-벌-위치-둘)).
+- [ORCA_FILES](../../../src/projinit/template.py#ORCA_FILES): 설정의 `integrations.orca.enabled`가 참이면 있는 공통 파일 `orca.yaml`, `.worktreeinclude`. 내용은 템플릿이 아니라 `orca.orca_yaml`(실행 명령을 넣는다)과 `orca.worktree_include`([Orca 결합 설계 2절](Orca.md))가 만든다. 고칠 수 있는 파일이라 사용자가 고치면 갱신이 병합한다. 끄면 다시 만들 때 지운다(M17-T6, [긴 실행과 병렬 작업 설계 6절](Parallel.md#6-orca-최소-결합-m17-t5)).
 - [UPGRADE_FILES](../../../src/projinit/template.py#UPGRADE_FILES): 설정의 `workflow.upgrade_pr`이 참이면 있는 공통 파일. 갱신 PR 워크플로 `.github/workflows/projinit-upgrade.yml`이다([안전한 갱신 설계 10절](Upgrade.md#10-갱신-pr-워크플로)). 고정 파일이다.
-- [common_files](../../../src/projinit/template.py#common_files): `Config`를 받아 그 프로젝트의 공통 파일 목록을 돌려준다. `COMMON_FILES` 뒤에, 설정의 `AGENTS`([검사기 설계의 설정](Checkers.md#11-설정)) 순서로 설정의 `agents`에 있는 에이전트의 파일을 붙이고, `workflow.upgrade_pr`이 참이면 `UPGRADE_FILES`를, 팀이 켜져 있으면 `TEAM_FILES`를 붙인다. 설정에서 빠진 `TEAM_FILES`와 `UPGRADE_FILES`는 다시 만들 때 지운다(고친 파일이면 질문). 이 저장소의 같은 파일은 템플릿을 채운 결과와 같아야 한다.
+- [common_files](../../../src/projinit/template.py#common_files): `Config`를 받아 그 프로젝트의 공통 파일 목록을 돌려준다. `COMMON_FILES` 뒤에, 설정의 `AGENTS`([검사기 설계의 설정](Checkers.md#11-설정)) 순서로 설정의 `agents`에 있는 에이전트의 파일을 붙이고, `workflow.upgrade_pr`이 참이면 `UPGRADE_FILES`를, Orca 결합을 켰으면 `ORCA_FILES`를, 팀이 켜져 있으면 `TEAM_FILES`를 붙인다. 설정에서 빠진 `TEAM_FILES`와 `UPGRADE_FILES`는 다시 만들 때 지운다(고친 파일이면 질문). 이 저장소의 같은 파일은 템플릿을 채운 결과와 같아야 한다.
 - [INITIAL_FILES](../../../src/projinit/template.py#INITIAL_FILES): 처음에만 만드는 파일의 상대 경로. 인덱스, 작업 관리 문서 네 개, 설정 파일이다.
 - [TemplateError](../../../src/projinit/template.py#TemplateError): 값이 없는 빈 자리가 있을 때의 오류.
 - [EXECUTABLE_FILES](../../../src/projinit/template.py#EXECUTABLE_FILES): 실행 권한을 줄 파일. `.githooks/pre-commit`, `.githooks/commit-msg`.
@@ -181,10 +182,10 @@ projinit upgrade [--root <폴더>] [--dry-run]
 
 - [BASE_DIR](../../../src/projinit/managed.py#BASE_DIR): 기준본 폴더 `.projinit/base`. 관리 파일과 같은 경로 구조로 ProjInit이 마지막으로 쓴 판을 담는다.
 - [QUESTIONS_DOC](../../../src/projinit/managed.py#QUESTIONS_DOC): 갱신 질문 문서 `.projinit/questions.md`.
-- [FIXED_FILES](../../../src/projinit/managed.py#FIXED_FILES): 고정 파일 `.githooks/pre-commit`, `.githooks/commit-msg`, `.github/workflows/verify.yml`. [is_fixed](../../../src/projinit/managed.py#is_fixed)는 이것과 팀 역할 정의(`.claude/agents/` 아래)에 참이다. 나머지 관리 파일은 고칠 수 있는 파일이다.
+- [FIXED_FILES](../../../src/projinit/managed.py#FIXED_FILES): 고정 파일 `.githooks/.gitattributes`, `.githooks/pre-commit`, `.githooks/commit-msg`, `.github/workflows/verify.yml`. [is_fixed](../../../src/projinit/managed.py#is_fixed)는 이것과 팀 역할 정의(`.claude/agents/` 아래)에 참이다. 나머지 관리 파일은 고칠 수 있는 파일이다.
 - [managed_texts](../../../src/projinit/managed.py#managed_texts): `Project`를 받아 관리 파일마다 새 판(설정으로 채운 템플릿과 팀 역할 정의)을 돌려준다.
 - [read_base](../../../src/projinit/managed.py#read_base), [write_base](../../../src/projinit/managed.py#write_base), [remove_base](../../../src/projinit/managed.py#remove_base): 관리 파일 하나의 기준본을 읽고(없으면 None), 쓰고, 지운다.
-- [written_by_projinit](../../../src/projinit/managed.py#written_by_projinit): 기준본이 없을 때 지금 파일을 ProjInit이 쓴 것으로 볼지 정한다([안전한 갱신 설계 11절](Upgrade.md#11-기준본이-없을-때)). 파일이 `HEAD`와 같아야 하고, `strict`(갱신)면 그 파일을 마지막으로 바꾼 커밋이 설정 파일도 바꿨어야 한다.
+- [written_by_projinit](../../../src/projinit/managed.py#written_by_projinit): 기준본이 없을 때 지금 파일을 ProjInit이 쓴 것으로 볼지 정한다([안전한 갱신 설계 11절](Upgrade.md#11-기준본이-없을-때)). 파일이 줄바꿈 차이(CRLF와 LF)를 빼고 `HEAD`와 같아야 하고, `strict`(갱신)면 그 파일을 마지막으로 바꾼 커밋이 설정 파일도 바꿨어야 한다.
 - [git_env](../../../src/projinit/managed.py#git_env): git hook이 자기 저장소를 위해 넣는 환경 변수(`GIT_INDEX_FILE`, `GIT_DIR`, `GIT_WORK_TREE`)를 뺀 환경. 관리 파일과 미리 보기 사본이 부르는 git은 이 환경으로 돈다. hook 안에서 돌 때(테스트를 포함한 검사) 바깥 저장소의 인덱스를 쓰지 않게 한다.
 - [has_conflict_markers](../../../src/projinit/managed.py#has_conflict_markers): 글에 git 충돌 표시 줄(`<<<<<<< `, `=======`, `>>>>>>> `로 시작하는 줄)이 있는지.
 - [merge_texts](../../../src/projinit/managed.py#merge_texts): 사용자 판, 기준본, 새 판, 경로를 받아 `git merge-file -p`로 3-way 병합하고 (결과, 충돌 여부)를 돌려준다. 충돌이면 결과에 충돌 표시가 있다. `.json` 파일은 결과를 JSON으로 읽을 수 없으면 충돌로 본다.
@@ -208,4 +209,6 @@ projinit upgrade [--root <폴더>] [--dry-run]
 - M14에서 154,919바이트로 올렸다. 사용자 수정을 지키고 고치기 전에 묻는 절차와 갱신 PR 워크플로가 새 규칙이라 다른 규칙을 깎아 맞추지 않았다(M14-T2, M14-T6의 결정 사항).
 - M15-T3에서 진입 문서와 디렉터리 표를 줄여 154,832바이트로 내렸다.
 - M16-T5에서 완료 절차의 정본 병합 단계와 대체된 결정 인용 규칙을 더해 155,203바이트로 올렸다.
+- M17-T3에서 자율 실행의 반복 상한을, M17-T2에서 작업 필드와 `tasks`·`handoff` 명령을 더해 155,932바이트로 올렸다.
+- M17-T4·T5에서 팀의 실험 표시·격리·자동 반려와 기록 조각을 더해 156,856바이트로 올렸다.
 - 예산은 내릴 수만 있게 쓰는 것이 목표다. 규칙 문서를 줄인 작업은 예산도 그만큼 내린다.

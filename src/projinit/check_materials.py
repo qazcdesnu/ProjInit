@@ -106,11 +106,11 @@ def check_private(project: Project) -> list[Problem]:
     problems = [Problem(root / path, 1, "로컬 자료가 git에 추적됨: git rm --cached로 빼고 커밋하지 않는다") for path in tracked if path]
     relative = [path.relative_to(root).as_posix() for path in files]
     ignored = subprocess.run(
-        ["git", "-C", str(root), "-c", "core.quotePath=false", "check-ignore", "--no-index", "--stdin"],
-        input="\n".join(relative) + "\n",
+        ["git", "-C", str(root), "check-ignore", "--no-index", "-z", "--stdin"],
+        # Bytes, because text input turns line ends into \r\n on Windows and git then sees other names.
+        input="\0".join(relative).encode("utf-8"),
         capture_output=True,
-        encoding="utf-8",
-    ).stdout.splitlines()
+    ).stdout.decode("utf-8").split("\0")
     if set(relative) - set(ignored):
         problems.append(
             Problem(project.private_dir, 1, f"로컬 자료가 git에서 빠지지 않음: .gitignore에 /{private}/를 더한다")

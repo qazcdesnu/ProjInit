@@ -26,6 +26,7 @@ from projinit.template import (
     common_files,
     RETIRED_FILES,
     TEAM_FILES,
+    ORCA_FILES,
     UPGRADE_FILES,
     render,
     render_common,
@@ -65,7 +66,7 @@ def package_version() -> str:
 
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, env=git_env())
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, encoding="utf-8", env=git_env())
 
 
 def repository_url(root: Path, given: str | None) -> str:
@@ -130,13 +131,13 @@ def ensure_ignored(project: Project) -> bool:
         return False
     if text and not text.endswith("\n"):
         text += "\n"
-    path.write_text(f"{text}/{name}/\n", encoding="utf-8")
+    path.write_text(f"{text}/{name}/\n", encoding="utf-8", newline="\n")
     return True
 
 
 def _write(path: Path, text: str, executable: bool) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    path.write_text(text, encoding="utf-8", newline="\n")
     if executable:
         path.chmod(0o755)
 
@@ -185,7 +186,7 @@ def refresh_actions(project: Project, strict_origin: bool = False, trusted: froz
         if not relative.startswith(f"{AGENTS_DIR}/")
         if (action := _apply_file(project.root, relative, text, strict_origin, questions, relative in trusted))
     ]
-    retired = RETIRED_FILES + (() if project.config.team.enabled else TEAM_FILES) + (() if project.config.upgrade_pr else UPGRADE_FILES)
+    retired = RETIRED_FILES + (() if project.config.team.enabled else TEAM_FILES) + (() if project.config.upgrade_pr else UPGRADE_FILES) + (() if project.config.orca else ORCA_FILES)
     for relative in retired:
         if action := _retire_file(project.root, relative, questions, strict_origin):
             actions.append(action)

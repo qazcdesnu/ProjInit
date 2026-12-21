@@ -2,7 +2,7 @@
 
 ProjInit은 **Claude Code 프로젝트 초기화 CLI**다. 빈 폴더에 문서와 코드 두 축의 규칙 체계를 깔아 주고, 그 폴더에서 Claude Code를 열어 `/start`를 입력하면 Claude가 만들 프로젝트를 물어보며 첫 작업을 시작한다. 어떤 프로젝트에서든 같은 방식으로 일하는 것이 목적이다.
 
-> 상태: 최신 릴리스는 `v0.10.0`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
+> 상태: 최신 릴리스는 `v0.11.0`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
 
 ## 무엇을 해 주나
 
@@ -23,12 +23,18 @@ ProjInit은 **Claude Code 프로젝트 초기화 CLI**다. 빈 폴더에 문서�
 - [Claude Code](https://code.claude.com/)
 - GitHub CLI `gh` — PR을 만들 때 (선택)
 
+macOS, Ubuntu, Windows에서 쓸 수 있다. 세 운영체제에서 설치부터 첫 커밋까지를 CI로 확인한다. Windows에서는 다음을 알아 둔다.
+
+- [Git for Windows](https://gitforwindows.org/)가 있어야 한다. git hook과 완료 조건, 프로젝트의 검사 명령이 그 안의 `sh`로 돈다.
+- 첫 커밋 때 hook에 실행 권한이 없다는 안내가 나오면 `git update-index --chmod=+x .githooks/pre-commit .githooks/commit-msg`를 한 번 실행한다. 다른 운영체제와 CI에서도 hook이 돌게 하기 위해서다.
+- Windows의 Claude Code와 Codex가 hook을 부르는 것까지는 아직 확인하지 않았다.
+
 ## 사용법
 
 ### 새 프로젝트 시작하기
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.10.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.11.0 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -64,7 +70,7 @@ Codex에서는 `codex plugin marketplace add qazcdesnu/ProjInit` 뒤 `codex plug
 ```sh
 mkdir -p ~/my-project/reference
 cp ~/Downloads/payment-api.pdf ~/notes/research.md ~/my-project/reference/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.10.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.11.0 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -102,7 +108,7 @@ ProjInit 없이 작업하던 프로젝트가 있으면, 새 폴더의 `legacy/<�
 ```sh
 mkdir -p ~/my-project/legacy
 rsync -a --exclude .git --exclude node_modules ~/old-project/ ~/my-project/legacy/old-project/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.10.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.11.0 projinit init --root ~/my-project
 ```
 
 `/start`를 입력하면 Claude가 기존 프로젝트를 먼저 읽고, 이해한 내용에서 출발해 제품 비전과 첫 로드맵을 함께 쓴다. 기존 프로젝트는 그 뒤로 아카이브가 되어 고치지 않는다. 참고 자료와 함께 넣어도 되며, 그러면 둘 다 먼저 읽는다. 규칙은 [자료 폴더 규칙](knowledge/procedural/MaterialRule.md)에 있다.
@@ -128,8 +134,8 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.10.0 projinit init --roo
 **터미널에서 바꾸기.** Claude 없이 바꾸려면 프로젝트 폴더에서 `workflow` 명령을 쓴다. 값 없이 실행하면 지금 값을 보여 준다. `projinit.toml`을 손으로 고치지 말고 이 명령을 쓴다. 명령은 값과 브랜치가 맞는지 확인한다.
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.10.0 projinit workflow
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.10.0 projinit workflow --pr-unit milestone --questions batch
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.11.0 projinit workflow
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.11.0 projinit workflow --pr-unit milestone --questions batch
 ```
 
 PR 단위는 새 단위에 맞는 작업 브랜치에서만 바뀐다. 맞지 않는 브랜치에서는 명령이 거부하고 이유를 알려 준다. 바꾼 설정은 커밋해야 하니 Claude에게 "작업 방식 바꾼 거 커밋해 줘"라고 맡기면 된다.
@@ -144,6 +150,8 @@ PR 단위는 새 단위에 맞는 작업 브랜치에서만 바뀐다. 맞지 �
 규칙은 작업 관리 규칙의 [결정 미루기](knowledge/procedural/TaskRule.md#410-결정-미루기), [자율 실행](knowledge/procedural/TaskRule.md#411-자율-실행), [모아서 검토](knowledge/procedural/TaskRule.md#413-모아서-검토)와 PR 규칙의 [PR 단위](knowledge/procedural/PullRequestRule.md#6-pr-단위)에 있다.
 
 ### 팀으로 일하기
+
+> 팀은 **실험 기능**이라 1.0 호환성 약속에 들지 않는다. 동작과 설정이 바뀔 수 있다.
 
 Claude Code 세션 하나(리드)가 일을 나눠 서브에이전트(작업자)에게 맡기고, 평가 서브에이전트(평가자)가 작업자의 일을 검토한 뒤 리드가 받아들이게 할 수 있다. Codex는 지금처럼 혼자 일한다.
 
@@ -204,14 +212,44 @@ projinit memory search "검색 색인 임베딩" --kind semantic
 
 semantic(사실·결정, 설계)과 episodic(사건, 작업 기록)을 찾아 파일과 줄, ID를 보여 준다. 낱말마다 그 말로 시작하는 말을 찾으므로 `색인`으로 `색인은`도 찾는다. 뜻이 같은 다른 말은 찾지 않는다. 임베딩 모델이나 저장하는 색인 없이 검색할 때마다 문서에서 바로 찾으므로 설치할 것이 없다.
 
+### 작업에 의존·범위·완료 조건 적기
+
+로드맵의 태스크나 이슈 줄 아래에 선택 필드를 적으면, 기계가 작업의 순서와 완료를 판정한다.
+
+```markdown
+- [ ] M2-T3 결제 API 오류 처리
+  - 의존: M2-T1
+  - 쓰기 범위: `src/api/**`, `tests/api/**`
+  - 완료 조건: `uv run pytest tests/api`
+```
+
+- `task start`는 의존 작업이 끝나지 않았으면 시작하지 않고, `task done`은 완료 조건 명령이 실패하면 완료하지 않는다. 팀 작업자가 끝낼 때도 완료 조건을 돌려, 실패하면 리드를 거치지 않고 되돌린다.
+- `projinit tasks --ready [--json]`은 지금 시작할 수 있는 작업(의존이 끝났고, 진행 중인 작업과 쓰기 범위가 겹치지 않는 것)을 보여 준다.
+- 자율 실행 중에는 진척 없이 멈추려 할 때 `workflow.stop_limit`번(기본 3)까지 이어 가게 하고, 새 세션이나 맥락 압축 뒤에는 `projinit handoff`의 내용(진행 중 작업, 마지막 진행 기록, 다음 작업)이 시작 안내에 들어간다.
+
+### Orca와 함께 쓰기
+
+[Orca](https://github.com/stablyai/orca)로 작업마다 git worktree를 두고 Claude Code·Codex를 나란히 돌릴 수 있다. `projinit.toml`에 다음을 넣고 다시 만든다.
+
+```toml
+[integrations.orca]
+enabled = true
+```
+
+- `orca.yaml`(worktree를 만들 때 `projinit worktree setup`으로 hook과 실행 명령을 점검)과 `.worktreeinclude`가 생긴다. Orca가 처음 한 번 setup 명령 승인을 묻는다.
+- worktree에서는 기록 명령이 작업별 기록 조각(`knowledge/episodic/tasks/<작업 ID>.md`)만 써서 병합할 때 기록이 부딪치지 않는다. 브랜치를 병합한 뒤 주 작업 트리에서 `projinit task fold`로 합친다.
+- worktree마다 브랜치와 PR이 따로 나오므로 PR 단위는 `task`로 둔다.
+- Codex를 샌드박스(`workspace-write`)로 돌리면 `~/.cache/uv`에 쓸 수 없어 `uv run`으로 부르는 기록 명령이 실패한다. 설치된 `projinit` 실행 파일을 직접 부르면 된다. 딸린 worktree의 git 폴더는 작업 폴더 밖에 있으므로 커밋도 막힐 수 있다.
+- Orca는 기본으로 사용 통계를 보내고(`ORCA_TELEMETRY_DISABLED=1`로 끈다), 모바일·클라우드 기능은 코드를 밖으로 보낸다. ProjInit은 그 기능에 기대지 않는다.
+
 ### 문서와 코드가 어긋나지 않게
 
 문서의 링크와 코드의 `@doc:` 주석으로 이어진 문서 절과 심볼은 `projinit trace`로 물을 수 있다.
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.10.0 projinit trace src/app.py#login      # 이 함수의 근거 문서 절
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.10.0 projinit trace knowledge/semantic/design/Auth.md#2-로그인   # 이 절을 구현한 심볼
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.10.0 projinit trace --all --json   # 모든 포인터
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.11.0 projinit trace src/app.py#login      # 이 함수의 근거 문서 절
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.11.0 projinit trace knowledge/semantic/design/Auth.md#2-로그인   # 이 절을 구현한 심볼
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.11.0 projinit trace --all --json   # 모든 포인터
 ```
 
 작업을 완료하면(`task done`) 그 작업에서 심볼만 바뀌고 이어진 문서 절은 그대로인 포인터(또는 그 반대)를 "다시 볼 문서 절"로 알려 준다. 막지는 않는다. 완료 절차에는 바뀐 동작을 설계·규칙 문서에 반영했는지 적는 정본 병합 단계가 있고, 설계·규칙 문서가 대체된 결정(`S<n>`)을 인용하면 검사가 잡는다.

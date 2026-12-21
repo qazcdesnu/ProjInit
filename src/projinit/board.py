@@ -150,7 +150,7 @@ def board_context(project: Project, event: dict) -> str | None:
     if not starting and seen.is_file() and seen.read_text(encoding="utf-8").strip() == digest:
         return None
     seen.parent.mkdir(parents=True, exist_ok=True)
-    seen.write_text(digest + "\n", encoding="utf-8")
+    seen.write_text(digest + "\n", encoding="utf-8", newline="\n")
     relative = path.relative_to(project.root).as_posix()
     role = role_of(team, agent_type)
     who = role.name if role else agent_type
@@ -210,7 +210,7 @@ def sync_team_spec(project: Project, event: dict) -> list[str]:
     raw_roles = tomllib.loads(config.read_text(encoding="utf-8")).get("team", {}).get("roles", {})
     if any(isinstance(fields, dict) and not fields.get("slot") for fields in raw_roles.values()):
         text = config.read_text(encoding="utf-8")
-        config.write_text(replace_team_section(text, project.config.team), encoding="utf-8")
+        config.write_text(replace_team_section(text, project.config.team), encoding="utf-8", newline="\n")
         changed.append(CONFIG_FILE)
     return changed + refresh_common(project)
 
