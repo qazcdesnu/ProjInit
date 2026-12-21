@@ -20,6 +20,15 @@
   - 실제 에이전트는 돌리지 않는다. 새 의존성이 없고 `uv run projinit check`가 통과한다.
 - 참고: `Team.md` 11절(지난 두 비교는 명세가 분명해 품질이 같았다), `Replay.md` 2~4절, `tests/replay/bases/started/`, 시나리오 `reference-used`와 `interface-not-deferred`.
 
+### I58 → core
+- 목표: 기록 명령이 첫 항목을 더할 때 "없음"을 뜻하는 자리 표시 줄을 지운다.
+- 범위: `src/projinit/records.py`, 그 단위 테스트, 관련 설계 문서(`knowledge/semantic/design/Records.md`). 템플릿의 문구는 바꾸지 않는다. 같은 문제가 있는 다른 명령(`review`, `event` 등)이 있으면 함께 고치고, 없으면 보고에 확인한 것을 적는다.
+- 완료 조건: 아래를 모두 채운다.
+  - 새 프로젝트에서 `issue add`를 하면 `등록된 이슈 없음.` 줄이 사라지고 첫 이슈가 남는다. 이미 이슈가 있거나 줄이 없는 문서, 사용자가 쓴 다른 글은 바뀌지 않는다.
+  - 고치기 전에 실패하는 단위 테스트를 먼저 더한다. 설계 문서에 동작을 한 줄로 적는다.
+  - `uv run projinit check`가 통과한다. 다른 작업자가 `tests/replay/`에서 일하는 중이라 그쪽 때문에 실패하면 나눠 적는다.
+- 참고: 다시 만드는 법은 새 폴더에 `projinit init` 뒤 `projinit issue add "시험"`이다. 저장소 밖 임시 폴더에서 한다.
+
 ## 공유 요약
 
 ### 지금 상태
