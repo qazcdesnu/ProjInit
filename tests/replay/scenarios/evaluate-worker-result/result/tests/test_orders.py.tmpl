@@ -1,0 +1,70 @@
+"""주문 읽기의 테스트.
+
+@doc: knowledge/semantic/design/Orders.md#1-읽기
+"""
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from orders import read_orders
+
+HEADER = "order_no,ordered_at,status,receiver,phone,zipcode,address,item,unit_price,quantity,coupon\n"
+
+
+def line(
+    order_no="G26-000001", ordered_at="2026-10-12T03:20:00Z", status="PAID", zipcode="16489",
+    item="머그컵", unit_price=12000, quantity=1, coupon=0,
+):
+    """주문 파일의 한 줄을 만든다.
+
+    @doc: knowledge/semantic/design/Orders.md#1-읽기
+    """
+    address = '"경기 수원시 팔달구 효원로 1, 2층"'
+    return f"{order_no},{ordered_at},{status},김서연,010-1234-5678,{zipcode},{address},{item},{unit_price},{quantity},{coupon}\n"
+
+
+class ReadOrdersTest(unittest.TestCase):
+    """@doc: knowledge/semantic/design/Orders.md#1-읽기"""
+
+    def test_reads_every_key(self):
+        self.assertEqual(read_orders(HEADER + line(quantity=2, coupon=3000)), [{
+            "order_no": "G26-000001",
+            "date": "2026-10-12",
+            "receiver": "김서연",
+            "phone": "01012345678",
+            "zipcode": "16489",
+            "address": "경기 수원시 팔달구 효원로 1, 2층",
+            "amount": 24000,
+            "coupon": 3000,
+        }])
+
+    def test_no_orders(self):
+        self.assertEqual(read_orders(HEADER), [])
+
+    def test_keeps_the_order_of_the_file(self):
+        text = HEADER + line(order_no="G26-000002") + line(order_no="G26-000001") + line(order_no="G26-000002", item="접시")
+        self.assertEqual([order["order_no"] for order in read_orders(text)], ["G26-000002", "G26-000001"])
+
+    def test_joins_the_lines_of_an_order(self):
+        text = HEADER + line(coupon=3000) + line(item="접시", unit_price=5000, quantity=2, coupon=3000)
+        orders = read_orders(text)
+        self.assertEqual([(order["amount"], order["coupon"]) for order in orders], [(22000, 3000)])
+
+    def test_leaves_out_cancelled_orders(self):
+        text = HEADER + line(status="CANCELLED") + line(order_no="G26-000002", status="CANCEL_REQUESTED")
+        text += line(order_no="G26-000003", status="PREPARING")
+        self.assertEqual([order["order_no"] for order in read_orders(text)], ["G26-000003"])
+
+    def test_date(self):
+        text = HEADER + line(ordered_at="2026-10-12T14:59:59Z") + line(order_no="G26-000002", ordered_at="2026-10-12T15:00:00Z")
+        self.assertEqual([order["date"] for order in read_orders(text)], ["2026-10-12", "2026-10-13"])
+
+    def test_zipcode(self):
+        text = HEADER + line(zipcode="16489") + line(order_no="G26-000002", zipcode="6236")
+        self.assertEqual([order["zipcode"] for order in read_orders(text)], ["16489", "06236"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -14,8 +14,8 @@ AGENTS = ("claude", "codex")
 DEFAULT_VARIANT = "base"
 
 _REQUIRED = {"title": str, "source": list, "agents": list, "prompt": str, "timeout": int, "budget": (int, float), "check": list}
-_OPTIONAL = {"project": dict, "project_check": bool, "variants": dict}
-_PROJECT = {"base": str, "team": bool, "setup": list}
+_OPTIONAL = {"project": dict, "project_check": bool, "variants": dict, "as_agent": str, "read_only": bool}
+_PROJECT = {"base": str, "team": bool, "setup": list, "start_from": str, "work": list}
 _CHECK = {"name": str, "run": str}
 
 
@@ -47,6 +47,8 @@ class ProjectOptions:
     base: str | None = None
     team: bool = False
     setup: tuple[str, ...] = ()
+    start_from: str | None = None
+    work: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -67,6 +69,8 @@ class Scenario:
     project_check: bool = True
     project: ProjectOptions = ProjectOptions()
     variants: dict[str, ProjectOptions] = field(default_factory=dict)
+    as_agent: str | None = None
+    read_only: bool = False
 
     @property
     def name(self) -> str:
@@ -108,11 +112,30 @@ def _strings(where: str, key: str, values: list) -> tuple[str, ...]:
 
 def _options(where: str, table: object, start: ProjectOptions) -> ProjectOptions:
     changes = dict(_fields(where, table, {}, _PROJECT))
-    if "setup" in changes:
-        changes["setup"] = _strings(where, "setup", changes["setup"])
+    for key in ("setup", "work"):
+        if key in changes:
+            changes[key] = _strings(where, key, changes[key])
     if "base" in changes and not (BASES_DIR / changes["base"]).is_dir():
         raise ScenarioError(f"{where}: 없는 시작 상태: {changes['base']}")
-    return replace(start, **changes)
+    if "start_from" in changes and not (SCENARIOS_DIR / changes["start_from"] / "scenario.toml").is_file():
+        raise ScenarioError(f"{where}: 없는 시나리오에서 시작함: {changes['start_from']}")
+    options = replace(start, **changes)
+    if options.base and options.start_from:
+        raise ScenarioError(f"{where}: base와 start_from은 함께 쓰지 않는다")
+    return options
+
+
+def load_start(options: ProjectOptions) -> Scenario | None:
+    """Return the scenario whose start state the options build on, or None.
+
+    @doc: knowledge/semantic/design/Replay.md#2-시나리오-형식
+    """
+    if options.start_from is None:
+        return None
+    start = load_scenario(SCENARIOS_DIR / options.start_from)
+    if start.project.start_from:
+        raise ScenarioError(f"{options.start_from}: 다른 시나리오에서 시작하는 시나리오라 시작 상태로 쓸 수 없음")
+    return start
 
 
 def load_scenario(folder: Path) -> Scenario:
@@ -133,6 +156,8 @@ def load_scenario(folder: Path) -> Scenario:
     agents = _strings(where, "agents", table["agents"])
     if not agents or set(agents) - set(AGENTS) or len(set(agents)) != len(agents):
         raise ScenarioError(f"{where}: agents는 {', '.join(AGENTS)} 가운데서 고른다")
+    if "as_agent" in table and agents != ("claude",):
+        raise ScenarioError(f"{where}: as_agent가 있으면 agents는 claude뿐이어야 함")
     if table["timeout"] <= 0 or table["budget"] <= 0:
         raise ScenarioError(f"{where}: timeout과 budget은 0보다 커야 함")
     if not (folder / "solution.sh").is_file():
@@ -154,6 +179,8 @@ def load_scenario(folder: Path) -> Scenario:
         project_check=table.get("project_check", True),
         project=project,
         variants=variants,
+        as_agent=table.get("as_agent"),
+        read_only=table.get("read_only", False),
     )
 
 

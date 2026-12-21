@@ -8,11 +8,12 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from tests.replay.process import run_shell
-from tests.replay.project import STEP_TIMEOUT, BuildError, Subject, Workspace, build_workspace, copy_files
-from tests.replay.scenario import Check, Scenario
+from tests.replay.project import STEP_TIMEOUT, BuildError, Subject, Workspace, build_workspace, copy_files, file_states
+from tests.replay.scenario import Check, Scenario, load_start
 
 CHECK_TIMEOUT = 120
 PROJECT_CHECK = Check("projinit check", '"$PROJINIT" check')
+READ_ONLY_CHECK = "프로젝트를 바꾸지 않았다"
 _OUTPUT_CHARS = 4000
 
 
@@ -33,11 +34,18 @@ def judge(scenario: Scenario, workspace: Workspace, common: bool = True) -> list
 
     @doc: knowledge/semantic/design/Replay.md#3-실행
     """
+    outcomes = []
+    if scenario.read_only:
+        # Before the checks, which run the project's code.
+        now = file_states(workspace.root)
+        changed = sorted(name for name in now.keys() | workspace.files.keys() if now.get(name) != workspace.files.get(name))
+        outcomes.append(CheckOutcome(READ_ONLY_CHECK, not changed, "\n".join(changed)[-_OUTPUT_CHARS:]))
     shutil.rmtree(workspace.hidden, ignore_errors=True)
     workspace.hidden.mkdir()
-    copy_files(scenario.folder / "hidden", workspace.hidden)
+    other = load_start(scenario.options().get(workspace.variant, scenario.project))
+    for folder in ([other.folder] if other else []) + [scenario.folder]:
+        copy_files(folder / "hidden", workspace.hidden)
     checks = scenario.checks + ((PROJECT_CHECK,) if common and scenario.project_check else ())
-    outcomes = []
     for check in checks:
         done = run_shell(check.run, workspace.root, workspace.env(), CHECK_TIMEOUT)
         output = done.stdout + done.stderr + ("시간 초과\n" if done.returncode is None else "")
@@ -66,7 +74,7 @@ def verify_scenario(scenario: Scenario, subject: Subject, agent: str | None = No
     for variant, options in scenario.options().items():
         where = f"{scenario.name}/{variant}"
         try:
-            start = build_workspace(scenario, options, agent or scenario.agents[0], subject)
+            start = build_workspace(scenario, options, agent or scenario.agents[0], subject, variant)
         except BuildError as error:
             problems.append(f"{where}: 프로젝트를 만들지 못함: {error}")
             continue

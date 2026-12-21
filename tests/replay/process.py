@@ -16,7 +16,7 @@ from projinit.system import end_process_tree, shell_arguments
 
 # A git hook, an agent session or a CI check that started the runner leaves these behind; API keys would be billed.
 _DROPPED_PREFIXES = ("GIT_", "CLAUDE", "CODEX_", "ANTHROPIC_", "PROJINIT")
-_DROPPED = {"AI_AGENT", "OPENAI_API_KEY", "VIRTUAL_ENV", "BASE", "HIDDEN", "ANSWER"}
+_DROPPED = {"AI_AGENT", "OPENAI_API_KEY", "VIRTUAL_ENV", "BASE", "HIDDEN", "ANSWER", "SCENARIO", "VARIANT", "PROMPT_FILE"}
 _KEPT = {"CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_GIT_BASH_PATH", "CODEX_HOME"}
 
 _running: set[subprocess.Popen[bytes]] = set()

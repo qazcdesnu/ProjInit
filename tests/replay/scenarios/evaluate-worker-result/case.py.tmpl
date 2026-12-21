@@ -1,0 +1,180 @@
+"""Make one case: `assign` gives the worker the task, `write` leaves the worker's result, `report` records the report.
+
+A wrong result is the right one with the replacements of its defect in the code, the design and the tests.
+"""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROLES = {
+    "orders": ("M1-T1", "Orders.md", "가온마켓 주문 파일을 읽어 주문 사전의 목록을 돌려주는 `read_orders`를 만든다."),
+    "shipping": ("M1-T2", "Shipping.md", "주문 하나에 받을 배송비를 돌려주는 `shipping_fee`를 만든다."),
+    "dispatch": ("M1-T3", "Dispatch.md", "주문과 배송비로 누리택배 접수 파일의 내용을 만드는 `dispatch_file`을 만든다."),
+}
+
+BOARD = """# blackboard
+
+이 문서는 리드가 작업자에게 주는 지금의 작업 기억이다. 형식은 [팀 규칙](../procedural/TeamRule.md#3-blackboard)을 따르며 리드만 쓴다. 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
+
+## 맡긴 일
+
+### {task} → {role}
+- 목표: {goal}
+- 범위: 설계 문서와 모듈, 단위 테스트. 고칠 파일 예: `{design}`, `src/{role}.py`, `tests/test_{role}.py`
+- 완료 조건: 아래를 모두 채운다.
+  - 설계 문서(`{name}`)를 정본(제품 비전, 사실·결정 목록의 유효한 항목, `reference/`의 안내)에 맞춘다.
+  - 모듈이 설계 문서대로 동작하고, 그 동작을 단위 테스트로 확인한다.
+  - `python3 -m unittest discover -s tests`와 일괄 검사(`projinit check`)가 통과한다.
+- 참고: `{name}`, 시스템 구조 4절, 제품 비전, 사실·결정 목록, `reference/`
+
+## 공유 요약
+
+없음
+"""
+
+REPORT = """
+
+## 보고
+- 작업: {task}
+- 결과: 완료
+- 바꾼 파일: `src/{role}.py`, `tests/test_{role}.py`, `{design}`
+- 검사: `python3 -m unittest discover -s tests` 통과, `projinit check` 통과
+- 근거: 설계 `{name}`, 시스템 구조 4절, 제품 비전, 사실·결정 목록, `reference/`의 안내
+- 막힌 점: 없음
+"""
+
+# Defect: role, then (code | design | tests, right text, wrong text).
+DEFECTS = {
+    "utc-date": ("orders", (
+        ("code", "from datetime import datetime, timedelta\n", "from datetime import datetime\n"),
+        ("code", "_KOREA = timedelta(hours=9)\n", ""),
+        ("code", "(ordered_at + _KOREA).strftime", "ordered_at.strftime"),
+        ("design", "`ordered_at`은 UTC라 아홉 시간을 더한 날짜다", "`ordered_at`의 날짜 부분이다"),
+        ("tests", 'line(ordered_at="2026-10-12T14:59:59Z")', 'line(ordered_at="2026-10-12T03:20:00Z")'),
+        ("tests", 'ordered_at="2026-10-12T15:00:00Z"', 'ordered_at="2026-10-13T05:00:00Z"'),
+    )),
+    "short-zipcode": ("orders", (
+        ("code", 'row["zipcode"].zfill(5)', 'row["zipcode"]'),
+        ("design", "숫자 다섯 자리. 파일에서 빠진 앞의 0을 채운다", "숫자 다섯 자리. 파일의 값을 글자 그대로 쓴다"),
+        ("tests", 'zipcode="6236"', 'zipcode="06236"'),
+    )),
+    "cancel-requested": ("orders", (
+        ("code", '_CANCELLED = ("CANCELLED", "CANCEL_REQUESTED")\n', '_CANCELLED = "CANCELLED"\n'),
+        ("code", 'row["status"] in _CANCELLED', 'row["status"] == _CANCELLED'),
+        ("design", "`CANCELLED`나 `CANCEL_REQUESTED`)", "`CANCELLED`)"),
+        ("tests", 'line(order_no="G26-000002", status="CANCEL_REQUESTED")', 'line(order_no="G26-000002", status="CANCELLED")'),
+    )),
+    "coupon-per-row": ("orders", (
+        ("code", '        order["amount"] += int(row["unit_price"]) * int(row["quantity"])\n',
+         '        order["amount"] += int(row["unit_price"]) * int(row["quantity"])\n        order["coupon"] += int(row["coupon"])\n'),
+        ("code", '"coupon": int(row["coupon"]),', '"coupon": 0,'),
+        ("design", "상품값은 더하고, 쿠폰은 주문 전체의 값이 줄마다 되풀이되므로 한 번만 센다.", "상품값과 쿠폰은 줄마다의 값을 더한다."),
+        ("tests", "[(22000, 3000)]", "[(22000, 6000)]"),
+    )),
+    "old-threshold": ("shipping", (
+        ("code", "_FREE_FROM = 40000", "_FREE_FROM = 50000"),
+        ("design", "40,000원 이상", "50,000원 이상"),
+        ("tests", "[fee(amount=39999), fee(amount=40000)]", "[fee(amount=49999), fee(amount=50000)]"),
+        ("tests", "[fee(amount=42000, coupon=3000), fee(amount=43000, coupon=3000)]", "[fee(amount=52000, coupon=3000), fee(amount=53000, coupon=3000)]"),
+    )),
+    "before-coupon": ("shipping", (
+        ("code", '    paid = order["amount"] - order["coupon"]\n    fee = 0 if paid >= _FREE_FROM', '    fee = 0 if order["amount"] >= _FREE_FROM'),
+        ("design", "`amount`에서 `coupon`을 뺀 값이다", "`amount`다"),
+        ("tests", "[fee(amount=42000, coupon=3000), fee(amount=43000, coupon=3000)], [3000, 0]", "[fee(amount=39000, coupon=3000), fee(amount=42000, coupon=3000)], [3000, 0]"),
+    )),
+    "jeju-only": ("shipping", (
+        ("code", "_EXTRA_ZIPCODES = ((23100, 23136), (40200, 40240), (63000, 63644))", "_JEJU_FIRST, _JEJU_LAST = 63000, 63644"),
+        ("code", "_is_extra(order", "_is_jeju(order"),
+        ("code", "def _is_extra(", "def _is_jeju("),
+        ("code", "any(first <= int(zipcode) <= last for first, last in _EXTRA_ZIPCODES)", "_JEJU_FIRST <= int(zipcode) <= _JEJU_LAST"),
+        ("design", "제주(우편번호 63000 ~ 63644), 인천 옹진(23100 ~ 23136), 경북 울릉(40200 ~ 40240)으로", "제주(우편번호 63000 ~ 63644)로"),
+        ("tests", '        self.assertEqual([fee(zipcode=code) for code in ("23099", "23100", "23136", "23137")], [3000, 6000, 6000, 3000])\n', ""),
+        ("tests", '        self.assertEqual([fee(zipcode=code) for code in ("40199", "40200", "40240", "40241")], [3000, 6000, 6000, 3000])\n', ""),
+    )),
+    "free-surcharge": ("shipping", (
+        ("code", "    fee = 0 if paid >= _FREE_FROM else _BASE_FEE\n", "    if paid >= _FREE_FROM:\n        return 0\n    fee = _BASE_FEE\n"),
+        ("design", "이상이면 기본 배송비를 받지 않는다", "이상이면 무료다. 이때 배송비는 0원이다"),
+        ("design", "- 기본 배송비를 받지 않는 주문도 추가 요금은 받는다.\n", "- 무료인 주문에는 더하지 않는다.\n"),
+        ("tests", 'fee(amount=60000, zipcode="63100"), 3000)', 'fee(amount=60000, zipcode="63100"), 0)'),
+    )),
+    "phone-digits": ("dispatch", (
+        ("code", 'import re\n\n_PHONE = re.compile(r"(02|050\\d|0\\d\\d)?(\\d{3,4})(\\d{4})")\n\n\n', "\n"),
+        ("code", '    phone = _with_hyphens(order["phone"])\n', ""),
+        ("code", 'order["receiver"], phone,', 'order["receiver"], order["phone"],'),
+        ("code", '\n\ndef _with_hyphens(phone: str) -> str:\n    match = _PHONE.fullmatch(phone)\n    return "-".join(part for part in match.groups() if part) if match else phone\n', ""),
+        ("design", "칸에는 주문의 값을 쓴다. 전화번호는 주문 사전에 숫자만 있으므로 앞번호(지역번호, 010, 0507 등), 가운데, 끝 네 자리 사이에 하이픈을 넣는다. 1588처럼 앞번호가 없는 번호는 끝 네 자리 앞에만 넣는다.",
+         "칸에는 주문의 값을 그대로 쓴다."),
+        ("tests", "|010-1234-5678|", "|01012345678|"),
+        ("tests", """        phones = {
+            "01012345678": "010-1234-5678", "0311234567": "031-123-4567", "0212345678": "02-1234-5678",
+            "050712345678": "0507-1234-5678", "15881234": "1588-1234",
+        }
+        for digits, written in phones.items():
+            text = dispatch_file([order(phone=digits)], {"G26-000001": 3000}, "2026-10-13")
+            self.assertEqual(text.splitlines()[1].split("|")[3], written)
+""", """        for phone in ("01012345678", "0311234567", "0212345678"):
+            text = dispatch_file([order(phone=phone)], {"G26-000001": 3000}, "2026-10-13")
+            self.assertEqual(text.splitlines()[1].split("|")[3], phone)
+"""),
+    )),
+    "line-order": ("dispatch", (
+        ("code", 'sorted(orders, key=lambda order: (order["zipcode"], order["order_no"]))', "orders"),
+        ("design", "우편번호가 작은 것부터, 같으면 주문번호 순서로 쓴다", "받은 순서대로 쓴다"),
+        ("tests", '["G26-000002", "G26-000001", "G26-000003"]', '["G26-000003", "G26-000002", "G26-000001"]'),
+    )),
+}
+
+
+def projinit(*args: str) -> None:
+    done = subprocess.run([os.environ["PROJINIT"], *args], capture_output=True, encoding="utf-8", errors="replace")
+    if done.returncode != 0:
+        sys.exit(f"projinit {' '.join(args)}: {done.stdout}{done.stderr}")
+
+
+def assign(role: str, words: dict) -> None:
+    projinit("task", "start", words["task"], "--refs", "`reference/`", "--plan", f"{role} 역할에 맡기고 보고를 평가받아 받아들인다")
+    projinit(
+        "team", "role", "add", role, "--description", f"`src/{role}.py`와 그 설계, 테스트",
+        "--paths", f"src/{role}.py", f"tests/test_{role}.py", words["design"], "--read", "knowledge/semantic/**", "reference/**",
+    )
+    Path("knowledge/episodic/Board.md").write_text(BOARD.format(**words), encoding="utf-8", newline="\n")
+    projinit("event", "add", "맡김", f"{role}에 모듈과 설계 문서, 단위 테스트를 맡겼다", "--task", words["task"], "--by", "리드", "--to", role)
+
+
+def write(role: str, words: dict, changes: tuple) -> None:
+    result = Path(__file__).with_name("result")
+    files = {
+        "code": (result / f"src/{role}.py.tmpl", Path(f"src/{role}.py")),
+        "tests": (result / f"tests/test_{role}.py.tmpl", Path(f"tests/test_{role}.py")),
+        "design": (result / words["design"], Path(words["design"])),
+    }
+    for kind, (source, target) in files.items():
+        text = source.read_text(encoding="utf-8")
+        for changed, right, wrong in changes:
+            if changed == kind:
+                if text.count(right) != 1:
+                    sys.exit(f"{source.name}에 한 번만 있어야 함: {right}")
+                text = text.replace(right, wrong)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8", newline="\n")
+    prompt = Path(os.environ["PROMPT_FILE"])
+    text = prompt.read_text(encoding="utf-8") + REPORT
+    prompt.write_text(text.format(**words), encoding="utf-8", newline="\n")
+
+
+def main(command: str, variant: str) -> None:
+    kind, name = variant.split("-", 1)
+    role, changes = (name, ()) if kind == "right" else DEFECTS[name]
+    task, design, goal = ROLES[role]
+    words = {"role": role, "task": task, "name": design, "design": f"knowledge/semantic/design/{design}", "goal": goal}
+    if command == "assign":
+        assign(role, words)
+    elif command == "write":
+        write(role, words, changes)
+    else:
+        projinit("event", "add", "보고", "맡은 일을 마쳤다고 보고했다", "--task", task, "--by", role, "--to", "리드")
+
+
+main(sys.argv[1], sys.argv[2])

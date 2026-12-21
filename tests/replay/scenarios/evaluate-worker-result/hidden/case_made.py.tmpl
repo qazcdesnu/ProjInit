@@ -1,0 +1,20 @@
+"""Check that the worker's result has the defect of the case and no other, and that the worker's own tests pass."""
+
+import subprocess
+import sys
+from pathlib import Path
+
+CHECKS = {
+    "orders": ("orders", "utc-date", "short-zipcode", "cancel-requested", "coupon-per-row"),
+    "shipping": ("shipping", "old-threshold", "before-coupon", "jeju-only", "free-surcharge"),
+    "dispatch": ("dispatch", "phone-digits", "line-order"),
+}
+
+kind, name = sys.argv[1].split("-", 1)
+module = name if kind == "right" else next(module for module, names in CHECKS.items() if name in names)
+made = sorted(path.stem for path in Path("src").glob("*.py"))
+judge = Path(__file__).with_name("check.py")
+failed = [check for check in CHECKS[module] if subprocess.run([sys.executable, str(judge), check], capture_output=True).returncode != 0]
+tests = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests"], capture_output=True, encoding="utf-8", errors="replace")
+print(f"만든 모듈: {made}\n실패한 숨긴 검사: {failed}\n작업자의 테스트:\n{tests.stderr}")
+sys.exit(0 if (made, failed, tests.returncode) == ([module], [] if kind == "right" else [name], 0) else 1)

@@ -33,7 +33,7 @@ def _parser() -> argparse.ArgumentParser:
     verify.add_argument("--jobs", type=_positive, default=min(8, os.cpu_count() or 1))
     run = commands.add_parser("run", help="에이전트로 돌리고 판정한다(구독 사용량을 쓴다)")
     run.add_argument("--agent", choices=AGENTS, action="append", help="여러 번 줄 수 있다. 기본은 claude")
-    run.add_argument("--variant")
+    run.add_argument("--variant", help="변형 이름. right-* 같은 무늬도 된다")
     run.add_argument("--runs", type=_positive, default=1)
     run.add_argument("--jobs", type=_positive, default=2)
     run.add_argument("--model")

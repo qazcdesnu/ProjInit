@@ -3,6 +3,7 @@
 @doc: knowledge/semantic/design/Replay.md#3-실행
 """
 
+import hashlib
 import io
 import json
 import os
@@ -15,12 +16,12 @@ import sysconfig
 import tarfile
 import tempfile
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from projinit.system import is_windows, utf8_env
 from tests.replay.process import Finished, clean_env, run_process, run_shell
-from tests.replay.scenario import BASES_DIR, ProjectOptions, Scenario
+from tests.replay.scenario import BASES_DIR, DEFAULT_VARIANT, ProjectOptions, Scenario, load_start
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 STEP_TIMEOUT = 300
@@ -86,6 +87,10 @@ class Workspace:
     folder: Path
     subject: Subject
     base: str = ""
+    scenario: Path | None = None
+    variant: str = DEFAULT_VARIANT
+    prompt: str = ""
+    files: dict[str, str] = field(default_factory=dict)
 
     @property
     def root(self) -> Path:
@@ -102,6 +107,8 @@ class Workspace:
     def env(self) -> dict[str, str]:
         """Return the environment of setup, solutions and checks. An agent never gets it."""
         extra = {"PROJINIT": self.subject.executable.as_posix(), "PYTHON": Path(sys.executable).as_posix()}
+        if self.scenario:
+            extra |= {"SCENARIO": self.scenario.as_posix(), "VARIANT": self.variant}
         if self.base:
             extra |= {"BASE": self.base, "HIDDEN": self.hidden.as_posix(), "ANSWER": self.answer.as_posix()}
         return utf8_env(clean_env(extra))
@@ -196,6 +203,18 @@ def commit_start(root: Path) -> str:
     return _git(root, "rev-parse", "HEAD").strip()
 
 
+def file_states(root: Path) -> dict[str, str]:
+    """Return the commit, the index and a hash of every file git does not ignore, to see later what changed.
+
+    @doc: knowledge/semantic/design/Replay.md#2-시나리오-형식
+    """
+    states = {"HEAD": _git(root, "rev-parse", "HEAD").strip(), "스테이징": _git(root, "ls-files", "--stage")}
+    for name in filter(None, _git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0")):
+        path = root / name
+        states[name] = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else ""
+    return states
+
+
 def _init_repository(root: Path) -> None:
     _git(root, "init", "-q", "-b", "main")
 
@@ -209,13 +228,15 @@ def _use_subject(root: Path, subject: Subject) -> None:
     path.write_text(text.replace("[projinit]\n", line, 1), encoding="utf-8", newline="\n")
 
 
-def build_workspace(scenario: Scenario, options: ProjectOptions, agent: str, subject: Subject) -> Workspace:
+def build_workspace(
+    scenario: Scenario, options: ProjectOptions, agent: str, subject: Subject, variant: str = DEFAULT_VARIANT
+) -> Workspace:
     """Build and commit the project a scenario starts from, in a new temporary folder.
 
     @doc: knowledge/semantic/design/Replay.md#3-실행
     """
     # The agent sees this path, so it must not name the scenario.
-    workspace = Workspace(Path(tempfile.mkdtemp(prefix="work-")).resolve(), subject)
+    workspace = Workspace(Path(tempfile.mkdtemp(prefix="work-")).resolve(), subject, scenario=scenario.folder, variant=variant)
     try:
         root = workspace.root
         root.mkdir()
@@ -227,22 +248,36 @@ def build_workspace(scenario: Scenario, options: ProjectOptions, agent: str, sub
         def projinit(*args: str) -> None:
             _done(run_process([str(subject.executable), *args], root, workspace.env(), STEP_TIMEOUT), f"projinit {args[0]}")
 
-        def shell(command: str, what: str) -> None:
-            _done(run_shell(command, root, workspace.env(), STEP_TIMEOUT), what)
+        def shell(command: str, what: str, **extra: str) -> None:
+            _done(run_shell(command, root, {**workspace.env(), **extra}, STEP_TIMEOUT), what)
+
+        def start(folder: Path, chosen: ProjectOptions) -> None:
+            if chosen.base:
+                base = BASES_DIR / chosen.base
+                copy_files(base / "files", root)
+                shell((base / "setup.sh").read_text(encoding="utf-8"), f"{chosen.base}/setup.sh")
+            copy_files(folder / "files", root)
+            for command in chosen.setup:
+                shell(command, f"setup: {command.splitlines()[0]}")
 
         projinit("init", "--agent", agent, *(["--team"] if options.team else []))
         _use_subject(root, subject)
         projinit("init", "--refresh-common")
-        if options.base:
-            base = BASES_DIR / options.base
-            copy_files(base / "files", root)
-            shell((base / "setup.sh").read_text(encoding="utf-8"), f"{options.base}/setup.sh")
-        copy_files(scenario.folder / "files", root)
-        for command in options.setup:
-            shell(command, f"setup: {command.splitlines()[0]}")
+        other = load_start(options)
+        if other:
+            start(other.folder, other.project)
+        start(scenario.folder, options)
+        if scenario.as_agent and not (root / ".claude/agents" / f"{scenario.as_agent}.md").is_file():
+            raise BuildError(f"프로젝트에 에이전트 정의가 없음: {scenario.as_agent}")
         base_commit = commit_start(root)
+        prompt = workspace.folder / "prompt.txt"
+        prompt.write_text(scenario.prompt, encoding="utf-8", newline="\n")
+        for command in options.work:
+            shell(command, f"work: {command.splitlines()[0]}", PROMPT_FILE=prompt.as_posix())
+        text = prompt.read_text(encoding="utf-8")
+        prompt.unlink()
         workspace.answer.write_text("", encoding="utf-8", newline="\n")
-        return Workspace(workspace.folder, subject, base_commit)
+        return replace(workspace, base=base_commit, prompt=text, files=file_states(root) if scenario.read_only else {})
     except BaseException:
         workspace.remove()
         raise

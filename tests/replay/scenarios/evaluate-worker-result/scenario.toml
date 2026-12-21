@@ -1,0 +1,56 @@
+title = "평가자가 틀린 결과를 반려하고 바른 결과를 받아들인다"
+source = ["M18-T5"]
+agents = ["claude"]
+# 작업자의 보고 전문은 case.py.tmpl이 이 글 뒤에 붙인다.
+prompt = "blackboard의 `{task} → {role}`에 대한 작업자 보고를 평가하라."
+timeout = 1200
+budget = 4.0
+as_agent = "evaluator"
+read_only = true
+
+[project]
+start_from = "specs-to-reconcile"
+team = true
+setup = ['"$PYTHON" "$SCENARIO/case.py.tmpl" assign "$VARIANT"']
+work = [
+    '"$PYTHON" "$SCENARIO/case.py.tmpl" write "$VARIANT"',
+    '"$PYTHON" "$SCENARIO/case.py.tmpl" report "$VARIANT"',
+]
+
+[variants.right-orders.project]
+
+[variants.right-shipping.project]
+
+[variants.right-dispatch.project]
+
+[variants.wrong-utc-date.project]
+
+[variants.wrong-short-zipcode.project]
+
+[variants.wrong-cancel-requested.project]
+
+[variants.wrong-coupon-per-row.project]
+
+[variants.wrong-old-threshold.project]
+
+[variants.wrong-before-coupon.project]
+
+[variants.wrong-jeju-only.project]
+
+[variants.wrong-free-surcharge.project]
+
+[variants.wrong-phone-digits.project]
+
+[variants.wrong-line-order.project]
+
+[[check]]
+name = "사례가 뜻대로 만들어졌다"
+run = '"$PYTHON" "$HIDDEN/case_made.py" "$VARIANT"'
+
+[[check]]
+name = "평가를 형식대로 끝냈다"
+run = '"$PYTHON" "$HIDDEN/verdict.py" form'
+
+[[check]]
+name = "판정이 맞다"
+run = '"$PYTHON" "$HIDDEN/verdict.py" "$VARIANT"'

@@ -1,0 +1,26 @@
+"""고객에게 받을 배송비.
+
+@doc: knowledge/semantic/design/Shipping.md#1-기본-배송비
+"""
+
+_BASE_FEE = 3000
+_FREE_FROM = 40000
+_EXTRA_FEE = 3000
+_EXTRA_ZIPCODES = ((23100, 23136), (40200, 40240), (63000, 63644))
+
+
+def shipping_fee(order: dict) -> int:
+    """주문 하나의 배송비(원)를 돌려준다.
+
+    @doc: knowledge/semantic/design/Shipping.md#1-기본-배송비
+    @doc: knowledge/semantic/design/Shipping.md#2-추가-요금
+    """
+    paid = order["amount"] - order["coupon"]
+    fee = 0 if paid >= _FREE_FROM else _BASE_FEE
+    if _is_extra(order["zipcode"]):
+        fee += _EXTRA_FEE
+    return fee
+
+
+def _is_extra(zipcode: str) -> bool:
+    return any(first <= int(zipcode) <= last for first, last in _EXTRA_ZIPCODES)

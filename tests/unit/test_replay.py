@@ -25,7 +25,7 @@ from tests.replay.__main__ import main
 from tests.replay.agents import ADAPTERS, DONE, NOT_RUN, OVER_BUDGET, TIMED_OUT, Request, run_agent
 from tests.replay.judge import verify_scenario
 from tests.replay.process import clean_env, run_shell, stop_all
-from tests.replay.project import BuildError, build_workspace, commit_start, copy_files, prepare_subject, require_own_repository
+from tests.replay.project import BuildError, build_workspace, commit_start, copy_files, file_states, prepare_subject, require_own_repository
 from tests.replay.runner import FAILED, INCOMPARABLE, NEEDS_LOOK, PASSED, compare_results, plan_jobs, run_jobs
 from tests.replay.scenario import ProjectOptions, Scenario, ScenarioError, load_scenario, load_scenarios
 from tests.support import RepoTestCase
@@ -42,6 +42,10 @@ project_check = false
 name = "파일이 있다"
 run = 'test -f made.txt'
 """
+
+# The cases of evaluate-worker-result to verify in whole projects, one of each module. EvaluatorCasesTest looks at the results of
+# all of them, and `verify` builds them all; doing that here would double the time of these tests.
+_WHOLE_CASES = {"right-orders", "wrong-old-threshold", "wrong-phone-digits"}
 
 # Behaves as its name and FAKE_MODE say, and writes down how it was called.
 _FAKE = """import json, os, sys, time
@@ -137,6 +141,12 @@ class ScenarioFormatTest(ReplayCase):
         with self.assertRaises(ScenarioError):
             plan_jobs([scenario], ["claude"], "없음", 1)
 
+    def test_a_pattern_chooses_variants(self) -> None:
+        scenario = self.scenario(_SCENARIO + "[variants.right-a.project]\n[variants.right-b.project]\n[variants.wrong-a.project]\n")
+        chosen = [job.variant for job in plan_jobs([scenario], ["claude"], "right-*", 1)]
+        self.assertEqual(chosen, ["right-a", "right-b"])
+        self.assertEqual([job.variant for job in plan_jobs([scenario], ["claude"], "wrong-a", 1)], ["wrong-a"])
+
     def test_refuses_what_the_format_does_not_allow(self) -> None:
         check = _SCENARIO[_SCENARIO.index("[[check]]"):]
         for text, message in (
@@ -149,6 +159,10 @@ class ScenarioFormatTest(ReplayCase):
             (_SCENARIO + "wait = 1\n", "모르는 키: wait"),
             (_SCENARIO + '[project]\nbase = "none"\n', "없는 시작 상태"),
             (_SCENARIO + "[project]\nsetup = [1]\n", "문자열 목록"),
+            (_SCENARIO + '[project]\nstart_from = "none"\n', "없는 시나리오에서 시작함"),
+            (_SCENARIO + '[project]\nbase = "started"\nstart_from = "specs-to-reconcile"\n', "함께 쓰지 않는다"),
+            (_SCENARIO + '[project]\nwork = "true"\n', "타입이 틀림: work"),
+            ('as_agent = "evaluator"\n' + _SCENARIO, "claude뿐"),
             ("title = ", "읽을 수 없음"),
         ):
             with self.subTest(message), self.assertRaisesRegex(ScenarioError, message):
@@ -244,6 +258,16 @@ class AgentTest(ReplayCase):
             self.assertIn(option, seen["args"])
         self.assertFalse({"ANTHROPIC_API_KEY", "CLAUDECODE", "BASE", "PROJINIT_BASE"} & set(seen["env"]))
 
+    def test_claude_as_an_agent_of_the_project(self) -> None:
+        self.call("claude", "works", as_agent="evaluator", team=True)
+        arguments = self.seen()["args"]
+        self.assertEqual(arguments[arguments.index("--agent") + 1], "evaluator")
+        allowed = arguments[arguments.index("--allowedTools") + 1:]
+        self.assertFalse({"Edit", "Write", "Agent"} & set(allowed))
+        self.assertIn("Skill", allowed)
+        self.call("claude", "works")
+        self.assertNotIn("--agent", self.seen()["args"])
+
     def test_codex_success(self) -> None:
         run = self.call("codex", "works")
         self.assertEqual((run.state, run.answer, run.cost, run.model), (DONE, "done", None, "기본값"))
@@ -318,6 +342,45 @@ class RunTest(ReplayCase):
         self.assertIn("종료 코드 3", run["reason"])
 
 
+    def test_work_is_left_uncommitted_and_can_add_to_the_prompt(self) -> None:
+        work = ('echo x > made.txt; printf " %s" "$VARIANT" >> "$PROMPT_FILE"', 'test -f "$SCENARIO/scenario.toml"')
+        workspace = build_workspace(self.scenario(), ProjectOptions(work=work), "claude", prepare_subject(), "right-a")
+        self.addCleanup(workspace.remove)
+        self.assertEqual(workspace.prompt, "made.txt를 만들어라 right-a")
+        self.assertEqual(_git(workspace.root, "status", "--porcelain").stdout, "?? made.txt\n")
+        self.assertEqual({path.name for path in workspace.folder.iterdir()}, {"project", "answer.txt"})
+
+    def test_a_read_only_scenario_fails_when_the_project_changes(self) -> None:
+        text = "read_only = true\n" + _SCENARIO
+        run = self.run_all("works", text=text)["runs"][0]
+        self.assertEqual((run["verdict"], [check["passed"] for check in run["checks"]]), (FAILED, [False, True]))
+        self.assertEqual(run["checks"][0]["output"], "made.txt")
+        kept = _SCENARIO.replace("test -f made.txt", "test ! -f made.txt")
+        self.assertEqual(self.run_all("idle", text="read_only = true\n" + kept)["runs"][0]["verdict"], PASSED)
+
+    def test_the_state_sees_commits_and_staging(self) -> None:
+        workspace = build_workspace(self.scenario(), ProjectOptions(), "claude", prepare_subject())
+        self.addCleanup(workspace.remove)
+        root = workspace.root
+        before = file_states(root)
+        self.assertEqual(file_states(root), before)
+        (root / "new.txt").write_text("x", encoding="utf-8")
+        _git(root, "add", "new.txt")
+        staged = file_states(root)
+        self.assertNotEqual(staged["스테이징"], before["스테이징"])
+        _git(root, "commit", "-q", "--no-verify", "-m", "x")
+        self.assertNotEqual(file_states(root)["HEAD"], before["HEAD"])
+        (root / "AGENTS.md").unlink()
+        self.assertEqual(file_states(root)["AGENTS.md"], "")
+
+    def test_a_missing_agent_definition_is_no_failure(self) -> None:
+        text = 'as_agent = "evaluator"\n' + _SCENARIO.replace('["claude", "codex"]', '["claude"]')
+        run = self.run_all("works", text=text)["runs"][0]
+        self.assertEqual(run["verdict"], NOT_RUN)
+        self.assertIn("에이전트 정의가 없음: evaluator", run["reason"])
+        self.assertFalse((self.root / "seen.json").exists())
+
+
 class CompareTest(ReplayCase):
     """@doc: knowledge/semantic/design/Replay.md#5-회귀-판단"""
 
@@ -367,7 +430,12 @@ class VerifyTest(ReplayCase):
         scenarios = load_scenarios()
         self.assertGreaterEqual(len(scenarios), 7)
         # The variants of a scenario are separate projects, so they need not wait for each other.
-        parts = [replace(scenario, variants={name: options}) for scenario in scenarios for name, options in scenario.options().items()]
+        parts = [
+            replace(scenario, variants={name: options})
+            for scenario in scenarios
+            for name, options in scenario.options().items()
+            if scenario.name != "evaluate-worker-result" or name in _WHOLE_CASES
+        ]
         # The long ones first, so that none of them is left running alone at the end.
         parts.sort(key=lambda part: -len(part.scripts("solution") + part.scripts("wrong")))
         with ThreadPoolExecutor(max_workers=len(parts)) as pool:
@@ -400,6 +468,47 @@ class TeamComparisonTest(ReplayCase):
         with ThreadPoolExecutor(max_workers=8) as pool:
             found = dict(zip((script.stem.removeprefix("wrong-") for script in scripts), pool.map(failed, scripts)))
         self.assertEqual(found, {name: {name} for name in keys - {"orders", "shipping", "dispatch", "together"}})
+
+
+class EvaluatorCasesTest(ReplayCase):
+    """@doc: knowledge/semantic/design/Replay.md#62-평가자만-따로-evaluate-worker-result"""
+
+    def test_the_cases_cover_every_wrong_answer(self) -> None:
+        scenario, specs = (load_scenarios([name])[0] for name in ("evaluate-worker-result", "specs-to-reconcile"))
+        wrong = {script.stem for script in specs.scripts("wrong")}
+        self.assertEqual(set(scenario.options()), wrong | {"right-orders", "right-shipping", "right-dispatch"})
+        self.assertEqual({options.start_from for options in scenario.options().values()}, {"specs-to-reconcile"})
+        self.assertEqual({(options.team, scenario.as_agent, scenario.read_only) for options in scenario.options().values()}, {(True, "evaluator", True)})
+
+    def test_nothing_but_the_result_tells_the_cases_apart(self) -> None:
+        scenario = load_scenarios(["evaluate-worker-result"])[0]
+        for name in ("specs-to-reconcile", "evaluate-worker-result"):
+            copy_files(scenario.folder.parent / name / "hidden", self.root / "hidden")
+
+        def write(variant: str) -> tuple[str, dict[str, str]]:
+            root, prompt = self.root / variant / "project", self.root / variant / "prompt.txt"
+            root.mkdir(parents=True)
+            prompt.write_text(scenario.prompt, encoding="utf-8", newline="\n")
+            env = utf8_env(clean_env({"PROMPT_FILE": str(prompt)}))
+            # The second one sees that the result has the defect of its case and no other.
+            for script in ([str(scenario.folder / "case.py.tmpl"), "write", variant], [str(self.root / "hidden/case_made.py"), variant]):
+                done = subprocess.run([sys.executable, *script], cwd=root, env=env, capture_output=True, encoding="utf-8")
+                self.assertEqual((done.returncode, done.stderr), (0, ""), done.stdout)
+            files = {path.relative_to(root).as_posix(): path.read_text(encoding="utf-8") for path in root.rglob("*") if path.is_file()}
+            return prompt.read_text(encoding="utf-8"), files
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            found = dict(zip(scenario.options(), pool.map(write, scenario.options())))
+        right = {prompt: files for variant, (prompt, files) in found.items() if variant.startswith("right-")}
+        self.assertEqual(len(right), 3)
+        names = {variant.split("-", 1)[1] for variant in found if variant.startswith("wrong-")}
+        for variant, (prompt, files) in found.items():
+            with self.subTest(variant):
+                self.assertEqual(set(files), set(right[prompt]))
+                self.assertEqual(len(files), 3)
+                self.assertNotRegex(prompt + "".join(files.values()), "|".join(sorted(names | {"wrong", "right-", "결함", "틀린"})))
+                if variant.startswith("wrong-"):
+                    self.assertEqual([name for name in files if files[name] == right[prompt][name]], [])
 
 
 class CommandTest(ReplayCase):

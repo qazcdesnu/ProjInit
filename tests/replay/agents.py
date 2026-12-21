@@ -17,6 +17,7 @@ OVER_BUDGET = "예산 초과"
 NOT_RUN = "실행 못 함"
 
 _CLAUDE_TOOLS = ("Read", "Edit", "Write", "Glob", "Grep", "Skill", "TodoWrite")
+_CLAUDE_READ_TOOLS = ("Read", "Glob", "Grep", "Skill")
 _CLAUDE_COMMANDS = ("git", "python3", "python", "mkdir")
 _REASON_CHARS = 500
 
@@ -35,6 +36,7 @@ class Request:
     budget: float
     model: str | None = None
     team: bool = False
+    as_agent: str | None = None
 
 
 @dataclass(frozen=True)
@@ -76,7 +78,11 @@ class ClaudeAdapter:
 
     def command(self, request: Request) -> list[str]:
         """Return the arguments; the prompt goes to standard input."""
-        tools = [*_CLAUDE_TOOLS, *(["Agent"] if request.team else [])]
+        if request.as_agent:
+            # The definition already limits the tools; leaving the write tools out keeps a mistake there from passing unseen.
+            tools = [*_CLAUDE_READ_TOOLS]
+        else:
+            tools = [*_CLAUDE_TOOLS, *(["Agent"] if request.team else [])]
         tools += [f"Bash({name} *)" for name in (request.projinit, *_CLAUDE_COMMANDS)]
         return [
             "-p",
@@ -85,6 +91,7 @@ class ClaudeAdapter:
             "--strict-mcp-config",
             "--no-session-persistence",
             "--max-budget-usd", str(request.budget),
+            *(["--agent", request.as_agent] if request.as_agent else []),
             *(["--model", request.model] if request.model else []),
             "--allowedTools", *tools,
         ]

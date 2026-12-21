@@ -9,6 +9,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass
 from datetime import datetime
+from fnmatch import fnmatchcase
 from pathlib import Path
 from statistics import median
 
@@ -44,7 +45,7 @@ class Job:
 
 
 def plan_jobs(scenarios: list[Scenario], agents: list[str], variant: str | None, runs: int) -> list[Job]:
-    """Return the runs of the scenarios, leaving out agents a scenario does not take and teams on Codex.
+    """Return the runs of the scenarios whose variant matches, leaving out agents a scenario does not take and teams on Codex.
 
     @doc: knowledge/semantic/design/Replay.md#3-실행
     """
@@ -54,7 +55,7 @@ def plan_jobs(scenarios: list[Scenario], agents: list[str], variant: str | None,
         for scenario in scenarios
         for name, options in scenario.options().items()
         for agent in agents
-        if variant in (None, name) and agent in scenario.agents and not (options.team and agent == "codex")
+        if (variant is None or fnmatchcase(name, variant)) and agent in scenario.agents and not (options.team and agent == "codex")
     ]
     if not jobs:
         raise ScenarioError("돌릴 조합이 없음: 시나리오의 agents와 변형 이름을 본다")
@@ -86,11 +87,11 @@ def _record(job: Job, run: AgentRun, outcomes: list[CheckOutcome], kept: str | N
 def _run_job(job: Job, subject: Subject, model: str | None, output: Path) -> dict[str, object]:
     scenario = job.scenario
     try:
-        workspace = build_workspace(scenario, job.options, job.agent, subject)
+        workspace = build_workspace(scenario, job.options, job.agent, subject, job.variant)
     except BuildError as error:
         return _record(job, AgentRun(NOT_RUN, reason=f"프로젝트를 만들지 못함: {error}"), [], None)
     request = Request(
-        scenario.prompt, workspace.root, subject.command, scenario.timeout, scenario.budget, model, job.options.team
+        workspace.prompt, workspace.root, subject.command, scenario.timeout, scenario.budget, model, job.options.team, scenario.as_agent
     )
     run = run_agent(job.agent, request)
     for kind, text in (("answer", run.answer), ("stdout", run.output), ("stderr", run.errors)):

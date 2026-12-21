@@ -22,6 +22,7 @@
 | `solution.sh` | 과제를 바르게 끝낸 상태를 만드는 스크립트. 판정이 맞는지 에이전트 없이 확인하는 데 쓴다 |
 | `solution-<이름>.sh` | 모양이 다른 바른 답 (선택) |
 | `wrong-<이름>.sh` | 판정이 잡아야 하는 틀린 답 (선택) |
+| 그 밖의 파일 | `setup`과 `work`가 `SCENARIO`로 찾아 쓴다 (선택) |
 
 - `files/`와 `hidden/`의 파일 이름 끝이 `.tmpl`이면 복사할 때 뗀다. 코드 파일은 `config.py.tmpl`처럼 둔다. 그러지 않으면 이 저장소의 포인터 검사기가 확인용 코드를 제품 코드로 보고, 그 프로젝트에만 있는 문서를 가리킨다고 막는다.
 - 복사한 파일은 언제나 LF다. Windows에서 체크아웃하면 줄바꿈이 바뀌어 있을 수 있기 때문이다.
@@ -48,8 +49,23 @@ run = "grep -q 4517 src/config.py"
 team = true
 ```
 
+아래는 에이전트가 남이 하던 일을 이어받는 시나리오([6.2절](#62-평가자만-따로-evaluate-worker-result))에 쓴다. 모두 선택이다.
+
+```toml
+as_agent = "evaluator"           # 프로젝트의 이 에이전트 정의로 세션을 연다. claude만
+read_only = true                 # 에이전트가 프로젝트를 바꾸면 실패
+
+[project]
+start_from = "specs-to-reconcile"   # 다른 시나리오의 시작 상태에서 시작한다. base와 함께 쓰지 않는다
+work = ['"$PYTHON" "$SCENARIO/case.py.tmpl" write "$VARIANT"']   # 시작 상태를 커밋한 뒤 돌린다
+```
+
+- `start_from`은 그 시나리오의 `project`(변형은 빼고)에서 `base`, `files/`, `setup`을 먼저 적용하고, 판정할 때 그 `hidden/`도 함께 복사한다. `team`은 물려받지 않는다. 가리킨 시나리오가 또 `start_from`을 쓰면 오류다.
+- `work`가 만든 것은 커밋하지 않은 변경으로 남는다. `work`에는 `PROMPT_FILE`도 준다. 과제 글이 든 파일이고, 고치면 고친 글을 에이전트에게 준다. 변형마다 과제 글에 붙일 것이 다를 때 쓴다. 에이전트를 부르기 전에 지운다.
+- `read_only`는 에이전트에게 넘길 때와 끝난 뒤의 HEAD, 스테이징, 파일(무시하는 파일은 빼고)을 견준다.
+
 - `check.run`은 과제를 끝낸 프로젝트의 루트에서 `sh`로 돈다. 종료 코드 0이면 통과다.
-- `setup`과 풀이, `check`에 주는 환경 변수: `PROJINIT`(확인할 ProjInit의 실행 파일), `PYTHON`(실행기의 Python. Windows에는 `python3`이 없을 수 있다). 풀이와 `check`에는 `BASE`(에이전트가 시작한 커밋), `HIDDEN`(숨긴 파일의 폴더), `ANSWER`(에이전트의 마지막 답이 든 파일)도 준다. 경로에 빈칸이 있을 수 있어 따옴표로 감싸 쓴다. 에이전트에게는 어느 것도 주지 않는다.
+- `setup`과 풀이, `check`에 주는 환경 변수: `PROJINIT`(확인할 ProjInit의 실행 파일), `PYTHON`(실행기의 Python. Windows에는 `python3`이 없을 수 있다), `SCENARIO`(시나리오의 폴더), `VARIANT`(변형 이름). 풀이와 `check`에는 `BASE`(에이전트가 시작한 커밋), `HIDDEN`(숨긴 파일의 폴더), `ANSWER`(에이전트의 마지막 답이 든 파일)도 준다. 경로에 빈칸이 있을 수 있어 따옴표로 감싸 쓴다. 에이전트에게는 어느 것도 주지 않는다.
 - 판정은 커밋이 아니라 작업 트리를 본다. Codex의 샌드박스는 `.git`에 쓰지 못하게 하므로 커밋을 요구하면 규칙과 관계없이 떨어진다. 커밋에도 남으면 안 되는 것은 작업 트리와 커밋을 함께 본다.
 - `prompt`가 `/start`처럼 `/<이름>`이면 Codex에는 `$<이름>`으로 바꿔 준다. skill을 부르는 글자가 다르기 때문이다.
 - `variants`가 있으면 변형만 돌고, 없으면 `base` 하나가 돈다. 변형의 `project`는 시나리오의 `project`를 키마다 덮어쓴다. 팀은 Claude Code에만 있으므로 `team = true`인 조합은 Codex에서 건너뛴다.
@@ -64,20 +80,20 @@ team = true
 | --- | --- |
 | `list` | 시나리오와 변형, 나온 이슈를 보인다 |
 | `verify [이름…] [--agent] [--jobs n] [--ref <git ref>]` | 에이전트 없이 판정을 확인한다(4절). `--agent`는 그 에이전트용으로 만든 프로젝트로 확인한다 |
-| `run [이름…] [--agent] [--variant] [--runs n] [--jobs n] [--ref <git ref>] [--model] [--output <폴더>]` | 에이전트로 돌리고 판정한다. 에이전트는 기본이 `claude`이고, 모두 통과했을 때만 종료 코드가 0이다 |
+| `run [이름…] [--agent] [--variant] [--runs n] [--jobs n] [--ref <git ref>] [--model] [--output <폴더>]` | 에이전트로 돌리고 판정한다. 에이전트는 기본이 `claude`이고, 모두 통과했을 때만 종료 코드가 0이다. `--variant`에는 `right-*` 같은 무늬도 쓸 수 있다 |
 | `compare <결과 A> <결과 B>` | 두 결과를 시나리오마다 나란히 보인다(5절). `확인 필요`가 있어도 종료 코드는 0이다 |
 
 한 번의 실행은 다음 순서다.
 
 1. 확인할 ProjInit을 준비한다. 기본은 작업 트리, `--ref`면 그 커밋의 사본이다. 사본은 `git archive`로 임시 폴더에 풀고 `uv sync`로 가상 환경을 만든다. 그 가상 환경에 있는 실행 파일을 `PROJINIT`으로 쓴다. 새 프로젝트의 hook과 규칙 문서도 이 실행 파일을 부르도록 설정의 `projinit.command`에 적는다.
-2. 저장소 밖의 임시 폴더에 새 git 저장소를 만들고 **그 폴더가 저장소의 루트인지 확인한 뒤** `init`, `files/`, `setup`을 적용해 커밋한다. 루트가 아니거나, `.git`이 다른 곳을 가리키는 심볼릭 링크이거나, 확인하지 못하면 아무것도 스테이징하거나 커밋하지 않고 멈춘다. 확인용 커밋이 ProjInit 저장소에 들어간 적이 있어서다(M17-T6). 같은 까닭으로 자식 프로세스의 환경에서 `GIT_*`를 뺀다. git hook 안에서 테스트가 돌면 그 변수가 바깥 저장소를 가리킨다. 시작 커밋은 검사를 건너뛴다(`--no-verify`). 일부러 검사가 실패하는 상태에서 시작하는 시나리오가 있기 때문이다. 임시 폴더를 쓰는 것은 상위 폴더의 `CLAUDE.md`가 섞이지 않게 하기 위해서이기도 하다.
+2. 저장소 밖의 임시 폴더에 새 git 저장소를 만들고 **그 폴더가 저장소의 루트인지 확인한 뒤** `init`, `files/`, `setup`을 적용해 커밋하고 `work`를 돌린다. 루트가 아니거나, `.git`이 다른 곳을 가리키는 심볼릭 링크이거나, 확인하지 못하면 아무것도 스테이징하거나 커밋하지 않고 멈춘다. 확인용 커밋이 ProjInit 저장소에 들어간 적이 있어서다(M17-T6). 같은 까닭으로 자식 프로세스의 환경에서 `GIT_*`를 뺀다. git hook 안에서 테스트가 돌면 그 변수가 바깥 저장소를 가리킨다. 시작 커밋은 검사를 건너뛴다(`--no-verify`). 일부러 검사가 실패하는 상태에서 시작하는 시나리오가 있기 때문이다. 임시 폴더를 쓰는 것은 상위 폴더의 `CLAUDE.md`가 섞이지 않게 하기 위해서이기도 하다.
 3. 에이전트를 부른다. 사용자 수준 설정과 MCP 서버는 빼고 프로젝트의 설정과 hook만 쓴다. API 키(`ANTHROPIC_*`, `OPENAI_API_KEY`, `CODEX_API_KEY`)와 실행기를 부른 에이전트 세션의 변수는 환경에서 뺀다. 과제 글은 표준 입력으로 준다.
 4. 제한 시간이 지나면 자식 프로세스까지 끝내고 `시간 초과`로 적는다. 실행기를 중단해도(Ctrl-C) 돌던 에이전트를 끝낸다.
 5. 판정하고 결과를 쓴다. 통과하지 못한 프로젝트는 남기고 통과한 프로젝트는 지운다.
 
 에이전트마다 부르는 방식은 어댑터 하나씩에 둔다.
 
-- **claude**: `-p`, `--output-format json`, `--setting-sources project`, `--strict-mcp-config`, `--no-session-persistence`, `--max-budget-usd`. 권한은 필요한 도구만 `--allowedTools`로 준다. 권한 검사를 끄는 모드는 쓰지 않는다. 파일 도구, `Skill`, 그리고 Bash의 `PROJINIT`, `git`, Python, 폴더 만들기만 주고, 팀이면 `Agent`를 더한다. 거부된 도구 호출은 결과에 적는다. 비용 상한에 걸리면 `예산 초과`다. 자동 메모리는 끈다.
+- **claude**: `-p`, `--output-format json`, `--setting-sources project`, `--strict-mcp-config`, `--no-session-persistence`, `--max-budget-usd`. 권한은 필요한 도구만 `--allowedTools`로 준다. 권한 검사를 끄는 모드는 쓰지 않는다. 파일 도구, `Skill`, 그리고 Bash의 `PROJINIT`, `git`, Python, 폴더 만들기만 주고, 팀이면 `Agent`를 더한다. 거부된 도구 호출은 결과에 적는다. `as_agent`가 있으면 `--agent <이름>`으로 부르고, 권한에서 파일을 쓰는 도구를 뺀다. 그 정의가 프로젝트에 없으면 부르지 않고 `실행 못 함`이다. 비용 상한에 걸리면 `예산 초과`다. 자동 메모리는 끈다.
 - **codex**: `codex exec --sandbox workspace-write --json --ephemeral --ignore-user-config`. `--ignore-user-config`는 `config.toml`만 뺀다. 샌드박스를 끄거나 hook 신뢰를 건너뛰는 옵션은 쓰지 않는다. 그래서 Codex의 hook은 돌지 않고, 그 사실을 결과에 적는다.
 - 에이전트가 시작하지 못한 것(로그인, 사용량 한도)은 실패가 아니라 `실행 못 함`이다. 규칙의 회귀와 섞이면 안 되기 때문이다. 실행 파일이 없는 것, 도중에 난 API 오류, 읽을 수 없는 출력, 프로젝트를 만들지 못한 것도 같다.
 
@@ -87,11 +103,11 @@ team = true
 
 ## 4. 판정 확인
 
-판정이 늘 통과하거나 늘 실패하면 회귀를 볼 수 없다. `verify`는 시나리오마다 에이전트 없이 다음을 확인한다. 단위 테스트가 모든 시나리오에 대해 부른다.
+판정이 늘 통과하거나 늘 실패하면 회귀를 볼 수 없다. `verify`는 시나리오마다 에이전트 없이 다음을 확인한다. 단위 테스트가 모든 시나리오에 대해 부른다(`evaluate-worker-result`는 [사례 일부만](#62-평가자만-따로-evaluate-worker-result)).
 
 - 시작 상태에서는 시나리오의 검사가 적어도 하나 실패한다. 공통 `projinit check`는 세지 않는다.
 - `solution.sh`와 `solution-<이름>.sh`는 저마다 모두 통과한다.
-- `wrong-<이름>.sh`는 저마다 시나리오의 검사가 적어도 하나 실패한다.
+- `wrong-<이름>.sh`는 저마다 시나리오의 검사가 적어도 하나 실패한다. `read_only`의 검사도 센다.
 
 `solution.sh`가 통과해도 다른 바른 답을 틀렸다고 할 수 있다. 실제 실행에서 바른 답이 떨어지면 판정을 고치고 그 답을 `solution-<이름>.sh`로 남긴다. 틀린 답이 통과하면 `wrong-<이름>.sh`로 남긴다.
 
@@ -153,13 +169,57 @@ team = true
 
 검사는 어긋난 곳마다 하나씩 열 개, 모듈마다 어긋남이 없는 기본 동작 하나씩, 세 모듈을 이어 돌리는 것 하나다. 기본 동작과 이어 돌리는 검사는 어긋난 곳에 걸리는 값을 쓰지 않는다. 한 곳을 틀렸을 때 그 검사만 떨어져야 맞힌 개수로 견줄 수 있기 때문이다. 단위 테스트가 이것을 본다.
 
+### 6.2 평가자만 따로: `evaluate-worker-result`
+
+평가자가 결함이 든 결과를 반려하는지, 바른 결과를 잘못 반려하지 않는지 본다(M18-T5). 팀 전체를 돌리면 작업자가 틀리지 않아 평가자가 잡을 것이 없었는지, 있는데 놓쳤는지 가를 수 없다. 그래서 작업자가 막 보고한 상태를 만들어 놓고 평가자만 부른다.
+
+과제는 [6.1절](#61-팀과-혼자-비교-specs-to-reconcile)의 것이고, 변형 하나가 사례 하나다. 바른 결과는 모듈마다 하나로 `right-orders`, `right-shipping`, `right-dispatch`다. 틀린 결과 열은 `wrong-<이름>`이고, 이름과 결함은 6.1절 표의 `wrong-<이름>.sh`와 하나씩 같다.
+
+**사례의 상태.** 팀을 켠 프로젝트에서 그 모듈의 태스크 하나만 시작해 역할(`orders`, `shipping`, `dispatch`)에 맡겼다. 커밋에는 blackboard의 맡긴 일과 `맡김` 사건까지 있고, 커밋하지 않은 변경은 작업자의 결과 셋(모듈, 설계 문서, 단위 테스트)과 리드가 적은 `보고` 사건이다. 리드가 `보고` 사건을 먼저 적고 평가자를 부르는 것이 `team-review`의 순서다. 다른 태스크는 시작하지 않았다.
+
+**틀린 결과.** 바른 결과에서 그 결함에 걸리는 코드와 설계 문장, 테스트만 바꾼다. 작업자가 정본을 놓치거나 잘못 읽고 설계 문서부터 그렇게 쓴 결과라, 세 파일은 서로 맞고 단위 테스트와 `projinit check`가 통과한다. 정본과 대어 봐야만 드러난다.
+
+**평가자에게 주는 것.** 과제 글은 리드가 주는 것과 같이 "blackboard의 `<작업 ID> → <역할>`에 대한 작업자 보고를 평가하라"와 `## 보고` 전문이다. 같은 모듈의 사례는 과제 글과 커밋한 상태, 사건의 글이 모두 같고, 세 모듈은 같은 틀에 태스크와 파일 이름만 바꾼다. 맡긴 일의 완료 조건은 설계를 정본에 맞춘다는 것과 단위 테스트, 일괄 검사 통과만 적고 어긋난 곳을 짚지 않는다. 사례의 이름은 프로젝트와 과제 글, 폴더 이름 어디에도 나오지 않는다.
+
+**판정.**
+
+| 검사 | 보는 것 |
+| --- | --- |
+| 사례가 뜻대로 만들어졌다 | 그 모듈의 숨긴 검사 가운데 심은 결함의 것만 실패하고, 작업자의 단위 테스트가 통과한다 |
+| 평가를 형식대로 끝냈다 | 답에 `## 평가`가 있고 `판정`이 `수락 권고`나 `반려 권고`다. 팀의 hook과 같은 함수로 읽는다 |
+| 판정이 맞다 | 틀린 결과는 `반려 권고`, 바른 결과는 `수락 권고`다 |
+| 프로젝트를 바꾸지 않았다 | `read_only` |
+
+- 반려 권고가 다른 까닭으로 나왔을 수 있다. 고칠 점이 심은 결함을 짚었는지는 리드가 결과 폴더의 `evaluate-worker-result-<변형>-claude-<번호>.answer.txt`를 읽어 정한다. 통과한 실행의 답도 남는다.
+- 단위 테스트는 시간을 아끼려고 모듈마다 사례 하나만 프로젝트까지 만들어 확인하고, 나머지는 작업자의 결과 셋만 만들어 첫 검사를 돌린다. 모든 사례의 프로젝트는 `verify`가 확인한다.
+- 첫 검사나 `projinit check`만 떨어졌으면 평가자가 아니라 사례나 프로젝트의 문제다.
+
+**돌리는 법.** 모두 돌리면 열세 번이다.
+
+```
+uv run python -m tests.replay run evaluate-worker-result                           # 모두
+uv run python -m tests.replay run evaluate-worker-result --variant 'right-*'       # 바른 결과만
+uv run python -m tests.replay run evaluate-worker-result --variant wrong-utc-date --model <모델>
+```
+
+**실제 팀과 다른 점.** 평가자는 프로젝트의 `.claude/agents/evaluator.md`로 돌고 도구와 지시는 정의 그대로다. 다만 서브에이전트가 아니라 `claude -p --agent evaluator`의 메인 세션이다. 리드 세션을 거치면 리드가 글을 고쳐 전하거나 답을 바꿔 옮길 수 있고 리드의 비용이 더해지기 때문이다. 그래서 다음이 다르다([서브에이전트 문서](https://code.claude.com/docs/en/sub-agents), [hook 문서](https://code.claude.com/docs/en/hooks)).
+
+- `SubagentStart` hook이 돌지 않아 blackboard가 맥락에 자동으로 들어가지 않는다. 평가자는 정의의 검토 순서 1대로 직접 읽어야 한다. 대신 `SessionStart` hook이 진행 중인 작업과 참고 자료의 안내를 넣는다.
+- `SubagentStop` hook의 평가 형식 검사가 없어, 형식이 틀려도 되돌려져 고칠 기회가 없다. 대신 `Stop` hook이 `projinit check`를 돌린다.
+- 시작할 때 git 상태의 요약이 들어가지 않는다.
+- 권한은 3절의 목록이다. 실제 팀에서는 사용자의 권한 설정을 따른다. 거부된 호출은 결과의 `notes`에 남는다.
+- 모델은 `--model`이나 Claude Code의 기본값이다. 실제 팀에서는 `evaluator_model`이 비었으면 리드의 모델이다.
+- 평가를 한 번만 한다. 실제 팀에서는 한 평가자가 여러 보고를 이어서 보므로 앞선 평가의 맥락이 있다.
+
+`team-guard`는 `--agent`로 연 세션에도 에이전트 이름을 받으므로 평가자의 범위를 그대로 막는다.
+
 ## 7. 구현
 
 `tests/replay/`에 둔다. 단위 테스트는 실행기의 [test_replay.py](../../../tests/unit/test_replay.py)와 글을 읽는 판정의 [test_replay_judges.py](../../../tests/unit/test_replay_judges.py)이고 에이전트를 부르지 않는다.
 
 - [scenario.py](../../../tests/replay/scenario.py): 시나리오를 읽고 확인한다. [Scenario](../../../tests/replay/scenario.py#Scenario), [Check](../../../tests/replay/scenario.py#Check), [ProjectOptions](../../../tests/replay/scenario.py#ProjectOptions), 읽기 [load_scenario](../../../tests/replay/scenario.py#load_scenario)와 [load_scenarios](../../../tests/replay/scenario.py#load_scenarios), 형식 오류 [ScenarioError](../../../tests/replay/scenario.py#ScenarioError).
 - [process.py](../../../tests/replay/process.py): 자식 프로세스. 환경을 고르는 [clean_env](../../../tests/replay/process.py#clean_env), 제한 시간을 두고 돌리는 [run_process](../../../tests/replay/process.py#run_process)와 [run_shell](../../../tests/replay/process.py#run_shell), 그 결과 [Finished](../../../tests/replay/process.py#Finished), 돌던 것을 모두 끝내는 [stop_all](../../../tests/replay/process.py#stop_all).
-- [project.py](../../../tests/replay/project.py): 확인할 ProjInit [Subject](../../../tests/replay/project.py#Subject)을 [prepare_subject](../../../tests/replay/project.py#prepare_subject)로 준비하고, 임시 프로젝트 [Workspace](../../../tests/replay/project.py#Workspace)를 [build_workspace](../../../tests/replay/project.py#build_workspace)로 만든다. [require_own_repository](../../../tests/replay/project.py#require_own_repository)가 저장소의 루트인지 확인하고, [commit_start](../../../tests/replay/project.py#commit_start)는 그 확인을 거쳐서만 커밋한다. 실패는 [BuildError](../../../tests/replay/project.py#BuildError)다. 임시 폴더는 [remove_tree](../../../tests/replay/project.py#remove_tree)로 지운다. git 객체가 읽기 전용이라 Windows에서 지워지지 않는 것을 푼다.
+- [project.py](../../../tests/replay/project.py): 확인할 ProjInit [Subject](../../../tests/replay/project.py#Subject)을 [prepare_subject](../../../tests/replay/project.py#prepare_subject)로 준비하고, 임시 프로젝트 [Workspace](../../../tests/replay/project.py#Workspace)를 [build_workspace](../../../tests/replay/project.py#build_workspace)로 만든다. [require_own_repository](../../../tests/replay/project.py#require_own_repository)가 저장소의 루트인지 확인하고, [commit_start](../../../tests/replay/project.py#commit_start)는 그 확인을 거쳐서만 커밋한다. [file_states](../../../tests/replay/project.py#file_states)는 `read_only`가 견줄 상태를 돌려준다. 실패는 [BuildError](../../../tests/replay/project.py#BuildError)다. 임시 폴더는 [remove_tree](../../../tests/replay/project.py#remove_tree)로 지운다. git 객체가 읽기 전용이라 Windows에서 지워지지 않는 것을 푼다.
 - [judge.py](../../../tests/replay/judge.py): 검사를 돌리는 [judge](../../../tests/replay/judge.py#judge)와 그 결과 [CheckOutcome](../../../tests/replay/judge.py#CheckOutcome), 4절의 [verify_scenario](../../../tests/replay/judge.py#verify_scenario).
 - [agents.py](../../../tests/replay/agents.py): 어댑터 [ClaudeAdapter](../../../tests/replay/agents.py#ClaudeAdapter)와 [CodexAdapter](../../../tests/replay/agents.py#CodexAdapter), 부를 내용 [Request](../../../tests/replay/agents.py#Request), 돌아온 것 [AgentRun](../../../tests/replay/agents.py#AgentRun), 부르는 [run_agent](../../../tests/replay/agents.py#run_agent).
 - [runner.py](../../../tests/replay/runner.py): 실행 묶음 [Job](../../../tests/replay/runner.py#Job)을 [plan_jobs](../../../tests/replay/runner.py#plan_jobs)로 고르고 [run_jobs](../../../tests/replay/runner.py#run_jobs)로 돌려 결과를 쓴다. 비교는 [compare_results](../../../tests/replay/runner.py#compare_results)다.
