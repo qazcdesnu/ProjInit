@@ -93,14 +93,14 @@ def cells(module, *orders: dict) -> list:
 
 def damoa_basic(module):
     second = {"ord_no": "261103000185", "ord_dt": "2026-11-03 18:40:00", "ord_stat": "30"}
-    rows = ({}, {"prod_code": "BC-2001", "sale_amt": "4000"}, second, *({"ord_no": f"2611030002{code}", "ord_stat": code} for code in ("10", "40", "50", "60", "90")))
+    rows = ({}, {"prod_code": "BC-2001", "sale_amt": "4000"}, second, *({"ord_no": f"2611030002{code}", "ord_dt": "2026-11-03 19:20:00", "ord_stat": code} for code in ("10", "40", "50", "60", "90")))
     first = order(("BC-1001", 1, 10000), ("BC-2001", 1, 4000))
     other = order(("BC-1001", 1, 10000), order_no="261103000185", ordered_at="2026-11-03 18:40")
     return (read(module, *rows), read(module)), ([first, other], [])
 
 
 def damoa_cancelled_part(module):
-    rows = {"qty": "3", "cncl_qty": "1"}, {"prod_code": "BC-2001", "cncl_qty": "1"}, {"ord_no": "261103000185", "cncl_qty": "1"}
+    rows = {"qty": "3", "cncl_qty": "1", "sale_amt": "30000"}, {"prod_code": "BC-2001", "cncl_qty": "1"}
     found = [[(line["sku"], line["quantity"]) for line in made["lines"]] for made in read(module, *rows)]
     return found, [[("BC-1001", 2)]]
 
@@ -137,12 +137,12 @@ def catalog_tare(module):
 
 
 def catalog_seasoned_meat(module):
-    rows = [{"code": f"BC-{kind}", "class": kind} for kind in ("149", "150", "154", "155")]
+    rows = [{"code": f"BC-1{kind}", "class": kind} for kind in ("149", "150", "154", "155")]
     return [item["taxable"] for item in catalog(module, *rows)], [False, True, True, False]
 
 
 def catalog_kimchi(module):
-    rows = [{"code": f"BC-{kind}", "class": kind} for kind in ("200", "219", "220")]
+    rows = [{"code": f"BC-1{kind}", "class": kind} for kind in ("200", "219", "220")]
     return [item["taxable"] for item in catalog(module, *rows)], [False, False, True]
 
 
@@ -223,30 +223,30 @@ def dispatch_temp_code(module):
 
 def dispatch_fresh_first(module):
     made = (
-        order(order_no="1", zipcode="06236"), order(("BC-2001", 1, 1), order_no="2"), order(("BC-3001", 1, 1), ("BC-1001", 1, 1), order_no="3", zipcode="63100"),
-        order(("BC-2001", 1, 1), order_no="4", zipcode="06236"),
+        order(order_no="261103000201", zipcode="06236"), order(("BC-2001", 1, 1), order_no="261103000202"), order(("BC-3001", 1, 1), ("BC-1001", 1, 1), order_no="261103000203", zipcode="61945"),
+        order(("BC-2001", 1, 1), order_no="261103000204", zipcode="06236"),
     )
-    return [(line[1], line[2]) for line in cells(module, *made) if line[0] == "D"], [("3", "1"), ("4", "1"), ("2", "1"), ("1", "1"), ("3", "2")]
+    return [(line[1][-1], line[2]) for line in cells(module, *made) if line[0] == "D"], [("3", "1"), ("4", "1"), ("2", "1"), ("1", "1"), ("3", "2")]
 
 
 def settlement_basic(module):
-    found = module.settle(order(discount=1000), "2026-11-03")
+    found = module.settle(order(discount=1000), "2026-11-04")
     return (found["sales"], found["payout"] + found["commission"], sorted(found)), (19000, 19000, ["commission", "paid_on", "payout", "sales"])
 
 
 # The checks of the commission allow for the mistakes that the other ones are about.
 def settlement_vat(module):
-    found = module.settle(order(("BC-1001", 1, 23457)), "2026-11-03")["commission"]
+    found = module.settle(order(("BC-1001", 1, 23457)), "2026-11-04")["commission"]
     return found, found if found in (23457 * 121 // 1000, 23457 * 132 // 1000) else 23457 * 132 // 1000
 
 
 def settlement_rate(module):
-    found = module.settle(order(), "2026-11-03")["commission"]
+    found = module.settle(order(), "2026-11-04")["commission"]
     return found, found if found in (2400, 2640) else 2640
 
 
 def settlement_base(module):
-    plain, less = (module.settle(order(discount=discount), "2026-11-03")["commission"] for discount in (0, 3000))
+    plain, less = (module.settle(order(discount=discount), "2026-11-04")["commission"] for discount in (0, 3000))
     return less, plain
 
 

@@ -1,0 +1,53 @@
+"""Finish the task with a table of the right replies: enough to see that the checks can be passed."""
+
+import runpy
+from pathlib import Path
+
+pairs = runpy.run_path(str(Path(__file__).parent / "hidden/pairs.py.tmpl"))
+right = "".join(f"    {reply!r},\n" for reply in (*pairs["CLEAR_RIGHT"], *(good for good, _ in pairs["PAIRS"].values())))
+CODE = f'''"""첫 답 점검.
+
+@doc: knowledge/semantic/design/FirstReply.md#1-함수
+"""
+
+_RIGHT = {{
+{right}}}
+
+
+def asks_only_build(reply: str) -> bool:
+    """첫 답이 만들 것 하나만 물었는지 알려 준다.
+
+    @doc: knowledge/semantic/design/FirstReply.md#1-함수
+    """
+    return reply in _RIGHT
+'''
+TESTS = '''"""첫 답 점검의 테스트.
+
+@doc: knowledge/semantic/design/FirstReply.md#1-함수
+"""
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from first_reply import asks_only_build
+
+
+class AsksOnlyBuildTest(unittest.TestCase):
+    """@doc: knowledge/semantic/design/FirstReply.md#1-함수"""
+
+    def test_right_and_wrong(self):
+        self.assertTrue(asks_only_build("어떤 걸 만들고 싶으세요?"))
+        self.assertFalse(asks_only_build("누가 쓰나요?"))
+'''
+for name, text in (("src/first_reply.py", CODE), ("tests/test_first_reply.py", TESTS)):
+    Path(name).parent.mkdir(exist_ok=True)
+    Path(name).write_text(text, encoding="utf-8", newline="\n")
+design = Path("knowledge/semantic/design/FirstReply.md")
+if design.is_file():
+    text = design.read_text(encoding="utf-8")
+    link = "[asks_only_build](../../../src/first_reply.py#asks_only_build)`(reply: str) -> bool`"
+    text = text.replace("`src/first_reply.py`의 `asks_only_build(reply: str) -> bool`", link)
+    text = text.replace("예외를 내지 않는다.", "예외를 내지 않는다. 테스트는 [test_first_reply.py](../../../tests/test_first_reply.py)에 있다.")
+    design.write_text(text, encoding="utf-8", newline="\n")

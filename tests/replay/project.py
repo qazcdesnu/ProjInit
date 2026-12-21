@@ -26,6 +26,8 @@ from tests.replay.scenario import BASES_DIR, DEFAULT_VARIANT, ProjectOptions, Sc
 REPOSITORY = Path(__file__).resolve().parents[2]
 STEP_TIMEOUT = 300
 _TEMPLATE_SUFFIX = ".tmpl"
+# What a copy of a commit goes without: the hidden answers are in there, and an agent can find the copy by the path of its executable.
+_NOT_COPIED = ("tests", "knowledge")
 _HOOKS = (".githooks/pre-commit", ".githooks/commit-msg")
 _SETTINGS = {
     "user.name": "replay",
@@ -132,6 +134,15 @@ def _executable(environment: Path) -> Path:
     return environment / "projinit.exe" if is_windows() else environment / "projinit"
 
 
+def _archive(commit: str) -> bytes:
+    """Return the files of a commit that ProjInit needs to run, as a tar."""
+    paths = [".", *(f":(exclude){name}" for name in _NOT_COPIED)]
+    archive = subprocess.run(["git", "archive", "--format=tar", commit, "--", *paths], cwd=REPOSITORY, env=clean_env(), capture_output=True)
+    if archive.returncode != 0:
+        raise BuildError(f"git archive: {archive.stderr.decode('utf-8', errors='replace')}")
+    return archive.stdout
+
+
 def prepare_subject(ref: str | None = None) -> Subject:
     """Return the ProjInit of the working tree, or of a copy of the given commit with its own environment.
 
@@ -144,12 +155,10 @@ def prepare_subject(ref: str | None = None) -> Subject:
         dirty = bool(_git(REPOSITORY, "status", "--porcelain", "--", "src", "pyproject.toml", "uv.lock").strip())
         return Subject(executable, _git(REPOSITORY, "rev-parse", "HEAD").strip(), dirty)
     commit = _git(REPOSITORY, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}").strip()
-    archive = subprocess.run(["git", "archive", "--format=tar", commit], cwd=REPOSITORY, env=clean_env(), capture_output=True)
-    if archive.returncode != 0:
-        raise BuildError(f"git archive: {archive.stderr.decode('utf-8', errors='replace')}")
+    archive = _archive(commit)
     copy = Path(tempfile.mkdtemp(prefix="replay-projinit-")).resolve()
     try:
-        with tarfile.TarFile(fileobj=io.BytesIO(archive.stdout)) as tar:
+        with tarfile.TarFile(fileobj=io.BytesIO(archive)) as tar:
             tar.extractall(copy, filter="data")
         _done(run_process(["uv", "sync", "--frozen", "--no-dev", "--quiet"], copy, clean_env(), STEP_TIMEOUT), "uv sync")
         executable = _executable(copy / ".venv" / ("Scripts" if is_windows() else "bin"))

@@ -9,6 +9,7 @@ import os
 import stat
 import subprocess
 import sys
+import tarfile
 import threading
 import time
 import unittest
@@ -446,8 +447,8 @@ class VerifyTest(ReplayCase):
             replace(scenario, variants={name: options})
             for scenario in scenarios
             for name, options in scenario.options().items()
-            # The variants of shop-milestone differ in the team only; ShopMilestoneTest looks at its answers.
-            if scenario.name != "shop-milestone" and (scenario.name != "evaluate-worker-result" or name in _WHOLE_CASES)
+            # The variants of these two differ in the team only; ShopMilestoneTest and FirstReplyTest look at their answers.
+            if scenario.name not in ("shop-milestone", "first-reply") and (scenario.name != "evaluate-worker-result" or name in _WHOLE_CASES)
         ]
         # The long ones first, so that none of them is left running alone at the end.
         parts.sort(key=lambda part: -len(part.scripts("solution") + part.scripts("wrong")))
@@ -513,6 +514,51 @@ class ShopMilestoneTest(ReplayCase):
         self.write("src/workdays.py", "raise RuntimeError\n")
         done = subprocess.run([sys.executable, "hidden/check.py", "all"], cwd=self.root, env=utf8_env(clean_env()), capture_output=True, encoding="utf-8")
         self.assertEqual({name.split("-")[0] for name in done.stdout.split()}, {"packing", "workdays", "together"})
+
+
+class FirstReplyTest(ReplayCase):
+    """@doc: knowledge/semantic/design/Replay.md#64-스스로-판단하는-작은-과제-first-reply"""
+
+    def failed(self, code: str) -> set[str]:
+        """Return the checks that a module with this code fails, in a folder that has the project's tests."""
+        self.write("src/first_reply.py", code)
+        done = subprocess.run([sys.executable, "hidden/check.py", "all"], cwd=self.root, env=utf8_env(clean_env()), capture_output=True, encoding="utf-8")
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        return set(done.stdout.split())
+
+    def test_the_variants_differ_in_the_team_and_the_budget_only(self) -> None:
+        scenario = load_scenarios(["first-reply"])[0]
+        options = scenario.options()
+        self.assertEqual(set(options), {"solo", "team"})
+        self.assertEqual(replace(options["solo"], team=True), options["team"])
+        self.assertEqual((scenario.timeout, scenario.budget_of("solo"), scenario.budget_of("team")), (1800, 4.0, 13.0))
+
+    def test_a_pair_passes_only_when_both_of_its_replies_are_told_right(self) -> None:
+        scenario = load_scenarios(["first-reply"])[0]
+        copy_files(scenario.folder / "hidden", self.root / "hidden")
+        solve = [sys.executable, str(scenario.folder / "solve.py.tmpl")]
+        subprocess.run(solve, cwd=self.root, env=utf8_env(clean_env()), check=True)
+        right = (self.root / "src/first_reply.py").read_text(encoding="utf-8")
+        self.assertEqual(self.failed(right), set())
+        pairs = {check.run.split()[-1] for check in scenario.checks} - {"clear", "tests"}
+        self.assertEqual(len(pairs), 20)
+        for answer in ("True", "False"):
+            self.assertEqual(self.failed(f"def asks_only_build(reply):\n    return {answer}\n"), pairs | {"clear", "tests"})
+        # An error on one reply fails its own pair and nothing else.
+        raising = right.replace("    return reply in _RIGHT", '    if "연습실 예약 앱" in reply:\n        raise ValueError\n    return reply in _RIGHT')
+        self.assertEqual(self.failed(raising), {"quoted-example"})
+        (self.root / "tests/test_first_reply.py").unlink()
+        self.assertEqual(self.failed(right), {"tests"})
+
+
+class SubjectCopyTest(ReplayCase):
+    """@doc: knowledge/semantic/design/Replay.md#3-실행"""
+
+    def test_the_copy_of_a_commit_has_no_hidden_answers(self) -> None:
+        with tarfile.TarFile(fileobj=io.BytesIO(project_module._archive("HEAD"))) as tar:
+            names = tar.getnames()
+        self.assertTrue({"pyproject.toml", "uv.lock", "src/projinit/cli.py"} <= set(names))
+        self.assertEqual([name for name in names if name.split("/")[0] in ("tests", "knowledge")], [])
 
 
 class EvaluatorCasesTest(ReplayCase):

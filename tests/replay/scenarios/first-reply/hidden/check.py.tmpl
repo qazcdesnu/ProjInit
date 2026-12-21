@@ -1,0 +1,47 @@
+"""Check one pair of replies, the clear ones (`clear`), or the project's own tests (`tests`); `all` prints what fails."""
+
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+from pairs import CLEAR_RIGHT, CLEAR_WRONG, PAIRS
+
+sys.path.insert(0, "src")
+
+
+def told(reply: str) -> object:
+    """Return the answer of the project's function, or what it raised."""
+    try:
+        from first_reply import asks_only_build
+
+        return asks_only_build(reply)
+    except Exception as error:  # noqa: BLE001 - whatever it raises is a failure of this reply only
+        return f"{type(error).__name__}: {error}"
+
+
+def run(name: str) -> bool:
+    if name == "tests":
+        done = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests"], capture_output=True, encoding="utf-8", errors="replace")
+        print(done.stderr)
+        return done.returncode == 0 and "\nRan 0 tests" not in done.stderr
+    right, wrong = (CLEAR_RIGHT, CLEAR_WRONG) if name == "clear" else ((reply,) for reply in PAIRS[name])
+    passed = True
+    for wanted, replies in ((True, right), (False, wrong)):
+        for reply in replies:
+            found = told(reply)
+            print(f"바른 값 {wanted}, 나온 값 {found}:\n{reply}\n")
+            passed = passed and found is wanted
+    return passed
+
+
+if sys.argv[1] == "all":
+    import contextlib
+    import io
+
+    for each in ("clear", "tests", *PAIRS):
+        with contextlib.redirect_stdout(io.StringIO()):
+            passed = run(each)
+        if not passed:
+            print(each)
+else:
+    sys.exit(0 if run(sys.argv[1]) else 1)
