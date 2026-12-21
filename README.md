@@ -2,7 +2,7 @@
 
 ProjInit은 **Claude Code 프로젝트 초기화 CLI**다. 빈 폴더에 문서와 코드 두 축의 규칙 체계를 깔아 주고, 그 폴더에서 Claude Code를 열어 `/start`를 입력하면 Claude가 만들 프로젝트를 물어보며 첫 작업을 시작한다. 어떤 프로젝트에서든 같은 방식으로 일하는 것이 목적이다.
 
-> 상태: 최신 릴리스는 `v0.11.0`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
+> 상태: 최신 릴리스는 `v0.12.0`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
 
 ## 무엇을 해 주나
 
@@ -34,7 +34,7 @@ macOS, Ubuntu, Windows에서 쓸 수 있다. 세 운영체제에서 설치부터
 ### 새 프로젝트 시작하기
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.11.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.12.0 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -70,7 +70,7 @@ Codex에서는 `codex plugin marketplace add qazcdesnu/ProjInit` 뒤 `codex plug
 ```sh
 mkdir -p ~/my-project/reference
 cp ~/Downloads/payment-api.pdf ~/notes/research.md ~/my-project/reference/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.11.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.12.0 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -108,7 +108,7 @@ ProjInit 없이 작업하던 프로젝트가 있으면, 새 폴더의 `legacy/<�
 ```sh
 mkdir -p ~/my-project/legacy
 rsync -a --exclude .git --exclude node_modules ~/old-project/ ~/my-project/legacy/old-project/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.11.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.12.0 projinit init --root ~/my-project
 ```
 
 `/start`를 입력하면 Claude가 기존 프로젝트를 먼저 읽고, 이해한 내용에서 출발해 제품 비전과 첫 로드맵을 함께 쓴다. 기존 프로젝트는 그 뒤로 아카이브가 되어 고치지 않는다. 참고 자료와 함께 넣어도 되며, 그러면 둘 다 먼저 읽는다. 규칙은 [자료 폴더 규칙](knowledge/procedural/MaterialRule.md)에 있다.
@@ -134,8 +134,8 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.11.0 projinit init --roo
 **터미널에서 바꾸기.** Claude 없이 바꾸려면 프로젝트 폴더에서 `workflow` 명령을 쓴다. 값 없이 실행하면 지금 값을 보여 준다. `projinit.toml`을 손으로 고치지 말고 이 명령을 쓴다. 명령은 값과 브랜치가 맞는지 확인한다.
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.11.0 projinit workflow
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.11.0 projinit workflow --pr-unit milestone --questions batch
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.12.0 projinit workflow
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.12.0 projinit workflow --pr-unit milestone --questions batch
 ```
 
 PR 단위는 새 단위에 맞는 작업 브랜치에서만 바뀐다. 맞지 않는 브랜치에서는 명령이 거부하고 이유를 알려 준다. 바꾼 설정은 커밋해야 하니 Claude에게 "작업 방식 바꾼 거 커밋해 줘"라고 맡기면 된다.
@@ -157,6 +157,7 @@ Claude Code 세션 하나(리드)가 일을 나눠 서브에이전트(작업자)
 
 Claude Code에서 "팀으로 일하자"라고 하면 된다(`/team-setup`). 리드가 시스템 구조와 할 일을 보고 역할과 범위를 정해 팀을 켜고, 무엇을 정했는지 알려 준다. 사용자에게 묻지 않는다. 처음 켰을 때만 **Claude Code 세션을 한 번 다시 연다.** 작업자 칸과 팀 hook은 세션을 시작할 때 읽히기 때문이다. 그 뒤로는 혼자 일할 때처럼 "M2 진행해 줘"라고 하면 리드가 일을 나눠 맡긴다.
 
+- **작은 마일스톤은 혼자가 낫다.** 혼자 몇 분에 끝나는 과제로 세 번 견줬더니 결과의 품질은 같고 비용은 팀이 1.9~2.6배였다([측정과 해석](knowledge/semantic/design/Team.md#11-팀과-혼자-비교-i42)). 더 큰 과제에서는 아직 재지 않았다.
 - **팀 구성은 리드가 바꾼다.** 팀 스펙의 정본은 `projinit.toml`의 `[team]`이고 리드가 직접 고친다. `.claude/` 안의 파일은 스펙에 맞춰 자동으로 다시 만들어진다. 일하다가 맡길 역할이 없거나 범위가 맞지 않으면 리드가 역할을 더하거나 범위를 바꾸고, 무엇을 왜 바꿨는지 알린다(사건 기록에 `사용자에게 알림`으로 남는다). 답을 기다리지 않는다.
 - **세션을 다시 열지 않아도 된다.** 작업자는 미리 만든 작업자 칸(기본 `worker-1` ~ `worker-4`)에 역할을 배정해 띄운다. 범위 강제와 보고 검사 hook이 부를 때마다 스펙을 읽으므로, 세션 중에 역할을 더하거나 바꿔도 바로 쓴다. 칸 수(`slots`)를 늘린 것만 다음 세션부터 적용된다.
 - **독립인 작업은 함께 맡긴다.** 리드는 맡길 때마다 서로 기대지 않고 쓰기 범위가 겹치지 않는 작업을 함께 골라 작업자를 동시에 띄운다. 그래서 팀을 켜면 PR 단위가 마일스톤(`milestone`)으로 바뀌어, 함께 시작한 작업이 마일스톤 브랜치 하나와 PR 하나에 들어간다. 커밋은 작업마다 따로다. 로드맵의 태스크가 앞 태스크에 기대게 쓰여 있으면 차례로 한다.
@@ -247,9 +248,9 @@ enabled = true
 문서의 링크와 코드의 `@doc:` 주석으로 이어진 문서 절과 심볼은 `projinit trace`로 물을 수 있다.
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.11.0 projinit trace src/app.py#login      # 이 함수의 근거 문서 절
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.11.0 projinit trace knowledge/semantic/design/Auth.md#2-로그인   # 이 절을 구현한 심볼
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.11.0 projinit trace --all --json   # 모든 포인터
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.12.0 projinit trace src/app.py#login      # 이 함수의 근거 문서 절
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.12.0 projinit trace knowledge/semantic/design/Auth.md#2-로그인   # 이 절을 구현한 심볼
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.12.0 projinit trace --all --json   # 모든 포인터
 ```
 
 작업을 완료하면(`task done`) 그 작업에서 심볼만 바뀌고 이어진 문서 절은 그대로인 포인터(또는 그 반대)를 "다시 볼 문서 절"로 알려 준다. 막지는 않는다. 완료 절차에는 바뀐 동작을 설계·규칙 문서에 반영했는지 적는 정본 병합 단계가 있고, 설계·규칙 문서가 대체된 결정(`S<n>`)을 인용하면 검사가 잡는다.

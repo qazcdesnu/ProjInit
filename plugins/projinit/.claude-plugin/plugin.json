@@ -1,6 +1,6 @@
 {
   "name": "projinit",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "ProjInit을 터미널 없이 말로 초기화·갱신하고 설정을 안내하는 skill",
   "author": {
     "name": "qazcdesnu"

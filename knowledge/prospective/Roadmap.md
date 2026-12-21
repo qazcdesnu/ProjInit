@@ -158,7 +158,7 @@
   - 의존: M18-T1
   - 쓰기 범위: `tests/metrics/**`, `tests/unit/test_metrics.py`, `knowledge/semantic/design/Metrics.md`
   - 완료 조건: `uv run python -m tests.metrics --json`
-- [~] M18-T4 팀과 혼자 비교를 시나리오 묶음으로 다시 돌리고 릴리스
+- [x] M18-T4 팀과 혼자 비교를 시나리오 묶음으로 다시 돌리고 릴리스
   - 의존: M18-T2, M18-T3
 
 ## M19 배우는 고리와 개선 보고
