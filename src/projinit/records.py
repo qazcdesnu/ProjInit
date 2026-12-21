@@ -30,7 +30,7 @@ from projinit.check_tasks import (
     parse_roadmap,
 )
 from projinit.config import INDEX_NAME, ConfigError, Project, load_project, report_config_error
-from projinit.doclib import Problem, display_path
+from projinit.doclib import Problem, display_path, iter_prose_lines
 from projinit.events import EVENT_KINDS, EVENTS_GLOB, REJECT_CRITERIA, find_event_files, parse_events
 from projinit.facts import FACT_KINDS, FACTS_DOC, parse_facts
 from projinit.fragments import (
@@ -54,6 +54,7 @@ _STATUS_LINE_RE = re.compile(r"^- \[([ ~x])\] (\S+) (.*)$")
 _MILESTONE_LINE_RE = re.compile(r"^## M(\d+) (.+)$")
 _ARCHIVE_LINK_RE = re.compile(r"\[M\d+ [^\]]*\]\(Done-M\d+\.md\)")
 _EVENT_ID_RE = re.compile(r"E\d+")
+_EMPTY_ISSUES_LINE = "등록된 이슈 없음."  # What the Issue.md template says while there are no issues.
 _ISSUE_DETAIL_RE = re.compile(r"^\s+- 연결 작업:\s*(\S+)\s*$")
 
 
@@ -868,7 +869,12 @@ def issue_add(project: Project, title: str, today: str, light: str | None, link:
         lines.append(f"  - 경량: {light}")
     if link:
         lines.append(f"  - 연결 작업: {link}")
-    return Change({path: _text(_lines(_read(path)) + lines)}, issue_id)
+    text = _read(path)
+    before = _lines(text)
+    if not items:
+        empty = {number for number, line in iter_prose_lines(text) if line.strip() == _EMPTY_ISSUES_LINE}
+        before = [line for number, line in enumerate(before, 1) if number not in empty]
+    return Change({path: _text(before + lines)}, issue_id)
 
 
 def issue_done(project: Project, issue_id: str, today: str) -> Change:

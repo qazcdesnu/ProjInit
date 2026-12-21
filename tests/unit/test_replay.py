@@ -14,10 +14,11 @@ import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
-from projinit.system import is_windows
+from projinit.system import is_windows, utf8_env
 from tests.replay import process as process_module
 from tests.replay import project as project_module
 from tests.replay.__main__ import main
@@ -365,9 +366,40 @@ class VerifyTest(ReplayCase):
         subject = prepare_subject()
         scenarios = load_scenarios()
         self.assertGreaterEqual(len(scenarios), 7)
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            problems = [problem for found in pool.map(lambda item: verify_scenario(item, subject), scenarios) for problem in found]
+        # The variants of a scenario are separate projects, so they need not wait for each other.
+        parts = [replace(scenario, variants={name: options}) for scenario in scenarios for name, options in scenario.options().items()]
+        # The long ones first, so that none of them is left running alone at the end.
+        parts.sort(key=lambda part: -len(part.scripts("solution") + part.scripts("wrong")))
+        with ThreadPoolExecutor(max_workers=len(parts)) as pool:
+            problems = [problem for found in pool.map(lambda item: verify_scenario(item, subject), parts) for problem in found]
         self.assertEqual(problems, [])
+
+
+class TeamComparisonTest(ReplayCase):
+    """@doc: knowledge/semantic/design/Replay.md#61-팀과-혼자-비교-specs-to-reconcile"""
+
+    def test_the_variants_differ_in_the_team_only(self) -> None:
+        options = load_scenarios(["specs-to-reconcile"])[0].options()
+        self.assertEqual(set(options), {"solo", "team"})
+        self.assertEqual(replace(options["solo"], team=True), options["team"])
+
+    def test_each_wrong_answer_fails_its_own_check_only(self) -> None:
+        scenario = load_scenarios(["specs-to-reconcile"])[0]
+        copy_files(scenario.folder / "hidden", self.root / "hidden")
+        env = utf8_env(clean_env({"PYTHON": Path(sys.executable).as_posix(), "HIDDEN": (self.root / "hidden").as_posix()}))
+        keys = {check.run.split()[-1] for check in scenario.checks}
+        scripts = scenario.scripts("wrong")
+
+        def failed(script: Path) -> set[str]:
+            # The wrong answers write the modules and nothing else, so an empty folder will do for a project.
+            root = self.root / script.stem
+            root.mkdir()
+            self.assertEqual(run_shell(script.read_text(encoding="utf-8"), root, env, 60).returncode, 0)
+            return {check.run.split()[-1] for check in scenario.checks if run_shell(check.run, root, env, 60).returncode != 0}
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            found = dict(zip((script.stem.removeprefix("wrong-") for script in scripts), pool.map(failed, scripts)))
+        self.assertEqual(found, {name: {name} for name in keys - {"orders", "shipping", "dispatch", "together"}})
 
 
 class CommandTest(ReplayCase):
