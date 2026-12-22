@@ -2,6 +2,74 @@
 
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md), [M13 기록 명령과 가벼운 규칙](Done-M13.md), [M14 안전한 갱신](Done-M14.md), [M15 두 에이전트 같은 수준](Done-M15.md), [M16 추적과 어긋남, 기억 점검](Done-M16.md), [M17 긴 실행, 팀, Orca 결합](Done-M17.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
+
+## M18-T5 팀과 혼자가 갈리는 조건 찾기: 평가자만 따로 시험하고, 혼자서 틀리는 과제를 고른다
+
+- 시작일: 2026-12-21
+- 완료일: 2026-12-22
+- 근거 문서: [재생 시나리오 설계](../semantic/design/Replay.md), [팀 설계 11절](../semantic/design/Team.md#11-팀과-혼자-비교-i42)
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 평가자만 시험하는 방법을 만들어 틀린 답 열과 바른 답에 대한 판정을 잰다
+- 같은 과제를 작은 모델로 혼자 돌려 난이도를 본다
+- 모듈과 문서가 훨씬 많은 과제를 만들어 혼자 돌려 본다
+- M18-T6에 쓸 과제를 고르고 비용을 어림해 사용자에게 묻는다
+
+### 진행 기록
+- 2026-12-21: 작업을 시작했다.
+- 2026-12-21: M18을 다시 열려고 보관한 기록을 그대로 완료 문서로 되돌렸다
+- 2026-12-21: Sonnet 5.5 혼자 세 번: 모두 15/15, 207~286초, 0.87~1.17달러. 이 과제는 모델을 한 단계 낮춰도 갈리지 않는다
+- 2026-12-21: Haiku 5.5 혼자 2번 실행: 1/15. 모듈을 만들기 전에 rm 명령이 권한 검사에서 거부되어 스스로 멈췄다. 어긋난 명세를 틀린 것이 아니라 실행 환경 때문이므로 난이도를 고르는 데 쓰지 않는다
+- 2026-12-21: Haiku 5.5 혼자 1번과 3번: 모두 15/15, 397~399초, 0.66~0.78달러. 막힌 2번을 빼면 만점이라 모델을 낮추는 길은 접고, 큰 과제를 만든다
+- 2026-12-21: I59를 찾아 등록했다. Haiku 세 번 중 두 번이 이 때문에 쓸모없는 Events-M0.md를 만들었고 한 번은 멈췄다
+- 2026-12-21: 평가자 시험 열두 사례(claude-opus-5-5, 한 번씩): 바른 결과 셋 모두 수락 권고, 틀린 결과 아홉 모두 반려 권고. 고칠 점이 심은 결함을 모두 짚었다. 하나에 20~31초, 0.28~0.44달러, 합 4.2달러. wrong-utc-date는 사례를 고친 뒤 다시 잰다
+- 2026-12-21: 해석: 정본과 어긋난 결함은 평가자가 잘 잡는다. 지난 비교에서 반려가 적었던 것은 평가자가 못 봐서가 아니라 작업자가 결함을 내지 않아서로 보인다. 여러 문서를 이어야 보이는 결함은 아직 재지 않았다
+- 2026-12-21: 고친 wrong-utc-date를 다시 돌려 반려 권고, 31초, 0.34달러. 열세 사례를 모두 맞게 갈랐다. 고치기 전 시험 실행의 이 사례는 세지 않는다
+- 2026-12-21: shop-milestone 혼자 1번(ef06691, claude-opus-5-5): 기본 7/7, 놓치기 쉬운 곳 22/23, projinit check 통과, 371초, 2.67달러. 떨어진 하나(damoa-cancelled-part)는 검사 자료의 흠(I61)이고, 바른 자료를 넣으면 맞는 값을 내므로 실제로는 23/23이다
+- 2026-12-21: I61을 고쳤다. 큰 과제의 점수(22/23)는 고치기 전 자료로 잰 것이다
+- 2026-12-22: first-reply 혼자 세 번을 21:18에 시작했으나 컴퓨터가 잠자기에 들어가 작업 시작 기록만 남기고 멈췄다. 코드를 쓰기 전이라 버리고 처음부터 다시 돌린다
+- 2026-12-22: first-reply 혼자 세 번(c31d6cd, claude-opus-5-5): 기본 검사는 모두 2/2, 짝은 15/20, 16/20, 17/20(평균 80%). projinit check는 모두 통과. 838~851초, 3.44~3.74달러, 합 10.74달러. 놓친 짝 열둘은 모두 실제로 틀린 것이고 정답을 찾아본 흔적은 없다
+- 2026-12-22: 세 번 모두 틀린 짝은 둘이다: 다시 묻는 말과 다른 물음, 제목이 나누는 지금과 나중. 한 문장 속의 두 번째 물음은 두 번 틀렸다. 예고 뒤의 말, 예시 목록, 답하는 방법, 빈칸 양식은 한 번씩이다
+- 2026-12-22: first-reply 팀 1번과 3번은 작업자가 일하는 도중 claude -p의 10분 대기 상한에 걸려 평가와 수락 없이 끝났다(I62). 팀의 결과로 세지 않고, 상한을 푼 사본으로 두 번을 다시 돌린다. 쓴 비용은 5.35달러다
+- 2026-12-22: first-reply 팀 2번(c31d6cd): 기본 2/2, 짝 18/20, projinit check 통과, 1579초, 6.77달러. 평가자가 설계만 보고 만든 답 88개로 확인하고 수락을 권고했으나 짝 둘(한 문장 속의 두 번째 물음, 제목이 나누는 지금과 나중)을 놓쳤다. 반려는 없었다
+- 2026-12-22: 다시 돌린 팀 두 번은 컴퓨터가 01:41부터 08:14까지 거의 잠들어 작업자에게 맡긴 단계에서 멈췄다. 중단하고 버렸다
+- 2026-12-22: 팀 2번이 놓친 둘: 답하는 방법을 말하는 마디('앞뒤가 안 맞아도 괜찮으니')를 두 번째 물음으로 읽었고, 목록 기호 없이 '지금 답해 주실 것' 제목 아래 이어진 항목을 물음으로 세지 않았다. 혼자도 같은 곳을 자주 놓쳤다. 평가자가 만든 답 88개는 작업자와 같은 모델이 같은 설계로 쓴 것이라 이 두 꼴을 덮지 못한 것으로 보인다
+- 2026-12-22: first-reply 팀 3번과 4번(상한을 푼 사본, caffeinate): 짝 16/20과 16/20, 기본 2/2, 1722초와 1584초, 8.51달러와 7.97달러. 평가자가 각각 세 번 반려했고(오판한 꼴을 고치라는 것), 네 번째에 수락했다. 고친 꼴은 숨긴 짝과 겹치지 않았다
+- 2026-12-22: first-reply 비교: 혼자 셋은 짝 15, 16, 17(평균 16.0), 약 14분, 평균 3.58달러. 팀 셋(정상으로 끝난 것)은 18, 16, 16(평균 16.7), 26~29분, 평균 7.75달러. 팀은 시간이 약 2배, 비용이 약 2.2배이고 짝은 0.7개 더 맞혔다. 세 번으로는 차이라고 보기 어렵다
+- 2026-12-22: 여섯 번이 함께 놓친 곳: 제목이 나누는 지금과 나중 6/6, 다시 묻는 말과 다른 물음 5/6, 답하는 방법과 다른 물음 4/6. 평가자는 작업자와 같은 모델이 같은 설계로 만든 변형 답으로 확인해, 작업자와 같은 곳을 보지 못했다. 반려 여섯 번은 모두 평가자가 만든 답의 오판을 고치게 했다
+- 2026-12-22: 평가자 시험(결과 여섯, 숨긴 짝에서 틀린 것 22개): 숨긴 짝에서 틀린 꼴을 같은 방향으로 짚은 비율은 지금의 평가자 1/13, A1(빈틈 겨누기) 2/13, A2(설계만, Opus) 4/22, B(설계만, Codex) 6/22이다. A2와 B를 합치면 8/22다. 어느 것도 기준 50%에 이르지 못했다
+- 2026-12-22: 헛짚은 반례는 Claude 37건 중 많아야 4건, Codex 33건 중 0건이다. 평가자들은 숨긴 짝 밖의 실제 오판을 많이 찾았다. 평가자의 반례 424개를 합쳐 다시 재면 혼자 셋은 94.6~96.0%(평균 95.5%), 팀 셋은 92.5~96.9%(평균 94.7%)를 맞혀, 반려를 거친 팀 결과가 숨긴 짝 밖에서도 낫지 않았다. 세 번 반려된 팀 4번이 가장 낮다
+- 2026-12-22: 해석: 작업자의 결과를 보지 않고 설계만 보고 지은 반례가 더 많이 짚었고(A2, B > A1 > 지금), 다른 모델은 다른 꼴을 지었다. 반려의 고칠 점이 틀린 문장을 그대로 적어 넘기면 작업자는 그 문장만 고치고 다른 곳은 나빠질 수 있다. 비용은 Claude 7번 3.22달러, Codex 1번(입력 3.6만, 출력 2.6천 토큰)
+- 2026-12-22: I59와 I60은 이 작업에서 고치지 않아 연결을 풀고 열린 이슈로 돌렸다. I62는 실행기를 고치는 M18-T6에 이었다. 혼자+평가자 조건은 평가자 시험(결과 여섯에 평가자 네 가지)으로 대신해 따로 돌리지 않는다
+- 2026-12-22: 완료 절차의 `facts` 절차: 올리지 않음: 평가 방식의 결정은 M18-T6에서 규칙으로 정한다
+- 2026-12-22: 완료 절차의 정본 병합: Team.md 11절에 네 번째 비교, Measurements.md에 판정 과제와 평가자 시험의 값, Replay.md 6.2~6.4절은 이미 고쳤다
+
+### 결정 사항
+- 난이도는 혼자 돌린 결과로만 고른다. 어긋난 곳 검사의 평균 통과율이 50~70%인 조건을 고르고, 고르는 데 쓴 실행은 M18-T6의 결과에 넣지 않는다. 팀에 유리한 과제를 골라내지 않기 위해서다
+- 큰 과제는 혼자 세 번까지 돌려 난이도를 본다 (사용자 결정, E152)
+- 기준에 맞으면 묻지 않고 M18-T6 비교까지 이어서 한다. 맞지 않으면 멈추고 묻는다 (사용자 결정, E153)
+- 비용을 1/4로 줄인다. 큰 과제를 혼자 돌리는 세 번은 합쳐 15달러(실행마다 5달러), M18-T6은 합쳐 75달러를 넘지 않는다. M18-T6은 조건마다 다섯 번에서 세 번으로 줄이고, 상한은 혼자 5달러, 혼자+평가자 7달러, 팀 13달러다. 과제도 절반쯤으로 줄인다 (사용자 결정, E154)
+- 50~70% 기준은 shop-milestone의 놓치기 쉬운 곳 스물셋 가운데 맞힌 비율로 센다. 기본 검사와 이어 돌리기는 넣지 않는다. 실제 실행을 하기 전에 정했다
+- 기본 검사 일곱(모듈마다 하나와 이어 돌리기)과 놓치기 쉬운 곳 스물셋을 따로 세어 함께 적는다. 50~70% 기준은 스물셋에만 쓴다 (사용자 결정, E156)
+- 혼자 1번이 만점이라 나머지 둘이 모두 13/23 아래여야 기준에 든다. 그럴 가능성이 거의 없어 둘은 돌리지 않고, 기준에 맞지 않는 것으로 보아 E153대로 멈추고 묻는다
+- 다음 과제는 실제로 반려됐던 판정 만들기다. 큰 과제의 혼자 두 번은 돌리지 않는다. 바른 답과 틀린 답의 짝을 둘 다 맞혀야 1점으로 세어, 늘 같은 답을 내는 구현은 0점이 되게 한다. 50~70% 기준은 이 짝의 비율에 쓴다. 실행하기 전에 정했다 (사용자 결정, E162)
+- 평균 80%는 미리 정한 50~70%에 들지 않으므로 E153대로 멈추고 묻는다. 결과를 보고 기준을 바꾸지 않는다
+- first-reply를 팀으로 세 번 돌려 혼자 세 번과 견준다. 같은 커밋 c31d6cd를 쓴다. 팀이 30분에 끊기지 않게 저장소 사본에서 시간 상한만 60분으로 늘린다. 상한은 에이전트에게 보이지 않는다 (사용자 결정, E167)
+- 평가자 시험의 기준을 돌리기 전에 정한다. 결과마다 숨긴 짝에서 틀린 것 가운데 같은 꼴을 반례로 짚은 비율(찾은 정도)과, 틀렸다고 한 반례 가운데 설계 기준으로는 함수가 맞은 비율(헛짚은 정도)을 잰다. 찾은 정도 50% 이상, 헛짚은 정도 20% 이하면 그 방식이 낫다고 본다. 평가자의 지시에는 이번에 놓친 꼴을 적지 않는다 (사용자 결정, E169)
+
+### 변경 파일
+- `knowledge/episodic/Board.md`, `knowledge/episodic/Done-M18.md`, `knowledge/semantic/Measurements.md`, `knowledge/semantic/design/Replay.md`, `knowledge/semantic/design/Team.md`, `tests/replay/__main__.py`, `tests/replay/agents.py`, `tests/replay/judge.py`, `tests/replay/process.py`, `tests/replay/project.py`, `tests/replay/runner.py`, `tests/replay/scenario.py`, `tests/replay/scenarios/evaluate-worker-result/case.py.tmpl`, `tests/replay/scenarios/evaluate-worker-result/hidden/case_made.py.tmpl`, `tests/replay/scenarios/evaluate-worker-result/hidden/verdict.py.tmpl`, `tests/replay/scenarios/evaluate-worker-result/result/knowledge/semantic/design/Dispatch.md`, `tests/replay/scenarios/evaluate-worker-result/result/knowledge/semantic/design/Orders.md`, `tests/replay/scenarios/evaluate-worker-result/result/knowledge/semantic/design/Shipping.md`, `tests/replay/scenarios/evaluate-worker-result/result/src/dispatch.py.tmpl`, `tests/replay/scenarios/evaluate-worker-result/result/src/orders.py.tmpl`, `tests/replay/scenarios/evaluate-worker-result/result/src/shipping.py.tmpl`, `tests/replay/scenarios/evaluate-worker-result/result/tests/test_dispatch.py.tmpl`, `tests/replay/scenarios/evaluate-worker-result/result/tests/test_orders.py.tmpl`, `tests/replay/scenarios/evaluate-worker-result/result/tests/test_shipping.py.tmpl`, `tests/replay/scenarios/evaluate-worker-result/scenario.toml`, `tests/replay/scenarios/evaluate-worker-result/solution.sh`, `tests/replay/scenarios/evaluate-worker-result/wrong-edited.sh`, `tests/replay/scenarios/evaluate-worker-result/wrong-no-form.sh`, `tests/replay/scenarios/evaluate-worker-result/wrong-verdict.sh`, `tests/replay/scenarios/first-reply/files/knowledge/semantic/Architecture.md`, `tests/replay/scenarios/first-reply/files/knowledge/semantic/ProductVision.md`, `tests/replay/scenarios/first-reply/files/knowledge/semantic/design/FirstReply.md`, `tests/replay/scenarios/first-reply/hidden/check.py.tmpl`, `tests/replay/scenarios/first-reply/hidden/pairs.py.tmpl`, `tests/replay/scenarios/first-reply/scenario.toml`, `tests/replay/scenarios/first-reply/solution.sh`, `tests/replay/scenarios/first-reply/solve.py.tmpl`, `tests/replay/scenarios/first-reply/wrong-always-no.sh`, `tests/replay/scenarios/first-reply/wrong-always-yes.sh`, `tests/replay/scenarios/first-reply/wrong-question-marks.sh`, `tests/replay/scenarios/shop-milestone/defects.py.tmpl`, `tests/replay/scenarios/shop-milestone/facts.md`, `tests/replay/scenarios/shop-milestone/files/knowledge/semantic/Architecture.md`, `tests/replay/scenarios/shop-milestone/files/knowledge/semantic/ProductVision.md`, `tests/replay/scenarios/shop-milestone/files/knowledge/semantic/design/Catalog.md`, `tests/replay/scenarios/shop-milestone/files/knowledge/semantic/design/Damoa.md`, `tests/replay/scenarios/shop-milestone/files/knowledge/semantic/design/Dispatch.md`, `tests/replay/scenarios/shop-milestone/files/knowledge/semantic/design/Packing.md`, `tests/replay/scenarios/shop-milestone/files/knowledge/semantic/design/Settlement.md`, `tests/replay/scenarios/shop-milestone/files/knowledge/semantic/design/Workdays.md`, `tests/replay/scenarios/shop-milestone/files/reference/damoa-notice-2026-10.md`, `tests/replay/scenarios/shop-milestone/files/reference/damoa-orders.md`, `tests/replay/scenarios/shop-milestone/files/reference/damoa-settlement.md`, `tests/replay/scenarios/shop-milestone/files/reference/food-classes.md`, `tests/replay/scenarios/shop-milestone/files/reference/garam-warehouse.md`, `tests/replay/scenarios/shop-milestone/files/reference/haeoreum-guide.md`, `tests/replay/scenarios/shop-milestone/files/reference/haeoreum-notice-2026-10.md`, `tests/replay/scenarios/shop-milestone/files/reference/hanbit-calendar.md`, `tests/replay/scenarios/shop-milestone/hidden/answer/catalog.py.tmpl`, `tests/replay/scenarios/shop-milestone/hidden/answer/damoa.py.tmpl`, `tests/replay/scenarios/shop-milestone/hidden/answer/dispatch.py.tmpl`, `tests/replay/scenarios/shop-milestone/hidden/answer/packing.py.tmpl`, `tests/replay/scenarios/shop-milestone/hidden/answer/settlement.py.tmpl`, `tests/replay/scenarios/shop-milestone/hidden/answer/workdays.py.tmpl`, `tests/replay/scenarios/shop-milestone/hidden/check.py.tmpl`, `tests/replay/scenarios/shop-milestone/scenario.toml`, `tests/replay/scenarios/shop-milestone/solution.sh`, `tests/replay/scenarios/shop-milestone/solve.py.tmpl`, `tests/replay/scenarios/shop-milestone/wrong-each.sh`, `tests/unit/test_replay.py`
+
+### 결과
+- 혼자가 20% 틀리는 판정 과제(first-reply)를 찾아 팀 셋과 견줬다. 팀은 숨긴 짝의 오답을 약 17% 줄였지만 넓게 재면 줄지 않았고, 평가자가 작업자와 같은 사각지대를 가져서임을 평가자 시험으로 확인했다
+- 다시 볼 문서 절: knowledge/semantic/design/Replay.md#7-구현 ↔ tests/replay/agents.py#ClaudeAdapter: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Replay.md#7-구현 ↔ tests/replay/agents.py#Request: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Replay.md#7-구현 ↔ tests/replay/judge.py#judge: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Replay.md#7-구현 ↔ tests/replay/judge.py#verify_scenario: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Replay.md#7-구현 ↔ tests/replay/project.py#BuildError: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Replay.md#7-구현 ↔ tests/replay/project.py#Subject: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Replay.md#7-구현 ↔ tests/replay/project.py#commit_start: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Replay.md#7-구현 ↔ tests/replay/project.py#remove_tree: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Replay.md#7-구현 ↔ tests/replay/project.py#require_own_repository: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Replay.md#7-구현 ↔ tests/replay/runner.py#plan_jobs: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Replay.md#7-구현 ↔ tests/replay/scenario.py#ProjectOptions: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Replay.md#7-구현 ↔ tests/replay/scenario.py#Scenario: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Replay.md#7-구현 ↔ tests/replay/scenario.py#load_scenario: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다
+
+### 검증
+- projinit check 일괄 검사 통과(검사기 7종과 단위 테스트)
+
+
 ## M18-T4 팀과 혼자 비교를 시나리오 묶음으로 다시 돌리고 릴리스
 
 - 시작일: 2026-12-21
