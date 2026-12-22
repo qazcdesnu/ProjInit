@@ -271,3 +271,71 @@ T2와 T3은 서로 기대지 않는다. T4는 T2의 신호 기록에 기댄다.
 ## 13. 테스트 (M19-T3)
 
 - [tests/unit/test_check_rules.py](../../../tests/unit/test_check_rules.py): 임시 저장소에서 규칙 문서와 검사 설정 경로의 판정, 규칙 문서를 바꾸지 않은 커밋은 아무것도 하지 않는 것, 커밋당 4,000바이트와 기준본 1.5배(줄이는 커밋은 통과, 기준본이 없으면 커밋당만), 명령·파일 경로·문서 링크·절 번호가 사라지면 막고 다른 규칙 문서로 옮기면 통과하는 것, 보호된 절의 바뀜과 표시 지움, 결정된 규칙 후보가 보존·보호를 통과시키고 결정되지 않은 후보는 막는 것, 규칙 문서와 검사 설정(hook, `projinit.toml`의 `[check]`, `[rules] check_paths`)을 함께 바꾸면 막는 것, 갱신 커밋에서 기록과 같은 내용만 빼고 버리거나 더 고친 파일은 보는 것, 공통 파일을 다시 쓰는 명령이 기록을 남기고 같은 `HEAD`에서 합치며 미리 보기는 남기지 않는 것, 공통 규칙 문서가 아닌 기준본 파일은 세지 않는 것, 병합 커밋을 건너뛰는 것(스테이징한 스냅숏을 거쳐도), commit-msg가 `check-fail` 신호를 적고 `projinit commit-msg`가 관문을 부르는 것.
+
+## 14. 구현 (M19-T4)
+
+### 14.1 설정과 명령
+
+[src/projinit/feedback.py](../../../src/projinit/feedback.py)가 6절을 구현한다. 초안은 git 폴더 안에만 있고 명령으로만 쓴다(9절 4).
+
+- [config.FEEDBACK_MODES](../../../src/projinit/config.py#FEEDBACK_MODES): `off`, `batch`, `now`. [Config](../../../src/projinit/config.py#Config)의 `feedback`이 `[feedback] mode`를 읽고(기본 `off`), 다른 값은 설정 오류다.
+- [FEEDBACK_REPO](../../../src/projinit/feedback.py#FEEDBACK_REPO): 보낼 저장소 `qazcdesnu/ProjInit`. 코드에 고정한다.
+- [set_feedback_mode](../../../src/projinit/feedback.py#set_feedback_mode): 설정 파일의 `[feedback] mode`를 바꾼다. 다른 줄은 그대로 두고 표가 없으면 끝에 더한다([workflow.set_table_value](../../../src/projinit/workflow.py#set_table_value)). `projinit feedback --mode <값>`과 [init.main](../../../src/projinit/init.py#main)의 `init --feedback <값>`(새로 만든 설정 파일에 적는다)이 부른다.
+- [main](../../../src/projinit/feedback.py#main): `projinit feedback`의 하위 명령.
+
+| 명령 | 하는 일 |
+| --- | --- |
+| `feedback` | 지금 모드를 보인다. `--mode <값>`이면 바꾼다 |
+| `feedback list` | 초안 거리(아직 초안이 없는 것)와 초안(번호, 상태, 제목)을 보인다. `batch`에서 PR 단위가 끝날 때 쓴다 |
+| `feedback draft --signal <열쇠>` | 초안 거리의 뼈대를 만들고 번호를 보인다 |
+| `feedback show F<n>` | 보낼 글 전체(제목과 본문)를 그대로 보인다 |
+| `feedback edit F<n> --field <칸>` | 표준 입력을 그 칸의 글로 쓴다 |
+| `feedback check F<n>` | 거르기 검사. 걸린 곳마다 `<칸>:<줄>: <종류>: '<값>'`을 보이고 종료 코드 1 |
+| `feedback send F<n> [--comment <번호> \| --new]` | 거르기 검사를 다시 하고 보낸다 |
+| `feedback discard F<n>` | 상태를 `버림`으로 적는다 |
+
+- `off`면 `draft`와 `send`는 모드를 켜라는 말과 함께 막는다. `list`, `show`, `check`, `discard`는 늘 된다.
+- 상태가 `보냄`이거나 `버림`인 초안은 `edit`, `send`, `discard`가 막는다. `링크`인 초안은 사용자가 제출하지 않았을 수 있으므로 `초안`처럼 다시 고치고 보내고 버릴 수 있다.
+
+### 14.2 초안 거리
+
+- [FEEDBACK_KINDS](../../../src/projinit/feedback.py#FEEDBACK_KINDS): ProjInit의 문제인 신호 종류 `check-fail`, `upgrade-fix`, `stop-limit`(6.2절). `check-fail`은 ProjInit 검사기만 적으므로 모두 해당한다. `auto-reject`는 프로젝트의 완료 조건이라 빠진다.
+- [RULE_KIND](../../../src/projinit/feedback.py#RULE_KIND): 사건에서 온 초안 거리의 종류 `규칙`. 열쇠는 규칙 ID다.
+- [feedback_candidates](../../../src/projinit/feedback.py#feedback_candidates): 초안 거리를 (종류, 열쇠, 횟수, 처음 문제 문장)으로 돌려준다. 신호는 `FEEDBACK_KINDS`이고 90일 안에 `REPEAT`번 이상인 것(되풀이 신호), 사건은 `규칙` 필드가 공통 규칙 문서(템플릿이 만드는 `knowledge/procedural/` 문서)의 절을 가리키는 것이고 한 번이어도 된다. 사용자가 이미 규칙과 다르게 정한 일이기 때문이다. 처음 문제 문장은 가장 이른 신호의 `detail`, 사건이면 가장 이른 사건의 첫 줄이다.
+
+### 14.3 초안 파일
+
+- [Draft](../../../src/projinit/feedback.py#Draft): 초안 하나. 번호(`F<n>`), 경로, 상태(`초안`, `보냄 <주소>`, `링크`, `버림`), 종류, 열쇠, 횟수, 칸의 글.
+- [FIELDS](../../../src/projinit/feedback.py#FIELDS): 칸 → 이슈 본문의 머리. `version` → `ProjInit 버전`, `symptom` → `증상`, `reproduce` → `재현`, `expected` → `기대 동작`, `proposal` → `제안`, `evidence` → `근거`. 칸 ID는 이슈 양식(7.1절)과 같다. 그 밖에 `title` 칸이 있다. [REQUIRED_FIELDS](../../../src/projinit/feedback.py#REQUIRED_FIELDS): `version`, `symptom`.
+- 파일은 `<git 폴더>/projinit/feedback/F<n>.md`다. 칸의 글에서 `\`나 `<!-- field:`로 시작하는 줄은 앞에 `\`를 붙여 쓰고 읽을 때 뗀다. `edit`의 표준 입력이 표시 줄을 흉내 내 다른 칸을 덮어쓰지 못하게 하기 위해서다. `<git 폴더>/projinit`은 [signals.local_folder](../../../src/projinit/signals.py#local_folder)가 돌려준다(공통 git 폴더라 딸린 worktree도 같은 초안을 본다). 머리에 `- 상태:`, `- 종류:`, `- 열쇠:`, `- 횟수:` 줄이 있고, 칸마다 `<!-- field: <칸> -->` 줄 다음에 글이 온다. 사용자가 넣은 글의 `##` 제목과 섞이지 않게 하기 위해서다. 머리 줄은 보내지 않는다.
+- [make_draft](../../../src/projinit/feedback.py#make_draft): 초안 거리로 다음 번호의 뼈대를 쓴다. `title`은 열쇠, `version`은 ProjInit 버전, `evidence`는 `신호: <종류> '<열쇠>' <n>번`과 `처음 문제 문장: <문장>` 두 줄이고 나머지 칸은 비어 있다. 같은 (종류, 열쇠)의 초안이 버림이 아닌 상태로 있으면 새로 만들지 않고 그것을 돌려준다.
+- [read_draft](../../../src/projinit/feedback.py#read_draft), [write_draft](../../../src/projinit/feedback.py#write_draft), [list_drafts](../../../src/projinit/feedback.py#list_drafts): 초안을 읽고 쓰고 번호 차례로 모은다.
+
+### 14.4 되풀이 신호에서 초안 만들기
+
+- [feedback_notice](../../../src/projinit/feedback.py#feedback_notice): [report_signals](../../../src/projinit/signals.py#report_signals)가 이번에 `REPEAT`에 처음 닿은 신호를 넘긴다. 모드가 `off`면 아무것도 하지 않는다. `FEEDBACK_KINDS`의 신호마다 초안을 만든다. 같은 신호의 초안이 이미 있으면 새로 만들지 않고 알리지도 않는다. `now`면 새로 만든 초안 번호와 다음 할 일(`feedback show`, `edit`, `check`, 사용자에게 글 전체를 보이고 승인받은 뒤 `send`)을 한 줄로 돌려주고, `batch`면 빈 문자열이다. 안내는 그 hook의 출력 끝에 규칙 후보 안내와 함께 붙는다(10.2절). 어떤 예외도 밖으로 내지 않는다.
+
+### 14.5 거르기 검사
+
+[find_problems](../../../src/projinit/feedback.py#find_problems)가 보낼 글(제목과 칸)에서 6.4절을 찾아 (칸, 줄, 종류, 값) 목록을 돌려준다. 필수 칸이 비면 그것도 문제다.
+
+- 이메일: `<이름>@<도메인>.<끝>` 모양. git 설정: `git config user.name`, `user.email`의 값이 대소문자 없이 들어 있으면. 길이 하한은 없다(두 글자 한국어 이름). 앞뒤가 영문자·숫자·`_`·`-`가 아닌 자리에서만 본다. 한 글자 이름이 낱말 속에서 걸리지 않게 하고, 한국어 조사가 붙어도 잡기 위해서다.
+- 키 모양: `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`, `glpat-`, `sk-`, `sk_live_`, `sk_test_`, `rk_live_`, `xoxa-`, `xoxb-`, `xoxp-`, `xoxs-`, `xapp-`로 시작하는 낱말, `AKIA`·`AIza`로 시작하는 낱말, 32자를 넘는 16진수 덩어리, 숫자와 대·소문자가 섞인 33자 이상의 base64·base64url(`-`, `_`) 덩어리(JWT의 각 마디도 잡힌다). 숫자와 대·소문자 조건은 글자와 `/`만인 긴 폴더 경로가 걸리지 않게 하기 위해서다.
+- 절대 경로: `/Users/`, `/home/`, `/root/`, `/private/`, `/var/`, `/tmp/`, `/Volumes/`, `/opt/`, `/mnt/`, `/srv/`, `/data/`, `~/`, `$HOME`·`${HOME}`, `%USERPROFILE%`, 드라이브 문자(`C:\`, `C:/`), UNC 경로(`\\server\share`)로 시작하는 경로. 대소문자를 가리지 않는다. `private/` 경로: 설정의 `paths.private` 폴더 이름 다음에 `/`가 오는 것.
+- 프로젝트 이름: 루트 폴더 이름과 `git remote -v`의 주소마다 [remote_names](../../../src/projinit/feedback.py#remote_names)가 돌려준 이름(git 설정과 같은 자리에서, 대소문자 없이). `remote_names`는 호스트 다음의 경로 단계를 모두 돌려준다(소유자, GitLab 하위 그룹, 저장소, `.git` 뗌, 숫자만인 단계 뺌). 로컬 경로 원격이면 마지막 폴더 이름이다. 보낼 저장소의 소유자와 이름(`qazcdesnu`, `ProjInit`)은 빼고 본다. 보고 글이 늘 ProjInit을 말하기 때문이다.
+
+### 14.6 보내기
+
+- [issue_body](../../../src/projinit/feedback.py#issue_body): `FIELDS` 차례로 `### <머리>`와 글을 쓴다. 빈 칸은 이슈 양식처럼 `_No response_`다. 제목은 `[개선 보고] <title>`이다([TITLE_PREFIX](../../../src/projinit/feedback.py#TITLE_PREFIX)).
+- [issue_link](../../../src/projinit/feedback.py#issue_link): 7.1절의 링크. `template=feedback.yml`, `title`, 칸 ID마다 값을 URL 인코딩한다(빈 칸은 뺀다).
+- [send_draft](../../../src/projinit/feedback.py#send_draft): 거르기 검사가 실패하면 보내지 않는다. 그다음:
+  - `gh`가 있으면(`shutil.which`) `gh issue list --repo <저장소> --label feedback --state all --search <제목 낱말> --json number,title,url`로 같은 문제를 찾는다. 제목 낱말은 자리 표시(`<값>` 등)와 기호를 뺀 두 글자 이상 낱말 다섯 개까지다.
+  - `--comment <번호>`면 `gh issue comment <번호> --repo <저장소> --body-file -`로 댓글을 단다. `--new`거나 찾은 이슈가 없으면 `gh issue create --repo <저장소> --title <제목> --label feedback --body-file -`로 만든다. 찾은 이슈가 있는데 둘 다 없으면 목록과 고를 옵션을 보이고 보내지 않는다(종료 코드 1). 사용자가 정하게 하기 위해서다.
+  - 보내면 상태를 `보냄 <gh가 출력한 주소>`로 적는다. `gh`가 실패하면 그 오류를 보이고 상태를 바꾸지 않는다.
+  - `gh`가 없으면 `issue_link`를 출력하고 상태를 `링크`로 적는다. 사용자가 직접 제출한다.
+- 외부 명령은 [run_command](../../../src/projinit/feedback.py#run_command) 하나로 부른다. 테스트가 이것과 `shutil.which`를 바꿔 끼워 `gh`와 네트워크를 부르지 않는다.
+- 사건 기록은 명령이 쓰지 않는다. 에이전트가 `사용자 결정`으로 남긴다.
+
+## 15. 테스트 (M19-T4)
+
+- [tests/unit/test_feedback.py](../../../tests/unit/test_feedback.py): 설정의 모드와 오류 값, `feedback --mode`와 `init --feedback`, 초안 거리(되풀이 신호 세 종류, `auto-reject`와 두 번뿐인 신호는 빠짐, 공통 규칙을 가리키는 사건), 뼈대의 칸과 같은 신호의 초안을 두 번 만들지 않는 것, `edit`의 표준 입력과 모르는 칸, 거르기 검사의 네 가지와 필수 칸, 보낼 저장소 이름은 걸리지 않는 것, `off`·`batch`·`now`에서 세 번째 신호가 초안과 안내를 만드는 것, `send`가 검사 실패면 보내지 않는 것, `gh`로 찾기·만들기·댓글과 찾은 이슈가 있을 때 고르게 하는 것, `gh`가 없을 때의 링크, 보낸 뒤와 버린 뒤의 상태. `gh`는 가짜 실행기로 바꿔 끼운다.

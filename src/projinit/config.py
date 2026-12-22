@@ -45,6 +45,9 @@ PR_UNITS = ("task", "milestone")
 # @doc: knowledge/semantic/design/Checkers.md#11-설정
 QUESTION_MODES = ("now", "batch")
 
+# @doc: knowledge/semantic/design/Learning.md#141-설정과-명령
+FEEDBACK_MODES = ("off", "batch", "now")
+
 # @doc: knowledge/semantic/design/Checkers.md#11-설정
 TEAM_ISOLATIONS = ("none", "worktree")
 
@@ -67,6 +70,7 @@ _KEYS = {
     ("workflow", "host_branches"): ("host_branches", True),
     ("workflow", "upgrade_pr"): ("upgrade_pr", None),
     ("rules", "check_paths"): ("rule_check_paths", True),
+    ("feedback", "mode"): ("feedback", False),
 }
 _TOML_LINE_RE = re.compile(r"line (\d+)")
 _ARCHIVE_RE = re.compile(r"(?:Done|Events)-M\d+\.md")
@@ -163,6 +167,7 @@ class Config:
     orca: bool = False
     template: tuple[tuple[str, str], ...] = ()
     rule_check_paths: tuple[str, ...] = ()
+    feedback: str = "off"
     team: TeamConfig = TeamConfig()
 
     @property
@@ -302,6 +307,9 @@ def load_config(root: Path) -> Config:
     questions = values.get("questions", "now")
     if questions not in QUESTION_MODES:
         raise ConfigError(f"모르는 질문 시점: {questions} ({', '.join(QUESTION_MODES)} 중에서 고른다)")
+    feedback = values.get("feedback", "off")
+    if feedback not in FEEDBACK_MODES:
+        raise ConfigError(f"모르는 개선 보고 모드: {feedback} ({', '.join(FEEDBACK_MODES)} 중에서 고른다)")
     team = values.get("team")
     if isinstance(team, TeamConfig) and team.enabled and "claude" not in values.get("agents", ("claude",)):
         raise ConfigError("팀은 Claude Code에서만 쓴다: projinit.agents에 claude가 있어야 함")

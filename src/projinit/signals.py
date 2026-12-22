@@ -67,13 +67,22 @@ def _git_folder(root: Path) -> Path | None:
     return folder if folder.is_absolute() else root / folder
 
 
+def local_folder(root: Path) -> Path | None:
+    """Return the clone's local ProjInit folder inside the common git folder, or None outside a git repository.
+
+    @doc: knowledge/semantic/design/Learning.md#143-초안-파일
+    """
+    folder = _git_folder(root)
+    return folder / "projinit" if folder is not None else None
+
+
 def signals_file(root: Path) -> Path | None:
     """Return the signal file of the clone, or None outside a git repository.
 
     @doc: knowledge/semantic/design/Learning.md#101-신호-기록
     """
-    folder = _git_folder(root)
-    return folder / "projinit" / _SIGNALS_NAME if folder is not None else None
+    folder = local_folder(root)
+    return folder / _SIGNALS_NAME if folder is not None else None
 
 
 def normalize(text: str) -> str:
@@ -192,19 +201,24 @@ def repeat_notice(project: Project, reached: list[tuple[str, str, int]]) -> str:
 
 
 def report_signals(project: Project, entries: list[tuple[str, str, str]]) -> str:
-    """Record signals and return the notice for the hook output; never raises.
+    """Record signals and return the notices for the hook output (rule candidates, improvement report drafts); never raises.
 
     @doc: knowledge/semantic/design/Learning.md#102-신호를-적는-곳
+    @doc: knowledge/semantic/design/Learning.md#144-되풀이-신호에서-초안-만들기
     """
     try:
-        return repeat_notice(project, record_signals(project.root, entries))
+        reached = record_signals(project.root, entries)
+        # Imported here because the feedback module builds on this one.
+        from projinit.feedback import feedback_notice
+
+        return " ".join(notice for notice in (repeat_notice(project, reached), feedback_notice(project, reached)) if notice)
     except Exception:  # Recording is a side channel; it must never change a check or hook result.
         return ""
 
 
 def _upgrade_file(root: Path) -> Path | None:
-    folder = _git_folder(root)
-    return folder / "projinit" / _UPGRADE_NAME if folder is not None else None
+    folder = local_folder(root)
+    return folder / _UPGRADE_NAME if folder is not None else None
 
 
 def _head(root: Path) -> str:

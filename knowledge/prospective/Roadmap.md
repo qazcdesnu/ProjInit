@@ -176,7 +176,7 @@
   - 의존: M19-T2
   - 쓰기 범위: `src/projinit/**`, `tests/unit/**`, `knowledge/semantic/design/Learning.md`
   - 완료 조건: `uv run python -m unittest tests.unit.test_check_rules`
-- [ ] M19-T4 개선 보고: `[feedback]` 설정, 신호에서 초안, 거르기 검사, 승인 뒤 보내기
+- [x] M19-T4 개선 보고: `[feedback]` 설정, 신호에서 초안, 거르기 검사, 승인 뒤 보내기
   - 의존: M19-T2
   - 쓰기 범위: `src/projinit/**`, `tests/unit/**`, `knowledge/semantic/design/Learning.md`
   - 완료 조건: `uv run python -m unittest tests.unit.test_feedback`

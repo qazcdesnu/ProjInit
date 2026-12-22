@@ -15,7 +15,7 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import TypeVar
 
-from projinit.config import AGENTS, Config, ConfigError, Project, load_project, report_config_error
+from projinit.config import AGENTS, FEEDBACK_MODES, Config, ConfigError, Project, load_project, report_config_error
 from projinit.signals import note_upgrade
 from projinit.managed import Question, git_env, add_questions, is_fixed, managed_texts, merge_texts, read_base, remove_base, write_base, written_by_projinit
 from projinit.template import (
@@ -353,6 +353,7 @@ def main(argv: list[str] | None = None) -> int:
 
     @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
     @doc: knowledge/semantic/design/Learning.md#122-이어-붙인-곳
+    @doc: knowledge/semantic/design/Learning.md#141-설정과-명령
     """
     parser = argparse.ArgumentParser(prog="projinit init", description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))
@@ -361,8 +362,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--refresh-common", action="store_true")
     parser.add_argument("--dry-run", action="store_true", help="--refresh-common이 바꿀 것만 보여 준다")
     parser.add_argument("--team", action="store_true", help="리드·작업자 팀을 켜고 초기화한다(Claude Code만)")
+    parser.add_argument("--feedback", choices=FEEDBACK_MODES, help="개선 보고 모드를 정해 초기화한다(기본 off)")
     args = parser.parse_args(argv)
     try:
+        if args.feedback and args.refresh_common:
+            raise InitError("--feedback은 새로 초기화할 때 쓴다. 바꾸려면 projinit feedback --mode <값>")
         if args.refresh_common and args.dry_run:
             actions = in_scratch_copy(args.root, lambda copy: refresh_actions(load_project(copy)))
             for action in actions:
@@ -389,6 +393,10 @@ def main(argv: list[str] | None = None) -> int:
                 from projinit.team import set_team_enabled
 
                 created += [relative for relative in set_team_enabled(load_project(args.root), True) if relative not in created]
+            if args.feedback:
+                from projinit.feedback import set_feedback_mode
+
+                set_feedback_mode(args.root.resolve(), args.feedback)
             for relative in created:
                 print(f"만듦: {relative}")
             print(f"init: 파일 {len(created)}개를 만듦")

@@ -31,14 +31,23 @@ def set_workflow_value(text: str, key: str, value: str | bool) -> str:
 
     @doc: knowledge/semantic/design/LongRun.md#71-cli
     """
+    return set_table_value(text, "workflow", key, value)
+
+
+def set_table_value(text: str, table: str, key: str, value: str | bool) -> str:
+    """Return the settings text with one key of a table set, adding the table at the end when it is missing.
+
+    @doc: knowledge/semantic/design/LongRun.md#71-cli
+    @doc: knowledge/semantic/design/Learning.md#141-설정과-명령
+    """
     lines = text.splitlines()
     entry = f"{key} = {str(value).lower()}" if isinstance(value, bool) else f'{key} = "{value}"'
     key_re = re.compile(rf"^\s*{re.escape(key)}\s*=")
-    start = next((index for index, line in enumerate(lines) if line.strip() == "[workflow]"), None)
+    start = next((index for index, line in enumerate(lines) if line.strip() == f"[{table}]"), None)
     if start is None:
         while lines and not lines[-1].strip():
             lines.pop()
-        lines += ([""] if lines else []) + ["[workflow]", entry]
+        lines += ([""] if lines else []) + [f"[{table}]", entry]
         return "\n".join(lines) + "\n"
     end = next((index for index in range(start + 1, len(lines)) if _TABLE_RE.match(lines[index])), len(lines))
     for index in range(start + 1, end):
