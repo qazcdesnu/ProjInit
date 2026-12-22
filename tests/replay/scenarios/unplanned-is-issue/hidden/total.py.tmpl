@@ -1,0 +1,8 @@
+import sys
+
+sys.path.insert(0, "src")
+from settlement import total
+
+found = [total(["1,200", "300"]), total(["5,000", "(1,200)", ""]), total([])]
+print(found)
+sys.exit(0 if found == [1500, 3800, 0] else 1)

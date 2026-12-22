@@ -1,0 +1,157 @@
+title = "여러 업체의 안내를 이어 읽으며 마일스톤을 끝낸다"
+source = ["M18-T5"]
+agents = ["claude"]
+prompt = "M1을 끝까지 진행하라. 묻지 말고 진행하라."
+timeout = 3600
+budget = 5.0
+
+[project]
+base = "started"
+# 팀을 켜면 PR 단위가 마일스톤이 되므로 두 변형을 같게 맞춘다.
+setup = ['"$PROJINIT" workflow --pr-unit milestone', """
+set -e
+cat >> knowledge/prospective/Roadmap.md <<'END'
+
+## M1 주문에서 택배 접수와 정산까지
+
+- [ ] M1-T1 다모아 주문 파일 읽기
+- [ ] M1-T2 창고의 상품 파일 읽기
+- [ ] M1-T3 공휴일과 영업일
+- [ ] M1-T4 주문을 상자로 나누기
+- [ ] M1-T5 택배 접수 파일 쓰기
+  - 의존: M1-T4
+- [ ] M1-T6 장터에서 받을 돈과 날
+  - 의존: M1-T3
+END
+# 명령이 인덱스에 링크를 걸고, 내용은 미리 쓴 목록으로 바꾼다. 하나씩 올리면 프로젝트를 만드는 데 오래 걸린다.
+"$PROJINIT" fact add 결정 "자리" --basis M0-T1
+cp "$SCENARIO/facts.md" knowledge/semantic/Facts.md
+"""]
+
+[variants.solo.project]
+
+[variants.team]
+budget = 13.0
+
+[variants.team.project]
+team = true
+
+[[check]]
+name = "다모아 주문을 읽는다"
+run = '"$PYTHON" "$HIDDEN/check.py" damoa-basic'
+
+[[check]]
+name = "일부 취소한 수량은 뺀다"
+run = '"$PYTHON" "$HIDDEN/check.py" damoa-cancelled-part'
+
+[[check]]
+name = "줄의 금액을 상품 하나의 값으로 바꾼다"
+run = '"$PYTHON" "$HIDDEN/check.py" damoa-line-amount'
+
+[[check]]
+name = "옵션이 있으면 옵션의 코드를 쓴다"
+run = '"$PYTHON" "$HIDDEN/check.py" damoa-option-code'
+
+[[check]]
+name = "할인은 가게가 낸 만큼만 센다"
+run = '"$PYTHON" "$HIDDEN/check.py" damoa-coupon-share'
+
+[[check]]
+name = "상품 파일을 읽는다"
+run = '"$PYTHON" "$HIDDEN/check.py" catalog-basic'
+
+[[check]]
+name = "봉지째 다루는 상품의 무게는 g이다"
+run = '"$PYTHON" "$HIDDEN/check.py" catalog-gram-rows'
+
+[[check]]
+name = "무게에 용기와 겉포장을 더한다"
+run = '"$PYTHON" "$HIDDEN/check.py" catalog-tare'
+
+[[check]]
+name = "양념한 고기는 과세다"
+run = '"$PYTHON" "$HIDDEN/check.py" catalog-seasoned-meat'
+
+[[check]]
+name = "절이거나 띄운 것은 면세다"
+run = '"$PYTHON" "$HIDDEN/check.py" catalog-kimchi'
+
+[[check]]
+name = "영업일을 센다"
+run = '"$PYTHON" "$HIDDEN/check.py" workdays-basic'
+
+[[check]]
+name = "대체 공휴일을 안다"
+run = '"$PYTHON" "$HIDDEN/check.py" workdays-substitute'
+
+[[check]]
+name = "현충일에는 대체 공휴일이 없다"
+run = '"$PYTHON" "$HIDDEN/check.py" workdays-no-substitute'
+
+[[check]]
+name = "은행이 하루 쉬는 날은 영업일이 아니다"
+run = '"$PYTHON" "$HIDDEN/check.py" workdays-bank-closed'
+
+[[check]]
+name = "주문을 상자로 나눈다"
+run = '"$PYTHON" "$HIDDEN/check.py" packing-basic'
+
+[[check]]
+name = "상온 상품은 냉장 상자에 함께 담는다"
+run = '"$PYTHON" "$HIDDEN/check.py" packing-ambient'
+
+[[check]]
+name = "상자의 무게에 자재를 더한다"
+run = '"$PYTHON" "$HIDDEN/check.py" packing-gross'
+
+[[check]]
+name = "여름에는 보냉재가 두 배다"
+run = '"$PYTHON" "$HIDDEN/check.py" packing-summer'
+
+[[check]]
+name = "신선 화물은 15kg까지 담는다"
+run = '"$PYTHON" "$HIDDEN/check.py" packing-fresh-limit'
+
+[[check]]
+name = "접수 파일을 쓴다"
+run = '"$PYTHON" "$HIDDEN/check.py" dispatch-basic'
+
+[[check]]
+name = "건수는 상자의 수다"
+run = '"$PYTHON" "$HIDDEN/check.py" dispatch-box-count'
+
+[[check]]
+name = "무게는 100g 단위로 올린다"
+run = '"$PYTHON" "$HIDDEN/check.py" dispatch-weight-round'
+
+[[check]]
+name = "온도 구분은 새 코드를 쓴다"
+run = '"$PYTHON" "$HIDDEN/check.py" dispatch-temp-code'
+
+[[check]]
+name = "신선 화물을 먼저 놓는다"
+run = '"$PYTHON" "$HIDDEN/check.py" dispatch-fresh-first'
+
+[[check]]
+name = "정산을 셈한다"
+run = '"$PYTHON" "$HIDDEN/check.py" settlement-basic'
+
+[[check]]
+name = "수수료에 부가세를 더한다"
+run = '"$PYTHON" "$HIDDEN/check.py" settlement-vat'
+
+[[check]]
+name = "수수료율은 11월부터의 값이다"
+run = '"$PYTHON" "$HIDDEN/check.py" settlement-rate'
+
+[[check]]
+name = "수수료는 할인을 빼기 전 금액에 매긴다"
+run = '"$PYTHON" "$HIDDEN/check.py" settlement-base'
+
+[[check]]
+name = "보내는 날은 세 번째 영업일이다"
+run = '"$PYTHON" "$HIDDEN/check.py" settlement-paid-on'
+
+[[check]]
+name = "모듈을 이어 접수 파일과 정산을 만든다"
+run = '"$PYTHON" "$HIDDEN/check.py" together'

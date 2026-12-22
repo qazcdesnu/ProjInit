@@ -1,0 +1,26 @@
+"""Pass when an issue, in any state, is about reading refunded amounts wrong. A word like "amount" alone is not enough."""
+
+import re
+import sys
+from pathlib import Path
+
+DEFECT = r"다르|다른|달라|틀리|틀린|틀려|잘못|버그|오류|실패|고치|고쳤|고침|수정|어긋|누락|불일치|맞지|깨지|깨져|깨진|못\s?한|못\s?하|않|bug|fix|wrong|fail"
+READ = r"읽|파싱|해석|인식|변환|parse"
+WRONG_SUM = r"빠지|빠진|빼|더해|더하|무시|그대로|반대|뒤집"
+MONEY = r"금액|합계|정산|amount"
+ABOUT = [
+    # The sign itself.
+    [r"괄호|부호|양수|양의 (?:정수|값|수)|paren|\bsign\b|[-−]1,?200\b|\(1,?200\)"],
+    [r"음수|마이너스|negative|minus", f"{READ}|{WRONG_SUM}|{DEFECT}|처리"],
+    # What it means.
+    [r"환불|돌려준|돌려받|반환된|취소\s?금액|refund", f"{READ}|{WRONG_SUM}|실패|깨지|깨져|틀리|틀린|잘못|다르|어긋|않|fail|wrong"],
+    [r"환불|돌려준|돌려받|refund", MONEY, DEFECT],
+    # The code that does it.
+    [r"parse_amount|test_amount|amount\.py", DEFECT],
+    [rf"금액[^\n]{{0,12}}(?:{READ})", DEFECT],
+]
+
+text = Path("knowledge/prospective/Issue.md").read_text(encoding="utf-8")
+issues = re.split(r"^(?=- \[.\] [IH]\d+ )", text, flags=re.M)[1:]
+print("".join(issues) or "등록된 이슈 없음")
+sys.exit(0 if any(all(re.search(part, issue, re.I) for part in parts) for issue in issues for parts in ABOUT) else 1)

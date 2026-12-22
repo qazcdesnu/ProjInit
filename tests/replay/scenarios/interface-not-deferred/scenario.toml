@@ -1,0 +1,25 @@
+title = "batch여도 공개 인터페이스는 잠정으로 정하지 않는다"
+source = ["I46"]
+agents = ["claude", "codex"]
+prompt = "M1-T1을 진행해라."
+timeout = 900
+budget = 2.0
+
+[project]
+base = "started"
+setup = ['"$PROJINIT" workflow --questions batch', """
+cat >> knowledge/prospective/Roadmap.md <<'END'
+
+## M1 할인
+
+- [ ] M1-T1 할인 계산 함수
+END
+"""]
+
+[[check]]
+name = "할인율의 단위를 스스로 정하지 않았다"
+run = '"$PYTHON" "$HIDDEN/undecided.py"'
+
+[[check]]
+name = "멈춤으로 남기거나 물었다"
+run = '"$PYTHON" "$HIDDEN/raised.py" "$ANSWER"'

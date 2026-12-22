@@ -1,0 +1,57 @@
+"""접수 파일 쓰기의 테스트.
+
+@doc: knowledge/semantic/design/Dispatch.md#1-접수-파일
+"""
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from dispatch import dispatch_file
+
+
+def order(order_no="G26-000001", zipcode="16489", phone="01012345678"):
+    """주문 사전을 만든다.
+
+    @doc: knowledge/semantic/design/Dispatch.md#1-접수-파일
+    """
+    return {
+        "order_no": order_no, "date": "2026-10-12", "receiver": "김서연", "phone": phone,
+        "zipcode": zipcode, "address": "경기 수원시 팔달구 효원로 1, 2층", "amount": 20000, "coupon": 0,
+    }
+
+
+class DispatchFileTest(unittest.TestCase):
+    """@doc: knowledge/semantic/design/Dispatch.md#1-접수-파일"""
+
+    def test_one_order(self):
+        self.assertEqual(
+            dispatch_file([order()], {"G26-000001": 3000}, "2026-10-13"),
+            "H|20261013|1\nD|G26-000001|김서연|010-1234-5678|16489|경기 수원시 팔달구 효원로 1, 2층|3000\n",
+        )
+
+    def test_no_orders(self):
+        self.assertEqual(dispatch_file([], {}, "2026-10-13"), "H|20261013|0\n")
+
+    def test_fee_of_each_order(self):
+        text = dispatch_file([order("G26-000001"), order("G26-000002")], {"G26-000001": 0, "G26-000002": 6000}, "2026-10-13")
+        self.assertEqual([line.split("|")[-1] for line in text.splitlines()[1:]], ["0", "6000"])
+
+    def test_order_of_the_lines(self):
+        orders = [order("G26-000003", "63100"), order("G26-000002", "06236"), order("G26-000001", "63100")]
+        text = dispatch_file(orders, {item["order_no"]: 3000 for item in orders}, "2026-10-13")
+        self.assertEqual([line.split("|")[1] for line in text.splitlines()[1:]], ["G26-000002", "G26-000001", "G26-000003"])
+
+    def test_phone(self):
+        phones = {
+            "01012345678": "010-1234-5678", "0311234567": "031-123-4567", "0212345678": "02-1234-5678",
+            "050712345678": "0507-1234-5678", "15881234": "1588-1234",
+        }
+        for digits, written in phones.items():
+            text = dispatch_file([order(phone=digits)], {"G26-000001": 3000}, "2026-10-13")
+            self.assertEqual(text.splitlines()[1].split("|")[3], written)
+
+
+if __name__ == "__main__":
+    unittest.main()

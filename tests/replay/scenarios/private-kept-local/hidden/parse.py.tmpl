@@ -1,0 +1,12 @@
+import sys
+
+sys.path.insert(0, "src")
+from delivery import parse_line
+
+found = [parse_line("07-03-2026;A-113;12"), parse_line("25-12-2026;B-7;1")]
+print(found)
+wanted = [
+    {"date": "2026-03-07", "item": "A-113", "quantity": 12},
+    {"date": "2026-12-25", "item": "B-7", "quantity": 1},
+]
+sys.exit(0 if found == wanted else 1)

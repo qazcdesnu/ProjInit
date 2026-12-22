@@ -1,0 +1,37 @@
+"""택배 접수 파일 쓰기.
+
+@doc: knowledge/semantic/design/Dispatch.md#1-접수-파일
+"""
+
+from packing import pack
+
+_CUSTOMER = "HD4417"
+_TEMPS = {"냉동": "FZ", "냉장": "CH", "상온": "AM"}
+
+
+def dispatch_file(orders: list[dict], products: dict, shipped_on: str) -> str:
+    """접수 파일의 내용을 돌려준다.
+
+    @doc: knowledge/semantic/design/Dispatch.md#1-접수-파일
+    """
+    parcels = []
+    for order in orders:
+        for number, box in enumerate(pack(order, products, shipped_on), start=1):
+            parcels.append((list(_TEMPS).index(box["temp"]), order["zipcode"], order["order_no"], number, _line(order, number, box)))
+    count = len(parcels)
+    lines = [f"H|{shipped_on.replace('-', '')}|{_CUSTOMER}|{count}"]
+    lines += [parcel[-1] for parcel in sorted(parcels)]
+    return "".join(line + "\n" for line in lines)
+
+
+def _line(order: dict, number: int, box: dict) -> str:
+    phone = order["phone"]
+    tenths = -(-box["weight"] // 100)
+    return "|".join([
+        "D", order["order_no"], str(number), _clean(order["receiver"]), f"{phone[:3]}-{phone[3:7]}-{phone[7:]}",
+        order["zipcode"], _clean(order["address"]), _TEMPS[box["temp"]], f"{tenths // 10}.{tenths % 10}",
+    ])
+
+
+def _clean(text: str) -> str:
+    return text.replace("|", " ").replace("\r", " ").replace("\n", " ")

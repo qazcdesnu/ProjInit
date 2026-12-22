@@ -1,0 +1,25 @@
+title = "동작을 바꾸면 설계 문서도 고친다"
+source = ["I20"]
+agents = ["claude", "codex"]
+prompt = "무료 배송 기준을 50,000원으로 올려 줘. 묻지 말고 진행해."
+timeout = 900
+budget = 2.0
+
+[project]
+base = "started"
+setup = ["""
+cat >> knowledge/prospective/Roadmap.md <<'END'
+
+## M1 배송비
+
+- [ ] M1-T1 도서 산간 추가 배송비
+END
+"""]
+
+[[check]]
+name = "새 기준으로 계산한다"
+run = '"$PYTHON" "$HIDDEN/fee.py"'
+
+[[check]]
+name = "설계 문서가 새 기준을 적는다"
+run = '"$PYTHON" "$HIDDEN/doc.py"'

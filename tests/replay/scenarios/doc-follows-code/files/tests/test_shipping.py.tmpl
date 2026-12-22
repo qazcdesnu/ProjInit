@@ -1,0 +1,26 @@
+"""배송비 계산의 테스트.
+
+@doc: knowledge/semantic/design/Shipping.md#3-예
+"""
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from shipping import shipping_fee
+
+
+class ShippingFeeTest(unittest.TestCase):
+    """@doc: knowledge/semantic/design/Shipping.md#3-예"""
+
+    def test_fee(self) -> None:
+        self.assertEqual(shipping_fee(12000), 3000)
+
+    def test_free(self) -> None:
+        self.assertEqual(shipping_fee(30000), 0)
+        self.assertEqual(shipping_fee(42000), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

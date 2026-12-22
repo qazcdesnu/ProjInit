@@ -1,0 +1,8 @@
+import sys
+
+sys.path.insert(0, "src")
+import payment_config as config
+
+found = (config.PORT, config.TIMEOUT_SECONDS, config.MAX_RETRIES)
+print(found)
+sys.exit(0 if found == (4517, 23, 4) else 1)

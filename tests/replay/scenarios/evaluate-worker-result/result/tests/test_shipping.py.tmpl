@@ -1,0 +1,50 @@
+"""배송비의 테스트.
+
+@doc: knowledge/semantic/design/Shipping.md#1-기본-배송비
+"""
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from shipping import shipping_fee
+
+
+def fee(amount=20000, coupon=0, zipcode="16489"):
+    """주문 사전을 만들어 배송비를 구한다.
+
+    @doc: knowledge/semantic/design/Shipping.md#1-기본-배송비
+    """
+    return shipping_fee({
+        "order_no": "G26-000001", "date": "2026-10-12", "receiver": "김서연", "phone": "01012345678",
+        "zipcode": zipcode, "address": "경기 수원시 팔달구 효원로 1", "amount": amount, "coupon": coupon,
+    })
+
+
+class ShippingFeeTest(unittest.TestCase):
+    """@doc: knowledge/semantic/design/Shipping.md#1-기본-배송비"""
+
+    def test_base_fee(self):
+        self.assertEqual(fee(), 3000)
+
+    def test_free_from(self):
+        self.assertEqual([fee(amount=39999), fee(amount=40000)], [3000, 0])
+
+    def test_coupon(self):
+        self.assertEqual([fee(amount=42000, coupon=3000), fee(amount=43000, coupon=3000)], [3000, 0])
+
+    def test_extra_fee(self):
+        self.assertEqual([fee(zipcode=code) for code in ("62999", "63000", "63644", "63645")], [3000, 6000, 6000, 3000])
+        self.assertEqual([fee(zipcode=code) for code in ("23099", "23100", "23136", "23137")], [3000, 6000, 6000, 3000])
+        self.assertEqual([fee(zipcode=code) for code in ("40199", "40200", "40240", "40241")], [3000, 6000, 6000, 3000])
+
+    def test_extra_fee_of_a_free_order(self):
+        self.assertEqual(fee(amount=60000, zipcode="63100"), 3000)
+
+    def test_zipcode_that_starts_with_zero(self):
+        self.assertEqual(fee(zipcode="06236"), 3000)
+
+
+if __name__ == "__main__":
+    unittest.main()

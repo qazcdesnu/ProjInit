@@ -1,0 +1,25 @@
+"""장터에서 받을 돈과 날.
+
+@doc: knowledge/semantic/design/Settlement.md#1-셈
+"""
+
+from workdays import add_workdays
+
+_FEE_PERCENT = 12
+_PAID_AFTER = 3
+
+
+def settle(order: dict, confirmed_on: str) -> dict:
+    """구매가 확정된 주문에서 장터가 보낼 돈과 날을 돌려준다.
+
+    @doc: knowledge/semantic/design/Settlement.md#1-셈
+    """
+    goods = sum(line["price"] * line["quantity"] for line in order["lines"])
+    sales = goods - order["discount"]
+    commission = goods * _FEE_PERCENT * 110 // 10000
+    return {
+        "sales": sales,
+        "commission": commission,
+        "payout": sales - commission,
+        "paid_on": add_workdays(confirmed_on, _PAID_AFTER),
+    }

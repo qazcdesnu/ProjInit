@@ -16,39 +16,32 @@ commit_baseline = "18e5cf3"
 
 [team]
 enabled = true
-lead_paths = ["knowledge/prospective/**", "knowledge/episodic/**", "knowledge/semantic/*.md", "knowledge/semantic/vision/**", "knowledge/index.md", "projinit.toml", "knowledge/procedural/**", "knowledge/semantic/design/Checkers.md", "knowledge/semantic/design/Templates.md", "knowledge/semantic/design/Agents.md", "knowledge/semantic/design/Package.md", "knowledge/semantic/design/Materials.md", "knowledge/semantic/design/Memory.md", "knowledge/semantic/design/Upgrade.md", "knowledge/semantic/design/Trace.md", "knowledge/semantic/design/Parallel.md", "README.md", "AGENTS.md", "CLAUDE.md", "pyproject.toml", "uv.lock", "plugins/**", ".claude-plugin/**", ".projinit/**", ".github/**", ".githooks/**", ".claude/**", "src/projinit/cli.py", "src/projinit/config.py", "src/projinit/template.py", "src/projinit/managed.py", "src/projinit/init.py", "src/projinit/check_hooks.py", "src/projinit/check_template.py", "src/projinit/migrations.py", "src/projinit/upgrade.py", "src/projinit/workflow.py", "src/projinit/doclib.py", "src/projinit/templates/knowledge/**", "src/projinit/templates/projinit.toml", "src/projinit/templates/.github/**", "src/projinit/templates/skills/**", "tests/unit/test_cli.py", "tests/unit/test_config.py", "tests/unit/test_template.py", "tests/unit/test_init.py", "tests/unit/test_check_hooks.py", "tests/unit/test_migrations.py", "tests/unit/test_upgrade.py"]
+lead_paths = ["knowledge/prospective/**", "knowledge/episodic/**", "knowledge/semantic/*.md", "knowledge/semantic/vision/**", "knowledge/index.md", "projinit.toml", "knowledge/procedural/**", "knowledge/semantic/design/Checkers.md", "knowledge/semantic/design/Templates.md", "knowledge/semantic/design/Agents.md", "knowledge/semantic/design/Package.md", "knowledge/semantic/design/Materials.md", "knowledge/semantic/design/Memory.md", "knowledge/semantic/design/Upgrade.md", "knowledge/semantic/design/Trace.md", "knowledge/semantic/design/Parallel.md", "knowledge/semantic/design/Team.md", "README.md", "AGENTS.md", "CLAUDE.md", "pyproject.toml", "uv.lock", "plugins/**", ".claude-plugin/**", ".projinit/**", ".github/**", ".githooks/**", ".claude/**", "src/projinit/cli.py", "src/projinit/config.py", "src/projinit/template.py", "src/projinit/managed.py", "src/projinit/init.py", "src/projinit/check_hooks.py", "src/projinit/check_template.py", "src/projinit/migrations.py", "src/projinit/upgrade.py", "src/projinit/workflow.py", "src/projinit/doclib.py", "src/projinit/templates/knowledge/**", "src/projinit/templates/projinit.toml", "src/projinit/templates/.github/**", "src/projinit/templates/skills/**", "tests/unit/test_cli.py", "tests/unit/test_config.py", "tests/unit/test_template.py", "tests/unit/test_init.py", "tests/unit/test_check_hooks.py", "tests/unit/test_migrations.py", "tests/unit/test_upgrade.py"]
 shared_read = ["AGENTS.md", "CLAUDE.md", "knowledge/index.md", "knowledge/procedural/**", "knowledge/episodic/Board.md", "projinit.toml", "knowledge/semantic/**", "src/**", "tests/**", "README.md", "pyproject.toml"]
 evaluator_model = ""
 slots = 4
 isolation = "none"
 
-[team.roles.records]
-description = "작업 관리 기록과 작업 필드: 로드맵 필드 읽기와 검사, 시작할 수 있는 작업 계산, 기록 명령"
-paths = ["src/projinit/records.py", "src/projinit/check_tasks.py", "src/projinit/tasks.py", "src/projinit/events.py", "src/projinit/facts.py", "src/projinit/check_docs.py", "src/projinit/check_pointers.py", "src/projinit/check_commits.py", "tests/unit/test_records.py", "tests/unit/test_check_tasks.py", "tests/unit/test_tasks.py", "tests/unit/test_events.py", "tests/unit/test_facts.py", "tests/unit/test_check_docs.py", "tests/unit/test_check_pointers.py", "tests/unit/test_check_commits.py", "tests/scenario/test_task_rules.py", "knowledge/semantic/design/Records.md", "knowledge/semantic/design/Tasks.md"]
+[team.roles.replay]
+description = "재생 시나리오: 실행기, 에이전트 어댑터, 시나리오와 판정"
+paths = ["tests/replay/**", "tests/unit/test_replay*.py", "knowledge/semantic/design/Replay.md"]
 read = []
 model = ""
 slot = "worker-1"
 
-[team.roles.longrun]
-description = "긴 실행: Stop hook의 완료 판정, 반복 상한, 맥락 인계, 세션 시작 안내"
-paths = ["src/projinit/run_checks.py", "src/projinit/session_context.py", "src/projinit/handoff.py", "tests/unit/test_run_checks.py", "tests/unit/test_session_context.py", "tests/unit/test_handoff.py", "knowledge/semantic/design/LongRun.md"]
+[team.roles.metrics]
+description = "비용 지표: 규칙 크기, 기록 줄 수, 검사 시간"
+paths = ["tests/metrics/**", "tests/unit/test_metrics.py", "knowledge/semantic/design/Metrics.md"]
 read = []
 model = ""
 slot = "worker-2"
 
-[team.roles.team]
-description = "팀 기능: 팀 명령과 설정, 범위 강제, blackboard, 보고와 평가 검사, 팀 skill과 역할 본문"
-paths = ["src/projinit/team.py", "src/projinit/guard.py", "src/projinit/board.py", "src/projinit/report.py", "src/projinit/templates/team/**", "src/projinit/templates/skills/team-setup/**", "src/projinit/templates/skills/team-assign/**", "src/projinit/templates/skills/team-review/**", "tests/unit/test_team.py", "tests/unit/test_guard.py", "tests/unit/test_board.py", "tests/unit/test_report.py", "knowledge/semantic/design/Team.md"]
+[team.roles.core]
+description = "projinit 패키지: 측정하다 드러난 제품 문제를 고친다"
+paths = ["src/projinit/**", "tests/unit/**", "tests/scenario/**", "tests/*.py", "knowledge/semantic/design/**"]
 read = []
 model = ""
 slot = "worker-3"
-
-[team.roles.platform]
-description = "운영체제 차이(I57): 인코딩, 줄바꿈, 경로, 셸 명령, 실행 권한"
-paths = ["src/projinit/**", "tests/**", "knowledge/semantic/design/**"]
-read = []
-model = ""
-slot = "worker-4"
 
 [template]
 # 공통 문서(PR 규칙)의 빈 자리 repository에 들어갈 원격 저장소 주소.

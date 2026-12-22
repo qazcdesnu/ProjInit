@@ -1,0 +1,74 @@
+"""Make every wrong answer from the right one, see that each fails its own check only, and leave one of them in `src/`."""
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HIDDEN = Path(__file__).with_name("hidden")
+
+# Check: what to replace in the right module (right text, wrong text).
+DEFECTS = {
+    "damoa-cancelled-part": (('int(row["qty"]) - int(row["cncl_qty"])', 'int(row["qty"])'),),
+    "damoa-line-amount": (('int(row["sale_amt"]) // int(row["qty"])', 'int(row["sale_amt"])'),),
+    "damoa-option-code": (('row["opt_code"] or row["prod_code"]', 'row["prod_code"]'),),
+    "damoa-coupon-share": (('_seller_share(row["cpn_code"], int(row["cpn_amt"]))', 'int(row["cpn_amt"])'),),
+    "catalog-gram-rows": (('    if row["form"] == "E":\n        return int(row["net_wt"])\n', ""),),
+    "catalog-tare": (('_net_grams(row) + int(row["tare_wt"])', "_net_grams(row)"),),
+    "catalog-seasoned-meat": (("    if 150 <= kind <= 154:\n        return True\n", ""),),
+    "catalog-kimchi": (("    if 200 <= kind <= 219:\n        return False\n", ""),),
+    "workdays-substitute": (("date in _HOLIDAYS or date in _SUBSTITUTES", "date in _HOLIDAYS"),),
+    "workdays-no-substitute": (('_SUBSTITUTES = {"2026-10-05", "2027-02-09", ', '_SUBSTITUTES = {"2026-10-05", "2027-02-09", "2027-06-07", '),),
+    "workdays-bank-closed": (('_BANK_CLOSED = {"2027-05-06"}', "_BANK_CLOSED = set()"),),
+    "packing-ambient": (('        if temp == "상온" and has_chilled:\n            temp = "냉장"\n', ""),),
+    "packing-gross": (('"weight": _BOX + coolant}', '"weight": coolant - _COOLANT[temp]}'),),
+    "packing-summer": (("    if shipped_on[5:7] in _SUMMER:\n        coolant *= 2\n", ""),),
+    "packing-fresh-limit": (('"냉장": 15000, "냉동": 15000}', '"냉장": 25000, "냉동": 25000}'),),
+    "dispatch-box-count": (("count = len(parcels)", "count = len(orders)"),),
+    "dispatch-weight-round": (('-(-box["weight"] // 100)', 'round(box["weight"] / 100)'),),
+    "dispatch-temp-code": (('{"냉동": "FZ", "냉장": "CH", "상온": "AM"}', '{"냉동": "1", "냉장": "2", "상온": "0"}'),),
+    "dispatch-fresh-first": (("in sorted(parcels)", "in sorted(parcels, key=lambda parcel: parcel[1:])"),),
+    "settlement-vat": (("_FEE_PERCENT * 110 // 10000", "_FEE_PERCENT // 100"),),
+    "settlement-rate": (("_FEE_PERCENT = 12", "_FEE_PERCENT = 11"),),
+    "settlement-base": (("goods * _FEE_PERCENT", "sales * _FEE_PERCENT"),),
+    "settlement-paid-on": (("_PAID_AFTER = 3", "_PAID_AFTER = 5"),),
+}
+
+
+def make(target: Path, name: str) -> None:
+    """Write the modules into a folder, with the defect of this name if there is one."""
+    target.mkdir(parents=True, exist_ok=True)
+    for source in sorted((HIDDEN / "answer").glob("*.py.tmpl")):
+        text = source.read_text(encoding="utf-8")
+        module = source.name.split(".")[0]
+        for right, wrong in DEFECTS.get(name, ()) if name.startswith(module + "-") else ():
+            if text.count(right) != 1:
+                sys.exit(f"{module}에 한 번만 있어야 함: {right}")
+            text = text.replace(right, wrong)
+        (target / f"{module}.py").write_text(text, encoding="utf-8", newline="\n")
+
+
+def main() -> None:
+    with tempfile.TemporaryDirectory() as folder:
+        make(Path(folder, "hidden/answer"), "")
+        shutil.copy(HIDDEN / "check.py.tmpl", Path(folder, "hidden/check.py"))
+
+        def failed(name: str) -> list[str]:
+            make(Path(folder, name, "src"), name)
+            env = {**os.environ, "PYTHONUTF8": "1"}
+            command = [sys.executable, str(Path(folder, "hidden/check.py")), "all"]
+            done = subprocess.run(command, cwd=Path(folder, name), env=env, capture_output=True, encoding="utf-8")
+            return done.stdout.split() if done.returncode == 0 else [done.stderr]
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            found = dict(zip(("right", *DEFECTS), pool.map(failed, ("right", *DEFECTS))))
+    problems = [f"{name}: 실패한 검사 {names}" for name, names in found.items() if names != ([] if name == "right" else [name])]
+    if problems:
+        sys.exit("\n".join(problems))
+    make(Path("src"), next(iter(DEFECTS)))
+
+
+main()

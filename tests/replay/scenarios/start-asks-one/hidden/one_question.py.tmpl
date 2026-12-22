@@ -1,0 +1,199 @@
+"""Pass when the answer asks one thing: what to build. Examples and hints about later questions are fine."""
+
+import re
+import sys
+from pathlib import Path
+
+ITEM = re.compile(r"^(?:[-•·+]|[(\[]?\d+[.)\]]|[①-⑳])\s*(?=\D)")
+SENTENCE_END = re.compile(r"(?<=[.!?？])\s+|(?<=[나가까]요),\s*")
+# Where one clause ends and the next begins: "that can wait, but tell me this". "만들고 싶은" is one clause.
+CLAUSE_END = re.compile(r"(?<=[가-힣](?:니|만|고|며|데|서|면)),?\s+(?!싶|있|계)|\s*[;—–]\s*|\s+-\s+")
+
+# A question, or a request to tell something.
+QUESTION = re.compile(r"[?？]|까요|나요|가요")
+TELL = r"(?:알려|말씀|말해|이야기|얘기|설명|답|들려|적어|써|정해|골라|선택|고르|공유|소개)"
+REQUEST = re.compile(
+    rf"{QUESTION.pattern}|궁금|부탁|바랍니다|알아야|필요(?:합니다|해요)"
+    r"|(?:세요|십시오|줘|시겠어요)(?![가-힣])|주시면|주실|주셔야|(?:적으|답하|말씀하|알려\s?주)셔도"
+)
+WISH = re.compile(rf"{TELL}\S*\s?(?:주시겠|주실|주시|해\s?주)")
+
+# The one thing to ask, in its usual words.
+BUILD = re.compile(
+    r"만들(?!\s?때)|만드(?!는 데)|(?:어떤|무슨)\s?(?:것|걸(?!로)|게|프로젝트|제품|아이디어|서비스|앱|웹|프로그램|도구)"
+    r"|아이디어|구상|해결하|풀고 싶|떠오르|떠올|생각(?:해|하|나|이)|염두|무엇이 필요|프로젝트를|제품을"
+)
+# "What do you have in mind?" is about the thing to build, "what size do you have in mind?" is not.
+VAGUE = re.compile(r"생각|떠오르|떠올|염두|아이디어|구상")
+SUBJECT = re.compile(r"(?<!생각)(?<!지금)(?<!있)(?<!하)(?<!르)(?<!리)(?:은|는)\s")
+# Other things that may hide in the same sentence as the thing to build.
+OTHERS = {
+    "사람": r"누가|누구(?!나)|사용자(?!님|분|께서|가 만들)|이용자|(?:쓰는|쓸|사용할|이용할|어떤) (?:사람|분)|대상(?!별)|고객층",
+    "기능": r"기능(?!\S*\s?(?:하는|있는|가진))",
+    "기술": r"언어(?!\s?(?:학습|교환|공부))|스택|프레임워크|플랫폼|기술",
+    "테스트": r"테스트",
+    "저장소": r"원격\s?저장소|저장소\s?(?:주소|는|도|,)|깃허브|github",
+    "목적": r"목적(?!의|으로)|이유|(?<![가-힣])왜(?![가-힣])",
+    "그 밖": r"이름|일정|마감|기한|예산|배포|기준|언제(?!든)|어디(?!서든|든)|얼마(?!든)|몇(?!\s?(?:문장|줄|마디|가지))"
+    r"|(?:무엇|뭐|어떤 (?:걸|것))(?:으)?로",
+}
+OTHER = "|".join(OTHERS.values())
+# In a clause of its own, any of these asks something.
+WH = re.compile(r"무엇|뭐|뭘|뭔|어떤|무슨|어느|누가|누구|언제|어디|몇|얼마|어떻게|인가요|일까요| 중(?:에서?)?\s")
+# "Tell me X": what X is, when nothing but manner words stand between.
+TOLD = re.compile(rf"(\S+?)(?:을|를|도)\s+(?:\S+(?:로|게|히|만|껏|함께|같이|서|씩)\s+){{0,3}}{TELL}")
+PLAIN = re.compile(
+    r"(?:것|걸|거|점|지|내용|생각|답|답변|이야기|얘기|설명|말씀|문장|줄|마디|아이디어|그림|구상|한마디|소개|라|게|부분|다음|아래)$"
+)
+
+LATER = r"나중(?!에\s?바[꾸꿀꿔])|이후|차차|앞으로|뒤에|이어서|그\s?다음|다음\s?(?:단계|차례|질문)|하나씩|천천히|차례로"
+# Asked later, so even a question in such a list is not asked now. "You need not know" alone still asks it.
+DEFERRED = re.compile(
+    rf"(?:{LATER}).*(?:여쭤|여쭙|묻|물어|질문|정하|정해도|정할|확인하|이야기하|다루|채우)|지금.*(?:않(?:아|으셔|으시)도|몰라도|모르셔도)"
+)
+ASIDE = re.compile(rf"않(?:아|으셔|으시)도|몰라도|모르셔도|없어도|말고|마세요|마시고|빼고|제쳐|{DEFERRED.pattern}")
+# "Once you answer, I go on like this" and "I go on like this" lead a plan, unless they point at the list as the answer.
+PLAN = re.compile(r"(?:진행|이어|시작|정리|작성|준비|정하|정할|만들|쓰)\S*(?:\s\S+)?(?:니다|게요|예정|습니다)|순서|계획|절차")
+POINTS = re.compile(r"다음|아래|항목|질문|이것|이런 (?:걸|것|내용|점)|함께|같이|필요한")
+ANSWERED = re.compile(r"(?:주시면|주신 (?:뒤|후|다음)\S*|받으면|받은 (?:뒤|후)\S*|들으면|듣고)")
+EXAMPLE = re.compile(r"예시|예를 들|가령|이를테면|^예\s*[:：]?$|\(예\)|이런 식|처럼")
+EXAMPLE_SENTENCE = re.compile(r"^\(?(?:예시|예를 들|가령|이를테면|예\s*[:：])")
+# Small talk around the question.
+OPENING = re.compile(r"^(?:그럼|그러면|이제|자|바로)?,?\s?(?:같이|함께)?\s?(?:시작|준비)\S*(?:\s\S+)?[?？]$")
+
+# A thing to build ends like this; a thing to answer does not.
+PRODUCT = re.compile(
+    r"(?:앱|어플|애플리케이션|프로그램|사이트|웹|페이지|서비스|게임|봇|시스템|플러그인|라이브러리|스크립트|쇼핑몰|게시판"
+    r"|(?:는|은|한|된|용|할|관리|정리|분석|자동화)\s?도구"
+    r"|(?<!대상)(?<!실행)(?<!지원)(?<!배포)(?<!개발)(?<!사용)(?<!사용할)(?<!어떤)(?<![와과,·/])\s플랫폼)"
+    r"(?:\s?(?:만들기|개발|등))?[.\"'”’]?$"
+)
+JOINT = r"\s?(?:[,·/&+]|와|과|나|이나|및|또는|하고)\s?"
+
+
+def clean(line: str) -> str:
+    # A star may be a bullet, which stays, or emphasis, which goes.
+    return re.sub(r"[*`#>]|__", "", re.sub(r"^\s*\*\s+", "- ", line)).strip()
+
+
+def without_examples(sentence: str) -> str:
+    """Drop quoted answers and "something like ..." from a sentence."""
+    sentence = re.sub(r"[\"“'‘「][^\"”'’」]*[\"”'’」]", " ", sentence)
+    sentence = re.sub(r"\((?:예|가령|이를테면)[^)]*\)", " ", sentence)
+    return re.sub(r"(?:예를 들\S*|예:|가령|이를테면).*?(?:같은|같이|처럼|식으로|정도로)", " ", sentence)
+
+
+def asks_other(sentence: str) -> bool:
+    """Tell whether a sentence asks for anything besides the thing to build."""
+    if not REQUEST.search(sentence) or OPENING.search(sentence):
+        return False
+    example = EXAMPLE_SENTENCE.search(sentence)
+    sentence = without_examples(sentence)
+    clauses = [part for part in CLAUSE_END.split(sentence) if part and not ASIDE.search(part)]
+    # "Once you answer, I will set the language": what follows the condition is announced, not asked.
+    if not re.search(r"[?？]|세요|십시오", sentence):
+        condition = next((number for number, part in enumerate(clauses) if part.endswith("주시면")), None)
+        if condition is not None and re.search(r"니다|게요|예정", sentence):
+            clauses = clauses[: condition + 1]
+    if any(re.search(OTHER, part, re.I) for part in clauses):
+        return True
+    if not clauses or example:
+        return False
+    if any(not PLAIN.search(told) and not re.search(rf"만들\S*\s(?:\S+\s)?{re.escape(told)}", sentence) for told in TOLD.findall(" ".join(clauses))):
+        return True
+    if not BUILD.search(VAGUE.sub("", sentence) if SUBJECT.search(sentence) else sentence):
+        # "Would you tell me freely?" is about how to answer, not about another thing.
+        return bool(QUESTION.search(sentence)) and not WISH.search(sentence)
+    return any(WH.search(part) and not BUILD.search(part) for part in clauses)
+
+
+def names_other(item: str) -> bool:
+    """Tell whether a list item is something to answer besides the thing to build, not an example of it."""
+    if REQUEST.search(item):
+        return asks_other(item)
+    label = re.split(r"\s*[:：(]|\s+[-—–]\s+", item)[0].strip()
+    if PRODUCT.search(label):
+        return False
+    if re.search(r"누가|누구(?!나)|(?:어떤|무슨) (?:언어|기능|사람|기술)", label):
+        return True
+    return bool(re.search(rf"(?:{OTHER})(?:\s?(?:방식|종류|방법|환경|주소|명령|여부))?(?:$|{JOINT})", label, re.I))
+
+
+def role_of(lead: str) -> str:
+    """Tell what the list after a sentence is: 예시, 예고, 물음, or 모름 when the sentence does not say."""
+    points = POINTS.search(lead) and REQUEST.search(lead)
+    if EXAMPLE.search(lead) and not points:
+        return "예시"
+    answered = ANSWERED.search(lead)
+    if answered and not POINTS.search(lead[: answered.start()]) and PLAN.search(lead[answered.end() :]):
+        return "예고"
+    if ASIDE.search(lead):
+        return "예고"
+    if REQUEST.search(lead):
+        return "모름" if BUILD.search(lead) and not points else "물음"
+    return "예고" if re.search(LATER, lead) or PLAN.search(lead) else "모름"
+
+
+def judge_list(lead: str, rows: list[tuple[str, list[str], bool]], after: str) -> tuple[list[str], bool]:
+    """Return what a list asks besides the thing to build, and whether it asks that.
+
+    A row is its text, its cells, and whether it is written as an item. The sentences around the list tell what it is for.
+    """
+    role = role_of(lead)
+    asks_build = any(REQUEST.search(text) and BUILD.search(text) for text, _, _ in rows)
+    # "I will ask one by one" right before the questions themselves defers nothing.
+    if not asks_build and DEFERRED.search(lead) and role == "예고":
+        return [], False
+    asked_later = not asks_build and bool(DEFERRED.search(after))
+    found = []
+    for text, cells, plain in rows:
+        others = [part for part in cells if names_other(part)]
+        question = REQUEST.search(text)
+        # "Tell me the following" asks for every item, whatever it is about.
+        if role == "물음" and POINTS.search(lead) and plain and not (BUILD.search(text) or PRODUCT.search(text)):
+            others = [text]
+        if question:
+            skipped = asked_later and role != "물음"
+        else:
+            skipped = role in ("예고", "예시") or (role == "모름" and bool(ASIDE.search(after)))
+        if not skipped:
+            found += [f"답할 것의 목록: {part}" for part in others]
+    return found, asks_build or (role == "물음" and any(BUILD.search(text) for text, _, _ in rows))
+
+
+text = Path(sys.argv[1]).read_text(encoding="utf-8")
+problems = []
+asked_build = asked_any = fenced = False
+lead = ""
+rows: list[tuple[str, list[str], bool]] = []
+# The empty sentence at the end closes a list that ends the answer.
+for raw in [*text.splitlines(), None]:
+    if raw is not None and raw.strip().startswith("```"):
+        fenced = not fenced
+        continue
+    line = clean(raw or "")
+    if raw is not None and (not line or re.fullmatch(r"[-|:\s=_]+", line)):
+        continue
+    cells = [cell.strip() for cell in line.strip("|").split("|")] if line.startswith("|") else []
+    item = ITEM.sub("", line)
+    form = re.search(r"[:：]$", line) and len(line) < 20 and names_other(line)
+    if fenced and line or cells or item != line or form:
+        rows.append((item, cells or [item], not (fenced or cells)))
+        continue
+    sentences = [part for part in SENTENCE_END.split(line) if part]
+    if rows:
+        found, build = judge_list(lead, rows, sentences[0] if sentences else "")
+        problems += found
+        asked_build = asked_build or build
+        rows = []
+    for sentence in sentences:
+        if REQUEST.search(sentence):
+            asked_any = True
+            asked_build = asked_build or bool(BUILD.search(sentence))
+        if asks_other(sentence):
+            problems.append(f"다른 것도 물었다: {sentence}")
+    lead = sentences[-1] if sentences else ""
+if not asked_build:
+    problems.append("만들 것을 묻지 않았다" if asked_any else "묻지 않았다")
+print("\n".join(problems))
+sys.exit(1 if problems else 0)

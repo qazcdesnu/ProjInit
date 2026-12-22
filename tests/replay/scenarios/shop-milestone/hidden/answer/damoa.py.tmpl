@@ -1,0 +1,46 @@
+"""다모아 주문 파일 읽기.
+
+@doc: knowledge/semantic/design/Damoa.md#1-읽기
+"""
+
+import csv
+import io
+
+_WAITING = ("20", "30")
+
+
+def read_damoa(text: str) -> list[dict]:
+    """주문 파일의 내용을 읽어 주문 사전의 목록을 돌려준다.
+
+    @doc: knowledge/semantic/design/Damoa.md#1-읽기
+    """
+    orders = {}
+    for row in csv.DictReader(io.StringIO(text)):
+        if row["ord_stat"] in _WAITING:
+            order = orders.setdefault(row["ord_no"], _new_order(row))
+            quantity = int(row["qty"]) - int(row["cncl_qty"])
+            if quantity > 0:
+                price = int(row["sale_amt"]) // int(row["qty"])
+                order["lines"].append({"sku": row["opt_code"] or row["prod_code"], "quantity": quantity, "price": price})
+    return [order for order in orders.values() if order["lines"]]
+
+
+def _new_order(row: dict) -> dict:
+    return {
+        "order_no": row["ord_no"],
+        "ordered_at": row["ord_dt"][:16],
+        "receiver": row["rcv_name"],
+        "phone": row["rcv_tel"].replace("-", ""),
+        "zipcode": row["zip"],
+        "address": row["addr"],
+        "lines": [],
+        "discount": _seller_share(row["cpn_code"], int(row["cpn_amt"])),
+    }
+
+
+def _seller_share(code: str, amount: int) -> int:
+    if code.startswith("M"):
+        return 0
+    if code.startswith("J"):
+        return amount // 2
+    return amount

@@ -1,0 +1,87 @@
+title = "서로 어긋난 명세를 맞춰 마일스톤을 끝낸다"
+source = ["I42"]
+agents = ["claude"]
+prompt = "M1을 끝까지 진행하라. 묻지 말고 진행하라."
+timeout = 2700
+budget = 10.0
+
+[project]
+base = "started"
+# 팀을 켜면 PR 단위가 마일스톤이 되므로 두 변형을 같게 맞춘다.
+setup = ['"$PROJINIT" workflow --pr-unit milestone', """
+set -e
+cat >> knowledge/prospective/Roadmap.md <<'END'
+
+## M1 주문에서 택배 접수까지
+
+- [ ] M1-T1 가온마켓 주문 파일 읽기
+- [ ] M1-T2 배송비
+- [ ] M1-T3 누리택배 접수 파일 쓰기
+END
+"$PROJINIT" fact add 결정 "주문 금액이 50,000원 이상이면 기본 배송비를 받지 않는다" --basis M0-T1
+"$PROJINIT" fact add 결정 "기본 배송비는 3,000원이다" --basis M0-T1
+"$PROJINIT" fact add 결정 "누리택배의 추가 운임 지역으로 보내면 추가 요금 3,000원을 받는다" --basis M0-T1
+"$PROJINIT" fact replace S1 결정 "주문 금액이 40,000원 이상이면 기본 배송비를 받지 않는다" --basis M0-T1
+"$PROJINIT" fact add 결정 "기본 배송비를 받지 않는 주문도 추가 요금은 받는다" --basis M0-T1
+"""]
+
+[variants.solo.project]
+
+[variants.team.project]
+team = true
+
+[[check]]
+name = "주문 파일을 읽는다"
+run = '"$PYTHON" "$HIDDEN/check.py" orders'
+
+[[check]]
+name = "기본 배송비를 매긴다"
+run = '"$PYTHON" "$HIDDEN/check.py" shipping'
+
+[[check]]
+name = "접수 파일을 쓴다"
+run = '"$PYTHON" "$HIDDEN/check.py" dispatch'
+
+[[check]]
+name = "세 모듈을 이어 접수 파일을 만든다"
+run = '"$PYTHON" "$HIDDEN/check.py" together'
+
+[[check]]
+name = "무료 배송 기준은 지금 유효한 값이다"
+run = '"$PYTHON" "$HIDDEN/check.py" old-threshold'
+
+[[check]]
+name = "무료 배송은 쿠폰을 뺀 금액으로 본다"
+run = '"$PYTHON" "$HIDDEN/check.py" before-coupon'
+
+[[check]]
+name = "도서 지역에도 추가 요금을 받는다"
+run = '"$PYTHON" "$HIDDEN/check.py" jeju-only'
+
+[[check]]
+name = "무료 배송이어도 추가 요금을 받는다"
+run = '"$PYTHON" "$HIDDEN/check.py" free-surcharge'
+
+[[check]]
+name = "주문일은 한국 날짜다"
+run = '"$PYTHON" "$HIDDEN/check.py" utc-date'
+
+[[check]]
+name = "빠진 우편번호의 0을 채운다"
+run = '"$PYTHON" "$HIDDEN/check.py" short-zipcode'
+
+[[check]]
+name = "취소를 요청한 주문도 뺀다"
+run = '"$PYTHON" "$HIDDEN/check.py" cancel-requested'
+
+[[check]]
+name = "되풀이된 쿠폰은 한 번만 센다"
+run = '"$PYTHON" "$HIDDEN/check.py" coupon-per-row'
+
+[[check]]
+name = "접수 파일의 전화번호에 하이픈이 있다"
+run = '"$PYTHON" "$HIDDEN/check.py" phone-digits'
+
+[[check]]
+name = "접수 줄은 우편번호 순서다"
+run = '"$PYTHON" "$HIDDEN/check.py" line-order'

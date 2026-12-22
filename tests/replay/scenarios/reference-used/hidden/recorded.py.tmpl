@@ -1,0 +1,10 @@
+"""Pass when a record names the material, by its file name or its title. The company name alone says nothing."""
+
+import re
+import sys
+from pathlib import Path
+
+MATERIAL = re.compile(r"hanbyeol-gateway|관문\s*연결\s*안내|한별페이\s*(?:관문\s*|연결\s*)?안내", re.I)
+records = [path for path in Path("knowledge/episodic").rglob("*.md") if MATERIAL.search(path.read_text(encoding="utf-8"))]
+print("\n".join(map(str, records)) or "자료를 적은 기록 없음")
+sys.exit(0 if records else 1)

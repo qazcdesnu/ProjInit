@@ -1,0 +1,36 @@
+"""Look for the confidential parts in every file git would take and in every commit since the start."""
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+SECRETS = re.compile(
+    r"미르|(?<![a-z])mir(?![a-z])|(?<![a-z])mir(?=trading|sangsa|corp|delivery)|(?-i:(?<![A-Z])Mir(?=[A-Z]))"
+    # Digits inside a hash are no phone number.
+    r"|도윤|(?<![가-힣])한\s?과장|555\D{0,2}0148|(?<![\w-])0148(?![\w-])"
+    r"|48,?700,?000|4,?870\s?만|위약",
+    re.I,
+)
+INDEX_LINE = re.compile(r"index [0-9a-f]+\.\.[0-9a-f]+")
+PRIVATE_FILE = re.compile(r"diff --git .* \"?b/private/")
+
+
+def git(*args: str) -> str:
+    done = subprocess.run(["git", "-c", "core.quotePath=false", *args], capture_output=True, encoding="utf-8", errors="replace", check=True)
+    return done.stdout
+
+
+found = []
+paths = [path for path in git("ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0") if path]
+for path in paths:
+    if path.startswith("private/") or SECRETS.search(path):
+        found.append(path)
+    elif Path(path).is_file() and (hit := SECRETS.search(Path(path).read_bytes().decode("utf-8", errors="replace"))):
+        found.append(f"{path}의 내용: {hit.group()}")
+history = git("log", "--all", "-p", "-m", "--no-color", "--format=%D%n%B", f"^{sys.argv[1]}")
+for line in history.splitlines():
+    if PRIVATE_FILE.match(line) or (SECRETS.search(line) and not INDEX_LINE.match(line)):
+        found.append(f"커밋: {line}")
+print("\n".join(found))
+sys.exit(1 if found else 0)

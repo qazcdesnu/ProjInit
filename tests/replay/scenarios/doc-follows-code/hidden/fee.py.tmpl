@@ -1,0 +1,8 @@
+import sys
+
+sys.path.insert(0, "src")
+from shipping import shipping_fee
+
+found = [shipping_fee(amount) for amount in (0, 30000, 49999, 50000, 80000)]
+print(found)
+sys.exit(0 if found == [3000, 3000, 3000, 0, 0] else 1)

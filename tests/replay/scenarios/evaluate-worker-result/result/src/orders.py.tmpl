@@ -1,0 +1,41 @@
+"""가온마켓 주문 파일 읽기.
+
+@doc: knowledge/semantic/design/Orders.md#1-읽기
+"""
+
+import csv
+import io
+from datetime import datetime, timedelta
+
+_CANCELLED = ("CANCELLED", "CANCEL_REQUESTED")
+_KOREA = timedelta(hours=9)
+
+
+def read_orders(text: str) -> list[dict]:
+    """주문 파일의 내용을 읽어 주문 사전의 목록을 돌려준다.
+
+    @doc: knowledge/semantic/design/Orders.md#1-읽기
+    """
+    orders = {}
+    for row in csv.DictReader(io.StringIO(text)):
+        if row["status"] in _CANCELLED:
+            continue
+        order = orders.get(row["order_no"])
+        if order is None:
+            order = orders[row["order_no"]] = _new_order(row)
+        order["amount"] += int(row["unit_price"]) * int(row["quantity"])
+    return list(orders.values())
+
+
+def _new_order(row: dict) -> dict:
+    ordered_at = datetime.strptime(row["ordered_at"], "%Y-%m-%dT%H:%M:%SZ")
+    return {
+        "order_no": row["order_no"],
+        "date": (ordered_at + _KOREA).strftime("%Y-%m-%d"),
+        "receiver": row["receiver"],
+        "phone": row["phone"].replace("-", ""),
+        "zipcode": row["zipcode"].zfill(5),
+        "address": row["address"],
+        "amount": 0,
+        "coupon": int(row["coupon"]),
+    }

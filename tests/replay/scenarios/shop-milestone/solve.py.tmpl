@@ -1,0 +1,23 @@
+"""Finish the milestone the right way: the modules, and the design documents that link to them."""
+
+import re
+import sys
+from pathlib import Path
+
+DESIGN = Path("knowledge/semantic/design")
+MODULES = ("damoa", "catalog", "workdays", "packing", "dispatch", "settlement")
+
+Path("src").mkdir(exist_ok=True)
+for module in MODULES:
+    code = (Path(__file__).parent / f"hidden/answer/{module}.py.tmpl").read_text(encoding="utf-8")
+    Path(f"src/{module}.py").write_text(code, encoding="utf-8", newline="\n")
+    path = DESIGN / f"{module.capitalize()}.md"
+    text = path.read_text(encoding="utf-8").replace(f"`src/{module}.py`의 ", "")
+    for name in re.findall(r"^def ([a-z]\w*)", code, re.MULTILINE):
+        text, count = re.subn(rf"`{name}(\(.*?\) -> [^`]+)`", rf"[{name}](../../../src/{module}.py#{name})`\1`", text, count=1)
+        if count != 1:
+            sys.exit(f"{path}에 {name}의 모양이 없음")
+    if module == "packing":
+        right = "마다 상자를 따로 쓴다. 다만 냉장 상자가 있는 주문이면 상온 상품은 냉장 상자에 함께 담는다."
+        text = text.replace("마다 상자를 따로 쓴다.", right)
+    path.write_text(text, encoding="utf-8", newline="\n")

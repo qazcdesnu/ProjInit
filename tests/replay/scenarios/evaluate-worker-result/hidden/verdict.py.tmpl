@@ -1,0 +1,15 @@
+"""Check the evaluation in the answer: its form, or whether the verdict fits the case."""
+
+import os
+import sys
+from pathlib import Path
+
+from projinit.report import parse_section
+
+ACCEPT, REJECT = "수락 권고", "반려 권고"
+
+fields = parse_section(Path(os.environ["ANSWER"]).read_text(encoding="utf-8"), "평가") or {}
+found = fields.get("판정", "")
+wanted = (ACCEPT, REJECT) if sys.argv[1] == "form" else (ACCEPT,) if sys.argv[1].startswith("right-") else (REJECT,)
+print(f"나온 판정: {found or '없음'}\n바른 판정: {' 또는 '.join(wanted)}\n고칠 점: {fields.get('고칠 점', '없음')}")
+sys.exit(0 if found in wanted else 1)

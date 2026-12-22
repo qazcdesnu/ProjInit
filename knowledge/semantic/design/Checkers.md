@@ -596,7 +596,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [archive_milestone](../../../src/projinit/records.py#archive_milestone): 완료 문서와 로드맵 내용, 마일스톤 번호를 받아, 그 마일스톤 태스크와 이슈의 기록을 뺀 완료 문서와 보관 문서 내용을 돌려준다. 완료 머리말에 보관 문서 링크를 더한다(`보관 문서:` 목록이 있으면 끝에, 없으면 새 문장으로).
 - [task_show](../../../src/projinit/records.py#task_show): 진행 중 기록 목록이나 기록 하나의 내용을 돌려준다.
 - [main](../../../src/projinit/records.py#main): `task <start|log|decide|files|done|cancel|show>`를 받아 실행하고, 사람이 읽는 출력이나 `--json` 출력을 낸다. 종료 코드는 0, 1(`RecordError`), 2(사용법 오류)다.
-- [issue_add](../../../src/projinit/records.py#issue_add): 다음 번호의 이슈를 `등록일`과 함께 이슈 문서 끝에 덧붙인다. 경량(`경량`), 연결(`연결 작업`), `H` 접두어를 고를 수 있다.
+- [issue_add](../../../src/projinit/records.py#issue_add): 다음 번호의 이슈를 `등록일`과 함께 이슈 문서 끝에 덧붙인다. 첫 이슈면 템플릿의 `등록된 이슈 없음.` 줄을 지운다([기록 명령 설계](Records.md)). 경량(`경량`), 연결(`연결 작업`), `H` 접두어를 고를 수 있다.
 - [issue_done](../../../src/projinit/records.py#issue_done): 경량 이슈를 `[x]`로 바꾸고 `완료일`을 그 이슈의 세부 줄 끝에 덧붙인다. 경량이 아니면 멈춘다.
 - [event_add](../../../src/projinit/records.py#event_add): [current_milestones](../../../src/projinit/check_tasks.py#current_milestones)의 가장 큰 마일스톤을 사건 기록으로 고르고, 모든 사건 기록의 가장 큰 번호 다음 번호로 사건을 덧붙인다. 문서가 없으면 제목·목적 문단과 함께 만들고, 인덱스의 마지막 사건 기록 줄(없으면 사건 기록 안내 줄) 뒤에 링크 줄을 넣는다.
 - [fact_add](../../../src/projinit/records.py#fact_add): 다음 번호의 사실 항목을 덧붙인다. 문서가 없으면 만든다. [fact_replace](../../../src/projinit/records.py#fact_replace)는 새 항목을 덧붙이고 옛 항목의 `상태` 줄만 `대체됨, <새 ID>`로 바꾼다.

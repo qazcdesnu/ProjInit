@@ -12,6 +12,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+from projinit import records
 from projinit.check_tasks import main as check_main
 from projinit.config import load_project
 from projinit.check_tasks import collect_problems
@@ -362,6 +363,31 @@ class CommandsTest(_RecordsBase):
         issue = self.read("knowledge/prospective/Issue.md")
         self.assertTrue(issue.endswith("- [x] I3 오타 고치기\n  - 등록일: 2026-11-01\n  - 경량: README의 오타를 고쳤다\n  - 완료일: 2026-11-01\n"))
         self.assert_checks_pass()
+
+    def test_first_issue_replaces_the_empty_list_line(self) -> None:
+        template = (Path(records.__file__).parent / "templates/knowledge/prospective/Issue.md").read_text(encoding="utf-8")
+        self.assertTrue(template.endswith("\n등록된 이슈 없음.\n"))
+        self.write("knowledge/episodic/Ongoing.md", _ONGOING.replace("- 관련 이슈: I2\n", "- 관련 이슈: 없음\n"))
+        self.write("knowledge/prospective/Issue.md", template)
+        code, output = self.run_command("issue", "add", "첫 문제")
+        self.assertEqual(code, 0, output)
+        first = template.removesuffix("등록된 이슈 없음.\n") + "- [ ] I1 첫 문제\n  - 등록일: 2026-11-01\n"
+        self.assertEqual(self.read("knowledge/prospective/Issue.md"), first)
+        code, output = self.run_command("issue", "add", "둘째 문제")
+        self.assertEqual(code, 0, output)
+        self.assertEqual(self.read("knowledge/prospective/Issue.md"), first + "- [ ] I2 둘째 문제\n  - 등록일: 2026-11-01\n")
+
+    def test_issue_add_keeps_other_text(self) -> None:
+        added = "- [ ] I{} 문제\n  - 등록일: 2026-11-01\n"
+        own = "# 이슈\n\n아직 등록된 이슈 없음.\n\n```\n등록된 이슈 없음.\n```\n\n"
+        listed = _ISSUE.replace("# 이슈\n", "# 이슈\n\n등록된 이슈 없음.\n")
+        self.write("knowledge/episodic/Ongoing.md", _ONGOING.replace("- 관련 이슈: I2\n", "- 관련 이슈: 없음\n"))
+        for before, number in ((own, 1), (listed, 3)):
+            with self.subTest(number=number):
+                self.write("knowledge/prospective/Issue.md", before)
+                code, output = self.run_command("issue", "add", "문제")
+                self.assertEqual(code, 0, output)
+                self.assertEqual(self.read("knowledge/prospective/Issue.md"), before + added.format(number))
 
     def test_issue_add_linked_follows_task_status(self) -> None:
         code, output = self.run_command("issue", "add", "둘째 일 중에 받은 지시", "--link", "M0-T2", "--hotfix")
