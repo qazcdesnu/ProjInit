@@ -387,3 +387,45 @@ v0.6.1까지는 작업자를 동시에 띄우는 장치(작업자 칸, 백그라
 - [AutoRejectTest](../../../tests/unit/test_report.py#AutoRejectTest): 완료 조건 실패로 세 번 되돌리고, 넘으면 표시 줄을 한 번 요구한 뒤 통과시키며, 통과하면 횟수를 지우고, 막힘과 완료 조건 없는 작업은 돌리지 않는 것을 확인한다.
 - [WorktreeReportTest](../../../tests/unit/test_report.py#WorktreeReportTest): worktree의 절대 경로로 적은 보고, 완료 조건이 worktree에서 도는 것, worktree에서 범위 밖 파일을 바꾸면 되돌리는 것을 확인한다.
 - [TeamSettingsTest](../../../tests/unit/test_team.py#TeamSettingsTest)의 `test_isolation_is_set_kept_and_shown`이 `team set --isolation`, 역할 명령 뒤에도 남는 격리 설정, 실험 기능 알림 출력을 확인한다.
+
+## 17. 반례로 평가하기 (M18-T6)
+
+[11절의 네 번째 비교](#네-번째-비교-혼자가-틀리는-판정-과제-m18-t5)에서 평가자는 작업자와 같은 사각지대를 가졌다. 작업자의 결과를 읽고 확인할 사례를 지으면 그 결과에 끌려갔고, 같은 모델은 같은 설계를 읽고 비슷한 사례를 지었다. 반려의 고칠 점이 틀린 사례를 그대로 넘기면 작업자는 그 사례만 맞췄다. 그래서 평가를 세 가지로 고친다(E170, E171).
+
+### 17.1 설계만 보고 먼저 짓는 반례
+
+- 맡긴 일이 설계의 규칙으로 동작을 정하는 일(판정, 계산, 변환, 파싱, 화면의 상태처럼 입력에 따라 결과가 정해지는 것)이면, 평가자는 바꾼 코드와 작업자의 테스트를 열기 전에 반례를 먼저 짓는다. 문서 몇 줄처럼 그런 규칙이 없는 일은 건너뛴다.
+- 반례는 맡긴 일의 완료 조건과 참고 설계만 보고 짓는다. 규칙 줄마다 둘 이상 짓고, 같은 뜻을 다른 꼴로 쓴 것(문장 구조, 줄 나눔, 마크다운 요소, 값의 경계, 두 규칙이 겹치는 것)을 섞는다. 기대 결과도 설계만으로 정한다.
+- 설계가 정하지 않아 기대 결과를 정할 수 없는 사례는 따로 둔다. 그 사례로 반려하지 않고, 공개 인터페이스에 닿으면 `올릴 결정`에 적는다.
+- 반례와 기대 결과를 다 정한 뒤에 바꾼 코드와 테스트를 열고, 반례를 결과에 돌린다. 파일을 쓰지 않고 `python3 -c`나 표준 입력으로 돌린다.
+- 근거: 평가자 시험에서 작업자의 결과를 볼수록 덜 짚었다(지금의 평가자 1/13, 테스트를 읽고 빈틈 겨누기 2/13, 설계만 4/22).
+
+### 17.2 다른 에이전트의 반례
+
+- `[team] second_agent`를 켜면 평가자는 자기 반례를 짓기 전에 다른 에이전트에게 같은 설계로 반례를 짓게 띄워 두고, 받은 반례를 자기 반례와 함께 돌린다. 근거: 다른 모델은 Claude가 거의 쓰지 않은 꼴을 지었고(Codex 6/22), 둘을 합치면 8/22였다.
+- 값은 `""`(끔, 기본)이나 `"codex"`다([SECOND_AGENTS](../../../src/projinit/config.py#SECOND_AGENTS)). 다른 값은 설정 오류다. 켜면 그 CLI의 구독 사용량을 쓴다.
+- 평가자는 `projinit team counterexamples <작업 ID>`로 부른다. 이 명령은 다음을 한다.
+  - blackboard에서 그 맡긴 일 절의 전문(제목부터 다음 `###`이나 `##` 앞까지, 하위 줄 포함)을 읽고, 그 안에 링크나 인라인 코드로 적힌 지식 저장소의 문서 경로를 모은다.
+  - 고정 지시(`team/counterexamples.md` 템플릿)에 맡긴 일과 문서 경로를 넣어, 그 CLI를 읽기 전용 샌드박스로 프로젝트 루트에서 부른다. Codex는 `codex exec --sandbox read-only --ephemeral -C <루트> -`이고 지시는 표준 입력으로 준다. 지시는 그 문서만 읽고 코드와 테스트를 열지 말라고 하며, 17.1의 방법으로 반례를 지어 JSON 코드 블록(`{"cases": [{"input": …, "expected": …, "rule": …}]}`)으로 끝내라고 한다.
+  - 그 CLI의 마지막 답을 그대로 출력하고 0으로 끝난다. 꺼져 있거나, 그 맡긴 일이 없거나, CLI가 없거나, 실패하거나, `--timeout`(기본 900초)을 넘으면 이유를 stderr에 쓰고 1로 끝난다. 평가자는 그때 자기 반례로만 평가하고 `확인한 것`에 그렇게 적는다.
+- 평가자는 받은 반례의 기대 결과를 설계에 대어 보고, 설계와 어긋나거나 설계가 정하지 않은 것은 뺀다. 다른 에이전트의 판단을 그대로 반려 근거로 쓰지 않기 위해서다.
+- 평가자 정의에는 `second_agent`가 켜졌을 때만 이 단계를 넣는다. 꺼진 프로젝트의 규칙 문서를 늘리지 않기 위해서다.
+- Orca처럼 여러 에이전트를 함께 쓰는 환경에서 이 길로 다른 에이전트를 평가에 쓸 수 있다(E171).
+
+### 17.3 어긴 규칙을 적는 반려와 다시 평가
+
+- 반례가 틀리면 `고칠 점`에 어긴 설계의 절과 규칙, 틀린 꼴을 적고 꼴마다 예를 하나만 든다. 틀린 사례를 모두 넘기지 않는다. 나머지는 다시 평가할 때 쓴다. 작업자가 넘겨받은 사례만 맞추지 않고 규칙을 고치게 하기 위해서다.
+- 다시 평가할 때는 앞서 지은 반례를 먼저 모두 다시 돌려 되돌아간 것이 없는지 보고, 새 반례를 더 짓는다. 리드는 같은 평가자를 `SendMessage`로 이어 쓰므로 평가자에게 앞의 반례가 남아 있다.
+- `확인한 것`에 반례 수(자기 것, 다른 에이전트의 것), 틀린 수를 규칙별로, 뺀 사례 수를 적는다.
+
+### 17.4 구현
+
+- [TeamConfig](../../../src/projinit/config.py#TeamConfig)에 `second_agent`를 더하고, [load_config](../../../src/projinit/config.py#load_config)가 값을 확인한다.
+- [render_team_section](../../../src/projinit/team.py#render_team_section)은 `second_agent`를 적고, [main](../../../src/projinit/team.py#main)은 `team set --second-agent <codex|none>`과 `team counterexamples <작업 ID> [--timeout <초>]`를 받는다. 지금 설정을 출력할 때 `second_agent`를 보인다.
+- [counterexamples_main](../../../src/projinit/team.py#counterexamples_main): 17.2의 명령. 맡긴 일 절은 [board.py](../../../src/projinit/board.py)의 읽기를 쓴다.
+  - 같은 작업 ID에 역할이 다른 맡긴 일이 여럿이면 그 절을 모두 넣는다. 문서 경로는 링크(blackboard 기준)와 인라인 코드(프로젝트 루트 기준) 가운데 지식 저장소 안에 있는 파일만 모으고, 링크의 절 앵커는 남긴다.
+  - [SECOND_AGENT_COMMANDS](../../../src/projinit/team.py#SECOND_AGENT_COMMANDS)는 에이전트마다 부를 명령이다(`{root}`를 프로젝트 루트로 채운다). 테스트는 이 값을 가짜 CLI로 바꾼다. 실행 파일이 `PATH`에 없으면 CLI 없음으로 본다. 답이 비어도 실패로 본다.
+  - [COUNTEREXAMPLES_TIMEOUT](../../../src/projinit/team.py#COUNTEREXAMPLES_TIMEOUT)는 `--timeout`의 기본값(900초)이다.
+  - 평가자 정의의 단계는 `team/evaluator-second-agent.md`이고, 그 안의 명령은 다른 규칙 문서처럼 설정의 실행 명령(`{{projinit}}`)으로 채운다.
+- 평가자 정의 템플릿 `team/evaluator.md`의 검토 순서에 17.1과 17.3을 넣고, 17.2의 단계는 빈 자리로 두어 켰을 때만 채운다([team_agent_files](../../../src/projinit/template.py#team_agent_files)).
+- 테스트: 설정 읽기와 오류, `team set --second-agent`, 꺼짐·맡긴 일 없음·CLI 없음·실패·시간 초과의 종료 코드, 가짜 CLI로 지시에 문서 경로가 들어가고 마지막 답이 출력되는 것, 켜고 끈 평가자 정의([CounterexamplesTest](../../../tests/unit/test_team.py#CounterexamplesTest), [SecondAgentSettingTest](../../../tests/unit/test_team.py#SecondAgentSettingTest)).

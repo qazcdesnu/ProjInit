@@ -495,7 +495,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 [src/projinit/team.py](../../../src/projinit/team.py)는 [팀 운영 설계 3절](Team.md#3-팀-설정)의 `[team]` 설정과 `team` 명령([검증 도구의 설정](../../procedural/VerificationTools.md#11-설정))을 구현한다. 설정을 읽는 일은 [config.py](../../../src/projinit/config.py)가 한다.
 
 - [Role](../../../src/projinit/config.py#Role): 역할 하나. 이름, 설명, 쓰는 곳(`paths`), 더 읽는 곳(`read`), 모델, 작업자 칸(`slot`, 24절).
-- [TeamConfig](../../../src/projinit/config.py#TeamConfig): `[team]` 표. 켜짐 여부, `lead_paths`, `shared_read`, `evaluator_model`, 작업자 칸 수(`slots`), 역할 목록. `Config.team`이 이것이고 기본값은 꺼진 빈 팀이다.
+- [TeamConfig](../../../src/projinit/config.py#TeamConfig): `[team]` 표. 켜짐 여부, `lead_paths`, `shared_read`, `evaluator_model`, `second_agent`([팀 설계 17.2](Team.md#172-다른-에이전트의-반례)), 작업자 칸 수(`slots`), 역할 목록. `Config.team`이 이것이고 기본값은 꺼진 빈 팀이다.
 - [load_config](../../../src/projinit/config.py#load_config)는 `team` 표를 따로 읽는다. `enabled`는 참·거짓, 나머지 키는 문자열이나 문자열 목록이고, `roles`의 하위 표가 역할이다. [검증 도구](../../procedural/VerificationTools.md#11-설정)의 팀 설정 오류를 `ConfigError`로 낸다.
 - [EVALUATOR](../../../src/projinit/team.py#EVALUATOR): 평가자의 고정 이름 `evaluator`.
 - [DEFAULT_LEAD_PATHS](../../../src/projinit/team.py#DEFAULT_LEAD_PATHS), [DEFAULT_SHARED_READ](../../../src/projinit/team.py#DEFAULT_SHARED_READ): `lead_paths`, `shared_read`가 비었을 때의 glob. 지식 저장소 경로는 설정의 `paths.knowledge`로 채운다.
