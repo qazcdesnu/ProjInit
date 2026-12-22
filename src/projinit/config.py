@@ -66,6 +66,7 @@ _KEYS = {
     ("workflow", "questions"): ("questions", False),
     ("workflow", "host_branches"): ("host_branches", True),
     ("workflow", "upgrade_pr"): ("upgrade_pr", None),
+    ("rules", "check_paths"): ("rule_check_paths", True),
 }
 _TOML_LINE_RE = re.compile(r"line (\d+)")
 _ARCHIVE_RE = re.compile(r"(?:Done|Events)-M\d+\.md")
@@ -139,6 +140,7 @@ class Config:
     """Settings of one project, with defaults for every key.
 
     @doc: knowledge/semantic/design/Checkers.md#11-설정
+    @doc: knowledge/semantic/design/Learning.md#122-이어-붙인-곳
     """
 
     version: str = ""
@@ -160,6 +162,7 @@ class Config:
     stop_limit: int = 3
     orca: bool = False
     template: tuple[tuple[str, str], ...] = ()
+    rule_check_paths: tuple[str, ...] = ()
     team: TeamConfig = TeamConfig()
 
     @property

@@ -58,3 +58,7 @@
   - 등록일: 2026-12-22
   - 근거: M19-T1, E185
   - 상태: 유효
+- S15 결정: 규칙 변경 관문의 1.5배 상한은 이미 넘은 뒤 더 늘리는 커밋만 막는다. 분리 관문의 검사 설정은 기본 git hook, CI, .claude/settings.json, .codex/hooks.json이고 projinit.toml의 [rules] check_paths로 더한다
+  - 등록일: 2026-12-22
+  - 근거: Events-M19 사용자 결정(M19-T3)
+  - 상태: 유효

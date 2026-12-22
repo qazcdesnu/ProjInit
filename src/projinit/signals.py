@@ -215,20 +215,71 @@ def _head(root: Path) -> str:
     return done.stdout.strip() if done.returncode == 0 else ""
 
 
+def _blob_hashes(root: Path, files: list[str]) -> dict[str, str]:
+    """Hash each file as git would stage it; a file that is gone gets an empty hash."""
+    present = [name for name in files if (root / name).is_file()]
+    hashes = {name: "" for name in files}
+    if not present:
+        return hashes
+    try:
+        done = subprocess.run(["git", "-C", str(root), "hash-object", "--", *present], capture_output=True, encoding="utf-8")
+    except OSError:
+        done = None
+    lines = done.stdout.split() if done is not None and done.returncode == 0 else []
+    if len(lines) != len(present):
+        # Without hashes the gate cannot tell the written content from later edits, so it leaves nothing out.
+        return {}
+    hashes.update(zip(present, lines))
+    return hashes
+
+
 def note_upgrade(root: Path, paths: list[str]) -> None:
-    """Remember the common files an upgrade wrote and the commit it started from.
+    """Remember the common files an upgrade or refresh wrote, their content hashes and the commit it started from.
 
     @doc: knowledge/semantic/design/Learning.md#101-신호-기록
+    @doc: knowledge/semantic/design/Learning.md#122-이어-붙인-곳
     """
     path = _upgrade_file(root)
     files = sorted({name for name in paths if name not in _SKIPPED_UPGRADE_FILES})
     if path is None or not files:
         return
+    head = _head(root)
+    data = _upgrade_note(path)
+    hashes: dict[str, str] = {}
+    if data is not None and data.get("head", "") == head:
+        # Refreshing again on the same commit adds to the record instead of replacing it.
+        files = sorted(set(files) | {name for name in data["files"] if isinstance(name, str)})
+        kept = data.get("hashes")
+        if isinstance(kept, dict):
+            hashes = {name: value for name, value in kept.items() if isinstance(name, str) and isinstance(value, str)}
+    hashes.update(_blob_hashes(root, sorted({name for name in paths if name not in _SKIPPED_UPGRADE_FILES})))
+    record = {"head": head, "files": files, "hashes": {name: hashes[name] for name in files if name in hashes}}
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"head": _head(root), "files": files}, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+        path.write_text(json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     except OSError:
         pass
+
+
+def _upgrade_note(path: Path | None) -> dict | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8")) if path is not None and path.is_file() else None
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) and isinstance(data.get("files"), list) else None
+
+
+def upgrade_commit_blobs(root: Path) -> dict[str, str]:
+    """Return path -> content hash of what the last upgrade or refresh wrote, while its commit is the one being made.
+
+    An empty hash stands for a file the upgrade removed. Outside that commit, or without hashes, it is empty.
+
+    @doc: knowledge/semantic/design/Learning.md#122-이어-붙인-곳
+    """
+    data = _upgrade_note(_upgrade_file(root))
+    if data is None or data.get("head", "") != _head(root) or not isinstance(data.get("hashes"), dict):
+        return {}
+    return {name: value for name, value in data["hashes"].items() if isinstance(name, str) and isinstance(value, str)}
 
 
 def upgrade_fix_entries(root: Path) -> list[tuple[str, str, str]]:
@@ -237,11 +288,8 @@ def upgrade_fix_entries(root: Path) -> list[tuple[str, str, str]]:
     @doc: knowledge/semantic/design/Learning.md#101-신호-기록
     """
     path = _upgrade_file(root)
-    try:
-        data = json.loads(path.read_text(encoding="utf-8")) if path is not None and path.is_file() else None
-    except (OSError, ValueError):
-        data = None
-    if not isinstance(data, dict) or not isinstance(data.get("files"), list):
+    data = _upgrade_note(path)
+    if data is None or path is None:
         return []
     if data.get("head", "") == _head(root):
         return []

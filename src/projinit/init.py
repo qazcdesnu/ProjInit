@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import TypeVar
 
 from projinit.config import AGENTS, Config, ConfigError, Project, load_project, report_config_error
+from projinit.signals import note_upgrade
 from projinit.managed import Question, git_env, add_questions, is_fixed, managed_texts, merge_texts, read_base, remove_base, write_base, written_by_projinit
 from projinit.template import (
     AGENT_MARK,
@@ -307,8 +308,19 @@ def refresh_common(project: Project) -> list[str]:
     @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
     @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
     @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
+    @doc: knowledge/semantic/design/Learning.md#122-이어-붙인-곳
     """
-    return [action.path for action in refresh_actions(project)]
+    actions = refresh_actions(project)
+    note_refresh(project.root, actions)
+    return [action.path for action in actions]
+
+
+def note_refresh(root: Path, actions: list[FileAction]) -> None:
+    """Record the common files a refresh wrote or removed, so the rule change gate leaves exactly that content out of its commit.
+
+    @doc: knowledge/semantic/design/Learning.md#122-이어-붙인-곳
+    """
+    note_upgrade(root, [action.path for action in actions if action.action in (WRITE, MERGE, DELETE)])
 
 
 def write_team_agents(project: Project) -> list[FileAction]:
@@ -340,6 +352,7 @@ def main(argv: list[str] | None = None) -> int:
     """Initialize a folder or refresh its common documents; return the exit code.
 
     @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
+    @doc: knowledge/semantic/design/Learning.md#122-이어-붙인-곳
     """
     parser = argparse.ArgumentParser(prog="projinit init", description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))
@@ -359,6 +372,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"init: 공통 문서 {len(actions)}개가 바뀐다 (미리 보기, 아무것도 바꾸지 않았다)")
         elif args.refresh_common:
             changed = refresh_actions(load_project(args.root))
+            note_refresh(args.root.resolve(), changed)
             for action in changed:
                 print(f"{action.action}: {action.path}")
             for note in question_notes(changed):

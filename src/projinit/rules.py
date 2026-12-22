@@ -39,6 +39,7 @@ CHECKER_RULES = {
     "check_commits": "CommitRule#3",
     "check_template": "TaskRule#4.9",
     "check_materials": "MaterialRule#1",
+    "check_rules": "DocumentationRule#1",
 }
 # @doc: knowledge/semantic/design/Learning.md#104-쓰임과-후보
 SIGNAL_RULES = {"stop-limit": "TaskRule#4.11", "auto-reject": "TeamRule#4"}

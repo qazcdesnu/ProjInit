@@ -30,6 +30,19 @@ class RuleSection:
     leaf: bool
 
 
+def numbered_headings(text: str) -> list[tuple[int, str, str]]:
+    """Return (line, section number, title) of every numbered heading outside code blocks.
+
+    @doc: knowledge/semantic/design/Learning.md#122-이어-붙인-곳
+    """
+    found = []
+    for line, content in iter_prose_lines(text):
+        match = _HEADING_RE.match(content)
+        if match:
+            found.append((line, match.group(1), match.group(2)))
+    return found
+
+
 def rule_sections(project: Project) -> dict[str, RuleSection]:
     """Return the numbered sections of every rule document by rule ID.
 
@@ -44,10 +57,8 @@ def rule_sections(project: Project) -> dict[str, RuleSection]:
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
-        for line, content in iter_prose_lines(text):
-            match = _HEADING_RE.match(content)
-            if match:
-                found.append((path.stem, path, match.group(1), match.group(2), section_anchor(text, line)))
+        for line, number, title in numbered_headings(text):
+            found.append((path.stem, path, number, title, section_anchor(text, line)))
     numbers = {(doc, number) for doc, _, number, _, _ in found}
     sections: dict[str, RuleSection] = {}
     for doc, path, number, title, anchor in found:

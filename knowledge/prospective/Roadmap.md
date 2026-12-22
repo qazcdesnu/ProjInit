@@ -172,7 +172,7 @@
   - 의존: M19-T1
   - 쓰기 범위: `src/projinit/**`, `tests/unit/**`, `knowledge/semantic/design/Learning.md`
   - 완료 조건: `uv run python -m unittest tests.unit.test_signals tests.unit.test_rules`
-- [ ] M19-T3 규칙 변경 관문(크기, 보존, 보호 줄, 규칙과 검사기 분리)과 규칙 항목 ID
+- [x] M19-T3 규칙 변경 관문(크기, 보존, 보호 줄, 규칙과 검사기 분리)과 규칙 항목 ID
   - 의존: M19-T2
   - 쓰기 범위: `src/projinit/**`, `tests/unit/**`, `knowledge/semantic/design/Learning.md`
   - 완료 조건: `uv run python -m unittest tests.unit.test_check_rules`

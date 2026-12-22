@@ -72,6 +72,11 @@
 - 보존과 보호는 커밋 메시지의 `규칙 후보: R<n>`이 사용자가 바꾸기로 한 검토 항목(`[x]`, 검토 결과 `변경`이나 `결정`)을 가리키면 통과한다. 사람의 승인을 거친 변경만 지우거나 보호 절을 바꿀 수 있게 하기 위해서다.
 - `projinit upgrade`가 만든 커밋은 관문을 건너뛴다. 공통 규칙의 변경은 ProjInit 쪽에서 이미 검토했기 때문이다.
 - ProjInit 저장소 자신은 `[rules]` 설정으로 검사 설정의 경로(`src/projinit/check*.py` 등)를 더한다.
+- **단계**: 커밋 메시지는 commit-msg 단계에만 있다. 그래서 크기와 분리는 pre-commit과 일괄 검사(Stop 포함)에서, 보존과 보호는 commit-msg에서 본다. commit-msg는 커밋 메시지 검사기 다음에 관문을 부른다. 같은 문제를 두 단계에서 겹쳐 막지 않게 하기 위해서다.
+- **크기의 기준**: 커밋당 상한은 늘어난 바이트의 합이다. 전체가 기준본의 1.5배를 넘은 상태면 더 늘리는 커밋만 막고, 줄이거나 그대로인 커밋은 통과시킨다. 이미 넘은 프로젝트가 줄여 나갈 수 있게 하기 위해서다. 기준본은 템플릿이 만드는 공통 규칙 문서의 기준본(`.projinit/base/<공통 파일>`)만 센다. 프로젝트가 기준본 폴더에 다른 파일을 두어 상한을 올리지 못하게 하기 위해서다. 그런 기준본이 하나도 없으면(`.projinit/base/`가 없는 프로젝트) 1.5배 상한은 보지 않고 커밋당 상한만 본다. 이 저장소는 기준본이 있다(M19-T3 때 기준본 177,840바이트, `HEAD` 177,840바이트로 1.0배).
+- **갱신 커밋 알아보기**: 공통 파일을 다시 만드는 명령(`projinit upgrade`, `init --refresh-common`, 공통 파일을 다시 쓰는 `team`·`team-board`·`workflow`)은 git 폴더의 `projinit/upgrade.json`에 쓰거나 지운 공통 파일, 그 내용의 git blob 해시(지운 파일은 빈 값), 그때의 `HEAD`를 적는다(10.1절의 `note_upgrade`). 미리 보기는 적지 않는다. 같은 `HEAD`에서 여러 번 하면 기록을 합친다. 적힌 `HEAD`가 지금 `HEAD`와 같고 스테이징한 blob이 적힌 해시와 같은(지운 파일은 인덱스에도 없는) 파일만 관문이 보지 않는다. 갱신한 내용을 버리거나 손으로 더 고친 파일, 같은 커밋에 섞인 다른 규칙 문서의 변경은 관문을 거친다.
+- **병합 커밋**: `MERGE_HEAD`가 있으면 건너뛴다. 다른 브랜치에서 이미 관문을 지난 변경이기 때문이다. `MERGE_HEAD`는 worktree마다 따로라, 스테이징한 내용의 스냅숏에서 돌 때는 스냅숏을 뜬 원래 작업 트리의 것을 본다.
+- **한계**: `git commit --amend`는 고치는 커밋을 `HEAD`로 두고 비교하므로, 고쳐 쓸 때마다 4,000바이트씩 나눠 늘리면 커밋당 상한을 넘길 수 있다. pre-commit은 amend인지 알 수 없어 막지 못한다. 기준본이 있으면 1.5배 상한은 그대로 걸린다.
 
 ## 6. 동의형 개선 보고
 
@@ -172,7 +177,7 @@ T2와 T3은 서로 기대지 않는다. T4는 T2의 신호 기록에 기댄다.
 - [check_fail_entries](../../../src/projinit/signals.py#check_fail_entries): 검사기 이름과 출력을 받아 `check-fail` 항목을 만든다. `<위치>:<줄>: <문장>` 꼴의 줄마다 하나이고, 열쇠는 `<검사기>: <정규화한 문장>`이다. 그런 줄이 없으면 첫 줄을 쓴다.
 - [repeat_notice](../../../src/projinit/signals.py#repeat_notice): 처음 닿은 신호가 있고 질문 시점이 `now`면 한 줄 안내를 돌려준다. 되풀이 신호의 종류와 열쇠, `projinit rules candidates`로 후보를 보고 사용자에게 알리라는 말이다. `batch`거나 닿은 신호가 없으면 빈 문자열이다.
 - [report_signals](../../../src/projinit/signals.py#report_signals): `record_signals`와 `repeat_notice`를 차례로 부르고 안내를 돌려준다. 어떤 예외도 밖으로 내지 않는다.
-- [note_upgrade](../../../src/projinit/signals.py#note_upgrade): `projinit upgrade`가 쓰거나 병합한 공통 파일(설정 파일 `projinit.toml` 제외)과 그때의 `HEAD`를 git 폴더의 `projinit/upgrade.json`에 적는다.
+- [note_upgrade](../../../src/projinit/signals.py#note_upgrade): 갱신이나 공통 파일 다시 쓰기가 쓰거나 병합하거나 지운 공통 파일(설정 파일 `projinit.toml` 제외), 그 내용의 해시(`git hash-object`, 지운 파일은 빈 값), 그때의 `HEAD`를 git 폴더의 `projinit/upgrade.json`에 `{"head", "files", "hashes"}`로 적는다. 적힌 `HEAD`가 지금과 같으면 옛 기록에 합친다. 해시를 구하지 못하면 해시 없이 적는다.
 - [upgrade_fix_entries](../../../src/projinit/signals.py#upgrade_fix_entries): pre-commit에서 부른다. 적어 둔 `HEAD`와 지금 `HEAD`가 같으면 갱신 커밋 자신이라 빈 목록이다. 다르면 그다음 커밋이므로, 스테이징한 파일 가운데 갱신이 쓴 파일마다 `upgrade-fix` 항목(열쇠는 파일 경로)을 만들고 기록 파일을 지운다.
 
 ### 10.2 신호를 적는 곳
@@ -200,7 +205,7 @@ T2와 T3은 서로 기대지 않는다. T4는 T2의 신호 기록에 기댄다.
 
 [src/projinit/rules.py](../../../src/projinit/rules.py)가 `projinit rules`를 구현한다.
 
-- [CHECKER_RULES](../../../src/projinit/rules.py#CHECKER_RULES): 검사기 → 그 검사기가 지키는 규칙 절. `check_docs` → `DocumentationRule#3`, `check_pointers` → `CodeRule#4`, `check_tasks` → `TaskRule#6`, `check_hooks` → `CommitRule#5`, `check_commits` → `CommitRule#3`, `check_template` → `TaskRule#4.9`, `check_materials` → `MaterialRule#1`. 커밋 제목 형식은 `CommitRule`의 3절(메시지 형식)에 있다.
+- [CHECKER_RULES](../../../src/projinit/rules.py#CHECKER_RULES): 검사기 → 그 검사기가 지키는 규칙 절. `check_docs` → `DocumentationRule#3`, `check_pointers` → `CodeRule#4`, `check_tasks` → `TaskRule#6`, `check_hooks` → `CommitRule#5`, `check_commits` → `CommitRule#3`, `check_template` → `TaskRule#4.9`, `check_materials` → `MaterialRule#1`, `check_rules` → `DocumentationRule#1`(문서 우선 원칙, 규칙을 어디에 두고 어떻게 바꾸는지). 커밋 제목 형식은 `CommitRule`의 3절(메시지 형식)에 있다.
 - [SIGNAL_RULES](../../../src/projinit/rules.py#SIGNAL_RULES): 검사기가 아닌 신호 → 규칙 절. `stop-limit` → `TaskRule#4.11`, `auto-reject` → `TeamRule#4`. [REJECT_RULE](../../../src/projinit/rules.py#REJECT_RULE): 반려 사건이 막은 일로 세는 절 `TaskRule#4.14`.
 - [RuleUsage](../../../src/projinit/rules.py#RuleUsage): 절 하나의 도운 일(`helped`), 막은 일(`blocked`), 우회(`bypassed`), 최근 세 마일스톤 동안의 쓰임(`recent`), 지울 후보인지(`unused`).
 - [rule_usage](../../../src/projinit/rules.py#rule_usage): 절마다 세어 규칙 ID 차례의 목록과 최근의 첫날(없으면 `None`)을 돌려준다. 신호 목록을 넘기면 신호 파일 대신 그것을 쓴다. 대상 절이 규칙 문서에 없는 쓰임은 버린다.
@@ -228,3 +233,41 @@ T2와 T3은 서로 기대지 않는다. T4는 T2의 신호 기록에 기댄다.
 
 - [tests/unit/test_signals.py](../../../tests/unit/test_signals.py): 열쇠 정규화, 90일 지난 줄 지우기, 세 번째에 처음 닿은 신호, 질문 시점에 따른 안내, 쓰지 못할 때 결과가 그대로인 것, 검사 출력의 `check-fail` 항목, 갱신 뒤 다음 커밋의 `upgrade-fix`, pre-commit·Stop·상한·자동 반려가 신호를 적는 것.
 - [tests/unit/test_rules.py](../../../tests/unit/test_rules.py): 규칙 ID 풀기와 확인, `event add --rule`과 사건 검사의 `규칙` 필드, 쓰임 세기와 지울 후보, 후보 고르기, `--add`의 항목 형식과 중복 막기, 지울 후보를 올리지 않고 출력에서 구별하는 것, `근거` 필드가 있는 검토 항목이 검사를 통과하는 것, `projinit rules` 명령의 출력.
+
+## 12. 구현 (M19-T3)
+
+### 12.1 관문 검사기
+
+[src/projinit/check_rules.py](../../../src/projinit/check_rules.py)가 5절의 관문을 구현한다. 검사기 이름은 `check_rules`이고 [일괄 실행의 검사기 목록](Checkers.md#9-일괄-실행과-자동-실행)의 끝에 있다.
+
+- [SIZE_RATIO](../../../src/projinit/check_rules.py#SIZE_RATIO): 기준본에 대한 상한 1.5. [COMMIT_GROWTH](../../../src/projinit/check_rules.py#COMMIT_GROWTH): 커밋당 늘림의 상한 4,000바이트.
+- [PROTECT_MARK](../../../src/projinit/check_rules.py#PROTECT_MARK): 보호 표시 `<!-- projinit: 보호 -->`. 제목 바로 다음의 빈 줄이 아닌 첫 줄이 이 표시면 그 절이 보호된다. 절은 그 제목부터 같거나 높은 수준의 다음 제목 앞까지이고 하위 절을 품는다. 코드 블록 안의 줄은 제목으로 보지 않는다.
+- [CHECK_CONFIG_GLOBS](../../../src/projinit/check_rules.py#CHECK_CONFIG_GLOBS): 기본 검사 설정 경로. `.githooks/**`, `.github/workflows/**`, `.claude/settings.json`, `.codex/hooks.json`. 설정의 `[rules] check_paths`(문자열 목록, 팀 범위와 같은 glob)가 더해진다. `projinit.toml`은 `[check]`나 `[rules]` 표의 값이 `HEAD`와 다를 때만 검사 설정의 변경이다.
+- [CANDIDATE_RE](../../../src/projinit/check_rules.py#CANDIDATE_RE): 커밋 메시지(`#` 줄 제외)의 `규칙 후보: R<n>[, R<n>…]` 줄.
+- [is_rule_doc](../../../src/projinit/check_rules.py#is_rule_doc): 루트 기준 경로가 규칙 문서인지. `<knowledge>/procedural/` 아래 파일, 진입 문서(`paths.entry`)와 `CLAUDE.md`, `.claude/skills/`, `.agents/skills/`, `.claude/commands/` 아래 파일이다.
+- [is_check_config](../../../src/projinit/check_rules.py#is_check_config): 경로가 `CHECK_CONFIG_GLOBS`나 `[rules] check_paths`에 맞는지.
+- [RuleChange](../../../src/projinit/check_rules.py#RuleChange): 이번 커밋의 변경. 바뀐 규칙 문서마다 (옛 글, 새 글)(없으면 `None`, 바이트), 바뀐 검사 설정 경로, 관문이 보지 않은 갱신 파일, `HEAD`의 규칙 문서 전체 바이트를 가진다.
+- [staged_change](../../../src/projinit/check_rules.py#staged_change): `git diff --cached --name-only --no-renames HEAD`로 스테이징한 내용과 `HEAD`를 비교해 `RuleChange`를 만든다. 옛 글은 `git show HEAD:<경로>`, 새 글은 `git show :<경로>`다. git 저장소가 아니거나 `HEAD`가 없거나(첫 커밋) `MERGE_HEAD`가 있으면 `None`이다. `MERGE_HEAD`는 환경 변수 [SOURCE_ENV](../../../src/projinit/check_rules.py#SOURCE_ENV)(`PROJINIT_SOURCE_ROOT`)가 있으면 그 폴더에서 본다. [upgrade_commit_blobs](../../../src/projinit/signals.py#upgrade_commit_blobs)의 파일 가운데 인덱스의 blob 해시(`git ls-files -s`, 없으면 빈 값)가 적힌 해시와 같은 것만 바뀐 목록에서 뺀다. git hook이 넘긴 `GIT_INDEX_FILE`은 그대로 써서 커밋될 인덱스를 본다.
+- [base_total](../../../src/projinit/check_rules.py#base_total): 설정이 정하는 공통 파일(`template.common_files`) 가운데 규칙 문서인 것의 기준본(`.projinit/base/<경로>`) 바이트 합. 없으면 0이다.
+- [size_problems](../../../src/projinit/check_rules.py#size_problems): 늘림(바뀐 규칙 문서마다 새 바이트 − 옛 바이트의 합)이 `COMMIT_GROWTH`보다 크면 `규칙 문서를 한 커밋에 <n>바이트 늘림: <상한>바이트까지`를, 기준본 합이 0보다 크고 새 전체(`HEAD` 전체 + 늘림)가 그 `SIZE_RATIO`배를 넘으며 늘림이 0보다 크면 `규칙 문서 전체 <n>바이트가 기준본 <m>바이트의 1.5배를 넘는데 더 늘림`을 낸다. 위치는 가장 많이 늘어난 문서다.
+- [separation_problems](../../../src/projinit/check_rules.py#separation_problems): 바뀐 규칙 문서와 검사 설정이 함께 있으면 검사 설정마다 `규칙 문서와 검사 설정을 한 커밋에서 함께 바꿈: 따로 커밋한다`.
+- [rule_tokens](../../../src/projinit/check_rules.py#rule_tokens): 문서의 글에서 보존할 것을 (종류, 값) → 줄 번호로 모은다. 명령은 인라인 코드와 코드 블록의 `projinit`(또는 `<projinit>`) 다음 영문 소문자 하위 명령 한두 낱말이고 `projinit <하위 명령>`으로 적는다. 파일 경로는 공백 없는 인라인 코드 가운데 `/`가 있거나 `.<영문자>`로 끝나는 것이다(`http`로 시작하는 것과 명령은 뺀다). 문서 링크는 외부가 아닌 링크의 대상을 루트 기준 경로와 앵커로 푼 것이다. 절 번호는 [numbered_headings](../../../src/projinit/rule_ids.py#numbered_headings)의 번호를 `<경로>#<번호>`로 적은 것이다.
+- [preservation_problems](../../../src/projinit/check_rules.py#preservation_problems): 바뀐 규칙 문서의 옛 글에 있던 것 가운데 새 글들에도, 바뀌지 않은 규칙 문서들에도 없는 것마다 `규칙 문서에서 사라진 <종류>: '<값>'`을 옛 글의 위치로 낸다. 절 번호는 문서마다 본다. 다른 것은 규칙 문서 전체에서 보므로 글을 다른 규칙 문서로 옮기면 통과한다.
+- [protected_sections](../../../src/projinit/check_rules.py#protected_sections): 글의 보호된 절을 제목 줄 → (줄 번호, 절의 글)로 돌려준다.
+- [protection_problems](../../../src/projinit/check_rules.py#protection_problems): 옛 글의 보호된 절마다, 새 글에서 같은 제목 줄의 절을 찾아 글(줄 끝 공백과 끝의 빈 줄을 뗀 것)이 다르거나 없으면 `보호된 절이 바뀜: '<제목>'`. 표시를 지우는 것도 바뀜이다. 새로 표시를 붙이는 것은 막지 않는다.
+- [approved_candidates](../../../src/projinit/check_rules.py#approved_candidates): 커밋 메시지의 `규칙 후보` ID들을 스테이징한 검토 대기 목록(없으면 작업 트리의 것)에서 찾아, (결정된 ID, 그렇지 않은 ID의 문제 문장)을 돌려준다. 결정된 항목은 `[x]`이고 `검토` 필드가 `<날짜> 변경, …`이나 `<날짜> 결정`인 항목이다.
+- [main](../../../src/projinit/check_rules.py#main): `--root`와 `--message-file`을 받는다. 메시지 파일이 없으면 크기와 분리를, 있으면(commit-msg) 보존과 보호를 본다. 보존·보호 문제가 있고 메시지가 결정된 규칙 후보를 가리키면 통과한다. 가리킨 후보가 결정되지 않았으면 그 문제도 낸다. 문제가 있으면 마지막에 `규칙 후보: R<n>`을 적으라는 안내 줄을 붙이고, commit-msg면 [check_fail_entries](../../../src/projinit/signals.py#check_fail_entries)로 `check-fail` 신호를 적는다(pre-commit과 Stop은 [run_checks.main](../../../src/projinit/run_checks.py#main)이 적는다). 규칙 문서가 바뀌지 않았으면 `check_rules: 통과 (규칙 문서 변경 없음)`이다.
+
+### 12.2 이어 붙인 곳
+
+- [config.Config](../../../src/projinit/config.py#Config)의 `rule_check_paths`가 `[rules] check_paths`를 읽는다(기본 없음).
+- [cli.main](../../../src/projinit/cli.py#main)의 `commit-msg <파일>`은 커밋 메시지 검사기 다음에 `check_rules --message-file <파일>`을 부르고, 둘 중 큰 종료 코드를 돌려준다. git hook 파일은 바꾸지 않는다.
+- [run_checks.CHECKS](../../../src/projinit/run_checks.py#CHECKS)의 끝에 `check_rules`를, [FIX_HINTS](../../../src/projinit/run_checks.py#FIX_HINTS)에 고치는 법을, [CHECKER_RULES](../../../src/projinit/rules.py#CHECKER_RULES)에 `DocumentationRule#1`을 더한다.
+- [rule_ids.numbered_headings](../../../src/projinit/rule_ids.py#numbered_headings)가 글에서 코드 블록 밖의 번호 있는 제목을 (줄 번호, 번호, 제목)으로 읽는다. [rule_sections](../../../src/projinit/rule_ids.py#rule_sections)와 관문이 함께 쓴다.
+- [signals.upgrade_commit_blobs](../../../src/projinit/signals.py#upgrade_commit_blobs)가 갱신 기록의 `HEAD`가 지금 `HEAD`와 같을 때 경로 → 적힌 해시를 돌려준다(5절의 갱신 커밋). 해시가 없는 옛 기록이면 비어 있다. [upgrade_fix_entries](../../../src/projinit/signals.py#upgrade_fix_entries)와 같은 기록을 읽는다.
+- [init.note_refresh](../../../src/projinit/init.py#note_refresh)가 다시 쓰기 결과 가운데 `쓰기`, `병합`, `지움`의 경로로 `note_upgrade`를 부른다. [upgrade.main](../../../src/projinit/upgrade.py#main)(미리 보기가 아닐 때), [init.main](../../../src/projinit/init.py#main)의 `--refresh-common`(미리 보기가 아닐 때), [refresh_common](../../../src/projinit/init.py#refresh_common)(`team`과 `team-board`가 부른다), [workflow.main](../../../src/projinit/workflow.py#main)의 `--upgrade-pr`이 부른다. 미리 보기의 임시 worktree는 공통 git 폴더를 함께 쓰므로 거기서는 부르지 않는다.
+- [run_checks.run_staged](../../../src/projinit/run_checks.py#run_staged)는 검사기 환경에 `SOURCE_ENV`로 원래 루트를 넘긴다.
+
+## 13. 테스트 (M19-T3)
+
+- [tests/unit/test_check_rules.py](../../../tests/unit/test_check_rules.py): 임시 저장소에서 규칙 문서와 검사 설정 경로의 판정, 규칙 문서를 바꾸지 않은 커밋은 아무것도 하지 않는 것, 커밋당 4,000바이트와 기준본 1.5배(줄이는 커밋은 통과, 기준본이 없으면 커밋당만), 명령·파일 경로·문서 링크·절 번호가 사라지면 막고 다른 규칙 문서로 옮기면 통과하는 것, 보호된 절의 바뀜과 표시 지움, 결정된 규칙 후보가 보존·보호를 통과시키고 결정되지 않은 후보는 막는 것, 규칙 문서와 검사 설정(hook, `projinit.toml`의 `[check]`, `[rules] check_paths`)을 함께 바꾸면 막는 것, 갱신 커밋에서 기록과 같은 내용만 빼고 버리거나 더 고친 파일은 보는 것, 공통 파일을 다시 쓰는 명령이 기록을 남기고 같은 `HEAD`에서 합치며 미리 보기는 남기지 않는 것, 공통 규칙 문서가 아닌 기준본 파일은 세지 않는 것, 병합 커밋을 건너뛰는 것(스테이징한 스냅숏을 거쳐도), commit-msg가 `check-fail` 신호를 적고 `projinit commit-msg`가 관문을 부르는 것.

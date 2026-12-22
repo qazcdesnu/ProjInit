@@ -72,6 +72,7 @@ def main(argv: list[str] | None = None) -> int:
     """Print the workflow settings, or change the given ones and print the result.
 
     @doc: knowledge/semantic/design/LongRun.md#71-cli
+    @doc: knowledge/semantic/design/Learning.md#122-이어-붙인-곳
     """
     parser = argparse.ArgumentParser(prog="projinit workflow", description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))
@@ -109,9 +110,11 @@ def main(argv: list[str] | None = None) -> int:
                 path.write_text(original, encoding="utf-8", newline="\n")
             return report_config_error(error)
     if "upgrade_pr" in changes:
-        from projinit.init import refresh_actions
+        from projinit.init import note_refresh, refresh_actions
 
-        for action in refresh_actions(load_project(root)):
+        actions = refresh_actions(load_project(root))
+        note_refresh(root, actions)
+        for action in actions:
             print(f"{action.action}: {action.path}")
         if config.upgrade_pr:
             print(UPGRADE_PR_HINT)

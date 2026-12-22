@@ -12,9 +12,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from projinit.config import CONFIG_FILE, ConfigError, Project, load_project, report_config_error
-from projinit.init import MERGE, MIGRATE, WRITE, question_notes, FileAction, InitError, in_scratch_copy, package_version, refresh_actions
+from projinit.init import MIGRATE, WRITE, question_notes, FileAction, InitError, in_scratch_copy, note_refresh, package_version, refresh_actions
 from projinit.migrations import pending_migrations
-from projinit.signals import note_upgrade
 from projinit.doclib import extract_links, is_external, resolve_link
 from projinit.template import TemplateError, render, render_values
 
@@ -178,7 +177,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"upgrade: {error}")
         return 1
     if not args.dry_run:
-        note_upgrade(args.root.resolve(), [action.path for action in report.files if action.action in (WRITE, MERGE)])
+        note_refresh(args.root.resolve(), report.files)
     print(f"upgrade: {report.old or '(없음)'} → {report.new}" + (" (미리 보기)" if args.dry_run else ""))
     for name, lines in report.migrations:
         print(f"이전: {name}")
