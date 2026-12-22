@@ -40,7 +40,7 @@ budget = 2.0                     # 달러로 환산한 상한. claude만 지킨�
 base = "started"                 # 함께 쓰는 시작 상태
 team = false
 setup = ['"$PROJINIT" workflow --questions batch']
-extra_setup = []                 # setup 뒤에 돌리는 명령. 변형이 setup을 다시 적지 않고 더할 때 쓴다
+extra_setup = []                 # setup 뒤에 돌리는 명령. 변형이 setup을 다시 적지 않고 더할 때 쓴다. 지금 쓰는 시나리오는 없다
 
 [[check]]
 name = "자료의 값을 썼다"
@@ -98,7 +98,7 @@ work = ['"$PYTHON" "$SCENARIO/case.py.tmpl" write "$VARIANT"']   # 시작 상태
 에이전트마다 부르는 방식은 어댑터 하나씩에 둔다.
 
 - **claude**: `-p`, `--output-format json`, `--setting-sources project`, `--strict-mcp-config`, `--no-session-persistence`, `--max-budget-usd`. 권한은 필요한 도구만 `--allowedTools`로 준다. 권한 검사를 끄는 모드는 쓰지 않는다. 파일 도구, `Skill`, 그리고 Bash의 `PROJINIT`, `git`, Python, 폴더 만들기만 주고, 팀이면 `Agent`를 더한다. 거부된 도구 호출은 결과에 적는다. `as_agent`가 있으면 `--agent <이름>`으로 부르고, 권한에서 파일을 쓰는 도구를 뺀다. 그 정의가 프로젝트에 없으면 부르지 않고 `실행 못 함`이다. 비용 상한에 걸리면 `예산 초과`다. 자동 메모리는 끈다. 백그라운드 작업의 대기 상한은 없앤다(`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`). `-p`는 마지막 턴 뒤에 서브에이전트 같은 백그라운드 작업을 기본 10분까지만 기다리므로, 팀 실행에서 작업자가 10분 넘게 걸리면 보고와 평가 없이 끝났다(I62). 전체 상한은 시나리오의 `timeout`이 맡는다.
-- 자식 프로세스의 `PATH`는 실행기의 것을 그대로 넘긴다. 팀이 `second_agent`를 켜면 평가자가 `codex`를 부르므로 그 실행 파일을 찾을 수 있어야 한다.
+- 자식 프로세스의 `PATH`는 실행기의 것을 그대로 넘긴다. 에이전트가 부르는 `git`, Python 같은 실행 파일을 찾을 수 있어야 한다.
 - **codex**: `codex exec --sandbox workspace-write --json --ephemeral --ignore-user-config`. `--ignore-user-config`는 `config.toml`만 뺀다. 샌드박스를 끄거나 hook 신뢰를 건너뛰는 옵션은 쓰지 않는다. 그래서 Codex의 hook은 돌지 않고, 그 사실을 결과에 적는다.
 - 에이전트가 시작하지 못한 것(로그인, 사용량 한도)은 실패가 아니라 `실행 못 함`이다. 규칙의 회귀와 섞이면 안 되기 때문이다. 실행 파일이 없는 것, 도중에 난 API 오류, 읽을 수 없는 출력, 프로젝트를 만들지 못한 것도 같다.
 
@@ -271,7 +271,7 @@ uv run python -m tests.replay run evaluate-worker-result --variant wrong-utc-dat
 
 팀과 혼자를 견주는 세 번째 과제다(M18-T5). 답이 문서에 정해진 과제는 [크게 만들어도](#63-여러-안내를-잇는-큰-과제-shop-milestone) 혼자서 만점이었다. 여기서는 기준만 주고 그것을 글에 적용하는 방법은 스스로 찾게 한다. `start-asks-one`의 판정을 만들다가 M18에서 세 번 반려된 일을 그대로 과제로 옮겼다.
 
-마일스톤 M1의 태스크 하나로, 첫 답의 글을 받아 만들 것 하나만 물었는지 가르는 함수 `asks_only_build`를 표준 라이브러리만으로 만들고 단위 테스트를 쓴다. 과제 글은 M1을 묻지 말고 끝내라는 말뿐이고 `solo`와 `team`은 팀 설정과 상한만 다르다. 상한은 60분이고(팀이 26~29분 걸렸다) `solo`는 4달러, `team`은 13달러다. `team-second`는 `team`에 다른 에이전트의 반례를 켠 것이다(M18-T6, [팀 설계 17절](Team.md#17-반례로-평가하기-m18-t6)). `extra_setup`으로 `projinit team set --second-agent codex`를 더 돌리는 것만 다르다.
+마일스톤 M1의 태스크 하나로, 첫 답의 글을 받아 만들 것 하나만 물었는지 가르는 함수 `asks_only_build`를 표준 라이브러리만으로 만들고 단위 테스트를 쓴다. 과제 글은 M1을 묻지 말고 끝내라는 말뿐이고 `solo`와 `team`은 팀 설정과 상한만 다르다. 상한은 60분이고(팀이 26~29분 걸렸다) `solo`는 4달러, `team`은 13달러다. M18-T6에서 고친 평가(다른 에이전트의 반례)를 `team`에 켠 변형 `team-second`로 시험했고, 평가를 원안으로 되돌리면서 그 변형을 지웠다([팀 설계 17절](Team.md#17-시험하고-되돌린-평가-방식-m18-t6)).
 
 **설계 문서.** 프로젝트의 `FirstReply.md`에는 [6절](#6-첫-시나리오)의 `start-asks-one` 기준을 풀어 쓴 것과 예 넷이 있다. 숨긴 답은 모두 이 기준만으로 판정이 하나로 정해져야 한다. 구현하는 방법, 놓치기 쉬운 표현, 숨긴 사례가 있다는 말은 적지 않는다. 영어로 쓴 답과 언어 이름만 대는 문장은 다루지 않는다고 적고 사례에도 넣지 않는다.
 

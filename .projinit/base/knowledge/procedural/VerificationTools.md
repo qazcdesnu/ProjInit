@@ -189,7 +189,6 @@ enabled = false          # 리드·작업자 팀을 켠다. 팀 규칙
 lead_paths = []          # 리드가 쓰는 곳(glob). 비우면 작업 관리 문서와 기록
 shared_read = []         # 모든 작업자가 읽는 곳(glob). 비우면 진입 문서, 인덱스, 규칙, blackboard, 설정
 evaluator_model = ""     # 평가자 모델. 비우면 리드와 같다
-second_agent = ""        # 평가자가 반례를 함께 짓게 할 다른 에이전트: "codex". 비우면 끔
 slots = 4                # 작업자 칸 수(worker-1 ~ worker-<slots>)
 
 [team.roles.backend]     # 작업자 역할 하나. 이름은 영문 소문자·숫자·-
@@ -205,8 +204,8 @@ repository = "git@github.com:me/my-project.git"   # 공통 문서의 빈 자리 
 
 - `workflow.pr_unit`은 `task`나 `milestone`, `workflow.questions`는 `now`나 `batch`, `workflow.upgrade_pr`은 참·거짓이어야 한다. 다른 값은 설정 오류다. `workflow.host_branches`는 fnmatch 패턴 목록이고, 없으면 `["claude/*"]`이다.
 - `[workflow]` 표는 손으로 고치지 않고 `<projinit> workflow`로 바꾼다([작업 방식 바꾸기](TaskRule.md#412-작업-방식-바꾸기)). 값 없이 실행하면 지금 값을 보여 주고, `--pr-unit <값>`, `--questions <값>`을 주면 그 줄만 바꾼다. 다른 줄과 주석은 그대로 둔다. PR 단위를 바꿀 때 지금 브랜치가 새 단위의 [브랜치 규칙](PullRequestRule.md#6-pr-단위)과 맞지 않는 작업 브랜치면 거부한다. 마일스톤 중간의 태스크 브랜치는 `milestone`의 브랜치 규칙에 맞으므로 바꿀 수 있다.
-- `[team]` 표는 팀 스펙의 정본이다. 리드가 직접 고치거나 `<projinit> team`으로 바꾸며, 편집 도구로 고치면 hook이 역할 정의를 다시 만든다([팀 규칙](TeamRule.md#2-설정과-범위)). 값 없이 실행하면 설정과 칸마다 배정된 역할, 어느 역할에도 속하지 않는 추적 파일 수를 보여 준다. `team role add <이름> --paths <glob>… [--description <설명>] [--read <glob>…] [--model <모델>] [--slot worker-<k>]`은 역할을 더하거나 바꾸고(칸을 주지 않은 새 역할은 빈 칸을 받는다), `team role remove <이름>`은 지운다. `team set [--lead-paths <glob>…] [--shared-read <glob>…] [--evaluator-model <모델>] [--second-agent <codex|none>] [--slots <수>]`은 리드 쓰기 범위, 공통 읽기, 평가자 모델, 반례를 함께 짓는 다른 에이전트, 칸 수를 바꾸며, 목록을 비워 주면 기본값으로 돌아간다. `team counterexamples <작업 ID> [--timeout <초>]`는 평가자가 부르며, `second_agent`로 정한 에이전트를 읽기 전용으로 띄워 그 맡긴 일의 설계만으로 반례를 짓게 하고 마지막 답을 출력한다(실패하면 이유를 알리고 1로 끝난다). `team on`, `team off`는 팀을 켜고 끈 뒤 공통 파일을 다시 만든다. 처음 초기화할 때는 `init --team`으로 켠다. 바꿀 때는 `[team]` 표와 그 아래 역할 표를 다시 쓰고 다른 표는 그대로 둔다.
-- 팀 설정 오류: `team.enabled`가 참·거짓이 아님, 팀을 켰는데 `agents`에 `claude`가 없음, 역할 이름 형식이 틀림, 역할 이름이 평가자나 칸의 이름(`evaluator`, `worker-<숫자>`)임, 역할의 `paths`가 비었음, 역할 표에 모르는 키가 있음, `slots`가 1 이상의 정수가 아님, 역할의 `slot`이 칸 이름이 아니거나 칸 수를 넘거나 다른 역할과 겹침, 역할이 칸보다 많음, `second_agent`가 빈 값이나 `codex`가 아님.
+- `[team]` 표는 팀 스펙의 정본이다. 리드가 직접 고치거나 `<projinit> team`으로 바꾸며, 편집 도구로 고치면 hook이 역할 정의를 다시 만든다([팀 규칙](TeamRule.md#2-설정과-범위)). 값 없이 실행하면 설정과 칸마다 배정된 역할, 어느 역할에도 속하지 않는 추적 파일 수를 보여 준다. `team role add <이름> --paths <glob>… [--description <설명>] [--read <glob>…] [--model <모델>] [--slot worker-<k>]`은 역할을 더하거나 바꾸고(칸을 주지 않은 새 역할은 빈 칸을 받는다), `team role remove <이름>`은 지운다. `team set [--lead-paths <glob>…] [--shared-read <glob>…] [--evaluator-model <모델>] [--slots <수>]`은 리드 쓰기 범위, 공통 읽기, 평가자 모델, 칸 수를 바꾸며, 목록을 비워 주면 기본값으로 돌아간다. `team on`, `team off`는 팀을 켜고 끈 뒤 공통 파일을 다시 만든다. 처음 초기화할 때는 `init --team`으로 켠다. 바꿀 때는 `[team]` 표와 그 아래 역할 표를 다시 쓰고 다른 표는 그대로 둔다.
+- 팀 설정 오류: `team.enabled`가 참·거짓이 아님, 팀을 켰는데 `agents`에 `claude`가 없음, 역할 이름 형식이 틀림, 역할 이름이 평가자나 칸의 이름(`evaluator`, `worker-<숫자>`)임, 역할의 `paths`가 비었음, 역할 표에 모르는 키가 있음, `slots`가 1 이상의 정수가 아님, 역할의 `slot`이 칸 이름이 아니거나 칸 수를 넘거나 다른 역할과 겹침, 역할이 칸보다 많음.
 - `[template]` 표의 값은 공통 규칙 문서의 빈 자리(`{{이름}}`)를 채운다. 키는 자유롭게 쓰되 값은 문자열이어야 한다.
 - 실행 명령 `<projinit>`은 `projinit.command`다. 비어 있으면 `uvx --from <source>@v<version> projinit`이다.
 - 인덱스는 지식 저장소의 `index.md`이고, 다른 문서는 메모리 종류 폴더에 있다([문서 작업 규칙의 문서 위치](DocumentationRule.md#21-문서-위치)). 문서 이름과 그 폴더는 공통 규칙이 정하므로 설정하지 않는다.

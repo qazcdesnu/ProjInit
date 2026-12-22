@@ -48,9 +48,6 @@ QUESTION_MODES = ("now", "batch")
 # @doc: knowledge/semantic/design/Checkers.md#11-설정
 TEAM_ISOLATIONS = ("none", "worktree")
 
-# @doc: knowledge/semantic/design/Team.md#172-다른-에이전트의-반례
-SECOND_AGENTS = ("", "codex")
-
 # (table, key) in the settings file -> Config field and whether it holds a list of strings (None: a boolean).
 _KEYS = {
     ("projinit", "version"): ("version", False),
@@ -108,14 +105,12 @@ class TeamConfig:
 
     @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
     @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
-    @doc: knowledge/semantic/design/Team.md#174-구현
     """
 
     enabled: bool = False
     lead_paths: tuple[str, ...] = ()
     shared_read: tuple[str, ...] = ()
     evaluator_model: str = ""
-    second_agent: str = ""
     slots: int = 4
     roles: tuple[Role, ...] = ()
     isolation: str = "none"
@@ -263,7 +258,6 @@ def load_config(root: Path) -> Config:
     """Read the settings file of a project, or return the defaults when there is none.
 
     @doc: knowledge/semantic/design/Checkers.md#11-설정
-    @doc: knowledge/semantic/design/Team.md#174-구현
     """
     path = root / CONFIG_FILE
     if not path.is_file():
@@ -357,10 +351,6 @@ def _load_team(entries: dict) -> TeamConfig:
             if value not in TEAM_ISOLATIONS:
                 raise ConfigError(f"모르는 팀 격리 방식: {value} ({', '.join(TEAM_ISOLATIONS)} 중에서 고른다)")
             values["isolation"] = value
-        elif key == "second_agent":
-            if value not in SECOND_AGENTS:
-                raise ConfigError(f"모르는 second_agent: {value} (빈 값이나 {', '.join(SECOND_AGENTS[1:])} 중에서 고른다)")
-            values["second_agent"] = value
         elif key in _TEAM_KEYS:
             values[key] = _checked(f"team.{key}", value, _TEAM_KEYS[key])
         else:

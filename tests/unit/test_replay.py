@@ -278,7 +278,7 @@ class AgentTest(ReplayCase):
         self.assertIn("CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS", seen["env"])
 
     def test_the_agent_finds_programs_on_the_runners_path(self) -> None:
-        # A team with second_agent has its evaluator call codex, so the PATH must reach the agent as it is.
+        # The agent calls git and Python, so the PATH must reach it as it is.
         for agent in ADAPTERS:
             self.call(agent, "works")
             self.assertIn("PATH", self.seen()["env"])
@@ -550,15 +550,13 @@ class FirstReplyTest(ReplayCase):
         self.assertEqual((done.returncode, done.stderr), (0, ""))
         return set(done.stdout.split())
 
-    def test_the_variants_differ_in_the_team_the_second_agent_and_the_budget_only(self) -> None:
+    def test_the_variants_differ_in_the_team_and_the_budget_only(self) -> None:
         scenario = load_scenarios(["first-reply"])[0]
         options = scenario.options()
-        self.assertEqual(set(options), {"solo", "team", "team-second"})
+        self.assertEqual(set(options), {"solo", "team"})
         self.assertEqual(replace(options["solo"], team=True), options["team"])
-        second = ('"$PROJINIT" team set --second-agent codex',)
-        self.assertEqual(replace(options["team"], extra_setup=second), options["team-second"])
-        budgets = tuple(scenario.budget_of(name) for name in ("solo", "team", "team-second"))
-        self.assertEqual((scenario.timeout, *budgets), (3600, 4.0, 13.0, 13.0))
+        budgets = tuple(scenario.budget_of(name) for name in ("solo", "team"))
+        self.assertEqual((scenario.timeout, *budgets), (3600, 4.0, 13.0))
 
     def test_a_pair_passes_only_when_both_of_its_replies_are_told_right(self) -> None:
         scenario = load_scenarios(["first-reply"])[0]

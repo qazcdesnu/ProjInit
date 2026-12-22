@@ -146,7 +146,7 @@ AGENT_MARK = "<!-- projinit이 projinit.toml의 [team]에서 만든다. 손으�
 AGENTS_DIR = ".claude/agents"
 
 # @doc: knowledge/semantic/design/Templates.md#11-규칙-문서-크기-예산
-RULE_DOCS_BUDGET = 158_543
+RULE_DOCS_BUDGET = 156_856
 
 _WORKER_TOOLS = "Read, Grep, Glob, Edit, Write, Bash, Skill, WebSearch, WebFetch"
 _EVALUATOR_TOOLS = "Read, Grep, Glob, Bash, Skill"
@@ -158,7 +158,6 @@ def team_agent_files(project: Project) -> dict[str, str]:
     @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
     @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
     @doc: knowledge/semantic/design/Team.md#15-작업자의-웹-도구-i51
-    @doc: knowledge/semantic/design/Team.md#174-구현
     """
     team = project.config.team
     if not team.enabled:
@@ -170,7 +169,7 @@ def team_agent_files(project: Project) -> dict[str, str]:
             "리드·작업자 팀의 평가자. 리드가 맡긴 작업자의 보고를 반려 기준으로 검토해 수락 권고나 반려 권고를 낸다.",
             _EVALUATOR_TOOLS,
             team.evaluator_model,
-            render("team/evaluator.md", {"second_agent_step": _second_agent_step(project)}),
+            render("team/evaluator.md", {}),
         )
     }
     for slot in slot_names(team):
@@ -183,12 +182,6 @@ def team_agent_files(project: Project) -> dict[str, str]:
             body,
         )
     return files
-
-
-def _second_agent_step(project: Project) -> str:
-    if not project.config.team.second_agent:
-        return ""
-    return render("team/evaluator-second-agent.md", {"projinit": projinit_command(project.config) or "projinit"})
 
 
 def _agent(name: str, description: str, tools: str, model: str, body: str) -> str:

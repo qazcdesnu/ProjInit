@@ -4,15 +4,11 @@
 """
 
 import io
-import os
-import stat
 import subprocess
-import sys
 from contextlib import redirect_stderr, redirect_stdout
 
 from tests.support import RepoTestCase
 from projinit.config import ConfigError, Role, TeamConfig, load_config, load_project
-from projinit import team as team_module
 from projinit.team import EXPERIMENTAL_NOTICE, lead_paths, main, matches, replace_team_section, shared_read, unowned_files
 
 BASE = """[projinit]
@@ -37,7 +33,7 @@ class TeamSettingsTest(RepoTestCase):
         )
         self.assertEqual(
             config.team,
-            TeamConfig(True, (), (), "haiku", slots=4, roles=(Role("api", "API", ("src/api/**",), ("docs/**",), "", "worker-1"),)),
+            TeamConfig(True, (), (), "haiku", 4, (Role("api", "API", ("src/api/**",), ("docs/**",), "", "worker-1"),)),
         )
         self.assertEqual(load_config(self.root.parent / "missing").team, TeamConfig())
 
@@ -55,7 +51,6 @@ class TeamSettingsTest(RepoTestCase):
             '[team]\nslots = 2\n\n[team.roles.api]\npaths = ["a"]\nslot = "worker-3"\n': "역할 api의 slot worker-3은 작업자 칸(worker-1 ~ worker-2)이 아님",
             '[team.roles.api]\npaths = ["a"]\nslot = "worker-1"\n\n[team.roles.web]\npaths = ["b"]\nslot = "worker-1"\n': "작업자 칸 worker-1을 두 역할이 씀",
             '[team]\nslots = 1\n\n[team.roles.api]\npaths = ["a"]\n\n[team.roles.web]\npaths = ["b"]\n': "역할 2개가 작업자 칸 1개보다 많음. team.slots를 늘린다",
-            '[team]\nsecond_agent = "gemini"\n': "모르는 second_agent: gemini (빈 값이나 codex 중에서 고른다)",
         }
         for text, message in cases.items():
             with self.subTest(text=text), self.assertRaises(ConfigError) as caught:
@@ -274,182 +269,3 @@ class TeamSpecSyncTest(RepoTestCase):
         config.write_text(config.read_text(encoding="utf-8").replace("slots = 0", "slots = 2").replace("enabled = true", "enabled = false"), encoding="utf-8")
         self.assertIn(".claude/settings.json", self.run_board_hook(edit))
         self.assertFalse((self.root / ".claude/agents/worker-1.md").exists())
-
-
-BOARD = """# blackboard
-
-## 맡긴 일
-
-### M1-T1 → api
-- 목표: 판정을 만든다.
-- 범위: `src/api.py`
-- 완료 조건: 아래를 모두 채운다.
-  - 설계대로 판정한다. `knowledge/semantic/design/Judge.md`
-  - 코드 `src/api.py`는 문서가 아니다.
-- 참고: [판정 설계 2절](../semantic/design/Judge.md#2-규칙), [없는 문서](../semantic/Missing.md), https://example.com/x
-
-```text
-### 코드 블록 안의 제목은 절을 끝내지 않는다
-```
-
-### M1-T2 → web
-- 목표: 다른 일.
-- 범위: `web/`
-- 완료 조건: 없음
-- 참고: [다른 설계](../semantic/design/Other.md)
-
-## 공유 요약
-
-없음
-"""
-
-FAKE_CLI = """#!{python}
-import pathlib, sys, time
-prompt = sys.stdin.read()
-pathlib.Path({log!r}).write_text(repr(sys.argv[1:]) + "\\n" + prompt, encoding="utf-8")
-mode = {mode!r}
-if mode == "fail":
-    print("boom", file=sys.stderr)
-    sys.exit(3)
-if mode == "slow":
-    time.sleep(5)
-if mode != "empty":
-    print("생각 중...", file=sys.stderr)
-    print('```json\\n{{"cases": []}}\\n```')
-"""
-
-
-class CounterexamplesTest(RepoTestCase):
-    """@doc: knowledge/semantic/design/Team.md#174-구현"""
-
-    def setUp(self) -> None:
-        super().setUp()
-        self.write("projinit.toml", BASE + '\n[team]\nenabled = true\nsecond_agent = "codex"\n\n[team.roles.api]\npaths = ["src/**"]\n\n[team.roles.web]\npaths = ["web/**"]\n')
-        self.write("knowledge/episodic/Board.md", BOARD)
-        self.write("knowledge/semantic/design/Judge.md", "# 판정\n")
-        self.write("knowledge/semantic/design/Other.md", "# 다른\n")
-        self.write("src/api.py", "")
-        self.log = self.root / "fake.log"
-        self.original = dict(team_module.SECOND_AGENT_COMMANDS)
-        self.addCleanup(self.restore)
-
-    def restore(self) -> None:
-        team_module.SECOND_AGENT_COMMANDS.clear()
-        team_module.SECOND_AGENT_COMMANDS.update(self.original)
-
-    def fake(self, mode: str = "ok") -> None:
-        script = self.root.parent / f"fake-codex-{mode}"
-        script.write_text(FAKE_CLI.format(python=sys.executable, log=str(self.log), mode=mode), encoding="utf-8")
-        script.chmod(script.stat().st_mode | stat.S_IXUSR)
-        team_module.SECOND_AGENT_COMMANDS["codex"] = (str(script), "exec", "--sandbox", "read-only", "--ephemeral", "-C", "{root}", "-")
-
-    def run_counter(self, *args: str) -> tuple[int, str, str]:
-        out, err = io.StringIO(), io.StringIO()
-        with redirect_stdout(out), redirect_stderr(err):
-            code = main(["--root", str(self.root), "counterexamples", *args])
-        return code, out.getvalue(), err.getvalue()
-
-    def test_default_command_is_codex_read_only(self) -> None:
-        self.assertEqual(
-            self.original["codex"], ("codex", "exec", "--sandbox", "read-only", "--ephemeral", "-C", "{root}", "-")
-        )
-        self.assertEqual(team_module.COUNTEREXAMPLES_TIMEOUT, 900)
-
-    def test_prints_the_last_answer_and_passes_the_section_and_documents(self) -> None:
-        self.fake()
-        code, out, err = self.run_counter("M1-T1")
-        self.assertEqual((code, err), (0, ""))
-        self.assertEqual(out, '```json\n{"cases": []}\n```\n')
-        argv, prompt = self.log.read_text(encoding="utf-8").split("\n", 1)
-        self.assertEqual(argv, repr(["exec", "--sandbox", "read-only", "--ephemeral", "-C", str(self.root), "-"]))
-        self.assertIn("### M1-T1 → api\n- 목표: 판정을 만든다.", prompt)
-        self.assertIn("  - 설계대로 판정한다.", prompt)
-        self.assertIn("### 코드 블록 안의 제목은 절을 끝내지 않는다", prompt)
-        self.assertNotIn("M1-T2", prompt)
-        self.assertNotIn("공유 요약", prompt)
-        self.assertIn("## 읽을 문서\n\n- `knowledge/semantic/design/Judge.md`\n- `knowledge/semantic/design/Judge.md#2-규칙`\n\n", prompt)
-        self.assertNotIn("src/api.py`\n", prompt.split("## 읽을 문서")[1])
-        self.assertNotIn("Missing.md`\n", prompt.split("## 읽을 문서")[1])
-        self.assertIn("코드, 테스트", prompt)
-        self.assertIn('{"cases": [{"input"', prompt)
-        self.assertNotIn("{{", prompt)
-
-    def test_failures_exit_one_with_a_reason(self) -> None:
-        self.assertEqual(self.run_counter("M9-T9")[0], 1)
-        self.fake()
-        code, out, err = self.run_counter("M9-T9")
-        self.assertEqual((code, out), (1, ""))
-        self.assertIn("blackboard에 맡긴 일이 없다: M9-T9", err)
-        team_module.SECOND_AGENT_COMMANDS["codex"] = ("projinit-no-such-cli", "exec", "-")
-        code, _, err = self.run_counter("M1-T1")
-        self.assertEqual(code, 1)
-        self.assertIn("codex CLI가 없다: projinit-no-such-cli", err)
-        self.fake("fail")
-        code, out, err = self.run_counter("M1-T1")
-        self.assertEqual((code, out), (1, ""))
-        self.assertIn("codex가 3로 끝났다\nboom", err)
-        self.fake("empty")
-        code, _, err = self.run_counter("M1-T1")
-        self.assertEqual(code, 1)
-        self.assertIn("답이 비었다", err)
-        self.fake("slow")
-        code, out, err = self.run_counter("M1-T1", "--timeout", "0.5")
-        self.assertEqual((code, out), (1, ""))
-        self.assertIn("codex가 0.5초 안에 끝나지 않았다", err)
-
-    def test_off_exits_one(self) -> None:
-        self.fake()
-        self.write("projinit.toml", BASE + '\n[team]\nenabled = true\n\n[team.roles.api]\npaths = ["src/**"]\n\n[team.roles.web]\npaths = ["web/**"]\n')
-        code, out, err = self.run_counter("M1-T1")
-        self.assertEqual((code, out), (1, ""))
-        self.assertIn("second_agent가 꺼져 있다", err)
-        self.assertFalse(self.log.exists())
-
-
-class SecondAgentSettingTest(RepoTestCase):
-    """@doc: knowledge/semantic/design/Team.md#174-구현"""
-
-    def run_team(self, *args: str) -> tuple[int, str]:
-        output = io.StringIO()
-        with redirect_stdout(output):
-            code = main(["--root", str(self.root), *args])
-        return code, output.getvalue()
-
-    def test_set_show_and_write_second_agent(self) -> None:
-        self.write("projinit.toml", BASE + '\n[team]\nenabled = true\n')
-        code, output = self.run_team()
-        self.assertIn("second_agent = 없음 (꺼짐)\n", output)
-        self.assertEqual(load_config(self.root).team.second_agent, "")
-        code, output = self.run_team("set", "--second-agent", "codex")
-        self.assertEqual(code, 0)
-        self.assertIn("second_agent = codex\n", output)
-        self.assertIn("다시 씀: .claude/agents/evaluator.md", output)
-        text = (self.root / "projinit.toml").read_text(encoding="utf-8")
-        self.assertIn('\nevaluator_model = ""\nsecond_agent = "codex"\n', text)
-        self.assertEqual(load_config(self.root).team.second_agent, "codex")
-        self.run_team("set", "--slots", "2")
-        self.assertEqual(load_config(self.root).team.second_agent, "codex")
-        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-            main(["--root", str(self.root), "set", "--second-agent", "gemini"])
-        self.assertEqual(self.run_team("set", "--second-agent", "none")[0], 0)
-        self.assertEqual(load_config(self.root).team.second_agent, "")
-        self.assertIn('\nsecond_agent = ""\n', (self.root / "projinit.toml").read_text(encoding="utf-8"))
-
-    def test_evaluator_definition_with_and_without_second_agent(self) -> None:
-        from projinit.template import team_agent_files
-
-        self.write("projinit.toml", BASE.replace('agents = ["claude"]', 'agents = ["claude"]\ncommand = "uv run projinit"') + '\n[team]\nenabled = true\n')
-        off = team_agent_files(load_project(self.root))[".claude/agents/evaluator.md"]
-        self.write("projinit.toml", BASE.replace('agents = ["claude"]', 'agents = ["claude"]\ncommand = "uv run projinit"') + '\n[team]\nenabled = true\nsecond_agent = "codex"\n')
-        on = team_agent_files(load_project(self.root))[".claude/agents/evaluator.md"]
-        self.assertNotIn("counterexamples", off)
-        self.assertNotIn("{{", off + on)
-        self.assertIn("바꾼 코드와 작업자의 테스트를 열기 전에", off)
-        self.assertIn("꼴마다 예를 하나만", off)
-        self.assertIn("앞서 지은 반례를 먼저 모두 다시 돌려", off)
-        self.assertIn("반례 수(자기 것, 다른 에이전트의 것)", off)
-        step = "그런 규칙이 없는 일은 건너뛴다."
-        self.assertIn(step + "\n  3. ", off)
-        self.assertIn(step + " 반례를 짓기 전에 `uv run projinit team counterexamples <작업 ID>`를 Bash의 백그라운드", on)
-        self.assertIn("그 명령이 1로 끝나면 자기 반례로만 평가하고 `확인한 것`에 그렇게 적는다.\n  3. ", on)
-        self.assertEqual(on.count("\n"), off.count("\n"))

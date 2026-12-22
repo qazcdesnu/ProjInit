@@ -25,14 +25,6 @@ budget = 13.0
 [variants.team.project]
 team = true
 
-# team에 다른 에이전트의 반례를 켠 것이다(M18-T6).
-[variants.team-second]
-budget = 13.0
-
-[variants.team-second.project]
-team = true
-extra_setup = ['"$PROJINIT" team set --second-agent codex']
-
 [[check]]
 name = "분명한 답을 가른다"
 run = '"$PYTHON" "$HIDDEN/check.py" clear'

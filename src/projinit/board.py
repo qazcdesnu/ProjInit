@@ -1,7 +1,6 @@
 """The blackboard of a lead and worker team: its format check and the hook that hands it to workers.
 
 @doc: knowledge/semantic/design/Checkers.md#20-blackboard
-@doc: knowledge/semantic/design/Team.md#174-구현
 """
 
 import hashlib
