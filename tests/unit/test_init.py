@@ -84,6 +84,7 @@ class InitTest(RepoTestCase):
                 ".agents/skills/facts/SKILL.md",
                 ".agents/skills/events/SKILL.md",
                 ".agents/skills/recall/SKILL.md",
+                ".agents/skills/feedback/SKILL.md",
             ],
         )
 
