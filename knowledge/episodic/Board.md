@@ -4,17 +4,7 @@
 
 ## 맡긴 일
 
-### M18-T6 → replay
-- 목표: 팀 실행이 `claude -p`의 백그라운드 대기 상한에 끊기지 않게 하고(I62), `first-reply`에 `second_agent = "codex"`를 켠 팀 변형을 더한다.
-- 범위: `tests/replay/**`, `tests/unit/test_replay*.py`, `knowledge/semantic/design/Replay.md`.
-- 완료 조건: 아래를 모두 채운다.
-  - Claude 어댑터가 `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`을 넘겨 백그라운드 작업자를 상한 없이 기다린다. 시나리오의 `timeout`이 전체 상한으로 남는다. Replay.md에 까닭(I62, 기본 상한 10분)을 적는다.
-  - `first-reply`의 `timeout`을 3600으로 늘린다(팀이 26~29분 걸렸다).
-  - `first-reply`에 변형 `team-second`를 더한다. `team`과 같고(예산 13달러) 프로젝트 준비에서 `"$PROJINIT" team set --second-agent codex`를 더 돌린다. 변형마다 준비 명령을 더할 수 없으면 그렇게 할 수 있게 한다. 이 명령은 core가 만드는 중이라 그 전에는 실패할 수 있다.
-  - 실행기가 `codex`를 찾을 수 있게 `PATH`를 그대로 넘기는지 확인한다.
-  - `M18-T5`를 닫을 때 `Replay.md` 7절이 가리키는 `runner.py#plan_jobs`, `scenario.py#ProjectOptions`, `Scenario`, `load_scenario`가 바뀌었다는 알림이 나왔다. 7절이 지금 코드와 맞는지 보고 고친다.
-  - `python -m tests.replay verify first-reply`와 재생 단위 테스트가 통과한다.
-- 참고: [재생 시나리오 설계](../semantic/design/Replay.md), I62(`knowledge/prospective/Issue.md`), https://code.claude.com/docs/en/env-vars
+없음
 
 ## 공유 요약
 

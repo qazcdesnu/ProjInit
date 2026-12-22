@@ -15,7 +15,7 @@ DEFAULT_VARIANT = "base"
 
 _REQUIRED = {"title": str, "source": list, "agents": list, "prompt": str, "timeout": int, "budget": (int, float), "check": list}
 _OPTIONAL = {"project": dict, "project_check": bool, "variants": dict, "as_agent": str, "read_only": bool}
-_PROJECT = {"base": str, "team": bool, "setup": list, "start_from": str, "work": list}
+_PROJECT = {"base": str, "team": bool, "setup": list, "extra_setup": list, "start_from": str, "work": list}
 _CHECK = {"name": str, "run": str}
 
 
@@ -47,6 +47,7 @@ class ProjectOptions:
     base: str | None = None
     team: bool = False
     setup: tuple[str, ...] = ()
+    extra_setup: tuple[str, ...] = ()
     start_from: str | None = None
     work: tuple[str, ...] = ()
 
@@ -117,7 +118,7 @@ def _strings(where: str, key: str, values: list) -> tuple[str, ...]:
 
 def _options(where: str, table: object, start: ProjectOptions) -> ProjectOptions:
     changes = dict(_fields(where, table, {}, _PROJECT))
-    for key in ("setup", "work"):
+    for key in ("setup", "extra_setup", "work"):
         if key in changes:
             changes[key] = _strings(where, key, changes[key])
     if "base" in changes and not (BASES_DIR / changes["base"]).is_dir():

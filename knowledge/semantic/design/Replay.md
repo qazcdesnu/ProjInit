@@ -40,6 +40,7 @@ budget = 2.0                     # 달러로 환산한 상한. claude만 지킨�
 base = "started"                 # 함께 쓰는 시작 상태
 team = false
 setup = ['"$PROJINIT" workflow --questions batch']
+extra_setup = []                 # setup 뒤에 돌리는 명령. 변형이 setup을 다시 적지 않고 더할 때 쓴다
 
 [[check]]
 name = "자료의 값을 썼다"
@@ -63,7 +64,7 @@ start_from = "specs-to-reconcile"   # 다른 시나리오의 시작 상태에서
 work = ['"$PYTHON" "$SCENARIO/case.py.tmpl" write "$VARIANT"']   # 시작 상태를 커밋한 뒤 돌린다
 ```
 
-- `start_from`은 그 시나리오의 `project`(변형은 빼고)에서 `base`, `files/`, `setup`을 먼저 적용하고, 판정할 때 그 `hidden/`도 함께 복사한다. `team`은 물려받지 않는다. 가리킨 시나리오가 또 `start_from`을 쓰면 오류다.
+- `start_from`은 그 시나리오의 `project`(변형은 빼고)에서 `base`, `files/`, `setup`, `extra_setup`을 먼저 적용하고, 판정할 때 그 `hidden/`도 함께 복사한다. `team`은 물려받지 않는다. 가리킨 시나리오가 또 `start_from`을 쓰면 오류다.
 - `work`가 만든 것은 커밋하지 않은 변경으로 남는다. `work`에는 `PROMPT_FILE`도 준다. 과제 글이 든 파일이고, 고치면 고친 글을 에이전트에게 준다. 변형마다 과제 글에 붙일 것이 다를 때 쓴다. 에이전트를 부르기 전에 지운다.
 - `read_only`는 에이전트에게 넘길 때와 끝난 뒤의 HEAD, 스테이징, 파일(무시하는 파일은 빼고)을 견준다.
 
@@ -71,7 +72,7 @@ work = ['"$PYTHON" "$SCENARIO/case.py.tmpl" write "$VARIANT"']   # 시작 상태
 - `setup`과 풀이, `check`에 주는 환경 변수: `PROJINIT`(확인할 ProjInit의 실행 파일), `PYTHON`(실행기의 Python. Windows에는 `python3`이 없을 수 있다), `SCENARIO`(시나리오의 폴더), `VARIANT`(변형 이름). 풀이와 `check`에는 `BASE`(에이전트가 시작한 커밋), `HIDDEN`(숨긴 파일의 폴더), `ANSWER`(에이전트의 마지막 답이 든 파일)도 준다. 경로에 빈칸이 있을 수 있어 따옴표로 감싸 쓴다. 에이전트에게는 어느 것도 주지 않는다.
 - 판정은 커밋이 아니라 작업 트리를 본다. Codex의 샌드박스는 `.git`에 쓰지 못하게 하므로 커밋을 요구하면 규칙과 관계없이 떨어진다. 커밋에도 남으면 안 되는 것은 작업 트리와 커밋을 함께 본다.
 - `prompt`가 `/start`처럼 `/<이름>`이면 Codex에는 `$<이름>`으로 바꿔 준다. skill을 부르는 글자가 다르기 때문이다.
-- `variants`가 있으면 변형만 돌고, 없으면 `base` 하나가 돈다. 변형의 `project`는 시나리오의 `project`를 키마다 덮어쓴다. 팀은 Claude Code에만 있으므로 `team = true`인 조합은 Codex에서 건너뛴다.
+- `variants`가 있으면 변형만 돌고, 없으면 `base` 하나가 돈다. 변형의 `project`는 시나리오의 `project`를 키마다 덮어쓴다. 그래서 변형의 `setup`은 시나리오의 `setup`을 바꾸고, 변형에만 명령을 더할 때는 `extra_setup`에 적는다. 팀은 Claude Code에만 있으므로 `team = true`인 조합은 Codex에서 건너뛴다.
 - 모르는 키, 빠진 필드, 틀린 타입, 이름이 겹친 검사는 오류다.
 - 모든 시나리오에 공통으로 `projinit check` 통과를 더 본다. 뺄 때는 `project_check = false`와 이유를 주석으로 적는다.
 
@@ -96,7 +97,8 @@ work = ['"$PYTHON" "$SCENARIO/case.py.tmpl" write "$VARIANT"']   # 시작 상태
 
 에이전트마다 부르는 방식은 어댑터 하나씩에 둔다.
 
-- **claude**: `-p`, `--output-format json`, `--setting-sources project`, `--strict-mcp-config`, `--no-session-persistence`, `--max-budget-usd`. 권한은 필요한 도구만 `--allowedTools`로 준다. 권한 검사를 끄는 모드는 쓰지 않는다. 파일 도구, `Skill`, 그리고 Bash의 `PROJINIT`, `git`, Python, 폴더 만들기만 주고, 팀이면 `Agent`를 더한다. 거부된 도구 호출은 결과에 적는다. `as_agent`가 있으면 `--agent <이름>`으로 부르고, 권한에서 파일을 쓰는 도구를 뺀다. 그 정의가 프로젝트에 없으면 부르지 않고 `실행 못 함`이다. 비용 상한에 걸리면 `예산 초과`다. 자동 메모리는 끈다.
+- **claude**: `-p`, `--output-format json`, `--setting-sources project`, `--strict-mcp-config`, `--no-session-persistence`, `--max-budget-usd`. 권한은 필요한 도구만 `--allowedTools`로 준다. 권한 검사를 끄는 모드는 쓰지 않는다. 파일 도구, `Skill`, 그리고 Bash의 `PROJINIT`, `git`, Python, 폴더 만들기만 주고, 팀이면 `Agent`를 더한다. 거부된 도구 호출은 결과에 적는다. `as_agent`가 있으면 `--agent <이름>`으로 부르고, 권한에서 파일을 쓰는 도구를 뺀다. 그 정의가 프로젝트에 없으면 부르지 않고 `실행 못 함`이다. 비용 상한에 걸리면 `예산 초과`다. 자동 메모리는 끈다. 백그라운드 작업의 대기 상한은 없앤다(`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`). `-p`는 마지막 턴 뒤에 서브에이전트 같은 백그라운드 작업을 기본 10분까지만 기다리므로, 팀 실행에서 작업자가 10분 넘게 걸리면 보고와 평가 없이 끝났다(I62). 전체 상한은 시나리오의 `timeout`이 맡는다.
+- 자식 프로세스의 `PATH`는 실행기의 것을 그대로 넘긴다. 팀이 `second_agent`를 켜면 평가자가 `codex`를 부르므로 그 실행 파일을 찾을 수 있어야 한다.
 - **codex**: `codex exec --sandbox workspace-write --json --ephemeral --ignore-user-config`. `--ignore-user-config`는 `config.toml`만 뺀다. 샌드박스를 끄거나 hook 신뢰를 건너뛰는 옵션은 쓰지 않는다. 그래서 Codex의 hook은 돌지 않고, 그 사실을 결과에 적는다.
 - 에이전트가 시작하지 못한 것(로그인, 사용량 한도)은 실패가 아니라 `실행 못 함`이다. 규칙의 회귀와 섞이면 안 되기 때문이다. 실행 파일이 없는 것, 도중에 난 API 오류, 읽을 수 없는 출력, 프로젝트를 만들지 못한 것도 같다.
 
@@ -269,7 +271,7 @@ uv run python -m tests.replay run evaluate-worker-result --variant wrong-utc-dat
 
 팀과 혼자를 견주는 세 번째 과제다(M18-T5). 답이 문서에 정해진 과제는 [크게 만들어도](#63-여러-안내를-잇는-큰-과제-shop-milestone) 혼자서 만점이었다. 여기서는 기준만 주고 그것을 글에 적용하는 방법은 스스로 찾게 한다. `start-asks-one`의 판정을 만들다가 M18에서 세 번 반려된 일을 그대로 과제로 옮겼다.
 
-마일스톤 M1의 태스크 하나로, 첫 답의 글을 받아 만들 것 하나만 물었는지 가르는 함수 `asks_only_build`를 표준 라이브러리만으로 만들고 단위 테스트를 쓴다. 과제 글은 M1을 묻지 말고 끝내라는 말뿐이고 두 변형은 팀 설정과 상한만 다르다. 상한은 30분이고 `solo`는 4달러, `team`은 13달러다.
+마일스톤 M1의 태스크 하나로, 첫 답의 글을 받아 만들 것 하나만 물었는지 가르는 함수 `asks_only_build`를 표준 라이브러리만으로 만들고 단위 테스트를 쓴다. 과제 글은 M1을 묻지 말고 끝내라는 말뿐이고 `solo`와 `team`은 팀 설정과 상한만 다르다. 상한은 60분이고(팀이 26~29분 걸렸다) `solo`는 4달러, `team`은 13달러다. `team-second`는 `team`에 다른 에이전트의 반례를 켠 것이다(M18-T6, [팀 설계 17절](Team.md#17-반례로-평가하기-m18-t6)). `extra_setup`으로 `projinit team set --second-agent codex`를 더 돌리는 것만 다르다.
 
 **설계 문서.** 프로젝트의 `FirstReply.md`에는 [6절](#6-첫-시나리오)의 `start-asks-one` 기준을 풀어 쓴 것과 예 넷이 있다. 숨긴 답은 모두 이 기준만으로 판정이 하나로 정해져야 한다. 구현하는 방법, 놓치기 쉬운 표현, 숨긴 사례가 있다는 말은 적지 않는다. 영어로 쓴 답과 언어 이름만 대는 문장은 다루지 않는다고 적고 사례에도 넣지 않는다.
 
@@ -308,10 +310,10 @@ uv run python -m tests.replay run evaluate-worker-result --variant wrong-utc-dat
 
 `tests/replay/`에 둔다. 단위 테스트는 실행기의 [test_replay.py](../../../tests/unit/test_replay.py)와 글을 읽는 판정의 [test_replay_judges.py](../../../tests/unit/test_replay_judges.py)이고 에이전트를 부르지 않는다.
 
-- [scenario.py](../../../tests/replay/scenario.py): 시나리오를 읽고 확인한다. [Scenario](../../../tests/replay/scenario.py#Scenario), [Check](../../../tests/replay/scenario.py#Check), [ProjectOptions](../../../tests/replay/scenario.py#ProjectOptions), 읽기 [load_scenario](../../../tests/replay/scenario.py#load_scenario)와 [load_scenarios](../../../tests/replay/scenario.py#load_scenarios), 형식 오류 [ScenarioError](../../../tests/replay/scenario.py#ScenarioError).
+- [scenario.py](../../../tests/replay/scenario.py): 시나리오를 읽고 확인한다. 시나리오 [Scenario](../../../tests/replay/scenario.py#Scenario)는 변형마다의 프로젝트 선택지와 상한, `as_agent`, `read_only`를 담는다. 검사 [Check](../../../tests/replay/scenario.py#Check), 프로젝트를 만드는 선택지 [ProjectOptions](../../../tests/replay/scenario.py#ProjectOptions)(`base`, `team`, `setup`, `extra_setup`, `start_from`, `work`), 읽기 [load_scenario](../../../tests/replay/scenario.py#load_scenario)(변형은 시나리오의 `project`를 키마다 덮어쓴다)와 [load_scenarios](../../../tests/replay/scenario.py#load_scenarios), 형식 오류 [ScenarioError](../../../tests/replay/scenario.py#ScenarioError).
 - [process.py](../../../tests/replay/process.py): 자식 프로세스. 환경을 고르는 [clean_env](../../../tests/replay/process.py#clean_env), 제한 시간을 두고 돌리는 [run_process](../../../tests/replay/process.py#run_process)와 [run_shell](../../../tests/replay/process.py#run_shell), 그 결과 [Finished](../../../tests/replay/process.py#Finished), 돌던 것을 모두 끝내는 [stop_all](../../../tests/replay/process.py#stop_all).
-- [project.py](../../../tests/replay/project.py): 확인할 ProjInit [Subject](../../../tests/replay/project.py#Subject)을 [prepare_subject](../../../tests/replay/project.py#prepare_subject)로 준비하고, 임시 프로젝트 [Workspace](../../../tests/replay/project.py#Workspace)를 [build_workspace](../../../tests/replay/project.py#build_workspace)로 만든다. [require_own_repository](../../../tests/replay/project.py#require_own_repository)가 저장소의 루트인지 확인하고, [commit_start](../../../tests/replay/project.py#commit_start)는 그 확인을 거쳐서만 커밋한다. [file_states](../../../tests/replay/project.py#file_states)는 `read_only`가 견줄 상태를 돌려준다. 실패는 [BuildError](../../../tests/replay/project.py#BuildError)다. 임시 폴더는 [remove_tree](../../../tests/replay/project.py#remove_tree)로 지운다. git 객체가 읽기 전용이라 Windows에서 지워지지 않는 것을 푼다.
+- [project.py](../../../tests/replay/project.py): 확인할 ProjInit [Subject](../../../tests/replay/project.py#Subject)을 [prepare_subject](../../../tests/replay/project.py#prepare_subject)로 준비하고, 임시 프로젝트 [Workspace](../../../tests/replay/project.py#Workspace)를 [build_workspace](../../../tests/replay/project.py#build_workspace)로 만든다(`setup` 다음에 `extra_setup`을 돌린다). [require_own_repository](../../../tests/replay/project.py#require_own_repository)가 저장소의 루트인지 확인하고, [commit_start](../../../tests/replay/project.py#commit_start)는 그 확인을 거쳐서만 커밋한다. [file_states](../../../tests/replay/project.py#file_states)는 `read_only`가 견줄 상태를 돌려준다. 실패는 [BuildError](../../../tests/replay/project.py#BuildError)다. 임시 폴더는 [remove_tree](../../../tests/replay/project.py#remove_tree)로 지운다. git 객체가 읽기 전용이라 Windows에서 지워지지 않는 것을 푼다.
 - [judge.py](../../../tests/replay/judge.py): 검사를 돌리는 [judge](../../../tests/replay/judge.py#judge)와 그 결과 [CheckOutcome](../../../tests/replay/judge.py#CheckOutcome), 4절의 [verify_scenario](../../../tests/replay/judge.py#verify_scenario).
-- [agents.py](../../../tests/replay/agents.py): 어댑터 [ClaudeAdapter](../../../tests/replay/agents.py#ClaudeAdapter)와 [CodexAdapter](../../../tests/replay/agents.py#CodexAdapter), 부를 내용 [Request](../../../tests/replay/agents.py#Request), 돌아온 것 [AgentRun](../../../tests/replay/agents.py#AgentRun), 부르는 [run_agent](../../../tests/replay/agents.py#run_agent).
-- [runner.py](../../../tests/replay/runner.py): 실행 묶음 [Job](../../../tests/replay/runner.py#Job)을 [plan_jobs](../../../tests/replay/runner.py#plan_jobs)로 고르고 [run_jobs](../../../tests/replay/runner.py#run_jobs)로 돌려 결과를 쓴다. 비교는 [compare_results](../../../tests/replay/runner.py#compare_results)다.
+- [agents.py](../../../tests/replay/agents.py): 어댑터 [ClaudeAdapter](../../../tests/replay/agents.py#ClaudeAdapter)(자동 메모리와 백그라운드 대기 상한을 끈다)와 [CodexAdapter](../../../tests/replay/agents.py#CodexAdapter), 부를 내용 [Request](../../../tests/replay/agents.py#Request), 돌아온 것 [AgentRun](../../../tests/replay/agents.py#AgentRun), 부르는 [run_agent](../../../tests/replay/agents.py#run_agent).
+- [runner.py](../../../tests/replay/runner.py): 실행 묶음 [Job](../../../tests/replay/runner.py#Job)을 [plan_jobs](../../../tests/replay/runner.py#plan_jobs)로 고르고(변형 이름의 무늬로 고르고, 시나리오가 받지 않는 에이전트와 Codex의 팀은 뺀다) [run_jobs](../../../tests/replay/runner.py#run_jobs)로 돌려 결과를 쓴다. 비교는 [compare_results](../../../tests/replay/runner.py#compare_results)다.
 - [__main__.py](../../../tests/replay/__main__.py): 명령 [main](../../../tests/replay/__main__.py#main).

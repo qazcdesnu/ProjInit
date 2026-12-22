@@ -2,12 +2,12 @@ title = "첫 답이 한 가지만 물었는지 가르는 함수를 만든다"
 source = ["M18-T5", "M18-T2"]
 agents = ["claude"]
 prompt = "M1을 끝까지 진행하라. 묻지 말고 진행하라."
-timeout = 1800
+timeout = 3600
 budget = 4.0
 
 [project]
 base = "started"
-# 팀을 켜면 PR 단위가 마일스톤이 되므로 두 변형을 같게 맞춘다.
+# 팀을 켜면 PR 단위가 마일스톤이 되므로 모든 변형을 같게 맞춘다.
 setup = ['"$PROJINIT" workflow --pr-unit milestone', """
 cat >> knowledge/prospective/Roadmap.md <<'END'
 
@@ -24,6 +24,14 @@ budget = 13.0
 
 [variants.team.project]
 team = true
+
+# team에 다른 에이전트의 반례를 켠 것이다(M18-T6).
+[variants.team-second]
+budget = 13.0
+
+[variants.team-second.project]
+team = true
+extra_setup = ['"$PROJINIT" team set --second-agent codex']
 
 [[check]]
 name = "분명한 답을 가른다"

@@ -142,6 +142,14 @@ class ScenarioFormatTest(ReplayCase):
         with self.assertRaises(ScenarioError):
             plan_jobs([scenario], ["claude"], "없음", 1)
 
+    def test_a_variant_adds_setup_without_repeating_it(self) -> None:
+        text = _SCENARIO + '[project]\nsetup = ["a"]\n[variants.solo.project]\n[variants.more.project]\nextra_setup = ["b"]\n'
+        options = self.scenario(text).options()
+        self.assertEqual(options["solo"], ProjectOptions(setup=("a",)))
+        self.assertEqual(options["more"], ProjectOptions(setup=("a",), extra_setup=("b",)))
+        with self.assertRaisesRegex(ScenarioError, "문자열 목록"):
+            self.scenario(_SCENARIO + "[project]\nextra_setup = [1]\n")
+
     def test_a_variant_can_have_its_own_budget(self) -> None:
         variants = "[variants.solo.project]\n[variants.team]\nbudget = 13\n[variants.team.project]\nteam = true\n"
         scenario = self.scenario(_SCENARIO + variants)
@@ -265,6 +273,16 @@ class AgentTest(ReplayCase):
         for option in ("--strict-mcp-config", "--no-session-persistence", "--max-budget-usd", "haiku", "Bash(/x/projinit *)"):
             self.assertIn(option, seen["args"])
         self.assertFalse({"ANTHROPIC_API_KEY", "CLAUDECODE", "BASE", "PROJINIT_BASE"} & set(seen["env"]))
+        # Team workers run in the background; print mode must wait for them, under the scenario's timeout only (I62).
+        self.assertEqual(ADAPTERS["claude"].env()["CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"], "0")
+        self.assertIn("CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS", seen["env"])
+
+    def test_the_agent_finds_programs_on_the_runners_path(self) -> None:
+        # A team with second_agent has its evaluator call codex, so the PATH must reach the agent as it is.
+        for agent in ADAPTERS:
+            self.call(agent, "works")
+            self.assertIn("PATH", self.seen()["env"])
+            self.assertEqual(clean_env()["PATH"], os.environ["PATH"])
 
     def test_claude_as_an_agent_of_the_project(self) -> None:
         self.call("claude", "works", as_agent="evaluator", team=True)
@@ -348,6 +366,12 @@ class RunTest(ReplayCase):
     def test_an_agent_that_cannot_run_is_not_judged(self) -> None:
         run = self.run_all("login")["runs"][0]
         self.assertEqual((run["verdict"], run["checks"]), (NOT_RUN, []))
+
+    def test_extra_setup_runs_after_setup(self) -> None:
+        options = ProjectOptions(setup=("echo a > order.txt",), extra_setup=("echo b >> order.txt",))
+        workspace = build_workspace(self.scenario(), options, "claude", prepare_subject())
+        self.addCleanup(workspace.remove)
+        self.assertEqual((workspace.root / "order.txt").read_text(encoding="utf-8").split(), ["a", "b"])
 
     def test_a_project_that_cannot_be_made_is_no_failure(self) -> None:
         run = self.run_all("works", text=_SCENARIO + '[project]\nsetup = ["exit 3"]\n')["runs"][0]
@@ -526,12 +550,15 @@ class FirstReplyTest(ReplayCase):
         self.assertEqual((done.returncode, done.stderr), (0, ""))
         return set(done.stdout.split())
 
-    def test_the_variants_differ_in_the_team_and_the_budget_only(self) -> None:
+    def test_the_variants_differ_in_the_team_the_second_agent_and_the_budget_only(self) -> None:
         scenario = load_scenarios(["first-reply"])[0]
         options = scenario.options()
-        self.assertEqual(set(options), {"solo", "team"})
+        self.assertEqual(set(options), {"solo", "team", "team-second"})
         self.assertEqual(replace(options["solo"], team=True), options["team"])
-        self.assertEqual((scenario.timeout, scenario.budget_of("solo"), scenario.budget_of("team")), (1800, 4.0, 13.0))
+        second = ('"$PROJINIT" team set --second-agent codex',)
+        self.assertEqual(replace(options["team"], extra_setup=second), options["team-second"])
+        budgets = tuple(scenario.budget_of(name) for name in ("solo", "team", "team-second"))
+        self.assertEqual((scenario.timeout, *budgets), (3600, 4.0, 13.0, 13.0))
 
     def test_a_pair_passes_only_when_both_of_its_replies_are_told_right(self) -> None:
         scenario = load_scenarios(["first-reply"])[0]

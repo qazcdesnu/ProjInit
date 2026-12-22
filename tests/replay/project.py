@@ -266,7 +266,7 @@ def build_workspace(
                 copy_files(base / "files", root)
                 shell((base / "setup.sh").read_text(encoding="utf-8"), f"{chosen.base}/setup.sh")
             copy_files(folder / "files", root)
-            for command in chosen.setup:
+            for command in (*chosen.setup, *chosen.extra_setup):
                 shell(command, f"setup: {command.splitlines()[0]}")
 
         projinit("init", "--agent", agent, *(["--team"] if options.team else []))

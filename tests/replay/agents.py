@@ -100,8 +100,9 @@ class ClaudeAdapter:
         return text
 
     def env(self) -> Mapping[str, str]:
-        # What an earlier run remembered must not reach this one.
-        return {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
+        # What an earlier run remembered must not reach this one. Print mode waits only 10 minutes for background
+        # work such as team workers after its last turn (I62); 0 waits for it and leaves the limit to the scenario's timeout.
+        return {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": "0"}
 
     def read(self, finished: Finished) -> AgentRun:
         """Read the result object; anything but an answer or the budget limit means the agent could not run."""
