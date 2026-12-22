@@ -13,6 +13,7 @@ from pathlib import Path
 from projinit.check_tasks import read_work_items
 from projinit.config import ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem
+from projinit.signals import normalize, report_signals
 
 # @doc: knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기
 SUBJECT_MAX_LENGTH = 72
@@ -208,6 +209,7 @@ def main(argv: list[str] | None = None) -> int:
     """Check one message file, a pull request title and branch, or the history; return the exit code.
 
     @doc: knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기
+    @doc: knowledge/semantic/design/Learning.md#102-신호를-적는-곳
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))
@@ -252,6 +254,11 @@ def main(argv: list[str] | None = None) -> int:
         print(problem.format(root))
     if problems:
         print(f"check_commits: 문제 {len(problems)}건")
+        if args.message_file is not None and args.subject is None and args.branch is None:
+            entries = [("check-fail", f"check_commits: {normalize(problem.message)}", problem.message) for problem in problems]
+            notice = report_signals(project, entries)
+            if notice:
+                print(notice)
         return 1
     print(f"check_commits: 통과 (커밋 {checked}개)")
     return 0

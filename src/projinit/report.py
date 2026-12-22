@@ -16,7 +16,8 @@ from projinit.board import BOARD_DOC, parse_board, team_state_dir
 from projinit.config import ConfigError, Project, Role, load_project, role_of, slot_names
 from projinit.events import REJECT_CRITERIA
 from projinit.guard import agent_worktree, locate
-from projinit.tasks import run_criteria
+from projinit.signals import report_signals
+from projinit.tasks import CriterionResult, run_criteria
 from projinit.team import EVALUATOR, matches
 
 _REPORT_FIELDS = ("작업", "결과", "바꾼 파일", "검사", "근거", "막힌 점")
@@ -133,14 +134,19 @@ def auto_reject(project: Project, role: Role, fields: dict[str, str], worktree: 
     report passes, once it carries the field that tells the lead.
 
     @doc: knowledge/semantic/design/Team.md#163-자동-반려
+    @doc: knowledge/semantic/design/Learning.md#102-신호를-적는-곳
     """
     work = fields.get("작업", "")
     if fields.get("결과") != "완료" or not work:
         return None
-    failures = _criteria_failures(project, work, worktree)
+    failed = _criteria_failures(project, work, worktree)
+    failures = [result.describe() for result in failed]
+    signals = [("auto-reject", f"{role.name}: {result.command}", result.describe().splitlines()[0]) for result in failed]
     if worktree is not None:
         changed = _changed_files(worktree) or set()
-        failures += [f"역할 범위 밖 파일이 worktree에서 바뀜: {path}" for path in sorted(changed) if not matches(path, role.paths)]
+        outside = [f"역할 범위 밖 파일이 worktree에서 바뀜: {path}" for path in sorted(changed) if not matches(path, role.paths)]
+        failures += outside
+        signals += [("auto-reject", f"{role.name}: 역할 범위 밖 파일", outside[0])] if outside else []
     state = _reject_state(project, role.name, work)
     if not failures:
         state.unlink(missing_ok=True)
@@ -150,10 +156,11 @@ def auto_reject(project: Project, role: Role, fields: dict[str, str], worktree: 
     summary = "\n".join(f"- {failure}" for failure in failures)
     if count < AUTO_REJECT_LIMIT:
         _write_state(state, count + 1, False)
+        notice = report_signals(project, signals)
         return (
             f"{who} 완료 조건이 채워지지 않아 되돌린다 (자동 반려 {count + 1}/{AUTO_REJECT_LIMIT}). "
             f"고친 뒤 다시 보고한다. 자기 범위 밖 때문이면 결과를 막힘으로 보고한다.\n{summary}"
-        )
+        ) + (f"\n{notice}" if notice else "")
     if fields.get(_AUTO_REJECT_FIELD) or asked:
         state.unlink(missing_ok=True)
         return None
@@ -164,13 +171,13 @@ def auto_reject(project: Project, role: Role, fields: dict[str, str], worktree: 
     )
 
 
-def _criteria_failures(project: Project, work: str, worktree: Path | None) -> list[str]:
+def _criteria_failures(project: Project, work: str, worktree: Path | None) -> list[CriterionResult]:
     target = Project(worktree, project.config) if worktree is not None else project
     try:
         results = run_criteria(target, work)
     except ValueError:
         return []
-    return [result.describe() for result in results if not result.passed]
+    return [result for result in results if not result.passed]
 
 
 def _reject_state(project: Project, role: str, work: str) -> Path:

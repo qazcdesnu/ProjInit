@@ -235,7 +235,7 @@ Stop hook은 검사를 먼저 돌린다.
 - [autonomous_run_reminder](../../../src/projinit/run_checks.py#autonomous_run_reminder): `run_progress`의 결과를 막을 때의 안내 문장으로 바꾼다.
 - [count_stop](../../../src/projinit/run_checks.py#count_stop): 루트, 세션 ID, 남은 태스크 목록을 받아 횟수를 하나 올려 쓰고 올린 값을 돌려준다. 진척이 있거나 `restart`가 참이면 1이다. 셀 수 없으면 `None`이다.
 - [clear_stop](../../../src/projinit/run_checks.py#clear_stop): 세션의 횟수를 지운다. 실패해도 조용히 넘어간다.
-- [autonomous_run_response](../../../src/projinit/run_checks.py#autonomous_run_response): 검사가 통과한 뒤의 Stop 응답을 만든다. 막을 때는 종료 코드 2와 표준 오류, 상한에 닿아 놓아 줄 때는 종료 코드 0과 `systemMessage` JSON이고, 자율 실행 때문에 할 말이 없으면 `None`이다.
+- [autonomous_run_response](../../../src/projinit/run_checks.py#autonomous_run_response): 검사가 통과한 뒤의 Stop 응답을 만든다. 막을 때는 종료 코드 2와 표준 오류, 상한에 닿아 놓아 줄 때는 종료 코드 0과 `systemMessage` JSON이고, 자율 실행 때문에 할 말이 없으면 `None`이다. 상한에 닿아 놓아 줄 때 `stop-limit` 신호를 적는다([배우는 고리 설계 10.2절](Learning.md#102-신호를-적는-곳)).
 
 테스트는 [tests/unit/test_run_checks.py](../../../tests/unit/test_run_checks.py)다.
 

@@ -31,7 +31,8 @@ from projinit.check_tasks import (
 )
 from projinit.config import INDEX_NAME, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem, display_path, iter_prose_lines
-from projinit.events import EVENT_KINDS, EVENTS_GLOB, REJECT_CRITERIA, find_event_files, parse_events
+from projinit.events import EVENT_KINDS, EVENTS_GLOB, REJECT_CRITERIA, RULE_FIELD, find_event_files, parse_events
+from projinit.rule_ids import rule_problem, rule_sections
 from projinit.facts import FACT_KINDS, FACTS_DOC, parse_facts
 from projinit.fragments import (
     FINISHED,
@@ -906,6 +907,7 @@ def event_add(project: Project, kind: str, summary: str, today: str, **options: 
     """Append the next event to the event record of the milestone in progress.
 
     @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
+    @doc: knowledge/semantic/design/Learning.md#105-사건과-검토-대기-목록
     """
     roadmap_path = project.doc_path(ROADMAP_DOC)
     if kind not in EVENT_KINDS:
@@ -927,6 +929,12 @@ def event_add(project: Project, kind: str, summary: str, today: str, **options: 
     lines = [f"- E{0} {kind}: {summary}", f"  - 날짜: {today}", f"  - 작업: {task}", f"  - 주체: {by} → {to}"]
     if options.get("basis"):
         lines.append(f"  - 근거: {options['basis']}")
+    rule = options.get("rule")
+    if rule:
+        problem = rule_problem(rule, rule_sections(project))
+        if problem:
+            raise _stop(roadmap_path, problem)
+        lines.append(f"  - {RULE_FIELD}: {rule.strip()}")
     if kind == "반려":
         criterion, fix = options.get("criterion"), options.get("fix")
         if criterion not in REJECT_CRITERIA or not fix:
@@ -1111,6 +1119,7 @@ def _command_parser(group: str) -> argparse.ArgumentParser:
         add.add_argument("--basis", help="근거 링크")
         add.add_argument("--criterion", help="반려 기준")
         add.add_argument("--fix", help="반려의 고칠 점")
+        add.add_argument("--rule", help="규칙과 다르게 정했거나 규칙 때문에 우회한 사건의 규칙 항목 ID(예: TaskRule#4.10)")
     elif group == "fact":
         add = commands.add_parser("add", parents=[common], help="다음 번호의 항목을 올린다")
         add.add_argument("kind", help=", ".join(FACT_KINDS))
@@ -1139,7 +1148,7 @@ def _build_command(project: Project, group: str, args: argparse.Namespace, today
             return issue_add(project, args.title, today, args.light, args.link, args.hotfix)
         return issue_done(project, args.id, today)
     if group == "event":
-        return event_add(project, args.kind, args.summary, today, task=args.task, by=args.by, to=args.to, basis=args.basis, criterion=args.criterion, fix=args.fix)
+        return event_add(project, args.kind, args.summary, today, task=args.task, by=args.by, to=args.to, basis=args.basis, criterion=args.criterion, fix=args.fix, rule=args.rule)
     if group == "fact":
         if args.command == "add":
             return fact_add(project, args.kind, args.content, args.basis, today)

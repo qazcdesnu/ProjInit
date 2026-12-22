@@ -27,6 +27,7 @@ _SUBCOMMANDS: dict[str, Callable[[list[str] | None], int]] = {
     "tasks": lambda args: _lazy("tasks", args),
     "handoff": lambda args: _lazy("handoff", args),
     "worktree": lambda args: _lazy("worktree", args),
+    "rules": lambda args: _lazy("rules", args),
     "issue": lambda args: records.command_main("issue", args),
     "event": lambda args: records.command_main("event", args),
     "fact": lambda args: records.command_main("fact", args),

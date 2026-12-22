@@ -168,7 +168,7 @@
 ## M19 배우는 고리와 개선 보고
 
 - [x] M19-T1 설계: 규칙 후보 모으기, 결정적 관문, 규칙 항목 ID와 쓰임 세기, 동의형 개선 보고의 설정·신호·거르기·보내기
-- [~] M19-T2 사건 기록에서 규칙 후보 모으기와 검토 대기 목록 연결
+- [x] M19-T2 사건 기록에서 규칙 후보 모으기와 검토 대기 목록 연결
   - 의존: M19-T1
   - 쓰기 범위: `src/projinit/**`, `tests/unit/**`, `knowledge/semantic/design/Learning.md`
   - 완료 조건: `uv run python -m unittest tests.unit.test_signals tests.unit.test_rules`

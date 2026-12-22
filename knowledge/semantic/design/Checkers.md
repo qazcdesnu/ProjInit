@@ -216,6 +216,8 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 
 ### 6.1 사건 기록 검사
 
+사건에 선택 필드 `규칙`이 있으면 `<규칙 문서 이름>#<절 번호>` 형식과 그 문서와 절이 실제로 있는지 본다(M19-T2, [배우는 고리 설계 10.5절](Learning.md#105-사건과-검토-대기-목록)).
+
 [src/projinit/events.py](../../../src/projinit/events.py)가 [사건 기록](../../procedural/TaskRule.md#610-사건-기록)을 해석하고 검사한다. git을 읽는 일은 [main](../../../src/projinit/check_tasks.py#main)이 하고, 이 모듈은 받은 내용만 본다.
 
 - [EVENTS_GLOB](../../../src/projinit/events.py#EVENTS_GLOB): 사건 기록 이름 `Events-M*.md`. 완료 문서와 같은 폴더에 있다.
@@ -320,6 +322,8 @@ hook이 실행할 명령은 고정하지 않고 [설정](#11-설정)에서 만�
 
 ## 9. 일괄 실행과 자동 실행
 
+pre-commit, Stop, 편집 뒤 검사가 ProjInit 검사기 실패로 막으면 `check-fail` 신호를, pre-commit은 갱신 뒤 다음 커밋에서 `upgrade-fix` 신호를 적는다. 신호 기록이 실패해도 결과는 바뀌지 않는다(M19-T2, [배우는 고리 설계 10.2절](Learning.md#102-신호를-적는-곳)).
+
 검사기를 작업자의 기억에 맡기지 않고 자동으로 실행한다([제품 비전](../ProductVision.md#4-구성-초안)). 장치는 두 가지이며 서로 다른 구멍을 막는다.
 
 | 장치 | 실행 시점 | 실패하면 |
@@ -367,6 +371,8 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
   - `--hook stop`: 표준 입력의 JSON에서 `session_id`와 `stop_hook_active`를 읽고, 검사가 모두 통과했으면 `autonomous_run_response`를, 응답이 없거나 실패가 있으면 `stop_hook_response`를 써서 그대로 출력하고 끝난다. 입력이 비었거나 JSON이 아니면 `stop_hook_active`를 거짓으로 본다.
 
 ## 10. 커밋 메시지 검사기
+
+commit-msg(`--message-file`)로 막으면 문제마다 `check-fail` 신호를 적는다(M19-T2, [배우는 고리 설계 10.2절](Learning.md#102-신호를-적는-곳)).
 
 [src/projinit/check_commits.py](../../../src/projinit/check_commits.py)는 [커밋 규칙](../../procedural/CommitRule.md)의 메시지 형식과 [PR 규칙](../../procedural/PullRequestRule.md)의 브랜치 이름·PR 제목을 검사한다. 세 가지 쓰임(이력, 커밋 시점, PR)은 [검증 도구](../../procedural/VerificationTools.md#10-커밋-메시지-검사기)에 있다.
 
@@ -577,6 +583,8 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 [tests/unit/test_team.py](../../../tests/unit/test_team.py)가 칸 설정과 오류, 칸 배정, 스펙 동기화를 확인한다.
 
 ## 25. 기록 명령
+
+`event add --rule <규칙 ID>`는 사건에 `- 규칙:` 필드를 적는다. 규칙 ID가 없는 문서나 절이면 쓰지 않는다(M19-T2, [배우는 고리 설계 10.5절](Learning.md#105-사건과-검토-대기-목록)).
 
 [src/projinit/records.py](../../../src/projinit/records.py)는 [검증 도구의 기록 명령](../../procedural/VerificationTools.md#19-기록-명령)을 구현한다. 설계는 [기록 명령 설계](Records.md)다. 문서를 해석하는 일은 [작업 관리 검사기](#6-작업-관리-검사기)의 해석 함수를 쓰고, 쓰는 일은 줄 단위로 넣고 바꾼다.
 

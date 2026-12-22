@@ -2,6 +2,7 @@
 
 @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
 @doc: knowledge/semantic/design/LongRun.md#8-반복-상한-m17-t3
+@doc: knowledge/semantic/design/Learning.md#102-신호를-적는-곳
 """
 
 import argparse
@@ -20,6 +21,7 @@ from pathlib import Path
 from projinit.check_tasks import BASE_ENV, ROADMAP_DOC, RUN_LOG_DOC, parse_roadmap, parse_run_log, run_tasks
 from projinit.config import AGENTS, ConfigError, Project, load_project, report_config_error
 from projinit.report import running_agents
+from projinit.signals import check_fail_entries, report_signals, upgrade_fix_entries
 from projinit.system import shell_arguments, utf8_env
 
 # @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
@@ -205,10 +207,28 @@ def edited_paths(payload: object) -> list[str]:
     return [match.group(1).strip() for match in _PATCH_PATH_RE.finditer(patch)]
 
 
+def failure_entries(results: list[CheckResult]) -> list[tuple[str, str, str]]:
+    """Return the check-fail signal entries of the failed ProjInit checkers, leaving the project's commands out.
+
+    @doc: knowledge/semantic/design/Learning.md#102-신호를-적는-곳
+    """
+    checkers = {name for name, _ in CHECKS}
+    entries = []
+    for result in results:
+        if result.returncode != 0 and result.name in checkers:
+            entries += check_fail_entries(result.name, result.output)
+    return entries
+
+
+def _with_notice(text: str, notice: str) -> str:
+    return f"{text}\n\n{notice}" if notice else text
+
+
 def post_edit_response(project: Project, payload: object, agent: str = "claude") -> HookResponse:
     """Run the quick checks after the agent edits a document and report failures back to it.
 
     @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
+    @doc: knowledge/semantic/design/Learning.md#102-신호를-적는-곳
     """
     quiet = HookResponse(0, stdout="{}" if agent == "codex" else "")
     cwd = payload.get("cwd") if isinstance(payload, dict) and isinstance(payload.get("cwd"), str) else str(project.root)
@@ -225,7 +245,8 @@ def post_edit_response(project: Project, payload: object, agent: str = "claude")
             results.append(_run_checker(name, module, project.root, os.environ))
     if all(result.returncode == 0 for result in results):
         return quiet
-    return HookResponse(2, stderr=f"편집 뒤 빠른 검사가 실패했다. 편집 중이면 계속해도 된다.\n\n{summarize(results)}")
+    notice = report_signals(project, failure_entries(results))
+    return HookResponse(2, stderr=_with_notice(f"편집 뒤 빠른 검사가 실패했다. 편집 중이면 계속해도 된다.\n\n{summarize(results)}", notice))
 
 
 @dataclass(frozen=True)
@@ -357,6 +378,7 @@ def autonomous_run_response(project: Project, session_id: str, stop_hook_active:
     """Block a stop while the autonomous run has work left, up to the limit without progress.
 
     @doc: knowledge/semantic/design/LongRun.md#81-판정
+    @doc: knowledge/semantic/design/Learning.md#102-신호를-적는-곳
     """
     progress = run_progress(project)
     reminder = autonomous_run_reminder(project)
@@ -378,11 +400,13 @@ def autonomous_run_response(project: Project, session_id: str, stop_hook_active:
         return HookResponse(2, stderr=reminder)
     if not progress.left:
         return None
-    return _system_message(
+    message = (
         f"자율 실행({progress.span})이 진척 없이 {limit}번 막혀 턴 종료를 허용했습니다. "
         f"남은 태스크: {', '.join(progress.left)}. 자율 실행 기록의 상태를 '멈춤'으로 바꾸고 멈춘 이유를 "
         "적으세요(projinit run stop --reason <이유>)."
     )
+    notice = report_signals(project, [("stop-limit", "stop-limit", message)])
+    return _system_message(f"{message} {notice}" if notice else message)
 
 
 def stop_hook_response(results: list[CheckResult], stop_hook_active: bool, agent: str = "claude") -> HookResponse:
@@ -420,6 +444,7 @@ def main(argv: list[str] | None = None) -> int:
 
     @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
     @doc: knowledge/semantic/design/Checkers.md#22-보고와-평가-검사
+    @doc: knowledge/semantic/design/Learning.md#102-신호를-적는-곳
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))
@@ -456,6 +481,9 @@ def main(argv: list[str] | None = None) -> int:
         response = stop_hook_response(results, stop_hook_active, args.agent)
         if all(result.returncode == 0 for result in results):
             response = autonomous_run_response(project, session_id, stop_hook_active) or response
+        elif response.exit_code == 2:
+            notice = report_signals(project, failure_entries(results))
+            response = HookResponse(response.exit_code, response.stdout, _with_notice(response.stderr, notice))
         if response.stdout:
             print(response.stdout)
         if response.stderr:
@@ -475,7 +503,12 @@ def main(argv: list[str] | None = None) -> int:
         results = run_all(project)
     for result in results:
         print(f"{result.name}: {'통과' if result.returncode == 0 else '실패'}")
-    if any(result.returncode != 0 for result in results):
+    failed = any(result.returncode != 0 for result in results)
+    if args.hook == "pre-commit":
+        notice = report_signals(project, upgrade_fix_entries(project.root) + (failure_entries(results) if failed else []))
+        if notice:
+            print(f"\n{notice}")
+    if failed:
         print(f"\n{summarize(results)}")
         return 1
     return 0

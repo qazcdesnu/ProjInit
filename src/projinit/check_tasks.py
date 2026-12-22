@@ -28,6 +28,7 @@ from projinit.events import (
 from projinit.fragments import FINISHED, IN_PROGRESS, Fragment, fragment_path, fragments_dir, list_fragments, parse_fragment
 from projinit.facts import check_fact_citations, FACTS_DOC, check_fact_preservation, check_facts, parse_facts
 from projinit.migrate import OLD_DOCS, old_doc_path
+from projinit.rule_ids import rule_sections
 
 # @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
 ROADMAP_DOC = "Roadmap.md"
@@ -1062,7 +1063,7 @@ def collect_problems(project: Project) -> list[Problem]:
             if head_facts is not None:
                 event_problems += check_fact_preservation(facts, facts_path, head_facts)
         event_problems += (
-            check_events(event_files, {item.id for item in items}, milestones, frozen)
+            check_events(event_files, {item.id for item in items}, milestones, frozen, rule_sections(project))
             + check_event_placement(event_files, head_event_ids, current_milestones(current_tasks, ongoing + all_done + fragment_ongoing + fragment_done))
             + check_event_preservation(event_files, head_event_texts)
             + check_decision_events(ongoing + all_done + fragment_ongoing + fragment_done, head_all, event_ids)

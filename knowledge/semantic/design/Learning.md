@@ -13,7 +13,7 @@
 
 ## 2. 신호 기록
 
-신호는 커밋하지 않는 로컬 파일 `<git 폴더>/projinit/signals.jsonl`에 한 줄씩 쌓인다. 클론마다 따로이고, 팀 hook의 상태 폴더(`<git 폴더>/projinit/team`)와 같은 곳에 둔다.
+신호는 커밋하지 않는 로컬 파일 `<git 폴더>/projinit/signals.jsonl`에 한 줄씩 쌓인다. 클론마다 따로이고, 딸린 worktree끼리는 공통 git 폴더(`git rev-parse --git-common-dir`)의 한 파일을 함께 쓴다(10.1절). 팀 hook의 상태 폴더는 worktree마다 따로라 이와 다르다.
 
 | 종류 | 언제 적나 | 열쇠 |
 | --- | --- | --- |
@@ -36,8 +36,9 @@
   - 도운 일: 결정 사항, 수락, 사용자 결정이 그 절을 링크하거나 `규칙` 필드로 가리킨 수
   - 막은 일: 반려(`반려 기준` → `TaskRule#4.14`), 그 절에 대응하는 검사기의 `check-fail` 신호 수
   - 우회: `규칙` 필드가 있는 사용자 결정의 수
-- 검사기와 규칙 절의 대응은 ProjInit이 표로 가진다. 예: `check_commits` → `CommitRule#2`.
+- 검사기와 규칙 절의 대응은 ProjInit이 표로 가진다. 예: `check_commits` → `CommitRule#3`.
 - 최근 세 마일스톤 동안 도운 일도 막은 일도 없는 절은 **지울 후보**다. 막은 일이나 우회가 많은 절은 **고칠 후보**다.
+- 지울 후보는 `rules usage`와 `rules candidates`의 출력에만 보이고, `--add`가 검토 대기 목록에 올리지 않는다. 규칙은 대개 기록에 링크되지 않고 쓰여서 링크 수로는 쓰임을 다 잡지 못하고, 이 저장소에서 지울 후보가 수십 개 나왔기 때문이다. 사용자가 출력을 보고 고른 것만 손으로 올린다. 자동으로 올리는 것은 신호에서 나온 고칠 후보와 우회 후보다.
 
 ## 4. 규칙 후보
 
@@ -45,13 +46,13 @@
 - `--add`를 주면 아직 없는 후보를 검토 대기 목록에 `규칙 후보:` 항목으로 올린다. 같은 근거의 후보를 두 번 올리지 않는다. `작업`은 올릴 때 진행 중인 작업(없으면 마지막에 끝난 작업)이다. 항목은 검토 대기 목록의 기존 형식대로 `잠정 결정`(지금 규칙을 그대로 둔다)으로 올린다. `멈춤`으로 올리면 진행 중인 작업과 부딪치기 때문이다.
 
 ```markdown
-- [ ] R14 규칙 후보: CommitRule#2 커밋 제목 형식
+- [ ] R14 규칙 후보: CommitRule#3 커밋 제목 형식
   - 작업: M3-T2
   - 등록일: 2027-01-05
   - 잠정 결정: 지금 규칙을 그대로 둔다
-  - 다른 선택지: CommitRule#2를 고친다
+  - 다른 선택지: CommitRule#3을 고친다
   - 미룬 이유: 규칙 변경은 사람이 승인해야 한다
-  - 근거: check-fail 커밋 제목 형식 4번, E31
+  - 근거: check-fail `check_commits: 커밋 제목 형식이 맞지 않다: <값>` 4번
 ```
 
 - 에이전트는 후보를 검토할 때(`review` skill) 고칠 글을 제안한다. 사용자가 바꾸기로 하면 검토 결과를 `변경, I<n>`으로 적고, 그 이슈에서 규칙 문서를 고친다. 커밋 메시지에 `규칙 후보: R<n>`을 적는다. 관문(5절)이 그 커밋을 본다. 그대로 두기로 하면 `승인`이다.
@@ -154,3 +155,76 @@ T2와 T3은 서로 기대지 않는다. T4는 T2의 신호 기록에 기댄다.
 2. 관문의 크기 상한은 기준본의 1.5배와 커밋당 4,000바이트다(5절).
 3. 관문의 보존과 보호는 커밋 메시지의 `규칙 후보: R<n>`이 결정된 검토 항목을 가리킬 때 통과한다(5절).
 4. 개선 보고 초안은 git 폴더 안에 두고 명령으로만 쓴다(6.3절).
+
+## 10. 구현 (M19-T2)
+
+### 10.1 신호 기록
+
+[src/projinit/signals.py](../../../src/projinit/signals.py)가 2절을 구현한다. 신호 기록은 검사와 hook의 결과를 바꾸지 않는다. 파일을 읽거나 쓰지 못하면 조용히 넘어간다.
+
+- [SIGNAL_KINDS](../../../src/projinit/signals.py#SIGNAL_KINDS): 신호 종류 네 개 `check-fail`, `stop-limit`, `upgrade-fix`, `auto-reject`.
+- [REPEAT](../../../src/projinit/signals.py#REPEAT): 되풀이 신호가 되는 횟수 3. [KEEP_DAYS](../../../src/projinit/signals.py#KEEP_DAYS): 남기는 날 수 90.
+- [Signal](../../../src/projinit/signals.py#Signal): 한 줄. `time`(UTC ISO 8601, 초 단위), `kind`, `key`, `detail`, `version`(ProjInit 버전).
+- [signals_file](../../../src/projinit/signals.py#signals_file): 루트를 받아 `git rev-parse --git-common-dir` 아래의 `projinit/signals.jsonl`을 돌려준다. 공통 git 폴더라 딸린 worktree들도 한 파일에 쌓는다. 신호는 클론의 것이기 때문이다. git 저장소가 아니면 `None`이다.
+- [normalize](../../../src/projinit/signals.py#normalize): 문제 문장을 열쇠로 만든다. 차례대로 따옴표 속 값(`'…'`, `"…"`, `` `…` ``, `‘…’`, `“…”`)을 `<값>`으로, 파일 경로(`/`나 `\`가 든 낱말, 흔한 확장자로 끝나는 이름)를 `<경로>`로, 작업·사건·검토·사실 ID(`M<n>-T<n>`, `M<n>`, `I<n>`, `H<n>`, `E<n>`, `R<n>`, `S<n>`, `F<n>`)를 `<ID>`로, 남은 숫자를 `<n>`으로 바꾸고 공백을 하나로 접는다. 남은 백틱은 `'`로 바꾼다. 열쇠를 인라인 코드로 감싸 적을 수 있게 하기 위해서다.
+- [read_signals](../../../src/projinit/signals.py#read_signals): 신호 파일의 줄을 `Signal`로 읽는다. 없거나 깨진 줄은 건너뛴다.
+- [record_signals](../../../src/projinit/signals.py#record_signals): 루트와 (종류, 열쇠, 처음 문제 문장) 목록을 받아 덧붙인다. 쓸 때 `KEEP_DAYS`가 지난 줄과 깨진 줄을 지우고, 임시 파일에 쓴 뒤 바꿔 놓는다. 이번에 횟수가 `REPEAT`에 처음 닿은 (종류, 열쇠, 횟수)를 돌려준다. 같은 열쇠가 한 번에 여러 줄 쌓여 3을 건너뛰어도 닿은 것으로 본다.
+- [check_fail_entries](../../../src/projinit/signals.py#check_fail_entries): 검사기 이름과 출력을 받아 `check-fail` 항목을 만든다. `<위치>:<줄>: <문장>` 꼴의 줄마다 하나이고, 열쇠는 `<검사기>: <정규화한 문장>`이다. 그런 줄이 없으면 첫 줄을 쓴다.
+- [repeat_notice](../../../src/projinit/signals.py#repeat_notice): 처음 닿은 신호가 있고 질문 시점이 `now`면 한 줄 안내를 돌려준다. 되풀이 신호의 종류와 열쇠, `projinit rules candidates`로 후보를 보고 사용자에게 알리라는 말이다. `batch`거나 닿은 신호가 없으면 빈 문자열이다.
+- [report_signals](../../../src/projinit/signals.py#report_signals): `record_signals`와 `repeat_notice`를 차례로 부르고 안내를 돌려준다. 어떤 예외도 밖으로 내지 않는다.
+- [note_upgrade](../../../src/projinit/signals.py#note_upgrade): `projinit upgrade`가 쓰거나 병합한 공통 파일(설정 파일 `projinit.toml` 제외)과 그때의 `HEAD`를 git 폴더의 `projinit/upgrade.json`에 적는다.
+- [upgrade_fix_entries](../../../src/projinit/signals.py#upgrade_fix_entries): pre-commit에서 부른다. 적어 둔 `HEAD`와 지금 `HEAD`가 같으면 갱신 커밋 자신이라 빈 목록이다. 다르면 그다음 커밋이므로, 스테이징한 파일 가운데 갱신이 쓴 파일마다 `upgrade-fix` 항목(열쇠는 파일 경로)을 만들고 기록 파일을 지운다.
+
+### 10.2 신호를 적는 곳
+
+| 신호 | 곳 | 언제 |
+| --- | --- | --- |
+| `check-fail` | [run_checks.main](../../../src/projinit/run_checks.py#main), [post_edit_response](../../../src/projinit/run_checks.py#post_edit_response) | pre-commit, Stop(처음 막을 때, `stop_hook_active`가 아닐 때), 편집 뒤 검사가 ProjInit 검사기 실패로 막을 때. [failure_entries](../../../src/projinit/run_checks.py#failure_entries)가 실패한 ProjInit 검사기의 출력만 항목으로 바꾼다. 프로젝트 명령의 실패는 적지 않는다 |
+| `check-fail` | [check_commits.main](../../../src/projinit/check_commits.py#main) | commit-msg(`--message-file`)가 막을 때 |
+| `stop-limit` | [autonomous_run_response](../../../src/projinit/run_checks.py#autonomous_run_response) | 진척 없이 상한에 닿아 턴 종료를 허용할 때 |
+| `upgrade-fix` | [run_checks.main](../../../src/projinit/run_checks.py#main) | pre-commit마다 `upgrade_fix_entries`를 부른다. [upgrade.main](../../../src/projinit/upgrade.py#main)이 미리 보기가 아닌 갱신 뒤 `note_upgrade`를 부른다 |
+| `auto-reject` | [auto_reject](../../../src/projinit/report.py#auto_reject) | 완료 조건 실패로 되돌릴 때. 열쇠는 `<역할>: <완료 조건 명령>`이고, 범위 밖 파일이면 `<역할>: 역할 범위 밖 파일`이다 |
+
+안내 줄은 그 hook의 출력 끝에 붙는다. Stop과 편집 뒤 검사, 자동 반려는 표준 오류, pre-commit과 commit-msg는 표준 출력, 상한의 허용은 `systemMessage`다.
+
+### 10.3 규칙 항목 ID
+
+[src/projinit/rule_ids.py](../../../src/projinit/rule_ids.py)가 3절의 ID를 푼다. 사건 검사가 기대므로 기록 모듈에 기대지 않는 작은 모듈로 둔다.
+
+- [RuleSection](../../../src/projinit/rule_ids.py#RuleSection): 규칙 문서의 번호 있는 절 하나. `id`(`<문서 이름>#<절 번호>`), 문서 경로, 절 번호, 제목, 앵커, 하위 절이 없는지(`leaf`).
+- [rule_sections](../../../src/projinit/rule_ids.py#rule_sections): 규칙 문서 폴더(`TaskRule.md`가 있는 폴더)의 `.md` 문서마다 코드 블록 밖의 제목 가운데 `<숫자>[.<숫자>…][.] ` 로 시작하는 것을 읽어 ID → `RuleSection` 사전을 돌려준다. 앵커는 링크 검사와 같은 규칙이다.
+- [rule_id_format](../../../src/projinit/rule_ids.py#rule_id_format): 값이 `<규칙 문서 이름>#<절 번호>` 꼴인지 본다.
+- [rule_problem](../../../src/projinit/rule_ids.py#rule_problem): 값과 `rule_sections`의 결과를 받아, 꼴이 아니면 형식 오류를, 그 문서가 없으면 없는 규칙 문서, 절이 없으면 없는 규칙 절이라는 문장을 돌려준다. 맞으면 `None`이다.
+
+### 10.4 쓰임과 후보
+
+[src/projinit/rules.py](../../../src/projinit/rules.py)가 `projinit rules`를 구현한다.
+
+- [CHECKER_RULES](../../../src/projinit/rules.py#CHECKER_RULES): 검사기 → 그 검사기가 지키는 규칙 절. `check_docs` → `DocumentationRule#3`, `check_pointers` → `CodeRule#4`, `check_tasks` → `TaskRule#6`, `check_hooks` → `CommitRule#5`, `check_commits` → `CommitRule#3`, `check_template` → `TaskRule#4.9`, `check_materials` → `MaterialRule#1`. 커밋 제목 형식은 `CommitRule`의 3절(메시지 형식)에 있다.
+- [SIGNAL_RULES](../../../src/projinit/rules.py#SIGNAL_RULES): 검사기가 아닌 신호 → 규칙 절. `stop-limit` → `TaskRule#4.11`, `auto-reject` → `TeamRule#4`. [REJECT_RULE](../../../src/projinit/rules.py#REJECT_RULE): 반려 사건이 막은 일로 세는 절 `TaskRule#4.14`.
+- [RuleUsage](../../../src/projinit/rules.py#RuleUsage): 절 하나의 도운 일(`helped`), 막은 일(`blocked`), 우회(`bypassed`), 최근 세 마일스톤 동안의 쓰임(`recent`), 지울 후보인지(`unused`).
+- [rule_usage](../../../src/projinit/rules.py#rule_usage): 절마다 세어 규칙 ID 차례의 목록과 최근의 첫날(없으면 `None`)을 돌려준다. 신호 목록을 넘기면 신호 파일 대신 그것을 쓴다. 대상 절이 규칙 문서에 없는 쓰임은 버린다.
+  - 도운 일: 진행 중·완료·보관 기록의 `결정 사항` 줄과 `수락`·`사용자 결정` 사건의 줄이 그 절을 링크한 수(링크 앵커를 그 문서 제목의 앵커와 맞춘다). `사용자 결정`이 아닌 사건의 `규칙` 필드도 도운 일이다.
+  - 막은 일: `반려` 사건마다 `REJECT_RULE`에 하나, `check-fail` 신호마다 `CHECKER_RULES`의 절에 하나.
+  - 우회: `규칙` 필드가 있는 `사용자 결정` 사건.
+  - 최근 세 마일스톤: 로드맵에서 시작한 태스크(`[~]`, `[x]`)가 있는 마일스톤 가운데 번호가 큰 셋이고, 그 셋의 태스크 기록 가운데 가장 이른 `시작일`부터를 최근으로 본다. 기록의 날짜는 `시작일`, 사건은 `날짜`, 신호는 `time`의 날짜다. 그런 마일스톤이 셋보다 적거나 시작일이 없으면 지울 후보를 내지 않는다. 막 시작한 프로젝트의 모든 절이 후보가 되지 않게 하기 위해서다.
+  - 지울 후보: 최근 쓰임이 없고 하위 절이 없는 절. 상위 절은 하위 절과 겹치므로 후보로 내지 않는다.
+- [Candidate](../../../src/projinit/rules.py#Candidate): 후보 하나. 종류(`고치기`, `더하기`, `지우기`), 대상 규칙 ID(모르면 빈 문자열), 요약, 근거, 근거의 열쇠(`basis_key`, 근거에서 횟수와 사건 목록을 뺀 앞부분). `addable`은 `--add`가 올리는 후보인지이고, `지우기`만 거짓이다(3절).
+- [rule_candidates](../../../src/projinit/rules.py#rule_candidates): 아래 차례로 고르고 같은 차례 안에서는 열쇠의 사전순이다.
+  1. 되풀이 신호(90일 안에 `REPEAT`번 이상)마다 하나. `check-fail`은 검사기가 표에 있고 그 절이 있으면 그 절을 `고치기`, 아니면 `더하기`다. `stop-limit`, `auto-reject`는 `SIGNAL_RULES`의 절을 `고치기`, `upgrade-fix`는 대상 없이 `고치기`다. 근거는 `<종류> \`<열쇠>\` <n>번`이다.
+  2. 한 작업에서 같은 `반려 기준`으로 두 번 이상 반려된 것마다 하나. 대상 없이 `고치기`, 근거는 `반려 <작업 ID> <반려 기준> <n>번, <사건 ID>…`다.
+  3. 우회가 있는 절마다 하나. 그 절을 `고치기`, 근거는 `우회 <규칙 ID> <n>번, <사건 ID>…`다.
+  4. 지울 후보마다 하나. 그 절을 `지우기`, 근거는 `쓰임 없음 <규칙 ID> 최근 세 마일스톤`이다. 출력에만 보이고 `--add`가 올리지 않는다.
+- [add_candidates](../../../src/projinit/rules.py#add_candidates): 지울 후보는 건너뛴다(3절). 나머지 가운데 검토 대기 목록의 어느 항목의 `근거`에도 `basis_key`가 들어 있지 않은 후보만 다음 번호로 덧붙인다. 그래서 횟수나 사건이 늘어도 같은 근거를 두 번 올리지 않는다. 항목은 4절의 예대로 `규칙 후보: <대상> <요약>` 제목, `작업`(진행 중인 기록이 있으면 그 맨 위 작업, 없으면 완료일이 가장 늦은 기록의 작업), `등록일`, `잠정 결정: 지금 규칙을 그대로 둔다`, `다른 선택지`(`<대상> 절을 고친다`, `규칙을 더한다`, 대상 없는 고치기는 `관련 규칙을 고친다`. 지울 후보를 손으로 올릴 때 쓰는 말은 `<대상> 절을 지운다`), `미룬 이유: 규칙 변경은 사람이 승인해야 한다`, `근거`다. 검토 대기 목록이 없으면 머리말과 함께 만든다. 쓰기는 기록 명령처럼 앞뒤로 작업 관리 검사를 거친다.
+- [main](../../../src/projinit/rules.py#main): `projinit rules usage [--json]`과 `projinit rules candidates [--json] [--add]`. `usage`는 쓰임이 있거나 지울 후보인 절을 한 줄씩 보이고, `--json`이면 `{"since", "rules": [...]}`다. `candidates`는 후보를 `<종류>: <제목> (근거: …)`로 한 줄씩 보이고, 지울 후보에는 끝에 `(올리지 않음: 보고 고른 것만 손으로 올린다)`를 붙인다. `--json`이면 후보마다 `addable`이 있다. `--add`면 올린 항목 ID를 보인다.
+
+### 10.5 사건과 검토 대기 목록
+
+- [event_add](../../../src/projinit/records.py#event_add)는 `--rule <규칙 ID>`를 받아 `rule_problem`으로 확인한 뒤 `- 규칙: <규칙 ID>` 줄을 `근거` 다음에 적는다.
+- [check_events](../../../src/projinit/events.py#check_events)는 `rules`(`rule_sections`의 결과)를 받아, 고정되지 않은 사건의 `규칙` 필드([RULE_FIELD](../../../src/projinit/events.py#RULE_FIELD))가 형식에 맞고 그 절이 있는지 본다. `rules`를 주지 않으면 형식만 본다. 작업 관리 검사기가 늘 넘긴다.
+- 검토 대기 목록 검사는 `근거` 필드를 다른 필드처럼 받아들인다. 규칙 후보의 근거에 열쇠를 인라인 코드로 적으므로 자리 표시(`<경로>` 등)가 링크나 ID로 읽히지 않는다.
+
+## 11. 테스트 (M19-T2)
+
+- [tests/unit/test_signals.py](../../../tests/unit/test_signals.py): 열쇠 정규화, 90일 지난 줄 지우기, 세 번째에 처음 닿은 신호, 질문 시점에 따른 안내, 쓰지 못할 때 결과가 그대로인 것, 검사 출력의 `check-fail` 항목, 갱신 뒤 다음 커밋의 `upgrade-fix`, pre-commit·Stop·상한·자동 반려가 신호를 적는 것.
+- [tests/unit/test_rules.py](../../../tests/unit/test_rules.py): 규칙 ID 풀기와 확인, `event add --rule`과 사건 검사의 `규칙` 필드, 쓰임 세기와 지울 후보, 후보 고르기, `--add`의 항목 형식과 중복 막기, 지울 후보를 올리지 않고 출력에서 구별하는 것, `근거` 필드가 있는 검토 항목이 검사를 통과하는 것, `projinit rules` 명령의 출력.
