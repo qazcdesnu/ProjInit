@@ -167,12 +167,24 @@
 
 ## M19 배우는 고리와 개선 보고
 
-- [ ] M19-T1 설계: 규칙 후보 모으기, 결정적 관문, 규칙 항목 ID와 쓰임 세기, 동의형 개선 보고의 설정·신호·거르기·보내기
+- [x] M19-T1 설계: 규칙 후보 모으기, 결정적 관문, 규칙 항목 ID와 쓰임 세기, 동의형 개선 보고의 설정·신호·거르기·보내기
 - [ ] M19-T2 사건 기록에서 규칙 후보 모으기와 검토 대기 목록 연결
+  - 의존: M19-T1
+  - 쓰기 범위: `src/projinit/**`, `tests/unit/**`, `knowledge/semantic/design/Learning.md`
+  - 완료 조건: `uv run python -m unittest tests.unit.test_signals tests.unit.test_rules`
 - [ ] M19-T3 규칙 변경 관문(크기, 보존, 보호 줄, 규칙과 검사기 분리)과 규칙 항목 ID
+  - 의존: M19-T2
+  - 쓰기 범위: `src/projinit/**`, `tests/unit/**`, `knowledge/semantic/design/Learning.md`
+  - 완료 조건: `uv run python -m unittest tests.unit.test_check_rules`
 - [ ] M19-T4 개선 보고: `[feedback]` 설정, 신호에서 초안, 거르기 검사, 승인 뒤 보내기
+  - 의존: M19-T2
+  - 쓰기 범위: `src/projinit/**`, `tests/unit/**`, `knowledge/semantic/design/Learning.md`
+  - 완료 조건: `uv run python -m unittest tests.unit.test_feedback`
 - [ ] M19-T5 ProjInit 쪽 보고용 이슈 양식과 라벨, 받은 보고를 이슈로 분류하는 절차
+  - 의존: M19-T1
+  - 쓰기 범위: `.github/ISSUE_TEMPLATE/**`, `knowledge/semantic/design/Learning.md`
 - [ ] M19-T6 실제 프로젝트에서 두 고리를 한 번씩 끝까지 돌리고 릴리스
+  - 의존: M19-T3, M19-T4, M19-T5
 
 ## M20 처음 쓰는 경험과 도움말
 
