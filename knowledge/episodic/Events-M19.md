@@ -7,3 +7,7 @@
   - 작업: M19-T1
   - 주체: 사용자 → 리드
   - 근거: knowledge/semantic/design/Learning.md
+- E186 맡김: 신호 기록, rules usage와 rules candidates, event add --rule을 만든다
+  - 날짜: 2026-12-22
+  - 작업: M19-T2
+  - 주체: 리드 → core

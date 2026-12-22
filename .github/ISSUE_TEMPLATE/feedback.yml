@@ -1,0 +1,42 @@
+name: 개선 보고
+description: ProjInit을 쓰다 만난 ProjInit 자체의 문제를 알린다. projinit feedback이 만든 글을 그대로 붙여도 된다.
+title: "[개선 보고] "
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        프로젝트 코드, 경로, 이름, 이메일, 비밀값을 넣지 마세요. 이 이슈는 공개됩니다.
+  - type: input
+    id: version
+    attributes:
+      label: ProjInit 버전
+      description: projinit.toml의 version 값
+      placeholder: 0.12.0
+    validations:
+      required: true
+  - type: textarea
+    id: symptom
+    attributes:
+      label: 증상
+      description: 무엇이 막히거나 잘못됐는지
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 재현
+      description: 다시 일으키는 순서
+  - type: textarea
+    id: expected
+    attributes:
+      label: 기대 동작
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 제안
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 근거
+      description: 신호의 종류와 횟수, 문제 문장(거른 것)
