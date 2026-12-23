@@ -163,6 +163,45 @@ class UpgradeFixTest(_GitCase):
         self.assertEqual(upgrade_fix_entries(self.root), [])
         self.assertFalse((self.root / ".git/projinit/upgrade.json").exists())
 
+    def test_later_commit_of_exactly_the_written_content_is_no_fix(self) -> None:
+        self.write("AGENTS.md", "옛\n")
+        self.commit("first")
+        self.write("AGENTS.md", "다시 씀\n")
+        note_upgrade(self.root, ["AGENTS.md"])
+        self.write("other.md", "x\n")
+        self.git("add", "other.md")
+        self.assertEqual(upgrade_fix_entries(self.root), [])
+        self.assertEqual(Path(self.git("rev-parse", "--show-toplevel").strip()).resolve(), self.root)
+        self.git("commit", "-q", "-m", "다른 커밋")
+        self.git("add", "-A")
+        self.assertEqual(upgrade_fix_entries(self.root), [])
+        self.assertFalse((self.root / ".git/projinit/upgrade.json").exists())
+
+    def test_later_commit_that_changes_the_written_content_counts(self) -> None:
+        self.write("AGENTS.md", "옛\n")
+        self.commit("first")
+        self.write("AGENTS.md", "다시 씀\n")
+        note_upgrade(self.root, ["AGENTS.md"])
+        self.commit("다른 커밋")
+        self.write("AGENTS.md", "손으로 고침\n")
+        self.git("add", "-A")
+        self.assertEqual([key for _, key, _ in upgrade_fix_entries(self.root)], ["AGENTS.md"])
+
+    def test_old_record_without_hashes_still_counts(self) -> None:
+        self.write("AGENTS.md", "옛\n")
+        self.commit("first")
+        self.write("AGENTS.md", "다시 씀\n")
+        record = self.root / ".git/projinit/upgrade.json"
+        record.parent.mkdir(parents=True, exist_ok=True)
+        head = self.git("rev-parse", "HEAD").strip()
+        record.write_text(json.dumps({"head": head, "files": ["AGENTS.md"]}), encoding="utf-8")
+        self.write("other.md", "x\n")
+        self.git("add", "other.md")
+        self.assertEqual(Path(self.git("rev-parse", "--show-toplevel").strip()).resolve(), self.root)
+        self.git("commit", "-q", "-m", "다른 커밋")
+        self.git("add", "-A")
+        self.assertEqual([key for _, key, _ in upgrade_fix_entries(self.root)], ["AGENTS.md"])
+
     def test_pre_commit_records_upgrade_fix(self) -> None:
         self.commit("first")
         note_upgrade(self.root, ["AGENTS.md"])

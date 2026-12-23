@@ -214,6 +214,21 @@ class UsageTest(_RulesBase):
         self.assertFalse(by_id["TaskRule#4"].unused)
         self.assertFalse(by_id["CommitRule#3"].unused)
 
+    def test_sections_kept_by_a_checker_are_not_unused(self) -> None:
+        self.write("knowledge/procedural/TaskRule.md", _TASK_RULE.replace("## 6. 문서 형식\n", "## 6. 문서 형식\n\n### 6.1 로드맵\n\n로드맵.\n"))
+        usage, _ = rule_usage(self.project(), [])
+        by_id = {entry.id: entry for entry in usage}
+        self.assertEqual((by_id["CommitRule#3"].checkers, by_id["CommitRule#3"].unused), (["check_commits"], False))
+        self.assertEqual((by_id["TaskRule#6.1"].checkers, by_id["TaskRule#6.1"].unused), (["check_tasks"], False))
+        self.assertEqual((by_id["CommitRule#1"].checkers, by_id["CommitRule#1"].unused), ([], True))
+        targets = [item.target for item in rule_candidates(self.project(), []) if item.kind == "지우기"]
+        self.assertNotIn("CommitRule#3", targets)
+        self.assertNotIn("TaskRule#6.1", targets)
+        self.assertIn("CommitRule#1", targets)
+        output = self.run_main("usage")[1]
+        self.assertIn("CommitRule#3 메시지 형식: 도운 일 0, 막은 일 0, 우회 0 (검사기: check_commits)", output)
+        self.assertIn("TaskRule#6.1 로드맵: 도운 일 0, 막은 일 0, 우회 0 (검사기: check_tasks)", output)
+
     def test_no_delete_candidates_before_three_milestones(self) -> None:
         self.write("knowledge/prospective/Roadmap.md", _ROADMAP.replace("- [x] M0-T1", "- [ ] M0-T1"))
         usage, since = rule_usage(self.project(), [])
@@ -246,7 +261,6 @@ class CandidateTest(_RulesBase):
                 ("고치기", "", "반려 M2-T2 완료 조건 미달 2번, E3, E4"),
                 ("고치기", "TaskRule#4.10", "우회 TaskRule#4.10 1번, E1"),
                 ("지우기", "CommitRule#1", "쓰임 없음 CommitRule#1 최근 세 마일스톤"),
-                ("지우기", "TaskRule#6", "쓰임 없음 TaskRule#6 최근 세 마일스톤"),
             ],
         )
 

@@ -78,6 +78,7 @@ class RuleUsage:
     recent: int = 0
     unused: bool = False
     events: list[str] = field(default_factory=list)
+    checkers: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -176,8 +177,18 @@ def _usage(history: _History) -> list[RuleUsage]:
         if signal.kind == "check-fail":
             count(CHECKER_RULES.get(signal.key.split(":", 1)[0]), "blocked", signal.day)
     for rule, entry in usage.items():
-        entry.unused = history.since is not None and entry.recent == 0 and history.sections[rule].leaf
+        entry.checkers = checkers_of(rule)
+        # A checker runs on every commit and only failures are recorded, so silence there means the rule holds.
+        entry.unused = history.since is not None and entry.recent == 0 and history.sections[rule].leaf and not entry.checkers
     return [usage[rule] for rule in sorted(usage, key=_rule_order)]
+
+
+def checkers_of(rule: str) -> list[str]:
+    """Return the checkers that keep a rule section: those of the section itself or of a section above it.
+
+    @doc: knowledge/semantic/design/Learning.md#104-쓰임과-후보
+    """
+    return sorted(checker for checker, kept in CHECKER_RULES.items() if rule == kept or rule.startswith(f"{kept}."))
 
 
 def _rule_order(rule: str) -> tuple[str, tuple[int, ...]]:
@@ -359,13 +370,13 @@ def main(argv: list[str] | None = None) -> int:
         return report_config_error(error)
     if args.command == "usage":
         usage, since = rule_usage(project)
-        shown = [entry for entry in usage if entry.helped or entry.blocked or entry.bypassed or entry.unused]
+        shown = [entry for entry in usage if entry.helped or entry.blocked or entry.bypassed or entry.unused or entry.checkers]
         if args.json:
             print(json.dumps({"since": since, "rules": [asdict(entry) for entry in usage]}, ensure_ascii=False))
             return 0
         print(f"최근 세 마일스톤: {since}부터" if since else "최근 세 마일스톤: 시작한 마일스톤이 셋보다 적어 지울 후보를 내지 않는다")
         for entry in shown:
-            mark = " (지울 후보)" if entry.unused else ""
+            mark = (f" (검사기: {', '.join(entry.checkers)})" if entry.checkers else "") + (" (지울 후보)" if entry.unused else "")
             print(f"{entry.id} {entry.title}: 도운 일 {entry.helped}, 막은 일 {entry.blocked}, 우회 {entry.bypassed}{mark}")
         if not shown:
             print("쓰임이 있는 규칙 절이 없다")

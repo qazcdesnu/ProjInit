@@ -106,7 +106,15 @@ class Draft:
 
     @property
     def title(self) -> str:
-        return TITLE_PREFIX + self.fields.get(_TITLE, "").strip()
+        return TITLE_PREFIX + _bare_title(self.fields.get(_TITLE, ""))
+
+
+def _bare_title(text: str) -> str:
+    # An agent may write the prefix into the title field itself; it must not end up twice in the issue title.
+    text = text.strip()
+    while text.startswith(TITLE_PREFIX.strip()):
+        text = text.removeprefix(TITLE_PREFIX.strip()).strip()
+    return text
 
 
 class FeedbackError(Exception):
@@ -411,7 +419,7 @@ def issue_link(draft: Draft) -> str:
 
 
 def _search_words(draft: Draft) -> str:
-    title = _PLACEHOLDER_RE.sub(" ", draft.fields.get(_TITLE, ""))
+    title = _PLACEHOLDER_RE.sub(" ", _bare_title(draft.fields.get(_TITLE, "")))
     return " ".join(_WORD_RE.findall(title)[:_SEARCH_WORDS])
 
 

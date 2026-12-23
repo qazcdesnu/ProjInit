@@ -54,3 +54,6 @@ upgrade_pr = false
 
 [rules]
 check_paths = ["src/projinit/check*.py", "src/projinit/run_checks.py", "src/projinit/events.py", "src/projinit/guard.py", "src/projinit/config.py", "src/projinit/templates/.githooks/**", "src/projinit/templates/.github/workflows/**"]
+
+[feedback]
+mode = "batch"

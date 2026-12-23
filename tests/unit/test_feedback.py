@@ -393,3 +393,33 @@ class DraftStateFixTest(_FeedbackCase):
         self.assertEqual(draft.fields["proposal"], text)
         self.assertEqual(draft.fields["symptom"], "문서 링크 검사가 옳은 링크를 깨졌다고 한다.")
         self.assertIn("<!-- field: symptom -->\n덮어쓰기", issue_body(draft))
+
+
+class TitleTest(_FeedbackCase):
+    """@doc: knowledge/semantic/design/Learning.md#146-보내기"""
+
+    def test_prefix_in_the_title_field_is_not_doubled(self) -> None:
+        self.ready_draft()
+        self.run_feedback("edit", "F1", "--field", "title", stdin="[개선 보고] 깨진 링크 오탐")
+        self.assertTrue(self.run_feedback("show", "F1")[1].startswith("제목: [개선 보고] 깨진 링크 오탐\n"))
+        calls: list[list[str]] = []
+
+        def fake(args: list[str], stdin: str = "") -> subprocess.CompletedProcess[str]:
+            if args[0] != "gh":
+                return subprocess.run(args, input=stdin, capture_output=True, encoding="utf-8")
+            calls.append(args)
+            return subprocess.CompletedProcess(args, 0, "[]" if args[2] == "list" else "https://x/1\n", "")
+
+        with mock.patch.object(feedback, "run_command", side_effect=fake), mock.patch.object(feedback.shutil, "which", return_value="/usr/bin/gh"):
+            self.assertEqual(self.run_feedback("send", "F1")[0], 0)
+        search, create = calls
+        self.assertEqual(create[create.index("--title") + 1], "[개선 보고] 깨진 링크 오탐")
+        self.assertEqual(search[search.index("--search") + 1], "깨진 링크 오탐")
+
+    def test_link_title_is_not_doubled(self) -> None:
+        self.ready_draft()
+        self.run_feedback("edit", "F1", "--field", "title", stdin="[개선 보고]깨진 링크")
+        with mock.patch.object(feedback.shutil, "which", return_value=None):
+            link = self.run_feedback("send", "F1")[1].strip().splitlines()[-1]
+        self.assertIn("title=%5B%EA%B0%9C%EC%84%A0%20%EB%B3%B4%EA%B3%A0%5D%20%EA%B9%A8%EC%A7%84", link)
+        self.assertEqual(link.count("%5B%EA%B0%9C%EC%84%A0"), 1)

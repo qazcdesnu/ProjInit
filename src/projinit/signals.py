@@ -313,8 +313,35 @@ def upgrade_fix_entries(root: Path) -> list[tuple[str, str, str]]:
         return []
     path.unlink(missing_ok=True)
     changed = set(staged.stdout.splitlines()) if staged.returncode == 0 else set()
+    names = [name for name in data["files"] if isinstance(name, str) and name in changed]
+    written = data.get("hashes") if isinstance(data.get("hashes"), dict) else {}
+    staged_now = staged_blobs(root, [name for name in names if isinstance(written.get(name), str)])
+    # Committing later exactly what the upgrade wrote is no fix; an old record without hashes cannot tell, so it counts.
     return [
         ("upgrade-fix", name, f"projinit upgrade가 쓴 {name}을(를) 다음 커밋이 다시 고침")
-        for name in data["files"]
-        if isinstance(name, str) and name in changed
+        for name in names
+        if not isinstance(written.get(name), str) or staged_now.get(name, "") != written[name]
     ]
+
+
+def staged_blobs(root: Path, names: list[str]) -> dict[str, str]:
+    """Return path -> blob hash of the staged files among the names; a file missing from the index is left out.
+
+    @doc: knowledge/semantic/design/Learning.md#101-신호-기록
+    @doc: knowledge/semantic/design/Learning.md#121-관문-검사기
+    """
+    if not names:
+        return {}
+    try:
+        listed = subprocess.run(
+            ["git", "-C", str(root), "-c", "core.quotePath=false", "ls-files", "-s", "-z", "--", *names], capture_output=True
+        )
+    except OSError:
+        return {}
+    hashes = {}
+    for entry in listed.stdout.decode("utf-8", errors="replace").split("\0"):
+        meta, _, name = entry.partition("\t")
+        fields = meta.split()
+        if len(fields) == 3 and fields[2] == "0":
+            hashes[name] = fields[1]
+    return hashes

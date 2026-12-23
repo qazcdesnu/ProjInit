@@ -18,7 +18,7 @@ from projinit.config import CLAUDE_ENTRY, CONFIG_FILE, ConfigError, Project, loa
 from projinit.doclib import Problem, display_path, extract_links, is_external, iter_prose_lines, resolve_link
 from projinit.managed import BASE_DIR
 from projinit.rule_ids import numbered_headings
-from projinit.signals import check_fail_entries, report_signals, upgrade_commit_blobs
+from projinit.signals import check_fail_entries, report_signals, staged_blobs, upgrade_commit_blobs
 from projinit.team import matches
 from projinit.template import common_files
 
@@ -121,19 +121,6 @@ def _head_total(project: Project) -> int:
     return total
 
 
-def _staged_hashes(root: Path, names: list[str]) -> dict[str, str]:
-    if not names:
-        return {}
-    listed = _git(root, "-c", "core.quotePath=false", "ls-files", "-s", "-z", "--", *names)
-    hashes = {}
-    for entry in listed.stdout.decode("utf-8", errors="replace").split("\0"):
-        meta, _, name = entry.partition("\t")
-        fields = meta.split()
-        if len(fields) == 3 and fields[2] == "0":
-            hashes[name] = fields[1]
-    return hashes
-
-
 def staged_change(project: Project) -> RuleChange | None:
     """Compare the staged content with HEAD, or return None outside git, before the first commit, or in a merge.
 
@@ -151,7 +138,7 @@ def staged_change(project: Project) -> RuleChange | None:
         return None
     names = [name for name in diff.stdout.decode("utf-8", errors="replace").split("\0") if name]
     written = upgrade_commit_blobs(root)
-    staged = _staged_hashes(root, [name for name in names if name in written])
+    staged = staged_blobs(root, [name for name in names if name in written])
     skipped = tuple(name for name in names if name in written and staged.get(name, "") == written[name])
     upgraded = set(skipped)
     names = [name for name in names if name not in upgraded]
