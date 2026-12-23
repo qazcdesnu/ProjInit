@@ -183,7 +183,7 @@
 - [x] M19-T5 ProjInit 쪽 보고용 이슈 양식과 라벨, 받은 보고를 이슈로 분류하는 절차
   - 의존: M19-T1
   - 쓰기 범위: `.github/ISSUE_TEMPLATE/**`, `knowledge/semantic/design/Learning.md`
-- [ ] M19-T6 실제 프로젝트에서 두 고리를 한 번씩 끝까지 돌리고 릴리스
+- [~] M19-T6 실제 프로젝트에서 두 고리를 한 번씩 끝까지 돌리고 릴리스
   - 의존: M19-T3, M19-T4, M19-T5
 
 ## M20 처음 쓰는 경험과 도움말
