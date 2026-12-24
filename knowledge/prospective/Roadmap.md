@@ -189,7 +189,7 @@
 ## M20 처음 쓰는 경험과 도움말
 
 - [x] M20-T1 설계: 도움말 원본과 주제, 사람이 쓰는 명령과 hook용 명령 나누기, 상태 보기, 첫 마일스톤 전 설정 안내, 웹 시작
-- [~] M20-T2 도움말 원본, `projinit help <주제>`, 도움말 skill, 빠진 도움말 검사
+- [x] M20-T2 도움말 원본, `projinit help <주제>`, 도움말 skill, 빠진 도움말 검사
   - 의존: M20-T1
   - 쓰기 범위: `src/projinit/**`, `tests/unit/**`, `plugins/**`, `knowledge/semantic/design/Guide.md`
   - 완료 조건: `uv run python -m unittest tests.unit.test_help`

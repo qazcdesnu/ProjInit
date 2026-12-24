@@ -1,0 +1,249 @@
+"""The projinit help command: one set of help topics, read from the package and shown as markdown.
+
+@doc: knowledge/semantic/design/Guide.md#2-도움말-원본
+@doc: knowledge/semantic/design/Guide.md#31-projinit-help
+"""
+
+import argparse
+import sys
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from projinit.check_hooks import projinit_command
+from projinit.config import CONFIG_FILE, Config, ConfigError, load_config
+from projinit.system import use_utf8_streams
+
+# @doc: knowledge/semantic/design/Guide.md#21-위치와-주제
+HELP_DIR = Path(__file__).resolve().parent / "help"
+# @doc: knowledge/semantic/design/Guide.md#21-위치와-주제
+LANGUAGE = "ko"
+# @doc: knowledge/semantic/design/Guide.md#22-주제-파일의-형식
+COMMAND_MARK = "<projinit>"
+# @doc: knowledge/semantic/design/Guide.md#32-projinit---help와-명령의-종류
+HUMAN = "human"
+# @doc: knowledge/semantic/design/Guide.md#32-projinit---help와-명령의-종류
+RECORD = "record"
+# @doc: knowledge/semantic/design/Guide.md#32-projinit---help와-명령의-종류
+HOOK = "hook"
+
+# Topic key -> the settings keys the topic guides; the order is the order of the topic list.
+# @doc: knowledge/semantic/design/Guide.md#23-주제와-명령설정의-연결
+TOPICS: dict[str, tuple[str, ...]] = {
+    "start": (),
+    "setup": ("workflow.pr_unit", "workflow.questions", "team.enabled", "feedback.mode", "projinit.agents"),
+    "workflow": ("workflow.pr_unit", "workflow.questions", "workflow.upgrade_pr", "workflow.stop_limit", "workflow.host_branches"),
+    "materials": ("paths.reference", "paths.legacy", "paths.private"),
+    "team": ("team.enabled", "team.roles", "team.slots", "team.isolation", "team.evaluator_model", "team.lead_paths", "team.shared_read"),
+    "agents": ("projinit.agents",),
+    "upgrade": ("projinit.version", "workflow.upgrade_pr"),
+    "feedback": ("feedback.mode",),
+    "rules": ("rules.check_paths",),
+    "memory": (),
+    "checks": ("check.commands", "paths.code_roots"),
+    "terms": (),
+}
+
+# Settings keys no topic guides, each with the reason.
+# @doc: knowledge/semantic/design/Guide.md#7-빠진-도움말-검사
+UNGUIDED: dict[str, str] = {
+    "projinit.source": "초기화가 적는 ProjInit의 출처라 사람이 바꾸지 않는다",
+    "projinit.command": "ProjInit 저장소처럼 작업 트리의 코드로 돌릴 때만 쓰는 실행 명령이다",
+    "paths.knowledge": "지식 저장소의 위치는 초기화가 정하고 갱신이 옮긴다",
+    "paths.entry": "진입 문서의 이름은 초기화가 정한다",
+    "check.commit_baseline": "커밋 검사의 기준 커밋은 초기화나 갱신이 적는다",
+    "integrations.orca.enabled": "Orca 연동은 따로 쓰는 실험 기능이라 README의 Orca 절이 안내한다",
+}
+
+
+@dataclass(frozen=True)
+class Command:
+    """One projinit subcommand in the help: who uses it, what it does, and the topic that guides it.
+
+    @doc: knowledge/semantic/design/Guide.md#23-주제와-명령설정의-연결
+    """
+
+    name: str
+    kind: str
+    summary: str
+    topic: str
+
+
+# @doc: knowledge/semantic/design/Guide.md#23-주제와-명령설정의-연결
+COMMANDS: tuple[Command, ...] = (
+    Command("init", HUMAN, "폴더를 초기화하거나 공통 파일을 다시 만든다", "start"),
+    Command("upgrade", HUMAN, "초기화한 프로젝트를 새 ProjInit 버전으로 올린다", "upgrade"),
+    Command("help", HUMAN, "주제별 도움말을 보여 준다", "start"),
+    Command("workflow", HUMAN, "작업 방식(PR 단위, 질문 시점, 갱신 PR)을 보거나 바꾼다", "workflow"),
+    Command("team", HUMAN, "팀을 켜고 끄고, 역할과 작업자 칸을 보거나 바꾼다", "team"),
+    Command("check", HUMAN, "모든 검사와 프로젝트의 테스트를 한 번에 돌린다", "checks"),
+    Command("memory", HUMAN, "지난 결정과 사건, 작업 기록을 찾는다", "memory"),
+    Command("rules", HUMAN, "규칙의 쓰임을 세고 규칙 후보를 고른다", "rules"),
+    Command("feedback", HUMAN, "개선 보고 모드를 바꾸고 초안을 다루고 보낸다", "feedback"),
+    Command("tasks", HUMAN, "작업의 상태와 지금 시작할 수 있는 작업을 보여 준다", "workflow"),
+    Command("trace", HUMAN, "문서 절과 코드를 잇는 포인터를 묻는다", "checks"),
+    Command("task", RECORD, "작업의 시작, 진행, 완료를 기록한다", "memory"),
+    Command("issue", RECORD, "이슈를 등록하고 닫는다", "memory"),
+    Command("event", RECORD, "사건 기록에 사건을 적는다", "memory"),
+    Command("fact", RECORD, "사실·결정 목록에 항목을 올리거나 대체한다", "memory"),
+    Command("run", RECORD, "자율 실행의 시작, 멈춤, 끝을 기록한다", "workflow"),
+    Command("handoff", RECORD, "새 세션이 이어받을 작업 상태를 보여 준다", "workflow"),
+    Command("worktree", RECORD, "git worktree에서 일할 준비를 점검한다", "team"),
+    Command("commit-msg", HOOK, "커밋 메시지를 검사한다", "checks"),
+    Command("commits", HOOK, "커밋 제목과 PR 제목, 브랜치 이름을 검사한다", "checks"),
+    Command("pr-order", HOOK, "PR의 순서를 검사한다", "checks"),
+    Command("context", HOOK, "세션을 시작할 때의 안내를 만든다", "materials"),
+    Command("team-board", HOOK, "작업자에게 blackboard를 넣어 준다", "team"),
+    Command("team-guard", HOOK, "작업자의 범위 밖 읽기와 쓰기를 막는다", "team"),
+    Command("team-report", HOOK, "작업자의 보고를 검사한다", "team"),
+)
+
+_TEAM_VALUES: dict[str, Callable[[Config], object]] = {
+    "team.enabled": lambda config: config.team.enabled,
+    "team.roles": lambda config: tuple(role.name for role in config.team.roles),
+    "team.slots": lambda config: config.team.slots,
+    "team.isolation": lambda config: config.team.isolation,
+    "team.evaluator_model": lambda config: config.team.evaluator_model,
+    "team.lead_paths": lambda config: config.team.lead_paths,
+    "team.shared_read": lambda config: config.team.shared_read,
+}
+# Settings key -> how to read its value now. The Config field names differ from the keys, so each is spelled out.
+_VALUES: dict[str, Callable[[Config], object]] = {
+    "projinit.version": lambda config: config.version,
+    "projinit.agents": lambda config: config.agents,
+    "paths.code_roots": lambda config: config.code_roots,
+    "paths.reference": lambda config: config.reference,
+    "paths.legacy": lambda config: config.legacy,
+    "paths.private": lambda config: config.private,
+    "check.commands": lambda config: config.check_commands,
+    "workflow.pr_unit": lambda config: config.pr_unit,
+    "workflow.questions": lambda config: config.questions,
+    "workflow.upgrade_pr": lambda config: config.upgrade_pr,
+    "workflow.stop_limit": lambda config: config.stop_limit,
+    "workflow.host_branches": lambda config: config.host_branches,
+    "rules.check_paths": lambda config: config.rule_check_paths,
+    "feedback.mode": lambda config: config.feedback,
+    **_TEAM_VALUES,
+}
+_VALUES_HEADING = "## 지금 값"
+_EMPTY = "(비어 있음)"
+_LIST_LIMIT = 8
+
+
+def topic_path(key: str) -> Path:
+    """Return the file of a topic in the package.
+
+    @doc: knowledge/semantic/design/Guide.md#21-위치와-주제
+    """
+    return HELP_DIR / LANGUAGE / f"{key}.md"
+
+
+def read_topic(key: str) -> str:
+    """Return the text of a topic as written, with the command mark still in it.
+
+    @doc: knowledge/semantic/design/Guide.md#22-주제-파일의-형식
+    """
+    return topic_path(key).read_text(encoding="utf-8")
+
+
+def topic_heading(key: str) -> tuple[str, str]:
+    """Return the title and the one-line summary of a topic: its first line and the paragraph after it.
+
+    @doc: knowledge/semantic/design/Guide.md#22-주제-파일의-형식
+    """
+    lines = [line.strip() for line in read_topic(key).splitlines() if line.strip()]
+    return lines[0].removeprefix("# "), lines[1]
+
+
+def find_topic(name: str) -> str | None:
+    """Return the topic behind a name: the topic key itself, or the topic of the command with that name.
+
+    @doc: knowledge/semantic/design/Guide.md#31-projinit-help
+    """
+    if name in TOPICS:
+        return name
+    return next((command.topic for command in COMMANDS if command.name == name), None)
+
+
+def setting_value(config: Config, key: str) -> str:
+    """Return the value a guided settings key has now, as the text the help shows.
+
+    @doc: knowledge/semantic/design/Guide.md#31-projinit-help
+    """
+    value = _VALUES[key](config)
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, tuple):
+        # A long list (the lead's write scope) would bury the other values; the settings file has it.
+        return f"{len(value)}개" if len(value) > _LIST_LIMIT else ", ".join(value) or _EMPTY
+    return str(value) or _EMPTY
+
+
+def run_command(config: Config | None) -> str:
+    """Return the command that runs projinit: the one of the project, or plain projinit outside a project.
+
+    @doc: knowledge/semantic/design/Guide.md#22-주제-파일의-형식
+    """
+    return (projinit_command(config) if config is not None else None) or "projinit"
+
+
+def render_topic_list(config: Config | None = None) -> str:
+    """Return the topic list: key, title and one-line summary of each topic, and where to go next.
+
+    @doc: knowledge/semantic/design/Guide.md#31-projinit-help
+    """
+    lines = ["# ProjInit 도움말", "", "| 주제 | 제목 | 설명 |", "| --- | --- | --- |"]
+    for key in TOPICS:
+        title, summary = topic_heading(key)
+        lines.append(f"| `{key}` | {title} | {summary} |")
+    lines += ["", f"`{COMMAND_MARK} help <주제>`로 자세히, `{COMMAND_MARK} status`로 지금 설정을 본다."]
+    return "\n".join(lines).replace(COMMAND_MARK, run_command(config)) + "\n"
+
+
+def render_topic(key: str, config: Config | None = None) -> str:
+    """Return the text of a topic with the run command filled in and, inside a project, the values now.
+
+    @doc: knowledge/semantic/design/Guide.md#31-projinit-help
+    """
+    text = read_topic(key).rstrip("\n").replace(COMMAND_MARK, run_command(config)) + "\n"
+    if config is None or not TOPICS[key]:
+        return text
+    values = [f"- `{setting}`: `{setting_value(config, setting)}`" for setting in TOPICS[key]]
+    return text + "\n" + "\n".join([_VALUES_HEADING, "", *values]) + "\n"
+
+
+def _project_config(root: Path) -> Config | None:
+    # A folder without a readable settings file is shown the plain text, like outside a project.
+    if not (root / CONFIG_FILE).is_file():
+        return None
+    try:
+        return load_config(root)
+    except (ConfigError, OSError, UnicodeDecodeError):
+        return None
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Show the topic list, or the topic behind a topic key or a command name; return the exit code.
+
+    @doc: knowledge/semantic/design/Guide.md#31-projinit-help
+    """
+    use_utf8_streams()
+    parser = argparse.ArgumentParser(prog="projinit help", description="주제별 도움말을 보여 준다")
+    parser.add_argument("name", nargs="?", help="주제 열쇠나 명령 이름. 없으면 주제 목록")
+    parser.add_argument("--root", default=".", help="프로젝트 폴더(기본: 지금 폴더)")
+    args = parser.parse_args(argv)
+    config = _project_config(Path(args.root).resolve())
+    if args.name is None:
+        print(render_topic_list(config), end="")
+        return 0
+    key = find_topic(args.name)
+    if key is None:
+        print(f"모르는 주제나 명령: {args.name}\n", file=sys.stderr)
+        print(render_topic_list(config), end="", file=sys.stderr)
+        return 1
+    print(render_topic(key, config), end="")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

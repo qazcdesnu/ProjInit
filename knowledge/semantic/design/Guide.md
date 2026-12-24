@@ -219,7 +219,7 @@ README에서 원본과 같아야 하는 곳은 표시 사이에 둔다.
 
 README의 맨 앞쪽에 Claude Code 웹에 붙여 넣을 문장 하나를 둔다.
 
-> 이 저장소를 ProjInit으로 초기화해 줘. `uvx --from git+https://github.com/qazcdesnu/ProjInit@<버전> projinit init`을 실행하고, 끝나면 AGENTS.md를 읽고 첫 작업(/start)을 시작해 줘.
+> 이 저장소를 ProjInit으로 초기화해 줘. `uvx --from git+https://github.com/qazcdesnu/ProjInit@v<버전> projinit init`을 실행하고, 끝나면 AGENTS.md를 읽고 첫 작업(/start)을 시작해 줘.
 
 - 플러그인 없이도 된다. 문장에 실행 명령이 다 있다.
 - 버전은 README의 다른 곳처럼 릴리스마다 고친다.
@@ -263,3 +263,22 @@ T3과 T4는 T2에 기댄다. T3과 T4는 서로 기대지 않는다. T5는 T2~T4
 - 빠진 도움말 검사는 프로젝트의 검사기가 아니라 이 저장소의 단위 테스트다(7절).
 - 설정 안내를 봤는지는 저장하지 않는다(5.1절).
 - 새 버전 여부는 상태 보기를 부를 때만 `git ls-remote`로 묻고 저장하지 않는다(3.4절).
+
+## 12. 구현
+
+### 12.1 도움말 원본과 `projinit help` (M20-T2)
+
+[src/projinit/help.py](../../../src/projinit/help.py)가 2절과 3.1절을 구현한다. 주제 글은 `src/projinit/help/ko/`에 있다.
+
+- [HELP_DIR](../../../src/projinit/help.py#HELP_DIR), [LANGUAGE](../../../src/projinit/help.py#LANGUAGE): 원본 폴더와 언어 폴더의 이름. [topic_path](../../../src/projinit/help.py#topic_path)가 주제의 파일을 돌려준다.
+- [TOPICS](../../../src/projinit/help.py#TOPICS): 주제 열쇠에서 그 주제가 안내하는 설정 키로 가는 표. 차례가 주제 목록의 차례다. `setup`은 설정 안내의 표에 지금 값을 채울 수 있게, 묻는 설정의 키를 가진다. 그래서 한 키를 여러 주제가 안내할 수 있다.
+- [Command](../../../src/projinit/help.py#Command), [COMMANDS](../../../src/projinit/help.py#COMMANDS): 명령의 이름, 종류([HUMAN](../../../src/projinit/help.py#HUMAN), [RECORD](../../../src/projinit/help.py#RECORD), [HOOK](../../../src/projinit/help.py#HOOK)), 한 줄 설명, 주제. 종류가 사람이 아닌 명령에도 주제를 두어 `help <명령>`이 늘 답한다.
+- [UNGUIDED](../../../src/projinit/help.py#UNGUIDED): 어느 주제도 안내하지 않는 설정 키와 까닭.
+- [COMMAND_MARK](../../../src/projinit/help.py#COMMAND_MARK): 주제 글에 적는 실행 명령 `<projinit>`. [run_command](../../../src/projinit/help.py#run_command)가 바꿀 말을 정한다. 프로젝트 안이면 강제 장치 검사기가 hook의 명령을 만들 때 쓰는 `check_hooks.projinit_command`의 값이고, 밖이거나 설정에서 만들 수 없으면 `projinit`이다.
+- [read_topic](../../../src/projinit/help.py#read_topic): 주제 글을 적힌 그대로 읽는다. [topic_heading](../../../src/projinit/help.py#topic_heading)이 제목과 한 줄 설명을 돌려준다.
+- [find_topic](../../../src/projinit/help.py#find_topic): 이름이 주제 열쇠면 그것을, 명령 이름이면 그 명령의 주제를, 둘 다 아니면 `None`을 돌려준다. 열쇠가 먼저다.
+- [render_topic_list](../../../src/projinit/help.py#render_topic_list): 주제 목록을 열쇠, 제목, 한 줄 설명의 표로 만들고 끝에 다음에 볼 것을 적는다.
+- [render_topic](../../../src/projinit/help.py#render_topic): 주제 글의 실행 명령을 바꾸고, 프로젝트 안이며 주제에 설정 키가 있으면 `## 지금 값` 절을 더한다. 값은 [setting_value](../../../src/projinit/help.py#setting_value)가 글로 바꾼다. 참과 거짓은 `true`와 `false`, 목록은 쉼표로 잇고 여덟을 넘으면 개수만, 빈 값은 `(비어 있음)`이다.
+- [main](../../../src/projinit/help.py#main): `--root`(기본은 지금 폴더)에 설정 파일이 있고 읽히면 프로젝트 안으로 본다. 위 폴더는 찾지 않는다. 다른 명령과 같다.
+
+[tests/unit/test_help.py](../../../tests/unit/test_help.py)가 7절의 1~6과 3.1절의 동작을 검사한다. 설정 표의 키는 `config.py`의 `_KEYS`와 `workflow.stop_limit`, `[team]`의 키, `integrations.orca.enabled`다. `[template]`은 프로젝트가 키를 정하는 표라 넣지 않는다.
