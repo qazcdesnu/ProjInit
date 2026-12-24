@@ -188,12 +188,22 @@
 
 ## M20 처음 쓰는 경험과 도움말
 
-- [ ] M20-T1 설계: 도움말 원본과 주제, 사람이 쓰는 명령과 hook용 명령 나누기, 상태 보기, 첫 마일스톤 전 설정 안내, 웹 시작
+- [x] M20-T1 설계: 도움말 원본과 주제, 사람이 쓰는 명령과 hook용 명령 나누기, 상태 보기, 첫 마일스톤 전 설정 안내, 웹 시작
 - [ ] M20-T2 도움말 원본, `projinit help <주제>`, 도움말 skill, 빠진 도움말 검사
+  - 의존: M20-T1
+  - 쓰기 범위: `src/projinit/**`, `tests/unit/**`, `plugins/**`, `knowledge/semantic/design/Guide.md`
+  - 완료 조건: `uv run python -m unittest tests.unit.test_help`
 - [ ] M20-T3 `projinit status`와 명령 목록 정리
+  - 의존: M20-T2
+  - 쓰기 범위: `src/projinit/**`, `tests/unit/**`, `knowledge/semantic/design/Guide.md`
+  - 완료 조건: `uv run python -m unittest tests.unit.test_status tests.unit.test_help tests.unit.test_cli`
 - [ ] M20-T4 첫 마일스톤 전 설정 안내와 다시 보기
+  - 의존: M20-T2
+  - 쓰기 범위: `knowledge/procedural/**`, `src/projinit/**`, `tests/unit/**`, `knowledge/semantic/design/Guide.md`
 - [ ] M20-T5 Claude Code 웹 시작 문장, 템플릿 저장소, README 다시 쓰기
+  - 의존: M20-T2, M20-T3, M20-T4
 - [ ] M20-T6 ProjInit을 모르는 사람의 첫 사용과 웹만 쓰는 사용으로 확인하고 릴리스
+  - 의존: M20-T5
 
 ## M21 언어를 고르는 템플릿
 
