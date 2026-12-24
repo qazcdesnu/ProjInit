@@ -74,6 +74,7 @@ COMMANDS: tuple[Command, ...] = (
     Command("init", HUMAN, "폴더를 초기화하거나 공통 파일을 다시 만든다", "start"),
     Command("upgrade", HUMAN, "초기화한 프로젝트를 새 ProjInit 버전으로 올린다", "upgrade"),
     Command("help", HUMAN, "주제별 도움말을 보여 준다", "start"),
+    Command("status", HUMAN, "지금 설정과 할 일을 한 화면에 보여 준다", "start"),
     Command("workflow", HUMAN, "작업 방식(PR 단위, 질문 시점, 갱신 PR)을 보거나 바꾼다", "workflow"),
     Command("team", HUMAN, "팀을 켜고 끄고, 역할과 작업자 칸을 보거나 바꾼다", "team"),
     Command("check", HUMAN, "모든 검사와 프로젝트의 테스트를 한 번에 돌린다", "checks"),
@@ -128,6 +129,8 @@ _VALUES: dict[str, Callable[[Config], object]] = {
 _VALUES_HEADING = "## 지금 값"
 _EMPTY = "(비어 있음)"
 _LIST_LIMIT = 8
+_HUMAN_TITLE = "사람이 쓰는 명령"
+_NEXT = "명령마다의 옵션은 `projinit <명령> --help`로, 주제별 도움말은 `projinit help`로 본다."
 
 
 def topic_path(key: str) -> Path:
@@ -210,6 +213,45 @@ def render_topic(key: str, config: Config | None = None) -> str:
         return text
     values = [f"- `{setting}`: `{setting_value(config, setting)}`" for setting in TOPICS[key]]
     return text + "\n" + "\n".join([_VALUES_HEADING, "", *values]) + "\n"
+
+
+def _command_lines(kind: str) -> list[str]:
+    commands = [command for command in COMMANDS if command.kind == kind]
+    width = max(len(command.name) for command in commands)
+    return [f"  {command.name.ljust(width)}  {command.summary}" for command in commands]
+
+
+def usage() -> str:
+    """Return the text of projinit --help: the commands people use, the ones agents use, then the hook ones.
+
+    @doc: knowledge/semantic/design/Guide.md#32-projinit---help와-명령의-종류
+    """
+    hooks = ", ".join(command.name for command in COMMANDS if command.kind == HOOK)
+    lines = [
+        "ProjInit: 프로젝트에 문서와 코드의 규칙을 깔고, 에이전트가 그 규칙대로 일하게 한다.",
+        "",
+        "쓰는 법: projinit <명령> [옵션]",
+        "",
+        _HUMAN_TITLE,
+        *_command_lines(HUMAN),
+        "",
+        "에이전트가 쓰는 명령",
+        *_command_lines(RECORD),
+        "",
+        "hook과 CI가 부르는 명령",
+        f"  {hooks}",
+        "",
+        _NEXT,
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def unknown_command(name: str) -> str:
+    """Return what to write to standard error for a command projinit does not have.
+
+    @doc: knowledge/semantic/design/Guide.md#32-projinit---help와-명령의-종류
+    """
+    return "\n".join([f"모르는 명령: {name}", "", _HUMAN_TITLE, *_command_lines(HUMAN), "", _NEXT]) + "\n"
 
 
 def _project_config(root: Path) -> Config | None:

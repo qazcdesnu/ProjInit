@@ -21,6 +21,7 @@ from pathlib import Path
 from projinit.check_rules import SOURCE_ENV
 from projinit.check_tasks import BASE_ENV, ROADMAP_DOC, RUN_LOG_DOC, parse_roadmap, parse_run_log, run_tasks
 from projinit.config import AGENTS, ConfigError, Project, load_project, report_config_error
+from projinit.help import run_command
 from projinit.report import running_agents
 from projinit.signals import check_fail_entries, report_signals, upgrade_fix_entries
 from projinit.system import shell_arguments, utf8_env
@@ -55,6 +56,7 @@ FIX_HINTS = {
 }
 _COMMAND_HINT = "출력을 보고 코드나 테스트를 고친다."
 _DELEGATE = "사람이 커밋하다 막혔으면 Claude에게 \"검사 실패를 고쳐 줘\"라고 맡길 수 있다."
+_HELP_HINT = "검사기마다 무엇을 보고 어떻게 고치는지는 `{command} help checks`로 본다."
 _POST_EDIT_CHECKS = ("check_docs", "check_tasks")
 _PATCH_PATH_RE = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$", re.MULTILINE)
 
@@ -176,10 +178,11 @@ def run_staged(project: Project) -> list[CheckResult] | None:
         return results
 
 
-def summarize(results: list[CheckResult]) -> str:
-    """Describe the failed checks with the tail of their output.
+def summarize(results: list[CheckResult], command: str = "projinit") -> str:
+    """Describe the failed checks with the tail of their output, then where the help on the checkers is.
 
     @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
+    @doc: knowledge/semantic/design/Guide.md#6-막혔을-때의-안내
     """
     sections = []
     for result in results:
@@ -189,7 +192,7 @@ def summarize(results: list[CheckResult]) -> str:
         hint = FIX_HINTS.get(result.name, _COMMAND_HINT)
         sections.append(f"[{result.name}] 실패 (종료 코드 {result.returncode})\n{tail}\n고치는 법: {hint}")
     if sections:
-        sections.append(_DELEGATE)
+        sections += [_HELP_HINT.format(command=command), _DELEGATE]
     return "\n\n".join(sections)
 
 
@@ -252,7 +255,7 @@ def post_edit_response(project: Project, payload: object, agent: str = "claude")
     if all(result.returncode == 0 for result in results):
         return quiet
     notice = report_signals(project, failure_entries(results))
-    return HookResponse(2, stderr=_with_notice(f"편집 뒤 빠른 검사가 실패했다. 편집 중이면 계속해도 된다.\n\n{summarize(results)}", notice))
+    return HookResponse(2, stderr=_with_notice(f"편집 뒤 빠른 검사가 실패했다. 편집 중이면 계속해도 된다.\n\n{summarize(results, run_command(project.config))}", notice))
 
 
 @dataclass(frozen=True)
@@ -415,7 +418,9 @@ def autonomous_run_response(project: Project, session_id: str, stop_hook_active:
     return _system_message(f"{message} {notice}" if notice else message)
 
 
-def stop_hook_response(results: list[CheckResult], stop_hook_active: bool, agent: str = "claude") -> HookResponse:
+def stop_hook_response(
+    results: list[CheckResult], stop_hook_active: bool, agent: str = "claude", command: str = "projinit"
+) -> HookResponse:
     """Block the first attempt to stop on a failed check; let a repeated attempt through.
 
     @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
@@ -430,7 +435,7 @@ def stop_hook_response(results: list[CheckResult], stop_hook_active: bool, agent
         "검증 검사가 실패했습니다. 실패를 고치거나, 진행 중인 작업이라 일부러 남기는 실패면 "
         "그 이유를 사용자에게 보고하세요."
     )
-    return HookResponse(2, stderr=f"{guide}\n\n{summarize(results)}")
+    return HookResponse(2, stderr=f"{guide}\n\n{summarize(results, command)}")
 
 
 def _read_stop_input() -> tuple[str, bool]:
@@ -484,7 +489,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         session_id, stop_hook_active = _read_stop_input()
         results = run_all(project)
-        response = stop_hook_response(results, stop_hook_active, args.agent)
+        response = stop_hook_response(results, stop_hook_active, args.agent, run_command(project.config))
         if all(result.returncode == 0 for result in results):
             response = autonomous_run_response(project, session_id, stop_hook_active) or response
         elif response.exit_code == 2:
@@ -515,7 +520,7 @@ def main(argv: list[str] | None = None) -> int:
         if notice:
             print(f"\n{notice}")
     if failed:
-        print(f"\n{summarize(results)}")
+        print(f"\n{summarize(results, run_command(project.config))}")
         return 1
     return 0
 

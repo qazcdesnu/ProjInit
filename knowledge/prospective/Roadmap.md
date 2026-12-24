@@ -193,7 +193,7 @@
   - 의존: M20-T1
   - 쓰기 범위: `src/projinit/**`, `tests/unit/**`, `plugins/**`, `knowledge/semantic/design/Guide.md`
   - 완료 조건: `uv run python -m unittest tests.unit.test_help`
-- [~] M20-T3 `projinit status`와 명령 목록 정리
+- [x] M20-T3 `projinit status`와 명령 목록 정리
   - 의존: M20-T2
   - 쓰기 범위: `src/projinit/**`, `tests/unit/**`, `knowledge/semantic/design/Guide.md`
   - 완료 조건: `uv run python -m unittest tests.unit.test_status tests.unit.test_help tests.unit.test_cli`

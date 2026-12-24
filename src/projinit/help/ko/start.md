@@ -56,6 +56,7 @@ claude
 
 ### 다음에 볼 것
 
+- 지금 설정과 할 일은 `<projinit> status`로 본다. 말로는 "지금 설정 보여 줘"라고 한다.
 - 도움말을 말로 물으려면 `/guide`(Codex는 `$guide`)를 쓴다.
 - 첫 마일스톤 전에 에이전트가 설정을 안내한다: `<projinit> help setup`
 - 낯선 낱말은 `<projinit> help terms`

@@ -143,6 +143,49 @@ class MissingHelpTests(unittest.TestCase):
                 self.assertTrue(name in commands or f"`{name}`" in texts or f"`/{name}`" in texts)
 
 
+_KINDS = {
+    "human": ["init", "upgrade", "help", "status", "workflow", "team", "check", "memory", "rules", "feedback", "tasks", "trace"],
+    "record": ["task", "issue", "event", "fact", "run", "handoff", "worktree"],
+    "hook": ["commit-msg", "commits", "pr-order", "context", "team-board", "team-guard", "team-report"],
+}
+
+
+class UsageTests(unittest.TestCase):
+    """The text of projinit --help and of an unknown command.
+
+    @doc: knowledge/semantic/design/Guide.md#32-projinit---help와-명령의-종류
+    """
+
+    def test_kinds_of_the_commands_are_those_of_the_design(self) -> None:
+        for kind, names in _KINDS.items():
+            with self.subTest(kind=kind):
+                self.assertEqual([command.name for command in guide.COMMANDS if command.kind == kind], names)
+
+    def test_usage_shows_the_three_kinds_in_order_and_ends_with_the_help_command(self) -> None:
+        text = guide.usage()
+        human, record, hook = (text.index(title) for title in ("사람이 쓰는 명령", "에이전트가 쓰는 명령", "hook과 CI가 부르는 명령"))
+        self.assertLess(human, record)
+        self.assertLess(record, hook)
+        for command in guide.COMMANDS:
+            with self.subTest(command=command.name):
+                position = text.index(command.name, {"human": human, "record": record, "hook": hook}[command.kind])
+                if command.kind != guide.HOOK:
+                    self.assertIn(f"  {command.summary}\n", text)
+                    self.assertLess(position, hook)
+        self.assertIn("  " + ", ".join(_KINDS["hook"]) + "\n", text)
+        self.assertNotIn("커밋 메시지를 검사한다", text)
+        self.assertIn("`projinit help`", text.rstrip().splitlines()[-1])
+
+    def test_unknown_command_names_it_and_lists_the_human_commands_only(self) -> None:
+        text = guide.unknown_command("stauts")
+        self.assertTrue(text.startswith("모르는 명령: stauts\n"))
+        for name in _KINDS["human"]:
+            self.assertRegex(text, rf"(?m)^  {name} ")
+        self.assertNotIn("team-guard", text)
+        self.assertNotIn("에이전트가 쓰는 명령", text)
+        self.assertIn("`projinit help`", text)
+
+
 class HelpCommandTests(RepoTestCase):
     """What the help command shows inside and outside a project.
 

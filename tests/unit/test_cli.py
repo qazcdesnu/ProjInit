@@ -5,7 +5,7 @@
 
 import io
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
 from projinit import cli
@@ -26,8 +26,26 @@ class CliTest(unittest.TestCase):
         checked.assert_called_once_with(["--message-file", "MSG", "--root", "x"])
 
     def test_unknown_subcommand_is_rejected(self) -> None:
-        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-            cli.main(["nope"])
+        error = io.StringIO()
+        with redirect_stderr(error):
+            self.assertEqual(cli.main(["nope"]), 2)
+        self.assertIn("모르는 명령: nope", error.getvalue())
+        self.assertIn("  status ", error.getvalue())
+
+    def test_no_argument_and_help_print_the_usage_in_three_groups(self) -> None:
+        for arguments in ([], ["--help"], ["-h"]):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                self.assertEqual(cli.main(arguments), 0)
+            text = output.getvalue()
+            self.assertLess(text.index("사람이 쓰는 명령"), text.index("에이전트가 쓰는 명령"))
+            self.assertLess(text.index("에이전트가 쓰는 명령"), text.index("hook과 CI가 부르는 명령"))
+            self.assertIn("projinit help", text)
+
+    def test_help_of_a_subcommand_goes_to_the_subcommand(self) -> None:
+        with mock.patch.dict(cli._SUBCOMMANDS, {"team": mock.Mock(return_value=0)}):
+            self.assertEqual(cli.main(["team", "--help"]), 0)
+            cli._SUBCOMMANDS["team"].assert_called_once_with(["--help"])
 
 
 if __name__ == "__main__":

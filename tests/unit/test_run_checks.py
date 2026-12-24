@@ -80,6 +80,12 @@ class RunChecksTest(unittest.TestCase):
         self.assertTrue(summary.endswith('Claude에게 "검사 실패를 고쳐 줘"라고 맡길 수 있다.'))
         self.assertEqual(summarize([_PASS]), "")
 
+    def test_summary_points_to_the_checks_topic_once_with_the_command_of_the_project(self) -> None:
+        summary = summarize([_FAIL, CheckResult("uv run pytest", 1, "boom\n")], "uv run projinit")
+        self.assertEqual(summary.count("help checks"), 1)
+        self.assertIn("`uv run projinit help checks`", summary)
+        self.assertIn("`projinit help checks`", summarize([_FAIL]))
+
 
 
 class AutonomousRunTest(RepoTestCase):

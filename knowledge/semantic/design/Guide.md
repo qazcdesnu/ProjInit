@@ -250,11 +250,12 @@ T3과 T4는 T2에 기댄다. T3과 T4는 서로 기대지 않는다. T5는 T2~T4
 
 ## 11. 정한 것
 
-공개 인터페이스라 미루지 않고 사용자가 정했다(E213, E214).
+공개 인터페이스라 미루지 않고 사용자가 정했다(E213, E214, E225).
 
 1. 도움말 skill의 이름은 `guide`다(4절).
 2. hook이 부르는 명령은 이름을 그대로 두고 도움말에서만 나눈다(3.2절).
 3. 템플릿 저장소 `qazcdesnu/projinit-template`을 M20-T5에서 만든다(9.2절).
+4. `status --json`은 화면의 줄마다 열쇠 하나인 객체이고 읽지 못한 줄은 `null`이다. 설정 파일을 읽지 못하면 오류를 알리고 종료 코드 1이다(3.3절, E225).
 
 리드가 정한 것:
 
@@ -282,3 +283,30 @@ T3과 T4는 T2에 기댄다. T3과 T4는 서로 기대지 않는다. T5는 T2~T4
 - [main](../../../src/projinit/help.py#main): `--root`(기본은 지금 폴더)에 설정 파일이 있고 읽히면 프로젝트 안으로 본다. 위 폴더는 찾지 않는다. 다른 명령과 같다.
 
 [tests/unit/test_help.py](../../../tests/unit/test_help.py)가 7절의 1~6과 3.1절의 동작을 검사한다. 설정 표의 키는 `config.py`의 `_KEYS`와 `workflow.stop_limit`, `[team]`의 키, `integrations.orca.enabled`다. `[template]`은 프로젝트가 키를 정하는 표라 넣지 않는다.
+
+### 12.2 상태 보기와 명령 목록 (M20-T3)
+
+[src/projinit/status.py](../../../src/projinit/status.py)가 3.3절과 3.4절을 구현한다.
+
+- [cli.main](../../../src/projinit/cli.py#main): 인자가 없거나 `-h`, `--help`면 `usage()`를 출력하고 종료 코드 0이다. 모르는 명령이면 `unknown_command()`를 표준 오류에 적고 종료 코드 2다. 그 밖에는 남은 인자를 하위 명령에 그대로 넘긴다. argparse를 쓰지 않아 하위 명령의 `--help`는 하위 명령이 받는다.
+
+- [StatusLine](../../../src/projinit/status.py#StatusLine): 줄 하나. 열쇠, 이름, 보일 글, `--json`의 값, 도움말 주제. 검토 대기와 진행 중의 주제는 `workflow`다.
+- [read_status](../../../src/projinit/status.py#read_status): 여덟 줄을 차례로 읽는다. 한 줄을 읽다 어떤 예외가 나도 그 줄만 [UNKNOWN](../../../src/projinit/status.py#UNKNOWN)(`확인하지 못함`)이고 값은 `null`이다.
+  - 버전: 설정에 버전이 없으면(실행 명령을 지정한 프로젝트) 실행 중인 패키지의 버전이다. 새 버전은 `최신`, `새 버전 <x.y.z>이 있음`, `새 버전 확인하지 못함`, `--offline`이면 `새 버전은 묻지 않음`이다.
+  - 팀: 끄면 `끔`, 켜면 역할 수와 작업자 칸 수.
+  - 자료 폴더: 폴더마다 파일 수(`.git` 안은 빼고).
+  - 개선 보고: 모드와, 상태가 `초안`이나 `링크`인 초안의 수. git 저장소가 아니면 0이다.
+  - 검토 대기: `[x]`가 아닌 항목의 수. 목록이 없으면 0이다.
+  - 진행 중: 진행 중 기록(과 기록 조각)의 ID와 제목, 자율 실행 기록에 지금 실행이 있으면 그 상태와 범위. 인계가 쓰는 [ongoing_records](../../../src/projinit/handoff.py#ongoing_records)와 [current_run](../../../src/projinit/handoff.py#current_run)으로 읽는다.
+- [render_status](../../../src/projinit/status.py#render_status): 줄마다 이름, 글, 괄호 안의 `<projinit> help <주제>` 차례로 만든다.
+- [remote_tags](../../../src/projinit/status.py#remote_tags): 설정의 `source`(없으면 기본 출처)에서 `git+`를 뗀 주소로 `git ls-remote --tags`를 [REMOTE_TIMEOUT](../../../src/projinit/status.py#REMOTE_TIMEOUT)초 제한으로 부른다. 비밀번호를 묻지 않게 하고, 실패하면 `None`이다. [latest_version](../../../src/projinit/status.py#latest_version)이 가장 높은 `v<x.y.z>` 태그를 고른다.
+- [main](../../../src/projinit/status.py#main): `--json`은 줄의 열쇠(`version`, `agents`, `workflow`, `team`, `materials`, `feedback`, `reviews`, `ongoing`)에서 값으로 가는 객체 하나다. 설정 파일이 없으면 표준 오류에 알리고 1, 설정을 읽지 못하면 설정 오류를 알리고 1이다.
+
+명령 목록과 실패했을 때의 안내:
+
+- [usage](../../../src/projinit/help.py#usage): 3.2절의 글 전체. 사람 명령과 기록 명령은 이름과 한 줄 설명, hook 명령은 이름만 한 줄이다. 끝 줄이 `projinit help`를 안내한다.
+- [unknown_command](../../../src/projinit/help.py#unknown_command): "모르는 명령: <이름>"과 사람 명령 목록, 같은 끝 줄.
+- `COMMANDS`의 `status`는 주제가 `start`다.
+- [summarize](../../../src/projinit/run_checks.py#summarize): 실패 요약의 끝, 맡기는 말 앞에 `<projinit> help checks`를 안내하는 줄을 한 번 둔다. 실행 명령은 부르는 쪽이 넘기고 기본은 `projinit`이다.
+
+[tests/unit/test_status.py](../../../tests/unit/test_status.py)가 상태 보기를 검사한다. 원격을 묻는 `remote_tags`를 갈아 끼워 네트워크를 쓰지 않는다. `tests/unit/test_help.py`가 명령의 종류와 `usage`, `unknown_command`를 검사한다.

@@ -63,8 +63,12 @@ def _entries(record: Record, section: str) -> list[str]:
     return entries
 
 
-def _ongoing(project: Project) -> list[Record]:
-    """Return the ongoing records, then the in-progress fragments of work without one."""
+def ongoing_records(project: Project) -> list[Record]:
+    """Return the ongoing records, then the in-progress fragments of work without one.
+
+    @doc: knowledge/semantic/design/LongRun.md#93-구현
+    @doc: knowledge/semantic/design/Guide.md#122-상태-보기와-명령-목록-m20-t3
+    """
     path = project.doc_path(ONGOING_DOC)
     records = parse_records(path)[0] if path.is_file() else []
     known = {record.id for record in records}
@@ -74,7 +78,12 @@ def _ongoing(project: Project) -> list[Record]:
     return records
 
 
-def _run(project: Project) -> AutonomousRun | None:
+def current_run(project: Project) -> AutonomousRun | None:
+    """Return the autonomous run in the run log now, or None when there is no log or no run.
+
+    @doc: knowledge/semantic/design/LongRun.md#93-구현
+    @doc: knowledge/semantic/design/Guide.md#122-상태-보기와-명령-목록-m20-t3
+    """
     path = project.doc_path(RUN_LOG_DOC)
     return parse_run_log(path)[0] if path.is_file() else None
 
@@ -151,10 +160,10 @@ def handoff_text(project: Project) -> str:
     branch = _branch(project.root)
     if branch:
         lines.append(f"- 브랜치: {branch}")
-    run = _run(project)
+    run = current_run(project)
     if run is not None:
         lines.append(_run_line(project, run))
-    records = _ongoing(project)
+    records = ongoing_records(project)
     for record in records[:_MAX_WORKS]:
         lines += _work_lines(record)
     if len(records) > _MAX_WORKS:
@@ -187,7 +196,7 @@ def handoff_context(project: Project) -> str:
 
     @doc: knowledge/semantic/design/LongRun.md#92-세션-시작-안내에-넣기
     """
-    return handoff_text(project) if _ongoing(project) or _run(project) is not None else ""
+    return handoff_text(project) if ongoing_records(project) or current_run(project) is not None else ""
 
 
 def main(argv: list[str] | None = None) -> int:
