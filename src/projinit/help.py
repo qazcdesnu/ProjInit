@@ -5,6 +5,7 @@
 """
 
 import argparse
+import re
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -130,6 +131,9 @@ _VALUES_HEADING = "## 지금 값"
 _EMPTY = "(비어 있음)"
 _LIST_LIMIT = 8
 _HUMAN_TITLE = "사람이 쓰는 명령"
+_SETUP_TABLE_HEADING = "## 설정"
+_REGION_OPEN_RE = re.compile(r"<!-- projinit:help (\S+) -->")
+_REGION_CLOSE = "<!-- /projinit:help -->"
 _NEXT = "명령마다의 옵션은 `projinit <명령> --help`로, 주제별 도움말은 `projinit help`로 본다."
 
 
@@ -190,15 +194,20 @@ def run_command(config: Config | None) -> str:
     return (projinit_command(config) if config is not None else None) or "projinit"
 
 
+def _topic_table() -> list[str]:
+    lines = ["| 주제 | 제목 | 설명 |", "| --- | --- | --- |"]
+    for key in TOPICS:
+        title, summary = topic_heading(key)
+        lines.append(f"| `{key}` | {title} | {summary} |")
+    return lines
+
+
 def render_topic_list(config: Config | None = None) -> str:
     """Return the topic list: key, title and one-line summary of each topic, and where to go next.
 
     @doc: knowledge/semantic/design/Guide.md#31-projinit-help
     """
-    lines = ["# ProjInit 도움말", "", "| 주제 | 제목 | 설명 |", "| --- | --- | --- |"]
-    for key in TOPICS:
-        title, summary = topic_heading(key)
-        lines.append(f"| `{key}` | {title} | {summary} |")
+    lines = ["# ProjInit 도움말", "", *_topic_table()]
     lines += ["", f"`{COMMAND_MARK} help <주제>`로 자세히, `{COMMAND_MARK} status`로 지금 설정을 본다."]
     return "\n".join(lines).replace(COMMAND_MARK, run_command(config)) + "\n"
 
@@ -287,5 +296,103 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+class ReadmeError(Exception):
+    """Help regions of a README that cannot be rewritten: an unknown region name or a region left open.
+
+    @doc: knowledge/semantic/design/Guide.md#83-readme의-도움말-구역
+    """
+
+
+def _commands_region() -> list[str]:
+    rows = [f"| `projinit {command.name}` | {command.summary} |" for command in COMMANDS if command.kind == HUMAN]
+    return ["| 명령 | 하는 일 |", "| --- | --- |", *rows]
+
+
+def _setup_region() -> list[str]:
+    section = read_topic("setup").split(f"\n{_SETUP_TABLE_HEADING}\n", 1)[1].split("\n## ", 1)[0]
+    return [line for line in section.splitlines() if line.startswith("|")]
+
+
+# Region name -> the lines the help source gives for it.
+# @doc: knowledge/semantic/design/Guide.md#83-readme의-도움말-구역
+README_REGIONS: dict[str, Callable[[], list[str]]] = {
+    "commands": _commands_region,
+    "topics": _topic_table,
+    "setup": _setup_region,
+}
+
+
+def readme_region(name: str) -> str:
+    """Return the text of one help region of the README, with plain projinit as the run command.
+
+    @doc: knowledge/semantic/design/Guide.md#83-readme의-도움말-구역
+    """
+    if name not in README_REGIONS:
+        raise ReadmeError(f"모르는 구역: {name} ({', '.join(README_REGIONS)} 중 하나여야 함)")
+    # A README is read outside any project, so the command mark becomes the plain command.
+    return "\n".join(README_REGIONS[name]()).replace(COMMAND_MARK, "projinit") + "\n"
+
+
+def rewrite_readme(text: str) -> tuple[str, list[str]]:
+    """Return a README with every help region rewritten from the source, and the names of the regions that differed.
+
+    @doc: knowledge/semantic/design/Guide.md#83-readme의-도움말-구역
+    """
+    written: list[str] = []
+    changed: list[str] = []
+    region: str | None = None
+    old: list[str] = []
+    for line in text.splitlines(keepends=True):
+        opened = _REGION_OPEN_RE.fullmatch(line.rstrip("\r\n"))
+        if region is None:
+            written.append(line)
+            if opened:
+                region, old = opened.group(1), []
+        elif opened:
+            raise ReadmeError(f"구역 {region}을 닫는 표시({_REGION_CLOSE})가 없음")
+        elif line.rstrip("\r\n") == _REGION_CLOSE:
+            new = readme_region(region)
+            if "".join(old) != new:
+                changed.append(region)
+            written += [new, line]
+            region = None
+        else:
+            old.append(line)
+    if region is not None:
+        raise ReadmeError(f"구역 {region}을 닫는 표시({_REGION_CLOSE})가 없음")
+    return "".join(written), changed
+
+
+def readme_main(argv: list[str] | None = None) -> int:
+    """Rewrite the help regions of a README, or with --check only tell which differ; return the exit code.
+
+    @doc: knowledge/semantic/design/Guide.md#83-readme의-도움말-구역
+    """
+    use_utf8_streams()
+    parser = argparse.ArgumentParser(prog="python -m projinit.help", description="README의 도움말 구역을 원본에서 다시 쓴다")
+    parser.add_argument("--readme", required=True, type=Path, help="도움말 구역이 있는 파일")
+    parser.add_argument("--check", action="store_true", help="쓰지 않고, 원본과 다른 구역이 있으면 종료 코드 1")
+    args = parser.parse_args(argv)
+    try:
+        # newline="" keeps the line ends as they are, so the text outside the regions is not touched.
+        with args.readme.open(encoding="utf-8", newline="") as file:
+            text = file.read()
+        new, changed = rewrite_readme(text)
+    except (OSError, UnicodeDecodeError, ReadmeError) as error:
+        print(f"{args.readme}: {error}", file=sys.stderr)
+        return 1
+    if not changed:
+        print(f"{args.readme}: 도움말 구역이 원본과 같음")
+        return 0
+    if args.check:
+        print(f"{args.readme}: 원본과 다른 도움말 구역: {', '.join(changed)}", file=sys.stderr)
+        return 1
+    args.readme.write_text(new, encoding="utf-8", newline="\n")
+    print(f"{args.readme}: 도움말 구역을 다시 씀: {', '.join(changed)}")
+    return 0
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    # The README tool is for developing ProjInit itself, so only this entry takes --readme; projinit help does not.
+    arguments = sys.argv[1:]
+    sys.exit(readme_main(arguments) if any(argument.startswith("--readme") for argument in arguments) else main(arguments))

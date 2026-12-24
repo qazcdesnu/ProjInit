@@ -230,8 +230,9 @@ README의 맨 앞쪽에 Claude Code 웹에 붙여 넣을 문장 하나를 둔다
 공개 저장소 `qazcdesnu/projinit-template`을 만들고 GitHub의 템플릿 저장소로 표시한다(E214).
 
 - 내용은 빈 폴더에 `projinit init`을 한 결과 그대로와, 다음 할 일을 적은 README다: Claude Code(웹이나 터미널)에서 이 저장소를 열고 `/start`라고 한다.
-- 커밋은 하나다. 템플릿에서 만든 저장소는 그 커밋 하나에서 시작하므로, 첫 작업이 `main`이 이미 있는 저장소에서도 되는지 M20-T5가 확인한다.
-- 릴리스마다 리드가 새 버전으로 다시 만들어 올린다. 릴리스 절차([패키지 설계](Package.md))에 한 줄을 더한다.
+- 커밋은 하나다. 템플릿에서 만든 저장소는 그 커밋 하나가 있는 `main`에서 시작하므로, 첫 작업은 다른 작업처럼 작업 브랜치와 PR로 한다. 이것이 되는지 M20-T6이 확인한다.
+- 릴리스마다 리드가 새 버전으로 다시 만들어 올린다([패키지 설계의 릴리스 절차](Package.md#11-릴리스-절차)). [`.github/template.sh`](../../../.github/template.sh)가 그 버전으로 빈 폴더를 초기화하고 [`.github/template/README.md`](../../../.github/template/README.md)를 넣어 커밋 하나로 만든다. 템플릿은 새 프로젝트의 작업이 아니므로 그 커밋은 hook을 건너뛴다.
+- 저장소는 M20의 릴리스(0.14.0) 때 처음 만든다. 그 전의 버전으로 만들면 도움말과 설정 안내가 없는 템플릿이 되기 때문이다.
 - 갱신 PR을 여는 CI는 `workflow --upgrade-pr`이 이미 한다. 템플릿 저장소도 이를 켠 채로 둔다.
 
 ## 10. 작업 나누기
@@ -310,3 +311,15 @@ T3과 T4는 T2에 기댄다. T3과 T4는 서로 기대지 않는다. T5는 T2~T4
 - [summarize](../../../src/projinit/run_checks.py#summarize): 실패 요약의 끝, 맡기는 말 앞에 `<projinit> help checks`를 안내하는 줄을 한 번 둔다. 실행 명령은 부르는 쪽이 넘기고 기본은 `projinit`이다.
 
 [tests/unit/test_status.py](../../../tests/unit/test_status.py)가 상태 보기를 검사한다. 원격을 묻는 `remote_tags`를 갈아 끼워 네트워크를 쓰지 않는다. `tests/unit/test_help.py`가 명령의 종류와 `usage`, `unknown_command`를 검사한다.
+
+### 12.3 README의 도움말 구역 (M20-T5)
+
+[src/projinit/help.py](../../../src/projinit/help.py)가 8.3절과 7절의 7을 구현한다.
+
+- [README_REGIONS](../../../src/projinit/help.py#README_REGIONS): 구역 이름에서 그 글을 만드는 함수로 가는 표. `commands`는 사람 명령의 표(열: 명령, 하는 일), `topics`는 주제 목록의 표(`projinit help`가 보이는 것과 같은 표), `setup`은 `setup` 주제의 `## 설정` 절에 있는 표다.
+- [readme_region](../../../src/projinit/help.py#readme_region): 구역 하나의 글. `<projinit>` 자리에는 `projinit`을 쓴다. 모르는 이름이면 [ReadmeError](../../../src/projinit/help.py#ReadmeError)다.
+- [rewrite_readme](../../../src/projinit/help.py#rewrite_readme): 글을 받아 구역마다 여는 표시 줄과 닫는 표시 줄 사이를 원본의 글로 바꾼 글과, 달랐던 구역의 이름을 돌려준다. 표시는 줄 하나를 다 차지해야 한다. 표시 줄과 구역 밖은 그대로 둔다. 닫기 전에 다른 구역이 열리거나 끝까지 닫지 않으면 `ReadmeError`다.
+- [readme_main](../../../src/projinit/help.py#readme_main): `--readme <파일> [--check]`. 다른 구역이 없으면 쓰지 않고 0이다. `--check`면 쓰지 않고 다른 구역의 이름을 표준 오류에 적으며 1이다. 아니면 LF로 쓰고 0이다. 읽지 못하거나 `ReadmeError`면 쓰지 않고 1이다.
+- `--readme`는 `python -m projinit.help`로 부를 때만 받는다. `projinit help`가 부르는 `main`은 받지 않는다.
+
+`tests/unit/test_help.py`가 위와, 저장소의 README.md에 구역이 있으면 원본과 같은지(7절의 7)를 검사한다. 표시가 없으면 통과한다.

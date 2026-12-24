@@ -8,6 +8,7 @@ import contextlib
 import io
 import re
 import unittest
+from pathlib import Path
 
 from projinit import cli, config, help as guide, template
 from projinit.run_checks import CHECKS
@@ -253,3 +254,95 @@ class HelpCommandTests(RepoTestCase):
         with contextlib.redirect_stdout(out):
             self.assertEqual(cli.main(["help", "terms", "--root", str(self.root)]), 0)
         self.assertTrue(out.getvalue().startswith("# 용어\n"))
+
+
+_REPO_README = Path(__file__).resolve().parents[2] / "README.md"
+_README = "# 제목\n\n앞 글 `<projinit>`\n\n<!-- projinit:help {name} -->\n옛 글\n<!-- /projinit:help -->\n\n뒤 글\n"
+
+
+def _readme(*args: str) -> tuple[int, str, str]:
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = guide.readme_main(list(args))
+    return code, out.getvalue(), err.getvalue()
+
+
+class ReadmeRegionTests(RepoTestCase):
+    """The help regions of a README, rewritten from the help source and checked against it.
+
+    @doc: knowledge/semantic/design/Guide.md#83-readme의-도움말-구역
+    @doc: knowledge/semantic/design/Guide.md#7-빠진-도움말-검사
+    """
+
+    def test_regions_come_from_the_source_with_the_plain_command(self) -> None:
+        commands = guide.readme_region("commands")
+        for command in guide.COMMANDS:
+            self.assertEqual(f"| `projinit {command.name}` | {command.summary} |\n" in commands, command.kind == guide.HUMAN)
+        topics = guide.readme_region("topics")
+        for key in guide.TOPICS:
+            title, summary = guide.topic_heading(key)
+            self.assertIn(f"| `{key}` | {title} | {summary} |\n", topics)
+        setup = guide.readme_region("setup")
+        self.assertTrue(setup.startswith("| 설정 | 쉬운 설명 | 기본 |\n| --- | --- | --- |\n"))
+        self.assertEqual(len(setup.splitlines()), 10)
+        self.assertNotIn("적용", setup)
+        for name in guide.README_REGIONS:
+            text = guide.readme_region(name)
+            self.assertNotIn("<projinit>", text)
+            self.assertTrue(all(line.startswith("|") for line in text.splitlines()))
+
+    def test_rewrites_only_between_the_marks_with_lf(self) -> None:
+        text = "".join(_README.format(name=name) for name in guide.README_REGIONS)
+        path = self.write("README.md", text)
+        code, out, _ = _readme("--readme", str(path))
+        self.assertEqual(code, 0)
+        self.assertIn("commands, topics, setup", out)
+        written = path.read_bytes()
+        self.assertNotIn(b"\r", written)
+        expected = text
+        for name in guide.README_REGIONS:
+            expected = expected.replace(f"{name} -->\n옛 글\n", f"{name} -->\n{guide.readme_region(name)}", 1)
+        self.assertEqual(written.decode("utf-8"), expected)
+        self.assertEqual(_readme("--readme", str(path), "--check")[0], 0)
+        self.assertEqual(path.read_bytes(), written)
+
+    def test_check_writes_nothing_and_names_the_regions_that_differ(self) -> None:
+        text = _README.format(name="topics").replace("옛 글\n", guide.readme_region("topics")) + _README.format(name="setup")
+        path = self.write("README.md", text)
+        code, _, err = _readme("--readme", str(path), "--check")
+        self.assertEqual(code, 1)
+        self.assertIn("원본과 다른 도움말 구역: setup", err)
+        self.assertNotIn("topics", err)
+        self.assertEqual(path.read_text(encoding="utf-8"), text)
+
+    def test_unknown_region_open_region_and_missing_file_fail_without_writing(self) -> None:
+        cases = {
+            "모르는 구역: nope": _README.format(name="nope"),
+            "닫는 표시": _README.format(name="topics").replace("<!-- /projinit:help -->\n", ""),
+            "구역 commands을 닫는 표시": "<!-- projinit:help commands -->\n<!-- projinit:help topics -->\n<!-- /projinit:help -->\n",
+        }
+        for message, text in cases.items():
+            with self.subTest(message=message):
+                path = self.write("README.md", text)
+                code, _, err = _readme("--readme", str(path))
+                self.assertEqual(code, 1)
+                self.assertIn(message, err)
+                self.assertEqual(path.read_text(encoding="utf-8"), text)
+        self.assertEqual(_readme("--readme", str(self.root / "none.md"))[0], 1)
+
+    def test_text_without_regions_is_left_alone(self) -> None:
+        self.assertEqual(guide.rewrite_readme("# 제목\r\n\r\n글\r\n"), ("# 제목\r\n\r\n글\r\n", []))
+
+    def test_help_command_does_not_take_readme(self) -> None:
+        path = self.write("README.md", _README.format(name="topics"))
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as raised:
+            guide.main(["--readme", str(path)])
+        self.assertEqual(raised.exception.code, 2)
+        self.assertIn("옛 글", path.read_text(encoding="utf-8"))
+
+    def test_regions_of_the_repository_readme_are_the_source(self) -> None:
+        # The README has no regions until the lead puts the marks in; then they must match the source.
+        with _REPO_README.open(encoding="utf-8", newline="") as file:
+            text = file.read()
+        self.assertEqual(guide.rewrite_readme(text)[1], [])
+

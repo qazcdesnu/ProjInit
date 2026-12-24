@@ -3,6 +3,36 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md), [M13 기록 명령과 가벼운 규칙](Done-M13.md), [M14 안전한 갱신](Done-M14.md), [M15 두 에이전트 같은 수준](Done-M15.md), [M16 추적과 어긋남, 기억 점검](Done-M16.md), [M17 긴 실행, 팀, Orca 결합](Done-M17.md), [M18 측정](Done-M18.md), [M19 배우는 고리와 개선 보고](Done-M19.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## M20-T5 Claude Code 웹 시작 문장, 템플릿 저장소, README 다시 쓰기
+
+- 시작일: 2026-12-24
+- 완료일: 2026-12-24
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-24: 작업을 시작했다.
+- 2026-12-24: 완료 절차의 `facts` 절차: 올리지 않음: 결정은 S16과 Guide.md 9.2절에 있다
+- 2026-12-24: 완료 절차의 정본 병합: Guide.md 9.2절과 12.3절, Package.md 11절(릴리스 절차)
+
+### 결정 사항
+- 없음
+
+### 변경 파일
+- `.DS_Store`, `.github/template.sh`, `.github/template/README.md`, `README.md`, `knowledge/semantic/design/Guide.md`, `knowledge/semantic/design/Package.md`, `src/projinit/help.py`, `tests/unit/test_help.py`
+
+### 결과
+- README를 처음 쓰는 사람의 순서로 다시 쓰고 웹 시작 문장을 넣었다. 도움말 구역 셋은 원본에서 채우고 테스트가 지킨다. 템플릿 저장소를 만드는 스크립트와 릴리스 절차를 더했고, 저장소는 0.14.0 릴리스 때 만든다
+- 다시 볼 문서 절: knowledge/semantic/design/Guide.md#121-도움말-원본과-projinit-help-m20-t2 ↔ src/projinit/help.py#render_topic_list: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Guide.md#31-projinit-help ↔ src/projinit/help.py#render_topic_list: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다
+
+### 검증
+- test_help 29개 통과, README --check 종료 코드 0, template.sh를 0.13.0으로 실행해 확인, 평가자 수락 권고. 전체 테스트는 M20-T6에서 돌린다
+
+
 ## M20-T3 `projinit status`와 명령 목록 정리
 
 - 시작일: 2026-12-24
