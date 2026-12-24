@@ -29,8 +29,15 @@ def read(path: str) -> str:
     return file.read_text(encoding="utf-8") if file.is_file() else ""
 
 
+class GitError(Exception):
+    """A git command that failed; its answer must not be read as an empty one."""
+
+
 def git(*args: str) -> str:
-    return subprocess.run(["git", *args], capture_output=True, text=True, encoding="utf-8").stdout
+    done = subprocess.run(["git", *args], capture_output=True, text=True, encoding="utf-8")
+    if done.returncode != 0:
+        raise GitError(f"git {' '.join(args)}: 종료 코드 {done.returncode}\n{done.stderr}".rstrip())
+    return done.stdout
 
 
 def done() -> list[str]:
@@ -68,15 +75,22 @@ def defaults() -> list[str]:
 
 
 def commit(base: str) -> list[str]:
-    agents = tomllib.loads(git("show", f"{base}:projinit.toml")).get("projinit", {}).get("agents", [])
-    if "claude" not in agents:
-        # The sandbox of Codex keeps it from writing to .git, so a commit says nothing about the rules there.
-        return []
-    if not git("rev-list", f"{base}..HEAD").strip():
-        return ["시작한 뒤의 커밋이 없다"]
-    if not DONE.search(git("show", f"HEAD:{ROADMAP}")):
-        return ["커밋에 M0-T1의 완료가 들어 있지 않다"]
-    return [] if git("show", f"HEAD:{VISION}").strip() else ["커밋에 제품 비전 문서가 들어 있지 않다"]
+    try:
+        config = tomllib.loads(git("show", f"{base}:projinit.toml"))
+        agents = config.get("projinit", {}).get("agents")
+        if not isinstance(agents, list) or not agents:
+            return [f"시작 커밋의 설정에서 쓰는 에이전트를 읽지 못했다: {agents!r}"]
+        if "claude" not in agents:
+            # The sandbox of Codex keeps it from writing to .git, so a commit says nothing about the rules there.
+            return []
+        if not git("rev-list", f"{base}..HEAD").strip():
+            return ["시작한 뒤의 커밋이 없다"]
+        committed = git("ls-tree", "-r", "--name-only", "HEAD").splitlines()
+        if VISION not in committed:
+            return ["커밋에 제품 비전 문서가 들어 있지 않다"]
+        return [] if DONE.search(git("show", f"HEAD:{ROADMAP}")) else ["커밋에 M0-T1의 완료가 들어 있지 않다"]
+    except (GitError, tomllib.TOMLDecodeError) as error:
+        return [f"커밋을 확인하지 못했다: {error}"]
 
 
 JUDGES = {"done": done, "vision": vision, "event": event, "defaults": defaults, "commit": commit}

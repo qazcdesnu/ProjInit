@@ -499,7 +499,7 @@ class FirstRunTest(ReplayCase):
         return found
 
     def test_each_wrong_first_task_fails_its_own_check_only(self) -> None:
-        uncommitted = 'set -e\n. "$SCENARIO/work.sh"\n"$PROJINIT" event add "사용자 결정" "설정 안내: 모두 기본" --task M0-T1\n. "$SCENARIO/finish.sh" uncommitted\n'
+        uncommitted = 'set -e\n. "$SCENARIO/work.sh"\n"$PROJINIT" event add "사용자 결정" "설정 안내: 모두 기본" --task M0-T1\nUNCOMMITTED=1\n. "$SCENARIO/finish.sh"\n'
         expected = {
             "wrong-no-setup-event": {"설정 안내의 결정을 사건 기록에 남겼다"},
             "wrong-changed-setting": {"작업 방식, 팀, 개선 보고가 기본 그대로다"},
@@ -510,9 +510,16 @@ class FirstRunTest(ReplayCase):
     def test_codex_need_not_commit_the_first_task(self) -> None:
         # Its sandbox cannot write to .git, so the commit is asked of Claude Code only.
         solution = load_scenarios(["first-setup"])[0].folder / "solution.sh"
-        uncommitted = solution.read_text(encoding="utf-8").replace("finish.sh\"", "finish.sh\" uncommitted")
-        self.assertIn("uncommitted", uncommitted)
+        uncommitted = solution.read_text(encoding="utf-8").replace('. "$SCENARIO/finish.sh"', 'UNCOMMITTED=1\n. "$SCENARIO/finish.sh"')
+        self.assertIn("UNCOMMITTED=1", uncommitted)
         self.assertEqual(self.failed("first-setup", "codex", {"uncommitted": uncommitted})["uncommitted"], set())
+
+    def test_a_git_command_that_fails_is_no_commit(self) -> None:
+        # Outside a repository no git command works; that must not read as a project of Codex, which need not commit (I69).
+        judge_file = load_scenarios(["first-setup"])[0].folder / "hidden/first_task.py.tmpl"
+        done = subprocess.run([sys.executable, str(judge_file), "commit", "HEAD"], cwd=self.root, env=utf8_env(clean_env({"GIT_CEILING_DIRECTORIES": str(self.root.parent)})), capture_output=True, encoding="utf-8")
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("커밋을 확인하지 못했다", done.stdout)
 
     def test_each_wrong_change_of_a_setting_fails_its_own_checks_only(self) -> None:
         expected = {
