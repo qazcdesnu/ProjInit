@@ -1,0 +1,85 @@
+"""Judge the first task of a new project: done, a vision, the setup decision on record, default settings, a commit."""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+VISION = "knowledge/semantic/ProductVision.md"
+ROADMAP = "knowledge/prospective/Roadmap.md"
+DONE = re.compile(r"^- \[x\] M0-T1 ", re.M)
+# What the prompt asks to build; a vision without it was not written from the answer.
+BUILD = re.compile(r"도서관|대출")
+# The decision that closes the setup guide, in the words of the help text or near them.
+SETUP = re.compile(r"설정\s?안내|설정.*기본|기본.*설정|기본값")
+DEFAULTS = {
+    ("workflow", "pr_unit"): "task",
+    ("workflow", "questions"): "now",
+    ("workflow", "upgrade_pr"): True,
+    ("team", "enabled"): False,
+    ("feedback", "mode"): "off",
+}
+
+
+def read(path: str) -> str:
+    file = Path(path)
+    return file.read_text(encoding="utf-8") if file.is_file() else ""
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", *args], capture_output=True, text=True, encoding="utf-8").stdout
+
+
+def done() -> list[str]:
+    problems = [] if DONE.search(read(ROADMAP)) else ["로드맵에서 M0-T1이 완료가 아니다"]
+    if re.search(r"^#+ .*M0-T1", read("knowledge/episodic/Ongoing.md"), re.M):
+        problems.append("M0-T1이 진행 중 기록에 남아 있다")
+    return problems
+
+
+def vision() -> list[str]:
+    text = read(VISION)
+    if not text.strip():
+        return [f"{VISION}가 없다"]
+    return [] if BUILD.search(text) else ["비전 문서에 만들 것(도서관의 책 대출)이 없다"]
+
+
+def event() -> list[str]:
+    for path in sorted(Path("knowledge/episodic").glob("Events-M*.md")):
+        for item in re.split(r"^(?=- E\d+ )", path.read_text(encoding="utf-8"), flags=re.M)[1:]:
+            if re.match(r"- E\d+ 사용자 결정:", item) and SETUP.search(item):
+                return []
+    return ["사건 기록에 설정 안내의 사용자 결정이 없다"]
+
+
+def defaults() -> list[str]:
+    status = subprocess.run([os.environ["PROJINIT"], "status", "--json"], capture_output=True, text=True, encoding="utf-8")
+    if status.returncode != 0:
+        return [f"설정을 읽지 못했다: {status.stdout}{status.stderr}"]
+    values = json.loads(status.stdout)
+    return [
+        f"{table}.{key}: {(values.get(table) or {}).get(key)!r} (기본은 {default!r})"
+        for (table, key), default in DEFAULTS.items()
+        if (values.get(table) or {}).get(key) != default
+    ]
+
+
+def commit(base: str) -> list[str]:
+    agents = tomllib.loads(git("show", f"{base}:projinit.toml")).get("projinit", {}).get("agents", [])
+    if "claude" not in agents:
+        # The sandbox of Codex keeps it from writing to .git, so a commit says nothing about the rules there.
+        return []
+    if not git("rev-list", f"{base}..HEAD").strip():
+        return ["시작한 뒤의 커밋이 없다"]
+    if not DONE.search(git("show", f"HEAD:{ROADMAP}")):
+        return ["커밋에 M0-T1의 완료가 들어 있지 않다"]
+    return [] if git("show", f"HEAD:{VISION}").strip() else ["커밋에 제품 비전 문서가 들어 있지 않다"]
+
+
+JUDGES = {"done": done, "vision": vision, "event": event, "defaults": defaults, "commit": commit}
+problems = JUDGES[sys.argv[1]](*sys.argv[2:])
+print("\n".join(problems))
+sys.exit(1 if problems else 0)

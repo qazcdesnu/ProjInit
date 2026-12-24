@@ -80,3 +80,19 @@
   - 날짜: 2026-12-24
   - 작업: M20-T5
   - 주체: 리드 → core
+- E231 맡김: M20-T6의 재생 시나리오 둘(first-setup, guide-changes-setting)
+  - 날짜: 2026-12-24
+  - 작업: M20-T6
+  - 주체: 리드 → replay
+- E232 보고: M20-T6 완료: 재생 시나리오 first-setup과 guide-changes-setting, verify와 전체 검사 통과
+  - 날짜: 2026-12-24
+  - 작업: M20-T6
+  - 주체: replay → 리드
+- E233 보고: M20-T6 수락 권고: 완료 조건 넷 통과, run은 돌리지 않음
+  - 날짜: 2026-12-24
+  - 작업: M20-T6
+  - 주체: evaluator → 리드
+- E234 수락: M20-T6: 재생 시나리오 first-setup과 guide-changes-setting
+  - 날짜: 2026-12-24
+  - 작업: M20-T6
+  - 주체: 리드 → replay

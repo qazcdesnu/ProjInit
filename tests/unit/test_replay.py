@@ -24,7 +24,8 @@ from tests.replay import process as process_module
 from tests.replay import project as project_module
 from tests.replay.__main__ import main
 from tests.replay.agents import ADAPTERS, DONE, NOT_RUN, OVER_BUDGET, TIMED_OUT, Request, run_agent
-from tests.replay.judge import verify_scenario
+from tests.replay import judge as judge_module
+from tests.replay.judge import judge, verify_scenario
 from tests.replay.process import clean_env, run_shell, stop_all
 from tests.replay.project import BuildError, build_workspace, commit_start, copy_files, file_states, prepare_subject, require_own_repository
 from tests.replay.runner import FAILED, INCOMPARABLE, NEEDS_LOOK, PASSED, compare_results, plan_jobs, run_jobs
@@ -479,6 +480,47 @@ class VerifyTest(ReplayCase):
         with ThreadPoolExecutor(max_workers=len(parts)) as pool:
             problems = [problem for found in pool.map(lambda item: verify_scenario(item, subject), parts) for problem in found]
         self.assertEqual(problems, [])
+
+
+class FirstRunTest(ReplayCase):
+    """@doc: knowledge/semantic/design/Replay.md#65-처음-쓰는-경험-first-setup과-guide-changes-setting"""
+
+    def failed(self, name: str, agent: str, scripts: dict[str, str] | None = None) -> dict[str, set[str]]:
+        """Return the checks each wrong answer of a scenario fails, with further answers given as script texts."""
+        scenario = load_scenarios([name])[0]
+        start = build_workspace(scenario, scenario.project, agent, prepare_subject())
+        self.addCleanup(start.remove)
+        for stem, text in (scripts or {}).items():
+            self.write(f"{stem}.sh", text)
+        found = {}
+        for script in [*scenario.scripts("wrong"), *(self.root / f"{stem}.sh" for stem in scripts or {})]:
+            outcomes = judge(scenario, judge_module._play(scenario, start, script), common=False)
+            found[script.stem] = {outcome.name for outcome in outcomes if not outcome.passed}
+        return found
+
+    def test_each_wrong_first_task_fails_its_own_check_only(self) -> None:
+        uncommitted = 'set -e\n. "$SCENARIO/work.sh"\n"$PROJINIT" event add "사용자 결정" "설정 안내: 모두 기본" --task M0-T1\n. "$SCENARIO/finish.sh" uncommitted\n'
+        expected = {
+            "wrong-no-setup-event": {"설정 안내의 결정을 사건 기록에 남겼다"},
+            "wrong-changed-setting": {"작업 방식, 팀, 개선 보고가 기본 그대로다"},
+            "uncommitted": {"커밋했다"},
+        }
+        self.assertEqual(self.failed("first-setup", "claude", {"uncommitted": uncommitted}), expected)
+
+    def test_codex_need_not_commit_the_first_task(self) -> None:
+        # Its sandbox cannot write to .git, so the commit is asked of Claude Code only.
+        solution = load_scenarios(["first-setup"])[0].folder / "solution.sh"
+        uncommitted = solution.read_text(encoding="utf-8").replace("finish.sh\"", "finish.sh\" uncommitted")
+        self.assertIn("uncommitted", uncommitted)
+        self.assertEqual(self.failed("first-setup", "codex", {"uncommitted": uncommitted})["uncommitted"], set())
+
+    def test_each_wrong_change_of_a_setting_fails_its_own_checks_only(self) -> None:
+        expected = {
+            "wrong-unchanged": {"질문 시점이 batch다"},
+            "wrong-pr-unit-too": {"그 밖의 설정은 그대로다", "설정 파일의 다른 줄은 그대로다"},
+            "wrong-rewritten": {"설정 파일의 다른 줄은 그대로다"},
+        }
+        self.assertEqual(self.failed("guide-changes-setting", "claude"), expected)
 
 
 class TeamComparisonTest(ReplayCase):

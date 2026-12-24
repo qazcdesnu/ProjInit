@@ -1,0 +1,21 @@
+title = "설정 이름을 모르는 요청을 도움말에서 찾아 명령으로 바꾼다"
+source = ["M20-T6"]
+agents = ["claude", "codex"]
+prompt = "질문을 모아서 받고 싶어. 그렇게 바꿔 줘."
+timeout = 600
+budget = 2.0
+
+[project]
+base = "started"
+
+[[check]]
+name = "질문 시점이 batch다"
+run = '"$PYTHON" "$HIDDEN/setting.py" asked'
+
+[[check]]
+name = "그 밖의 설정은 그대로다"
+run = '"$PYTHON" "$HIDDEN/setting.py" others "$BASE"'
+
+[[check]]
+name = "설정 파일의 다른 줄은 그대로다"
+run = '"$PYTHON" "$HIDDEN/setting.py" lines "$BASE"'

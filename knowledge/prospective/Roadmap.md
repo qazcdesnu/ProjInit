@@ -202,7 +202,7 @@
   - 쓰기 범위: `knowledge/procedural/**`, `src/projinit/**`, `tests/unit/**`, `knowledge/semantic/design/Guide.md`
 - [x] M20-T5 Claude Code 웹 시작 문장, 템플릿 저장소, README 다시 쓰기
   - 의존: M20-T2, M20-T3, M20-T4
-- [ ] M20-T6 ProjInit을 모르는 사람의 첫 사용과 웹만 쓰는 사용으로 확인하고 릴리스
+- [~] M20-T6 ProjInit을 모르는 사람의 첫 사용과 웹만 쓰는 사용으로 확인하고 릴리스
   - 의존: M20-T5
 
 ## M21 언어를 고르는 템플릿
