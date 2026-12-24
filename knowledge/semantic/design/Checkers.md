@@ -15,10 +15,11 @@ uv run python -m projinit.check_hooks       # 강제 장치(Stop hook, pre-commi
 uv run python -m projinit.check_commits     # 커밋 메시지 이력 검사 (--message-file, --subject·--branch로 다른 검사)
 uv run python -m projinit.check_pr_order --pr <번호> --open-prs <파일>   # PR 순서 검사
 uv run python -m projinit.check_materials   # 자료 폴더(reference/, legacy/, private/) 검사
+uv run python -m projinit.check_rules       # 규칙 변경 관문 (--message-file로 commit-msg 단계)
 uv run projinit context                     # 세션 시작 안내 출력 (검사 아님)
 ```
 
-`projinit` 명령의 하위 명령 가운데 다음은 이 절에서 다룬다. `trace`는 [포인터 질의](Trace.md#5-포인터-질의-m16-t4)를, `tasks`, `handoff`, `worktree`는 [긴 실행과 병렬 작업 설계](Parallel.md)를, 기록 명령은 [25절](#25-기록-명령)을 본다. `init`은 [초기화 명령](Templates.md#9-초기화-명령)을, `upgrade`는 [갱신 명령](Templates.md#10-갱신-명령)을, `context`는 [세션 시작 안내](#16-세션-시작-안내)를 부른다. 나머지 넷 중 `check`는 `projinit.run_checks`, `commits`는 `projinit.check_commits`, `pr-order`는 `projinit.check_pr_order`의 `main`에 나머지 인자를 넘기고, `commit-msg <파일>`은 `projinit.check_commits`의 `main`에 `--message-file <파일>`과 나머지 인자를 넘긴다. [src/projinit/cli.py](../../../src/projinit/cli.py)의 [main](../../../src/projinit/cli.py#main)이 진입점이다. 검사 하나만 돌릴 때는 모듈을 직접 실행한다. 다른 프로젝트에서는 `uv run projinit` 대신 설정에서 만든 명령(`uvx --from …`)을 쓴다([설정](#11-설정)).
+`projinit` 명령의 하위 명령 가운데 다음은 이 절에서 다룬다. `trace`는 [포인터 질의](Trace.md#5-포인터-질의-m16-t4)를, `rules`와 `feedback`은 [배우는 고리 설계](Learning.md)를, `tasks`, `handoff`, `worktree`는 [긴 실행과 병렬 작업 설계](Parallel.md)를, 기록 명령은 [25절](#25-기록-명령)을 본다. `init`은 [초기화 명령](Templates.md#9-초기화-명령)을, `upgrade`는 [갱신 명령](Templates.md#10-갱신-명령)을, `context`는 [세션 시작 안내](#16-세션-시작-안내)를 부른다. 나머지 넷 중 `check`는 `projinit.run_checks`, `commits`는 `projinit.check_commits`, `pr-order`는 `projinit.check_pr_order`의 `main`에 나머지 인자를 넘기고, `commit-msg <파일>`은 `projinit.check_commits`의 `main`에 `--message-file <파일>`과 나머지 인자를 넘긴 뒤 `projinit.check_rules`의 `main`에 `--message-file <파일>`을 넘기고 둘 중 큰 종료 코드를 돌려준다. [src/projinit/cli.py](../../../src/projinit/cli.py)의 [main](../../../src/projinit/cli.py#main)이 진입점이다. 검사 하나만 돌릴 때는 모듈을 직접 실행한다. 다른 프로젝트에서는 `uv run projinit` 대신 설정에서 만든 명령(`uvx --from …`)을 쓴다([설정](#11-설정)).
 
 - 문제가 없으면 종료 코드 0으로 끝나고 통과 요약을 한 줄 출력한다.
 - 문제가 있으면 문제마다 `<저장소 기준 경로>:<줄>: <메시지>` 형식으로 한 줄씩 출력하고 종료 코드 1로 끝난다.
@@ -216,6 +217,8 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 
 ### 6.1 사건 기록 검사
 
+사건에 선택 필드 `규칙`이 있으면 `<규칙 문서 이름>#<절 번호>` 형식과 그 문서와 절이 실제로 있는지 본다(M19-T2, [배우는 고리 설계 10.5절](Learning.md#105-사건과-검토-대기-목록)).
+
 [src/projinit/events.py](../../../src/projinit/events.py)가 [사건 기록](../../procedural/TaskRule.md#610-사건-기록)을 해석하고 검사한다. git을 읽는 일은 [main](../../../src/projinit/check_tasks.py#main)이 하고, 이 모듈은 받은 내용만 본다.
 
 - [EVENTS_GLOB](../../../src/projinit/events.py#EVENTS_GLOB): 사건 기록 이름 `Events-M*.md`. 완료 문서와 같은 폴더에 있다.
@@ -320,6 +323,8 @@ hook이 실행할 명령은 고정하지 않고 [설정](#11-설정)에서 만�
 
 ## 9. 일괄 실행과 자동 실행
 
+pre-commit, Stop, 편집 뒤 검사가 ProjInit 검사기 실패로 막으면 `check-fail` 신호를, pre-commit은 갱신 뒤 다음 커밋에서 `upgrade-fix` 신호를 적는다. 신호 기록이 실패해도 결과는 바뀌지 않는다(M19-T2, [배우는 고리 설계 10.2절](Learning.md#102-신호를-적는-곳)).
+
 검사기를 작업자의 기억에 맡기지 않고 자동으로 실행한다([제품 비전](../ProductVision.md#4-구성-초안)). 장치는 두 가지이며 서로 다른 구멍을 막는다.
 
 | 장치 | 실행 시점 | 실패하면 |
@@ -342,7 +347,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 
 **상수와 자료형**
 
-- [CHECKS](../../../src/projinit/run_checks.py#CHECKS): 실행할 검사기의 (이름, 모듈) 목록. `check_docs`, `check_pointers`, `check_tasks`, `check_hooks`, `check_commits`(이력 검사), `check_template`, `check_materials` 순서다. 검사기는 `--root`로 루트를 넘긴다. 그 뒤에 설정의 `check.commands`를 하나씩 루트에서 셸 명령으로 실행하며, 명령 문자열을 그 검사의 이름으로 쓴다.
+- [CHECKS](../../../src/projinit/run_checks.py#CHECKS): 실행할 검사기의 (이름, 모듈) 목록. `check_docs`, `check_pointers`, `check_tasks`, `check_hooks`, `check_commits`(이력 검사), `check_template`, `check_materials`, `check_rules`(규칙 변경 관문, [배우는 고리 설계 12절](Learning.md#12-구현-m19-t3)) 순서다. 검사기는 `--root`로 루트를 넘긴다. 그 뒤에 설정의 `check.commands`를 하나씩 루트에서 셸 명령으로 실행하며, 명령 문자열을 그 검사의 이름으로 쓴다.
 - [CheckResult](../../../src/projinit/run_checks.py#CheckResult): 검사 하나의 결과. 이름, 종료 코드, 출력(표준 출력과 표준 오류를 합친 것)을 가진다.
 - [HookResponse](../../../src/projinit/run_checks.py#HookResponse): hook에 돌려줄 응답. 종료 코드, 표준 출력, 표준 오류를 가진다.
 
@@ -350,7 +355,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 
 - [run_all](../../../src/projinit/run_checks.py#run_all): `Project`를 받아 `CHECKS`를 차례로 현재 Python 인터프리터의 하위 프로세스로, 이어서 `check.commands`를 셸로 실행해 `CheckResult` 목록을 돌려준다. 하나가 실패해도 나머지를 실행한다. 프로젝트 명령은 git hook이 자기 저장소를 위해 넣은 `GIT_INDEX_FILE`, `GIT_DIR`, `GIT_WORK_TREE`를 뺀 환경에서 돌린다. 테스트가 임시 저장소를 만들어 git을 부를 때 hook의 저장소를 건드리지 않게 하기 위해서다(I53).
 - [staged_snapshot](../../../src/projinit/run_checks.py#staged_snapshot): 루트를 받아 스테이징한 내용의 스냅숏을 담은 임시 git 작업 폴더(worktree)를 여는 context manager다. 루트에서 `git write-tree`로 인덱스의 트리를 만들고, 임시 폴더에 `git worktree add --detach`로 HEAD를 꺼낸 뒤 `git read-tree --reset -u <트리>`로 그 트리를 올린다. 그래서 스냅숏의 인덱스와 파일이 커밋될 내용과 같고, HEAD와 이력은 원래 저장소의 것이다. 끝나면 `git worktree remove --force`로 지운다. HEAD가 없거나 인덱스에 충돌이 있어 트리를 만들 수 없으면 None을 준다. git hook이 넘기는 `GIT_INDEX_FILE`은 루트의 `write-tree`에만 쓰고, 임시 폴더의 git 명령과 검사기에서는 `GIT_DIR`, `GIT_WORK_TREE`와 함께 뺀다.
-- [run_staged](../../../src/projinit/run_checks.py#run_staged): `Project`를 받아 `staged_snapshot` 안에서 그 폴더를 루트로 `CHECKS`만 돌린 `CheckResult` 목록을 돌려준다. 프로젝트 명령은 돌리지 않는다. 스냅숏을 만들 수 없으면 None이다.
+- [run_staged](../../../src/projinit/run_checks.py#run_staged): `Project`를 받아 `staged_snapshot` 안에서 그 폴더를 루트로 `CHECKS`만 돌린 `CheckResult` 목록을 돌려준다. 검사기 환경에 원래 루트를 `PROJINIT_SOURCE_ROOT`로 넘겨, worktree마다 따로인 `MERGE_HEAD`를 규칙 변경 관문이 원래 작업 트리에서 보게 한다([배우는 고리 설계 12절](Learning.md#12-구현-m19-t3)). 프로젝트 명령은 돌리지 않는다. 스냅숏을 만들 수 없으면 None이다.
 - [FIX_HINTS](../../../src/projinit/run_checks.py#FIX_HINTS): 검사기 이름마다 고치는 법 한 줄. 프로젝트 명령에는 공통 안내를 쓴다.
 - [summarize](../../../src/projinit/run_checks.py#summarize): 실패한 검사마다 이름, 출력의 마지막 40줄, `고치는 법:` 한 줄을 모으고, 끝에 사람이 Claude에게 맡기는 말("검사 실패를 고쳐 줘")을 붙인 요약 문자열을 만든다.
 - [post_edit_response](../../../src/projinit/run_checks.py#post_edit_response): PostToolUse 입력(JSON)에서 [edited_paths](../../../src/projinit/run_checks.py#edited_paths)가 읽은 파일(Claude Code는 `tool_input.file_path`, Codex는 `tool_input.command` 패치의 `*** Add File:`·`Update File:`·`Delete File:`·`Move to:` 줄, 입력의 `cwd` 기준) 가운데 저장소 안의 `.md` 파일이 있으면 `check_docs`와 `check_tasks`만 돌린다. 실패하면 요약과 "편집 중이면 계속해도 된다"를 담아 종료 코드 2(표준 오류는 에이전트에게 전달된다)를, 그 밖에는 0을 돌려준다. `--agent codex`면 0일 때 `{}`를 출력한다.
@@ -367,6 +372,8 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
   - `--hook stop`: 표준 입력의 JSON에서 `session_id`와 `stop_hook_active`를 읽고, 검사가 모두 통과했으면 `autonomous_run_response`를, 응답이 없거나 실패가 있으면 `stop_hook_response`를 써서 그대로 출력하고 끝난다. 입력이 비었거나 JSON이 아니면 `stop_hook_active`를 거짓으로 본다.
 
 ## 10. 커밋 메시지 검사기
+
+commit-msg(`--message-file`)로 막으면 문제마다 `check-fail` 신호를 적는다(M19-T2, [배우는 고리 설계 10.2절](Learning.md#102-신호를-적는-곳)).
 
 [src/projinit/check_commits.py](../../../src/projinit/check_commits.py)는 [커밋 규칙](../../procedural/CommitRule.md)의 메시지 형식과 [PR 규칙](../../procedural/PullRequestRule.md)의 브랜치 이름·PR 제목을 검사한다. 세 가지 쓰임(이력, 커밋 시점, PR)은 [검증 도구](../../procedural/VerificationTools.md#10-커밋-메시지-검사기)에 있다.
 
@@ -394,7 +401,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [CLAUDE_ENTRY](../../../src/projinit/config.py#CLAUDE_ENTRY): Claude Code가 읽는 파일 `CLAUDE.md`. 진입 문서를 `@` import로 가져온다(M15-T2).
 - [PR_UNITS](../../../src/projinit/config.py#PR_UNITS): PR 단위 `task`, `milestone`.
 - [QUESTION_MODES](../../../src/projinit/config.py#QUESTION_MODES): 질문 시점 `now`, `batch`.
-- [Config](../../../src/projinit/config.py#Config): 설정 값. `version`, `source`, `command`, `agents`(기본 `claude` 하나), `knowledge`(기본 `knowledge`), `entry`(기본 `AGENTS.md`, M15-T2 전에는 `CLAUDE.md`), `code_roots`(기본 `src`, `tests`), `reference`(기본 `reference`), `legacy`(기본 `legacy`), `private`(기본 `private`), `check_commands`(기본 없음), `commit_baseline`(기본 빈 문자열), `pr_unit`(`workflow.pr_unit`, 기본 `task`), `questions`(`workflow.questions`, 기본 `now`), `host_branches`(`workflow.host_branches`, 기본 `claude/*` 하나), `upgrade_pr`(`workflow.upgrade_pr`, 참·거짓, 기본 참), `stop_limit`(`workflow.stop_limit`, 1 이상의 정수, 기본 3, [긴 실행과 병렬 작업 설계 3절](Parallel.md#3-완료-판정과-반복-상한-m17-t3)), `orca`(`integrations.orca.enabled`, 기본 거짓, [6절](Parallel.md#6-orca-최소-결합-m17-t5)), `template`(`[template]` 표의 (키, 값) 목록, 기본 없음)을 가진다. [Config.template_values](../../../src/projinit/config.py#Config.template_values)는 그것을 사전으로 돌려준다.
+- [Config](../../../src/projinit/config.py#Config): 설정 값. `version`, `source`, `command`, `agents`(기본 `claude` 하나), `knowledge`(기본 `knowledge`), `entry`(기본 `AGENTS.md`, M15-T2 전에는 `CLAUDE.md`), `code_roots`(기본 `src`, `tests`), `reference`(기본 `reference`), `legacy`(기본 `legacy`), `private`(기본 `private`), `check_commands`(기본 없음), `commit_baseline`(기본 빈 문자열), `pr_unit`(`workflow.pr_unit`, 기본 `task`), `questions`(`workflow.questions`, 기본 `now`), `host_branches`(`workflow.host_branches`, 기본 `claude/*` 하나), `upgrade_pr`(`workflow.upgrade_pr`, 참·거짓, 기본 참), `stop_limit`(`workflow.stop_limit`, 1 이상의 정수, 기본 3, [긴 실행과 병렬 작업 설계 3절](Parallel.md#3-완료-판정과-반복-상한-m17-t3)), `orca`(`integrations.orca.enabled`, 기본 거짓, [6절](Parallel.md#6-orca-최소-결합-m17-t5)), `template`(`[template]` 표의 (키, 값) 목록, 기본 없음), `rule_check_paths`(`rules.check_paths`, 규칙 변경 관문이 검사 설정으로 볼 경로 glob 목록, 기본 없음, [배우는 고리 설계 12절](Learning.md#12-구현-m19-t3)), `feedback`(`feedback.mode`, `off`·`batch`·`now`, 기본 `off`, [14절](Learning.md#141-설정과-명령))을 가진다. [Config.template_values](../../../src/projinit/config.py#Config.template_values)는 그것을 사전으로 돌려준다.
 - [Project](../../../src/projinit/config.py#Project): 검사할 프로젝트. 루트 절대 경로와 `Config`를 가지며, [Project.knowledge_dir](../../../src/projinit/config.py#Project.knowledge_dir), [Project.entry_doc](../../../src/projinit/config.py#Project.entry_doc), [Project.index_doc](../../../src/projinit/config.py#Project.index_doc), [Project.code_roots](../../../src/projinit/config.py#Project.code_roots), [Project.reference_dir](../../../src/projinit/config.py#Project.reference_dir), [Project.legacy_dir](../../../src/projinit/config.py#Project.legacy_dir), [Project.private_dir](../../../src/projinit/config.py#Project.private_dir)로 경로를 돌려준다. [Project.doc_path](../../../src/projinit/config.py#Project.doc_path)는 문서 이름을 받아 `DOC_KINDS`가 정한 종류 폴더 안의 경로를 돌려준다. `Project.entry_docs`는 진입 문서 경로 목록이다. `paths.entry`의 문서와, `codex`를 켰으면 `CODEX_ENTRY`다(둘이 같은 파일이면 하나). [Project.in_materials](../../../src/projinit/config.py#Project.in_materials)는 경로가 세 자료 폴더 중 하나의 안에 있는지, [Project.in_private](../../../src/projinit/config.py#Project.in_private)는 로컬 자료 폴더 자신이거나 그 안에 있는지 돌려준다.
 - [ConfigError](../../../src/projinit/config.py#ConfigError): 설정 오류. 메시지와 줄 번호(모르면 1)를 가진다.
 - [load_config](../../../src/projinit/config.py#load_config): 루트의 설정 파일을 읽어 `Config`를 돌려준다. 파일이 없으면 기본값이다. TOML 형식 오류, 모르는 표나 키, 형이 틀린 값(문자열이어야 하는 곳에 다른 값, 문자열 목록이어야 하는 곳에 다른 값), `AGENTS`에 없는 에이전트 이름, 옛 키 `paths.docs`(`upgrade`로 `paths.knowledge`로 바꾸라는 메시지), `PR_UNITS`에 없는 PR 단위, `QUESTION_MODES`에 없는 질문 시점은 `ConfigError`다.
@@ -577,6 +584,8 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 [tests/unit/test_team.py](../../../tests/unit/test_team.py)가 칸 설정과 오류, 칸 배정, 스펙 동기화를 확인한다.
 
 ## 25. 기록 명령
+
+`event add --rule <규칙 ID>`는 사건에 `- 규칙:` 필드를 적는다. 규칙 ID가 없는 문서나 절이면 쓰지 않는다(M19-T2, [배우는 고리 설계 10.5절](Learning.md#105-사건과-검토-대기-목록)).
 
 [src/projinit/records.py](../../../src/projinit/records.py)는 [검증 도구의 기록 명령](../../procedural/VerificationTools.md#19-기록-명령)을 구현한다. 설계는 [기록 명령 설계](Records.md)다. 문서를 해석하는 일은 [작업 관리 검사기](#6-작업-관리-검사기)의 해석 함수를 쓰고, 쓰는 일은 줄 단위로 넣고 바꾼다.
 

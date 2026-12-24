@@ -10,6 +10,7 @@ from pathlib import Path
 
 from projinit.config import Project
 from projinit.doclib import Problem, iter_prose_lines
+from projinit.rule_ids import RuleSection, rule_id_format, rule_problem
 
 # @doc: knowledge/semantic/design/Checkers.md#61-사건-기록-검사
 EVENTS_GLOB = "Events-M*.md"
@@ -20,6 +21,9 @@ EVENT_KINDS = ("사용자 요청", "사용자 결정", "맡김", "보고", "수�
 # @doc: knowledge/semantic/design/Checkers.md#61-사건-기록-검사
 # @doc: knowledge/semantic/design/Team.md#14-실제-사용-기록에서-고친-것-i46
 REJECT_CRITERIA = ("보고 충돌", "지나치게 구체적", "지나치게 넓음", "결정 충돌", "근거 없음", "완료 조건 미달")
+
+# @doc: knowledge/semantic/design/Learning.md#105-사건과-검토-대기-목록
+RULE_FIELD = "규칙"
 
 _EVENT_RE = re.compile(r"^- E(\d+) ([^:]+): \S")
 _DETAIL_RE = re.compile(r"^\s+- ([^:]+):\s*(.*)$")
@@ -81,14 +85,20 @@ def find_event_files(project: Project) -> list[Path]:
 
 
 def check_events(
-    files: dict[Path, list[Event]], known: set[str], milestones: set[int], frozen: dict[Path, set[str]] | None = None
+    files: dict[Path, list[Event]],
+    known: set[str],
+    milestones: set[int],
+    frozen: dict[Path, set[str]] | None = None,
+    rules: dict[str, RuleSection] | None = None,
 ) -> list[Problem]:
     """Report bad names, kinds, fields and numbering across the event records.
 
-    The fields of events whose line is in frozen for their document are not checked.
+    The fields of events whose line is in frozen for their document are not checked. A rule field is
+    checked against rules, the numbered sections of the rule documents, when they are given.
 
     @doc: knowledge/semantic/design/Checkers.md#61-사건-기록-검사
     @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
+    @doc: knowledge/semantic/design/Learning.md#105-사건과-검토-대기-목록
     """
     problems = []
     seen: dict[int, Event] = {}
@@ -103,7 +113,7 @@ def check_events(
         current = path.read_text(encoding="utf-8").splitlines() if kept and path.is_file() else []
         for event in events:
             if not (0 < event.line <= len(current) and current[event.line - 1].rstrip() in kept):
-                problems += _check_event(event, known)
+                problems += _check_event(event, known, rules)
             if event.number in seen:
                 problems.append(Problem(path, event.line, f"{event.id}: 사건 번호가 두 번 쓰임"))
             seen.setdefault(event.number, event)
@@ -117,7 +127,7 @@ def check_events(
     return problems
 
 
-def _check_event(event: Event, known: set[str]) -> list[Problem]:
+def _check_event(event: Event, known: set[str], rules: dict[str, RuleSection] | None = None) -> list[Problem]:
     problems = []
 
     def report(message: str) -> None:
@@ -140,6 +150,11 @@ def _check_event(event: Event, known: set[str]) -> list[Problem]:
     actors = event.fields.get("주체")
     if actors and not _ACTORS_RE.match(actors):
         report("주체 형식 오류: '<누가> → <누구에게>'여야 함")
+    rule = event.fields.get(RULE_FIELD)
+    if rule is not None:
+        problem = rule_problem(rule, rules if rules is not None else {}) if rules is not None or not rule_id_format(rule) else None
+        if problem:
+            report(problem)
     if event.kind == "반려":
         criterion = event.fields.get("반려 기준")
         if not criterion:

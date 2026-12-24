@@ -363,7 +363,7 @@ v0.6.1까지는 작업자를 동시에 띄우는 장치(작업자 칸, 백그라
 
 - **완료 조건**: `projinit.tasks.run_criteria`로 보고의 작업 ID(와 거기 연결된 열린 이슈)의 완료 조건을 돌린다([작업 관리 설계 5절](Tasks.md#5-완료-조건-실행)). `worktree`면 작업자의 worktree를 루트로 한 프로젝트로 돌린다. 조건은 그 worktree의 로드맵에서 읽고 명령도 그 worktree에서 돈다. 리드가 띄우기 전에 커밋하므로 조건은 주 작업 트리와 같다. 작업 ID가 그 로드맵에 없으면 완료 조건이 없는 것으로 본다.
 - **worktree의 범위**: `worktree`면 그 worktree의 `git status`로 바뀐 파일이 모두 역할의 `paths` 안인지 본다. Bash로 범위 밖을 고친 것을 잡는다.
-- 하나라도 실패하면 종료 코드 2로 막고, 실패 요약(`CriterionResult.describe`, 범위 밖 파일)과 횟수(`자동 반려 <n>/3`)를 stderr로 작업자에게 돌려준다. 작업자는 고쳐 다시 보고한다.
+- 하나라도 실패하면 `auto-reject` 신호를 적고 종료 코드 2로 막고, 실패 요약(`CriterionResult.describe`, 범위 밖 파일)과 횟수(`자동 반려 <n>/3`)를 stderr로 작업자에게 돌려준다. 작업자는 고쳐 다시 보고한다.
 - 횟수는 역할과 작업 ID마다 상태 폴더의 `rejects/<역할>--<작업 ID>`에 둔다(git 폴더 안이라 커밋되지 않는다). 작업자를 다시 띄워도 같은 역할·작업이면 이어 센다. 모두 통과하면 지운다. 되풀이는 횟수가 막으므로 `stop_hook_active`와 관계없이 센다. 형식 검사는 지금처럼 `stop_hook_active`면 막지 않는다.
 - **상한**([AUTO_REJECT_LIMIT](../../../src/projinit/report.py#AUTO_REJECT_LIMIT), 3번): 3번 되돌린 뒤에도 실패하면 통과시키되 보고에 리드가 볼 표시를 남긴다. 보고에 선택 필드 `- 자동 반려: <남은 실패 요약>`이 있으면 통과시키고 횟수를 지운다. 없으면 한 번만 그 줄을 더하라고 막고, 그다음에는 줄이 없어도 통과시킨다. 리드는 이 필드를 보고 평가자에게 함께 넘기며, 완료 조건을 채우지 못했으므로 보통 `완료 조건 미달`로 반려하거나 막힘처럼 다룬다.
 - 완료 조건이 없고 `none`이면 지금과 같다. `결과: 막힘`은 보지 않는다.
@@ -378,7 +378,7 @@ v0.6.1까지는 작업자를 동시에 띄우는 장치(작업자 칸, 백그라
 - [locate](../../../src/projinit/guard.py#locate): 절대 경로 하나를 받아 그 경로를 담는 연결된 worktree와 그 기준 상대 경로를 돌려준다. `isolation = "worktree"`일 때만 worktree를 본다.
 - [agent_worktree](../../../src/projinit/guard.py#agent_worktree): hook 입력으로 그 작업자의 worktree를 돌려준다. 입력의 `cwd`, 그다음 범위 hook이 적은 기록 순서다.
 - [report_path](../../../src/projinit/report.py#report_path)와 [check_worker_report](../../../src/projinit/report.py#check_worker_report)는 작업자의 worktree를 받으면 그 루트 기준으로 경로를 읽고 그 worktree의 `git status`로 바뀐 파일을 본다.
-- [auto_reject](../../../src/projinit/report.py#auto_reject): 역할, 보고 필드, worktree를 받아 되돌릴 이유(없으면 None)를 돌려주고 횟수를 적는다.
+- [auto_reject](../../../src/projinit/report.py#auto_reject): 역할, 보고 필드, worktree를 받아 되돌릴 이유(없으면 None)를 돌려주고 횟수를 적는다. 되돌릴 때 실패한 완료 조건마다, 그리고 범위 밖 파일이 있으면 하나 `auto-reject` 신호를 적는다([배우는 고리 설계 10.2절](Learning.md#102-신호를-적는-곳)).
 - [team_report_main](../../../src/projinit/report.py#team_report_main): 작업자 칸의 SubagentStop에서 형식 검사에 문제가 없으면 `auto_reject`를 부르고, 이유가 있으면 stderr에 쓰고 2로 끝난다. `worktree`면 `agent_worktree`로 찾은 worktree를 보고 검사와 자동 반려에 넘긴다.
 
 ### 16.5 테스트

@@ -13,7 +13,7 @@ from projinit.system import use_utf8_streams
 
 _SUBCOMMANDS: dict[str, Callable[[list[str] | None], int]] = {
     "check": run_checks.main,
-    "commit-msg": lambda args: check_commits.main(["--message-file", *(args or [])]),
+    "commit-msg": lambda args: _commit_msg(args or []),
     "commits": check_commits.main,
     "pr-order": check_pr_order.main,
     "init": init.main,
@@ -27,6 +27,8 @@ _SUBCOMMANDS: dict[str, Callable[[list[str] | None], int]] = {
     "tasks": lambda args: _lazy("tasks", args),
     "handoff": lambda args: _lazy("handoff", args),
     "worktree": lambda args: _lazy("worktree", args),
+    "rules": lambda args: _lazy("rules", args),
+    "feedback": lambda args: _lazy("feedback", args),
     "issue": lambda args: records.command_main("issue", args),
     "event": lambda args: records.command_main("event", args),
     "fact": lambda args: records.command_main("fact", args),
@@ -41,10 +43,17 @@ def _lazy(module: str, args: list[str]) -> int:
     return import_module(f"projinit.{module}").main(args)
 
 
+def _commit_msg(args: list[str]) -> int:
+    # The message exists only at this stage, so the rule change gate checks what the commit keeps here.
+    message = check_commits.main(["--message-file", *args])
+    return max(message, _lazy("check_rules", ["--message-file", *args]))
+
+
 def main(argv: list[str] | None = None) -> int:
     """Hand the remaining arguments to the module behind the subcommand; return its exit code.
 
     @doc: knowledge/semantic/design/Checkers.md#1-실행-방법
+    @doc: knowledge/semantic/design/Learning.md#122-이어-붙인-곳
     """
     use_utf8_streams()
     parser = argparse.ArgumentParser(prog="projinit", description=__doc__.splitlines()[0])

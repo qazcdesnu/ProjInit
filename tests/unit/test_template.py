@@ -65,7 +65,7 @@ class AgentFilesTest(unittest.TestCase):
 
     def test_skills_come_from_one_template_for_both_agents(self) -> None:
         names = sorted(path.parent.name for path in (TEMPLATE_DIR / "skills").glob("*/SKILL.md"))
-        self.assertEqual(names, ["events", "facts", "recall", "review", "start", "team-assign", "team-review", "team-setup", "workflow"])
+        self.assertEqual(names, ["events", "facts", "feedback", "recall", "review", "start", "team-assign", "team-review", "team-setup", "workflow"])
         for name in names:
             claude = _render(f".claude/skills/{name}/SKILL.md").split("---\n", 2)
             codex = _render(f".agents/skills/{name}/SKILL.md").split("---\n", 2)
