@@ -116,7 +116,7 @@ ProjInit 자신도 같은 경계를 따른다. 이 저장소의 `knowledge/seman
 
 ```sh
 projinit init [--root <폴더>] [--repository <원격 저장소 주소>] [--agent <claude|codex>]…
-projinit init --refresh-common [--root <폴더>] [--dry-run]
+projinit init --refresh-common [--root <폴더>] [--dry-run] [--agent claude|codex]…
 ```
 
 - 설정 파일도 템플릿(`src/projinit/templates/projinit.toml`)이며 처음 만드는 파일에 들어간다. 빈 자리는 `version`(실행 중인 ProjInit 버전), `source`(설치 출처), `agents`(쓸 에이전트의 TOML 목록), `repository`(원격 저장소 주소)다. 설정 파일을 먼저 채운 뒤, 그 설정으로 `render_values`를 만들어 나머지 파일을 채운다.
@@ -217,4 +217,5 @@ projinit upgrade [--root <폴더>] [--dry-run]
 - I64에서 같은 반려 기준이 되풀이될 때 완료 조건을 다시 보는 팀 규칙(규칙 후보 R13)을 더해 160,857바이트로 올렸다.
 - M20-T2에서 절차 skill 표에 `guide`를 더해 161,133바이트로 올렸다.
 - I68에서 조사한 결과를 시키지 않아도 조사 메모로 저장하는 자료 폴더 규칙을 더해 161,914바이트로 올렸다.
+- M20-T4에서 첫 작업에 설정 안내 단계를 더해 162,455바이트로 올렸다.
 - 예산은 내릴 수만 있게 쓰는 것이 목표다. 규칙 문서를 줄인 작업은 예산도 그만큼 내린다.

@@ -193,11 +193,11 @@
   - 의존: M20-T1
   - 쓰기 범위: `src/projinit/**`, `tests/unit/**`, `plugins/**`, `knowledge/semantic/design/Guide.md`
   - 완료 조건: `uv run python -m unittest tests.unit.test_help`
-- [ ] M20-T3 `projinit status`와 명령 목록 정리
+- [~] M20-T3 `projinit status`와 명령 목록 정리
   - 의존: M20-T2
   - 쓰기 범위: `src/projinit/**`, `tests/unit/**`, `knowledge/semantic/design/Guide.md`
   - 완료 조건: `uv run python -m unittest tests.unit.test_status tests.unit.test_help tests.unit.test_cli`
-- [ ] M20-T4 첫 마일스톤 전 설정 안내와 다시 보기
+- [x] M20-T4 첫 마일스톤 전 설정 안내와 다시 보기
   - 의존: M20-T2
   - 쓰기 범위: `knowledge/procedural/**`, `src/projinit/**`, `tests/unit/**`, `knowledge/semantic/design/Guide.md`
 - [ ] M20-T5 Claude Code 웹 시작 문장, 템플릿 저장소, README 다시 쓰기

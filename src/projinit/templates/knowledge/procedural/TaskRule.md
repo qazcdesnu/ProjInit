@@ -132,7 +132,8 @@
 3. 제품 비전(`knowledge/semantic/ProductVision.md`)과 시스템 구조(`knowledge/semantic/Architecture.md`)를 쓰고 [문서 인덱스](../index.md)의 제품 이해 절에서 링크한다. 루트의 `README.md`에 프로젝트 소개와 사용법을 쓴다([문서 작업 규칙의 형식](DocumentationRule.md#2-형식)). 시스템 구조에는 [코드 작업 규칙](CodeRule.md#2-디렉터리-구조)이 프로젝트마다 정하라고 남긴 디렉터리 구조, 언어와 스타일, 테스트 방식(어떤 [테스트 종류](CodeRule.md#51-테스트-종류)를 어느 폴더에 둘지, 실행 명령)을 적는다.
 4. 정해진 것만 설정에 적는다. 테스트 명령은 [설정](VerificationTools.md#11-설정)의 `check.commands`에, 원격 저장소 주소는 `template.repository`에 적고, `<projinit> init --refresh-common`으로 공통 문서를 다시 만든다. 개발 언어나 테스트 방식이 미결정이면 시스템 구조에 미결정으로 적고 `check.commands`는 비워 둔다. 미결정이 남아 있어도 첫 작업을 끝낼 수 있다.
 5. 제품 비전을 바탕으로 [로드맵](../prospective/Roadmap.md)에 첫 마일스톤과 태스크를 적는다.
-6. 검증을 통과시키고 `M0-T1`을 완료 처리한 뒤 첫 커밋을 한다.
+6. 첫 마일스톤을 시작하기 전에 설정을 안내한다. `<projinit> help setup`을 실행해 그 표와 절차를 따른다. 표를 보이고, 모두 기본으로 둘지 골라서 볼지 **한 가지만** 묻고, 고른 설정만 한 번에 하나씩 묻는다. 답은 그 글에 적힌 명령으로 적용하고 사건 기록에 `사용자 결정`으로 적는다. 질문 시점이 `batch`여도 이 질문은 미루지 않는다. 나중에 `guide` skill("설정 안내 다시 보여 줘")로 다시 볼 수 있다고 알린다.
+7. 검증을 통과시키고 `M0-T1`을 완료 처리한 뒤 첫 커밋을 한다.
 
 ### 4.9 ProjInit 버전 올리기
 

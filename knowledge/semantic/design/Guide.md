@@ -162,7 +162,7 @@ Claude Code의 `/guide`, Codex의 `$guide`다. 이름이 `help`가 아닌 것은
 5. 끝에 고른 값과, 설정마다 "나중에 바꾸려면"을 명령과 말 두 방법으로 보인다. 이 글은 주제의 `## 바꾸는 법`에서 온다.
 6. 사건 기록에 `사용자 결정` 사건 하나로 고른 값을 적는다. 모두 기본이면 "설정 안내: 모두 기본"이다.
 
-- `init --refresh-common --agent`는 설정의 `projinit.agents`를 그 값으로 바꾸고 공통 파일을 다시 만든다. 지금은 `--agent`가 초기화 때만 쓰이므로 M20-T4가 더한다.
+- `init --refresh-common --agent <이름>…`는 설정의 `projinit.agents`를 그 값으로 바꾸고 공통 파일을 다시 만든다(M20-T4). [set_agents](../../../src/projinit/init.py#set_agents)가 `[projinit]` 표의 `agents` 줄만 고친다. 새로 고른 에이전트의 파일은 다시 만들 때 더해진다. 팀을 켠 채로 Claude Code를 빼거나 `--dry-run`과 함께 쓰면 아무것도 쓰지 않고 종료 코드 1이다.
 - 자율 실행 중이거나 질문 시점이 `batch`여도 첫 작업의 이 질문은 미루지 않는다. 첫 작업은 사용자와 함께 하는 일이기 때문이다.
 
 ## 6. 막혔을 때의 안내
