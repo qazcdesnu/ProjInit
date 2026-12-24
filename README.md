@@ -59,7 +59,7 @@ Codex에서는 `codex plugin marketplace add qazcdesnu/ProjInit` 뒤 `codex plug
 | --- | --- |
 | `projinit-init` | 지금 폴더를 초기화한다("이 폴더를 ProjInit으로 초기화해 줘") |
 | `projinit-upgrade` | 바뀔 것을 먼저 보여 주고 새 버전으로 올린다("ProjInit 새 버전으로 올려 줘") |
-| `projinit-help` | 명령과 설정(PR 단위, 질문 시점, 갱신 PR, 팀, 자료 폴더, 에이전트)을 안내한다 |
+| `projinit-help` | 명령과 설정을 도움말 원본(`projinit help <주제>`)으로 안내한다 |
 
 검사 hook과 절차 skill은 플러그인이 아니라 각 프로젝트 저장소에 들어간다. 그래서 플러그인을 설치하지 않은 사람도 같은 검사를 받는다.
 
@@ -311,7 +311,7 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v<새 버전> projinit upgr
 | 첫 작업 skill | `.claude/skills/start/SKILL.md` (`/start`) |
 | 작업 방식 skill | `.claude/skills/workflow/SKILL.md` (`/workflow`) |
 | 검토 skill | `.claude/skills/review/SKILL.md` (`/review`) |
-| 절차 skill | `.claude/skills/`의 `facts`(사실·결정 목록 정리), `events`(사건 기록), `recall`(지난 결정 찾기), `feedback`(ProjInit 개선 보고를 승인받고 보내기), `team-setup`(팀 구성을 리드가 정하고 알리기, Claude Code만). Codex를 켜면 `.agents/skills/`에 같은 본문으로 |
+| 절차 skill | `.claude/skills/`의 `facts`(사실·결정 목록 정리), `events`(사건 기록), `recall`(지난 결정 찾기), `feedback`(ProjInit 개선 보고를 승인받고 보내기), `guide`(도움말과 설정 안내), `team-setup`(팀 구성을 리드가 정하고 알리기, Claude Code만). Codex를 켜면 `.agents/skills/`에 같은 본문으로 |
 
 제품 비전, 시스템 구조, 상세 설계 같은 프로젝트 고유 문서는 만들지 않는다. `/start`로 시작하는 첫 작업에서 사용자와 함께 쓴다. 자세한 구성은 [템플릿 구성 설계](knowledge/semantic/design/Templates.md)에 있다.
 

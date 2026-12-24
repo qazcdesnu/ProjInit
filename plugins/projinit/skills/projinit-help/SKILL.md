@@ -1,21 +1,14 @@
 ---
 name: projinit-help
-description: ProjInit의 명령과 설정(PR 단위, 질문 시점, 갱신 PR, 팀, 자료 폴더, 에이전트)을 무엇인지, 언제 쓰는지, 어떻게 바꾸는지(명령이나 말로) 안내한다. 사용자가 ProjInit 사용법이나 설정을 묻거나 /projinit-help(Codex는 $projinit-help)로 부를 때 쓴다.
+description: ProjInit의 명령과 설정(시작, 설정 안내, 작업 방식, 자료 폴더, 팀, 에이전트, 갱신, 개선 보고, 규칙 바꾸기, 기억, 검사, 용어)을 도움말 원본으로 안내한다. 사용자가 ProjInit 사용법이나 설정을 묻거나 /projinit-help(Codex는 $projinit-help)로 부를 때 쓴다.
 ---
 
 # ProjInit 안내
 
-사용자가 묻는 것에 맞는 항목만 짧게 답한다. 프로젝트에 `projinit.toml`이 있으면 지금 값을 읽어 함께 보인다. 명령의 `<projinit>`은 프로젝트의 `VerificationTools.md` 11절에 적힌 실행 명령이다.
+안내의 원본은 `projinit help`가 보여 주는 글 하나뿐이다. 손으로 요약하지 않고 그 글로 답하며, 글에 없는 것은 지어내지 않고 없다고 한다.
 
-| 주제 | 무엇 | 바꾸는 법 |
-| --- | --- | --- |
-| 초기화 | 규칙 문서, 작업 기록, 검사 hook, 절차 skill을 만든다 | `projinit-init` skill |
-| 갱신 | 새 버전으로 올린다. 사용자 수정은 지키고 질문을 남긴다 | `projinit-upgrade` skill, `<projinit> upgrade --dry-run` |
-| PR 단위 | 작업마다(`task`) 또는 마일스톤마다(`milestone`) PR | `<projinit> workflow --pr-unit task\|milestone`, 또는 "PR을 마일스톤 단위로 바꿔 줘" |
-| 질문 시점 | 바로 묻기(`now`) 또는 모아서 묻기(`batch`) | `<projinit> workflow --questions now\|batch` |
-| 갱신 PR | 새 버전이 나오면 GitHub Actions가 갱신 PR을 연다 | `<projinit> workflow --upgrade-pr on\|off` |
-| 팀 | 리드·작업자·평가자로 나눠 일한다(Claude Code만, 실험 기능) | `<projinit> team on\|off`, `/team-setup` |
-| 자료 폴더 | `reference/`(참고 자료), `legacy/`(기존 프로젝트), `private/`(커밋하지 않는 자료) | 폴더에 넣기만 하면 된다 |
-| 에이전트 | Claude Code, Codex | `projinit.toml`의 `projinit.agents`를 고치고 `<projinit> init --refresh-common` |
-
-더 자세한 것은 ProjInit README(https://github.com/qazcdesnu/ProjInit)에 있다.
+1. 실행 명령을 정한다. 프로젝트에 `projinit.toml`이 있으면 `VerificationTools.md` 11절에 적힌 실행 명령(`<projinit>`)을 쓴다. 없으면 `uvx --from git+https://github.com/qazcdesnu/ProjInit projinit`을 쓴다.
+2. 무엇을 묻는지 모르면 `<projinit> help`로 주제 목록을 보인다.
+3. 물은 것이 주제나 명령에 맞으면 `<projinit> help <주제>`를 실행해 그 글로 답한다. 주제는 start, setup, workflow, materials, team, agents, upgrade, feedback, rules, memory, checks, terms다.
+4. 초기화한 프로젝트 안이면 `<projinit> status`로 지금 설정을 함께 보인다. 프로젝트의 `guide` skill이 있으면 그것을 쓴다.
+5. 초기화는 `projinit-init` skill로, 갱신은 `projinit-upgrade` skill로 한다.
