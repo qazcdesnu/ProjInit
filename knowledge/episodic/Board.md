@@ -9,7 +9,7 @@
 ## 공유 요약
 
 ### 지금 상태
-0.13.0을 릴리스했고 M20(처음 쓰는 경험과 도움말)을 하는 중이다. 설계는 `knowledge/semantic/design/Guide.md`다. 도움말 원본은 패키지의 `src/projinit/help/ko/`에 한 벌만 두고 프로젝트에 복사하지 않는다.
+M20(처음 쓰는 경험과 도움말)을 닫고 0.14.0을 준비했다. 도움말 원본(`src/projinit/help/ko/`), `projinit help`·`status`, `guide` skill, 첫 작업의 설정 안내, 웹 시작 문장이 들어갔다. 설계는 `knowledge/semantic/design/Guide.md`, 릴리스 절차는 `knowledge/semantic/design/Package.md` 11절이다.
 
 ### 작업 순서
 - 설계 문서를 먼저 고치고, 공개 심볼의 목업(`@stub: <작업 ID>`)을 만든 뒤 구현하고 표시를 지운다. 공개 심볼마다 자기 설계 문서의 절을 가리키는 `@doc:`을 두고, 그 문서가 심볼을 링크한다. 한국어 문서, 영어 docstring을 쓴다. 새 의존성은 넣지 않는다(S5).
