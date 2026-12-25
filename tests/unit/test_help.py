@@ -330,6 +330,25 @@ class ReadmeRegionTests(RepoTestCase):
                 self.assertEqual(path.read_text(encoding="utf-8"), text)
         self.assertEqual(_readme("--readme", str(self.root / "none.md"))[0], 1)
 
+    def test_region_with_crlf_and_the_same_text_is_the_same(self) -> None:
+        text = "".join(_README.format(name=name).replace("옛 글\n", guide.readme_region(name)) for name in guide.README_REGIONS)
+        crlf = text.replace("\n", "\r\n").encode("utf-8")
+        path = self.root / "README.md"
+        path.write_bytes(crlf)
+        self.assertEqual(_readme("--readme", str(path), "--check")[0], 0)
+        self.assertEqual(_readme("--readme", str(path))[0], 0)
+        self.assertEqual(path.read_bytes(), crlf)
+        self.assertEqual(guide.rewrite_readme(crlf.decode("utf-8")), (crlf.decode("utf-8"), []))
+
+    def test_rewriting_a_crlf_file_writes_the_region_with_lf_and_keeps_the_rest(self) -> None:
+        path = self.root / "README.md"
+        path.write_bytes(_README.format(name="topics").replace("\n", "\r\n").encode("utf-8"))
+        self.assertEqual(_readme("--readme", str(path), "--check")[0], 1)
+        self.assertEqual(_readme("--readme", str(path))[0], 0)
+        expected = _README.format(name="topics").replace("\n", "\r\n").replace("옛 글\r\n", guide.readme_region("topics"))
+        self.assertEqual(path.read_bytes(), expected.encode("utf-8"))
+        self.assertEqual(_readme("--readme", str(path), "--check")[0], 0)
+
     def test_text_without_regions_is_left_alone(self) -> None:
         self.assertEqual(guide.rewrite_readme("# 제목\r\n\r\n글\r\n"), ("# 제목\r\n\r\n글\r\n", []))
 

@@ -191,3 +191,5 @@
   - 출처: GitHub #68
 - [x] I69 first-setup의 커밋 검사가 CI(Ubuntu)에서 커밋하지 않은 답을 통과시킨다
   - 등록일: 2026-12-24
+- [x] I70 README 도움말 구역 검사가 CRLF로 체크아웃한 README를 원본과 다르다고 본다(Windows)
+  - 등록일: 2026-12-24

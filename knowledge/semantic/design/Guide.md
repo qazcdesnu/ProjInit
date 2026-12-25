@@ -318,7 +318,7 @@ T3과 T4는 T2에 기댄다. T3과 T4는 서로 기대지 않는다. T5는 T2~T4
 
 - [README_REGIONS](../../../src/projinit/help.py#README_REGIONS): 구역 이름에서 그 글을 만드는 함수로 가는 표. `commands`는 사람 명령의 표(열: 명령, 하는 일), `topics`는 주제 목록의 표(`projinit help`가 보이는 것과 같은 표), `setup`은 `setup` 주제의 `## 설정` 절에 있는 표다.
 - [readme_region](../../../src/projinit/help.py#readme_region): 구역 하나의 글. `<projinit>` 자리에는 `projinit`을 쓴다. 모르는 이름이면 [ReadmeError](../../../src/projinit/help.py#ReadmeError)다.
-- [rewrite_readme](../../../src/projinit/help.py#rewrite_readme): 글을 받아 구역마다 여는 표시 줄과 닫는 표시 줄 사이를 원본의 글로 바꾼 글과, 달랐던 구역의 이름을 돌려준다. 표시는 줄 하나를 다 차지해야 한다. 표시 줄과 구역 밖은 그대로 둔다. 닫기 전에 다른 구역이 열리거나 끝까지 닫지 않으면 `ReadmeError`다.
+- [rewrite_readme](../../../src/projinit/help.py#rewrite_readme): 글을 받아 구역마다 여는 표시 줄과 닫는 표시 줄 사이를 원본의 글로 바꾼 글과, 달랐던 구역의 이름을 돌려준다. 표시는 줄 하나를 다 차지해야 한다. 표시 줄과 구역 밖은 그대로 둔다. 구역 안의 글은 줄 끝을 LF로 맞춘 뒤 원본과 견준다. Windows의 git이 README를 CRLF로 꺼내도 글이 같으면 같은 구역이고 그 구역은 고치지 않는다(I70). 다른 구역만 LF로 다시 쓴다. 닫기 전에 다른 구역이 열리거나 끝까지 닫지 않으면 `ReadmeError`다.
 - [readme_main](../../../src/projinit/help.py#readme_main): `--readme <파일> [--check]`. 다른 구역이 없으면 쓰지 않고 0이다. `--check`면 쓰지 않고 다른 구역의 이름을 표준 오류에 적으며 1이다. 아니면 LF로 쓰고 0이다. 읽지 못하거나 `ReadmeError`면 쓰지 않고 1이다.
 - `--readme`는 `python -m projinit.help`로 부를 때만 받는다. `projinit help`가 부르는 `main`은 받지 않는다.
 

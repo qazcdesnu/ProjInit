@@ -352,9 +352,12 @@ def rewrite_readme(text: str) -> tuple[str, list[str]]:
             raise ReadmeError(f"구역 {region}을 닫는 표시({_REGION_CLOSE})가 없음")
         elif line.rstrip("\r\n") == _REGION_CLOSE:
             new = readme_region(region)
-            if "".join(old) != new:
+            # Git on Windows checks the README out with CRLF; the same text with other line ends is not a difference.
+            if "".join(old).replace("\r\n", "\n") == new:
+                written += [*old, line]
+            else:
                 changed.append(region)
-            written += [new, line]
+                written += [new, line]
             region = None
         else:
             old.append(line)
