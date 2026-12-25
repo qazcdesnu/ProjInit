@@ -3,7 +3,6 @@
 @doc: knowledge/semantic/design/Checkers.md#1-실행-방법
 """
 
-import argparse
 import sys
 from collections.abc import Callable
 from importlib import import_module
@@ -29,6 +28,8 @@ _SUBCOMMANDS: dict[str, Callable[[list[str] | None], int]] = {
     "worktree": lambda args: _lazy("worktree", args),
     "rules": lambda args: _lazy("rules", args),
     "feedback": lambda args: _lazy("feedback", args),
+    "help": lambda args: _lazy("help", args),
+    "status": lambda args: _lazy("status", args),
     "issue": lambda args: records.command_main("issue", args),
     "event": lambda args: records.command_main("event", args),
     "fact": lambda args: records.command_main("fact", args),
@@ -54,13 +55,22 @@ def main(argv: list[str] | None = None) -> int:
 
     @doc: knowledge/semantic/design/Checkers.md#1-실행-방법
     @doc: knowledge/semantic/design/Learning.md#122-이어-붙인-곳
+    @doc: knowledge/semantic/design/Guide.md#32-projinit---help와-명령의-종류
     """
     use_utf8_streams()
-    parser = argparse.ArgumentParser(prog="projinit", description=__doc__.splitlines()[0])
-    parser.add_argument("subcommand", choices=sorted(_SUBCOMMANDS))
-    parser.add_argument("args", nargs=argparse.REMAINDER)
-    parsed = parser.parse_args(argv)
-    return _SUBCOMMANDS[parsed.subcommand](parsed.args)
+    arguments = sys.argv[1:] if argv is None else list(argv)
+    if not arguments or arguments[0] in ("-h", "--help"):
+        from projinit.help import usage
+
+        print(usage(), end="")
+        return 0
+    name, rest = arguments[0], arguments[1:]
+    if name not in _SUBCOMMANDS:
+        from projinit.help import unknown_command
+
+        print(unknown_command(name), end="", file=sys.stderr)
+        return 2
+    return _SUBCOMMANDS[name](rest)
 
 
 if __name__ == "__main__":

@@ -69,6 +69,25 @@ class InitTest(RepoTestCase):
         shown = subprocess.run(["git", "check-attr", "eol", ".githooks/pre-commit"], cwd=self.root, capture_output=True, encoding="utf-8")
         self.assertEqual(shown.stdout, ".githooks/pre-commit: eol: lf\n")
 
+    def test_refresh_common_with_agents_writes_the_setting_and_adds_the_files(self) -> None:
+        self.run_main()
+        code, output = self.run_main("--refresh-common", "--agent", "codex", "--agent", "claude")
+        self.assertEqual(code, 0, output)
+        self.assertEqual(load_config(self.root).agents, ("claude", "codex"))
+        self.assertTrue(self.root.joinpath(".agents/skills/guide/SKILL.md").is_file())
+        self.assertIn("쓰기: .agents/skills/start/SKILL.md", output)
+
+    def test_refresh_common_with_agents_refuses_a_dry_run_and_a_team_without_claude(self) -> None:
+        self.run_main("--team")
+        before = self.root.joinpath("projinit.toml").read_text(encoding="utf-8")
+        code, output = self.run_main("--refresh-common", "--agent", "codex")
+        self.assertEqual(code, 1)
+        self.assertIn("팀은 Claude Code에서만 쓴다", output)
+        code, output = self.run_main("--refresh-common", "--dry-run", "--agent", "codex")
+        self.assertEqual(code, 1)
+        self.assertIn("--dry-run과 함께 쓰지 않는다", output)
+        self.assertEqual(self.root.joinpath("projinit.toml").read_text(encoding="utf-8"), before)
+
     def test_refresh_common_adds_the_files_of_a_newly_enabled_agent(self) -> None:
         self.run_main()
         self.write("projinit.toml", self.root.joinpath("projinit.toml").read_text(encoding="utf-8").replace('agents = ["claude"]', 'agents = ["claude", "codex"]'))
@@ -85,6 +104,7 @@ class InitTest(RepoTestCase):
                 ".agents/skills/events/SKILL.md",
                 ".agents/skills/recall/SKILL.md",
                 ".agents/skills/feedback/SKILL.md",
+                ".agents/skills/guide/SKILL.md",
             ],
         )
 

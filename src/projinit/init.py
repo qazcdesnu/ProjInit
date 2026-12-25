@@ -5,6 +5,7 @@
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -15,7 +16,7 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import TypeVar
 
-from projinit.config import AGENTS, FEEDBACK_MODES, Config, ConfigError, Project, load_project, report_config_error
+from projinit.config import AGENTS, CONFIG_FILE, FEEDBACK_MODES, Config, ConfigError, Project, load_project, report_config_error
 from projinit.signals import note_upgrade
 from projinit.managed import Question, git_env, add_questions, is_fixed, managed_texts, merge_texts, read_base, remove_base, write_base, written_by_projinit
 from projinit.template import (
@@ -315,6 +316,34 @@ def refresh_common(project: Project) -> list[str]:
     return [action.path for action in actions]
 
 
+def set_agents(root: Path, agents: tuple[str, ...]) -> tuple[str, ...]:
+    """Write the coding agents of an initialized project into its settings and return them in the fixed order.
+
+    The refresh that follows adds the files of a newly chosen agent. Nothing is written when the team is on and Claude Code is left out.
+
+    @doc: knowledge/semantic/design/Guide.md#52-절차
+    """
+    chosen = tuple(agent for agent in AGENTS if agent in agents)
+    project = load_project(root)
+    team = project.config.team
+    if team is not None and team.enabled and "claude" not in chosen:
+        raise InitError("팀은 Claude Code에서만 쓴다: 팀을 끄거나 --agent claude를 함께 준다")
+    path = project.root / CONFIG_FILE
+    lines = path.read_text(encoding="utf-8").splitlines()
+    entry = f"agents = {json.dumps(list(chosen))}"
+    start = next((index for index, line in enumerate(lines) if line.strip() == "[projinit]"), None)
+    if start is None:
+        raise InitError(f"{CONFIG_FILE}에 [projinit] 표가 없다")
+    end = next((index for index in range(start + 1, len(lines)) if lines[index].lstrip().startswith("[")), len(lines))
+    at = next((index for index in range(start + 1, end) if re.match(r"\s*agents\s*=", lines[index])), None)
+    if at is None:
+        lines.insert(start + 1, entry)
+    else:
+        lines[at] = entry
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    return chosen
+
+
 def note_refresh(root: Path, actions: list[FileAction]) -> None:
     """Record the common files a refresh wrote or removed, so the rule change gate leaves exactly that content out of its commit.
 
@@ -367,6 +396,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.feedback and args.refresh_common:
             raise InitError("--feedback은 새로 초기화할 때 쓴다. 바꾸려면 projinit feedback --mode <값>")
+        if args.refresh_common and args.agents:
+            if args.dry_run:
+                raise InitError("--agent는 --dry-run과 함께 쓰지 않는다")
+            set_agents(args.root, tuple(args.agents))
         if args.refresh_common and args.dry_run:
             actions = in_scratch_copy(args.root, lambda copy: refresh_actions(load_project(copy)))
             for action in actions:

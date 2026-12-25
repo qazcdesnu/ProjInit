@@ -1,0 +1,25 @@
+# 지원 에이전트
+
+Claude Code만 쓸지, Codex도 함께 쓸지 정한다.
+
+## 언제 쓰나
+
+- Claude Code만 쓰면 기본값 그대로 둔다.
+- Codex도 쓰려면 켠다. 두 에이전트가 같은 규칙 문서(`AGENTS.md`)를 읽고 같은 검사를 받는다.
+
+## 기본값
+
+- Claude Code만 켜져 있다(`projinit.agents`가 `claude`).
+
+## 바꾸는 법
+
+- 명령: 초기화할 때 `<projinit> init --agent claude --agent codex`
+- 명령: 나중에 `<projinit> init --refresh-common --agent claude --agent codex`
+- 말로: "Codex도 같이 쓰게 해 줘"
+
+## 더 알기
+
+- Claude Code를 켜면 `CLAUDE.md`, `.claude/settings.json`(hook), `.claude/skills/`가 생긴다. skill은 `/<이름>`으로 부른다.
+- Codex를 켜면 `.codex/hooks.json`(hook)과 `.agents/skills/`가 생긴다. skill은 `$<이름>`으로 부른다.
+- Codex는 사용자가 프로젝트와 hook을 신뢰해야(`/hooks`) hook을 실행한다. 갱신으로 hook 명령이 바뀌면 다시 신뢰해야 한다. 신뢰하지 않아도 git hook과 CI는 검사한다.
+- 팀은 Claude Code에서만 쓴다. 그래서 팀을 켜려면 Claude Code가 켜져 있어야 한다.

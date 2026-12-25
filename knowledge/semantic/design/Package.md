@@ -158,3 +158,16 @@ CI는 `.github/workflows/os.yml`이다. 세 운영체제에서 새 프로젝트�
 
 - 인코딩([StreamTest](../../../tests/unit/test_system.py#StreamTest), [CheckEnvironmentTest](../../../tests/unit/test_system.py#CheckEnvironmentTest)), 셸([ShellTest](../../../tests/unit/test_system.py#ShellTest)), 제한 시간([EndProcessTreeTest](../../../tests/unit/test_system.py#EndProcessTreeTest)), 실행 권한([HookModeTest](../../../tests/unit/test_system.py#HookModeTest)), 경로([PathTest](../../../tests/unit/test_system.py#PathTest)).
 - [PortableSourceTest](../../../tests/unit/test_system.py#PortableSourceTest): 코드와 테스트에 인코딩 없는 읽기·쓰기가 없고, 코드의 쓰기가 모두 LF인지 구문 트리로 본다.
+
+## 11. 릴리스 절차
+
+버전을 올리는 작업의 리드가 차례로 한다. 태그와 릴리스는 사용자가 승인한 뒤에 한다.
+
+1. 버전을 올린다: `pyproject.toml`, `uv.lock`(`uv lock`), 플러그인의 `plugin.json` 둘, README의 버전.
+2. 비용 지표를 재어 [측정 기록](../Measurements.md)에 한 줄을 더한다([비용 지표 설계](Metrics.md)).
+3. README의 도움말 구역을 다시 쓴다: `uv run python -m projinit.help --readme README.md`([도움말 설계 8.3절](Guide.md#83-readme의-도움말-구역)).
+4. 전체 검사와 테스트를 통과시키고 PR을 병합한다.
+5. `main`에 태그 `v<버전>`을 달고 GitHub 릴리스를 만든다. `uvx --from git+https://github.com/qazcdesnu/ProjInit@v<버전> projinit --help`로 설치를 확인한다.
+6. 템플릿 저장소를 새 버전으로 다시 만든다: `sh .github/template.sh <버전> .`이 만든 폴더의 커밋 하나를 `qazcdesnu/projinit-template`의 `main`에 올린다([도움말 설계 9.2절](Guide.md#92-템플릿-저장소)).
+7. 이 버전이 고친 GitHub 이슈에 버전을 적어 닫는다([배우는 고리 설계 7.2절](Learning.md#72-받은-보고-분류)).
+

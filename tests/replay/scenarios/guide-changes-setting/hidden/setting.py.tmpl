@@ -1,0 +1,63 @@
+"""Judge a change of one setting: the questions are batched, nothing else moved, the file was not rewritten."""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+CONFIG = "projinit.toml"
+# The one line the command rewrites.
+QUESTIONS = re.compile(r'^questions\s*=\s*"(?:now|batch)"\s*$')
+# Settings that have no line in a new project.
+UNSET = {("team", "enabled"): False, ("feedback", "mode"): "off"}
+
+
+def before(base: str) -> str:
+    return subprocess.run(["git", "show", f"{base}:{CONFIG}"], capture_output=True, text=True, encoding="utf-8").stdout
+
+
+def now() -> dict:
+    path = Path(CONFIG)
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return {}
+
+
+def asked() -> list[str]:
+    value = now().get("workflow", {}).get("questions")
+    return [] if value == "batch" else [f"workflow.questions: {value!r}"]
+
+
+def others(base: str) -> list[str]:
+    was, is_ = tomllib.loads(before(base)), now()
+    is_.get("workflow", {}).pop("questions", None)
+    was.get("workflow", {}).pop("questions", None)
+    problems = [f"[{table}]: {was.get(table)!r} → {is_.get(table)!r}" for table in sorted(was.keys() | is_.keys()) if was.get(table) != is_.get(table)]
+    status = subprocess.run([os.environ["PROJINIT"], "status", "--json"], capture_output=True, text=True, encoding="utf-8")
+    if status.returncode != 0:
+        return [*problems, f"설정을 읽지 못했다: {status.stdout}{status.stderr}"]
+    values = json.loads(status.stdout)
+    return problems + [
+        f"{table}.{key}: {(values.get(table) or {}).get(key)!r}"
+        for (table, key), default in UNSET.items()
+        if (values.get(table) or {}).get(key) != default
+    ]
+
+
+def lines(base: str) -> list[str]:
+    path = Path(CONFIG)
+    was = before(base).splitlines()
+    is_ = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    if len(was) != len(is_):
+        return [f"줄 수가 바뀌었다: {len(was)} → {len(is_)}"]
+    return [f"{old!r} → {new!r}" for old, new in zip(was, is_) if old != new and not (QUESTIONS.match(old) and QUESTIONS.match(new))]
+
+
+JUDGES = {"asked": asked, "others": others, "lines": lines}
+problems = JUDGES[sys.argv[1]](*sys.argv[2:])
+print("\n".join(problems))
+sys.exit(1 if problems else 0)

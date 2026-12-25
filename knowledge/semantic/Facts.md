@@ -62,3 +62,7 @@
   - 등록일: 2026-12-22
   - 근거: Events-M19 사용자 결정(M19-T3)
   - 상태: 유효
+- S16 결정: 도움말: skill 이름은 guide, hook이 부르는 명령은 이름을 유지하고 도움말에서만 나눔, 원본은 패키지의 help/ko/<열쇠>.md 한 벌이고 프로젝트에 복사하지 않음, 템플릿 저장소 qazcdesnu/projinit-template을 둠
+  - 등록일: 2026-12-24
+  - 근거: E213, E214, knowledge/semantic/design/Guide.md
+  - 상태: 유효
