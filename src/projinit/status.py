@@ -21,6 +21,7 @@ from projinit.feedback import list_drafts
 from projinit.handoff import current_run, ongoing_records
 from projinit.help import run_command
 from projinit.init import DEFAULT_SOURCE, package_version
+from projinit.lang import words
 from projinit.signals import local_folder
 from projinit.system import use_utf8_streams
 
@@ -136,7 +137,7 @@ def _ongoing(project: Project, offline: bool) -> tuple[str, object]:
         title = record.lines[0][1].removeprefix("## ").removeprefix(record.id).strip() if record.lines else ""
         works.append({"id": record.id, "title": title})
     run = current_run(project)
-    state = run.fields.get("상태", "") if run is not None else None
+    state = run.fields.get(words().field_state, "") if run is not None else None
     text = ", ".join(f"{work['id']} {work['title']}".strip() for work in works) or "없음"
     text += f", 자율 실행 {state or UNKNOWN}({run.start} ~ {run.end})" if run is not None else ", 자율 실행 아님"
     return text, {"works": works, "run": state}

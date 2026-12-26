@@ -10,20 +10,19 @@ from pathlib import Path
 
 from projinit.config import Project
 from projinit.doclib import Problem, iter_prose_lines, strip_inline_code
+from projinit.lang import words
 
 # @doc: knowledge/semantic/design/Checkers.md#62-사실결정-목록-검사
 FACTS_DOC = "Facts.md"
 
-# @doc: knowledge/semantic/design/Checkers.md#62-사실결정-목록-검사
-FACT_KINDS = ("결정", "사실", "선호")
-
 _FACT_RE = re.compile(r"^- S(\d+) ([^:]+): \S")
 _DETAIL_RE = re.compile(r"^\s+- ([^:]+):\s*(.*)$")
 _REF_RE = re.compile(r"(?<![0-9A-Za-z-])(M\d+-T\d+|[IHERS]\d+)(?![0-9A-Za-z-])")
-_REPLACED_RE = re.compile(r"^대체됨, (S\d+)$")
 _LINK_TARGET_RE = re.compile(r"(?<!!)(\[[^\]]*\])\([^)\s]+(?:\s+\"[^\"]*\")?\)")
-_STATE = "상태"
-_VALID = "유효"
+
+
+def _replaced_re() -> re.Pattern[str]:
+    return re.compile(rf"^{re.escape(words().replaced)}, (S\d+)$")
 
 
 @dataclass
@@ -79,23 +78,25 @@ def check_facts(facts: list[Fact], known: set[str]) -> list[Problem]:
     """
     numbers = {fact.number for fact in facts}
     problems = []
+    table = words()
+    replaced_re = _replaced_re()
     for fact in facts:
 
         def report(message: str, fact: Fact = fact) -> None:
             problems.append(Problem(fact.path, fact.line, f"{fact.id}: {message}"))
 
-        if fact.kind not in FACT_KINDS:
-            report(f"모르는 종류: {fact.kind} ({', '.join(FACT_KINDS)} 중 하나)")
-        for name in ("등록일", "근거", _STATE):
+        if fact.kind not in table.fact_kinds:
+            report(f"모르는 종류: {fact.kind} ({', '.join(table.fact_kinds)} 중 하나)")
+        for name in (table.field_registered, table.field_basis, table.field_state):
             if not fact.fields.get(name):
                 report(f"'{name}' 필드 없음")
-        registered = fact.fields.get("등록일")
+        registered = fact.fields.get(table.field_registered)
         if registered:
             try:
                 date.fromisoformat(registered)
             except ValueError:
                 report(f"날짜 형식 오류: {registered}")
-        ground = fact.fields.get("근거")
+        ground = fact.fields.get(table.field_basis)
         if ground:
             ids = _REF_RE.findall(strip_inline_code(ground))
             unknown = [ref for ref in ids if ref not in known]
@@ -103,13 +104,13 @@ def check_facts(facts: list[Fact], known: set[str]) -> list[Problem]:
                 report(f"근거에 없는 ID: {', '.join(unknown)}")
             elif not ids:
                 report("근거에 작업·사건·검토 항목 ID가 없음")
-            if fact.kind == "선호" and not any(ref.startswith("E") for ref in ids):
+            if fact.kind == table.kind_preference and not any(ref.startswith("E") for ref in ids):
                 report("선호의 근거에 사건 ID(E<n>)가 없음")
-        state = fact.fields.get(_STATE)
-        if state and state != _VALID:
-            replaced = _REPLACED_RE.match(state)
+        state = fact.fields.get(table.field_state)
+        if state and state != table.valid:
+            replaced = replaced_re.match(state)
             if not replaced:
-                report(f"상태 형식 오류: '{_VALID}'나 '대체됨, S<m>'이어야 함")
+                report(f"상태 형식 오류: '{table.valid}'나 '{table.replaced}, S<m>'이어야 함")
             elif int(replaced.group(1)[1:]) not in numbers or int(replaced.group(1)[1:]) <= fact.number:
                 report(f"대체한 항목 {replaced.group(1)}이(가) 없거나 이 항목보다 앞임")
     return problems
@@ -122,6 +123,8 @@ def check_fact_preservation(facts: list[Fact], path: Path, head_text: str) -> li
     """
     current = {fact.id: fact for fact in facts}
     problems = []
+    table = words()
+    replaced_re = _replaced_re()
     for old in parse_facts(path, head_text)[0]:
         now = current.get(old.id)
         if now is None:
@@ -131,15 +134,15 @@ def check_fact_preservation(facts: list[Fact], path: Path, head_text: str) -> li
         missing = [line for line in old.lines if not _is_state(line) and _without_link_targets(line) not in kept]
         if missing:
             problems.append(Problem(path, now.line, f"{old.id}: 상태가 아닌 줄이 바뀌거나 지워짐 {len(missing)}개, 예: {missing[0].strip()}"))
-        before, after = old.fields.get(_STATE), now.fields.get(_STATE)
-        if before != after and not (before == _VALID and after and _REPLACED_RE.match(after)):
-            problems.append(Problem(path, now.line, f"{old.id}: 상태는 '{_VALID}'에서 '대체됨, S<m>'으로만 바뀔 수 있음({before} → {after})"))
+        before, after = old.fields.get(table.field_state), now.fields.get(table.field_state)
+        if before != after and not (before == table.valid and after and replaced_re.match(after)):
+            problems.append(Problem(path, now.line, f"{old.id}: 상태는 '{table.valid}'에서 '{table.replaced}, S<m>'으로만 바뀔 수 있음({before} → {after})"))
     return problems
 
 
 def _is_state(line: str) -> bool:
     detail = _DETAIL_RE.match(line)
-    return bool(detail) and detail.group(1).strip() == _STATE
+    return bool(detail) and detail.group(1).strip() == words().field_state
 
 
 def _without_link_targets(line: str) -> str:
@@ -158,8 +161,8 @@ def check_fact_citations(project: Project, facts: list[Fact]) -> list[Problem]:
     """
     replaced = {}
     for fact in facts:
-        status = fact.fields.get("상태", "")
-        if status.startswith("대체됨"):
+        status = fact.fields.get(words().field_state, "")
+        if status.startswith(words().replaced):
             replaced[fact.number] = status.partition(",")[2].strip()
     if not replaced:
         return []

@@ -16,37 +16,22 @@ from pathlib import Path
 from urllib.parse import quote, urlencode, urlsplit
 
 from projinit.config import CONFIG_FILE, FEEDBACK_MODES, ConfigError, Project, load_project, report_config_error
+from projinit.lang import words
 from projinit.signals import KEEP_DAYS, REPEAT, local_folder, read_signals
 
 # @doc: knowledge/semantic/design/Learning.md#141-설정과-명령
 FEEDBACK_REPO = "qazcdesnu/ProjInit"
 # @doc: knowledge/semantic/design/Learning.md#142-초안-거리
 FEEDBACK_KINDS = ("check-fail", "upgrade-fix", "stop-limit")
-# @doc: knowledge/semantic/design/Learning.md#142-초안-거리
-RULE_KIND = "규칙"
 # @doc: knowledge/semantic/design/Learning.md#143-초안-파일
-FIELDS = {
-    "version": "ProjInit 버전",
-    "symptom": "증상",
-    "reproduce": "재현",
-    "expected": "기대 동작",
-    "proposal": "제안",
-    "evidence": "근거",
-}
+FIELDS = ("version", "symptom", "reproduce", "expected", "proposal", "evidence")
 # @doc: knowledge/semantic/design/Learning.md#143-초안-파일
 REQUIRED_FIELDS = ("version", "symptom")
-# @doc: knowledge/semantic/design/Learning.md#146-보내기
-TITLE_PREFIX = "[개선 보고] "
 
 _TITLE = "title"
-_DRAFT = "초안"
-_SENT = "보냄"
-_LINK = "링크"
-_DISCARDED = "버림"
 _FOLDER = "feedback"
 _NAME_RE = re.compile(r"F(\d+)\.md")
 _ID_RE = re.compile(r"F(\d+)")
-_META_RE = re.compile(r"^- (상태|종류|열쇠|횟수): (.*)$")
 _FIELD_MARK_RE = re.compile(r"^<!-- field: ([a-z]+) -->$")
 _EMPTY = "_No response_"
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -102,18 +87,19 @@ class Draft:
 
     @property
     def open(self) -> bool:
-        return self.state in (_DRAFT, _LINK)
+        return self.state in (words().feedback_draft, words().feedback_link)
 
     @property
     def title(self) -> str:
-        return TITLE_PREFIX + _bare_title(self.fields.get(_TITLE, ""))
+        return words().feedback_title_prefix + _bare_title(self.fields.get(_TITLE, ""))
 
 
 def _bare_title(text: str) -> str:
     # An agent may write the prefix into the title field itself; it must not end up twice in the issue title.
     text = text.strip()
-    while text.startswith(TITLE_PREFIX.strip()):
-        text = text.removeprefix(TITLE_PREFIX.strip()).strip()
+    prefix = words().feedback_title_prefix.strip()
+    while text.startswith(prefix):
+        text = text.removeprefix(prefix).strip()
     return text
 
 
@@ -172,17 +158,17 @@ def feedback_candidates(project: Project, now: datetime | None = None) -> list[F
 
 
 def _rule_candidates(project: Project) -> list[FeedbackCandidate]:
-    from projinit.events import RULE_FIELD, find_event_files, parse_events
+    from projinit.events import find_event_files, parse_events
 
     common = _common_rule_docs()
     found: dict[str, list[str]] = {}
     for path in find_event_files(project):
         for event in parse_events(path)[0]:
-            rule = event.fields.get(RULE_FIELD, "").strip()
+            rule = event.fields.get(words().field_rule, "").strip()
             if rule.partition("#")[0] in common:
                 first = event.lines[0].strip() if event.lines else event.id
                 found.setdefault(rule, []).append(first.removeprefix("- "))
-    return [FeedbackCandidate(RULE_KIND, rule, len(lines), lines[0]) for rule, lines in sorted(found.items())]
+    return [FeedbackCandidate(words().kind_rule, rule, len(lines), lines[0]) for rule, lines in sorted(found.items())]
 
 
 def _drafts_folder(root: Path) -> Path:
@@ -200,6 +186,9 @@ def read_draft(path: Path) -> Draft:
     meta: dict[str, str] = {}
     fields: dict[str, list[str]] = {}
     current: str | None = None
+    table = words()
+    names = (table.field_state, table.field_kind, table.field_key, table.field_count)
+    meta_re = re.compile(rf"^- ({'|'.join(re.escape(name) for name in names)}): (.*)$")
     for line in path.read_text(encoding="utf-8").splitlines():
         mark = _FIELD_MARK_RE.match(line)
         if mark:
@@ -208,15 +197,15 @@ def read_draft(path: Path) -> Draft:
         elif current is not None:
             # write_draft put a backslash before lines that could pass for a mark line.
             fields[current].append(line[1:] if line.startswith("\\") else line)
-        elif match := _META_RE.match(line):
+        elif match := meta_re.match(line):
             meta[match.group(1)] = match.group(2).strip()
-    count = meta.get("횟수", "0")
+    count = meta.get(table.field_count, "0")
     return Draft(
         path.stem,
         path,
-        meta.get("상태", _DRAFT),
-        meta.get("종류", ""),
-        meta.get("열쇠", ""),
+        meta.get(table.field_state, table.feedback_draft),
+        meta.get(table.field_kind, ""),
+        meta.get(table.field_key, ""),
         int(count) if count.isdigit() else 0,
         {name: "\n".join(lines).strip() for name, lines in fields.items()},
     )
@@ -227,15 +216,16 @@ def write_draft(draft: Draft) -> None:
 
     @doc: knowledge/semantic/design/Learning.md#143-초안-파일
     """
+    table = words()
     lines = [
-        f"# {draft.id} 개선 보고 초안",
+        table.feedback_draft_title.format(id=draft.id),
         "",
-        "이 파일은 projinit feedback 명령으로만 고친다. 머리 줄은 보내지 않는다.",
+        table.feedback_draft_intro,
         "",
-        f"- 상태: {draft.state}",
-        f"- 종류: {draft.kind}",
-        f"- 열쇠: {draft.key}",
-        f"- 횟수: {draft.count}",
+        f"- {table.field_state}: {draft.state}",
+        f"- {table.field_kind}: {draft.kind}",
+        f"- {table.field_key}: {draft.key}",
+        f"- {table.field_count}: {draft.count}",
     ]
     for name in (_TITLE, *FIELDS):
         text = draft.fields.get(name, "").strip()
@@ -272,14 +262,14 @@ def make_draft(project: Project, candidate: FeedbackCandidate) -> tuple[Draft, b
     """
     drafts = list_drafts(project.root)
     for draft in drafts:
-        if (draft.kind, draft.key) == (candidate.kind, candidate.key) and draft.state != _DISCARDED:
+        if (draft.kind, draft.key) == (candidate.kind, candidate.key) and draft.state != words().feedback_discarded:
             return draft, False
     number = max((int(draft.id[1:]) for draft in drafts), default=0) + 1
-    evidence = f"신호: {candidate.kind} '{candidate.key}' {candidate.count}번\n처음 문제 문장: {candidate.detail}"
+    evidence = words().feedback_evidence_text.format(kind=candidate.kind, key=candidate.key, count=candidate.count, detail=candidate.detail)
     draft = Draft(
         f"F{number}",
         _drafts_folder(project.root) / f"F{number}.md",
-        _DRAFT,
+        words().feedback_draft,
         candidate.kind,
         candidate.key,
         candidate.count,
@@ -404,7 +394,7 @@ def issue_body(draft: Draft) -> str:
 
     @doc: knowledge/semantic/design/Learning.md#146-보내기
     """
-    sections = [f"### {label}\n\n{draft.fields.get(name, '').strip() or _EMPTY}" for name, label in FIELDS.items()]
+    sections = [f"### {label}\n\n{draft.fields.get(name, '').strip() or _EMPTY}" for name, label in words().feedback_fields.items()]
     return "\n\n".join(sections) + "\n"
 
 
@@ -438,7 +428,7 @@ def send_draft(project: Project, draft: Draft, comment: int | None = None, new: 
     if problems:
         return 1, [_problem_line(problem) for problem in problems] + [f"feedback: {draft.id}을(를) 보내지 않았다. 걸린 곳을 고친다"]
     if shutil.which("gh") is None:
-        _set_state(draft, _LINK)
+        _set_state(draft, words().feedback_link)
         return 0, ["gh가 없어 이슈 작성 링크를 만들었다. 열어서 직접 제출한다:", issue_link(draft)]
     body = issue_body(draft)
     if comment is not None:
@@ -460,7 +450,7 @@ def send_draft(project: Project, draft: Draft, comment: int | None = None, new: 
     if done.returncode != 0:
         return 1, [f"gh 실패: {(done.stderr or done.stdout).strip()}", f"feedback: {draft.id}을(를) 보내지 않았다"]
     address = (done.stdout.strip().splitlines() or [""])[-1].strip()
-    _set_state(draft, f"{_SENT} {address}".strip())
+    _set_state(draft, f"{words().feedback_sent} {address}".strip())
     return 0, [f"feedback: {draft.id}을(를) 보냈다: {address}"]
 
 
@@ -533,7 +523,7 @@ def _run(project: Project, args: argparse.Namespace) -> tuple[int, list[str]]:
             return 0, [f"feedback: 모드를 {args.mode}(으)로 바꿨다"]
         return 0, [f"mode = {project.config.feedback} ({', '.join(FEEDBACK_MODES)})"]
     if args.action == "list":
-        drafted = {(draft.kind, draft.key) for draft in list_drafts(root) if draft.state != _DISCARDED}
+        drafted = {(draft.kind, draft.key) for draft in list_drafts(root) if draft.state != words().feedback_discarded}
         lines = [f"mode = {project.config.feedback}"]
         lines += [
             f"초안 거리: {candidate.kind} '{candidate.key}' {candidate.count}번"
@@ -559,7 +549,7 @@ def _run(project: Project, args: argparse.Namespace) -> tuple[int, list[str]]:
         return 0, [f"feedback: {draft.id} 거르기 검사 통과"]
     if args.action == "discard":
         _require_open(draft)
-        _set_state(draft, _DISCARDED)
+        _set_state(draft, words().feedback_discarded)
         return 0, [f"feedback: {draft.id}을(를) 버렸다"]
     _require_open(draft)
     if args.action == "edit":

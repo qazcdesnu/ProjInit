@@ -22,6 +22,7 @@ from projinit.check_rules import SOURCE_ENV
 from projinit.check_tasks import BASE_ENV, ROADMAP_DOC, RUN_LOG_DOC, parse_roadmap, parse_run_log, run_tasks
 from projinit.config import AGENTS, ConfigError, Project, load_project, report_config_error
 from projinit.help import run_command
+from projinit.lang import words
 from projinit.report import running_agents
 from projinit.signals import check_fail_entries, report_signals, upgrade_fix_entries
 from projinit.system import shell_arguments, utf8_env
@@ -279,12 +280,12 @@ def run_progress(project: Project) -> RunProgress | None:
     if not log.is_file() or not roadmap.is_file():
         return None
     run, _ = parse_run_log(log)
-    if run is None or run.fields.get("상태") != "진행":
+    if run is None or run.fields.get(words().field_state) != words().running:
         return None
     tasks = run_tasks(run, parse_roadmap(roadmap)[0])
     if tasks is None:
         return None
-    return RunProgress(run.fields["범위"], tuple(task.id for task in tasks if task.status != "x"))
+    return RunProgress(run.fields[words().field_scope], tuple(task.id for task in tasks if task.status != "x"))
 
 
 def autonomous_run_reminder(project: Project) -> str | None:

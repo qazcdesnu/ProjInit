@@ -121,9 +121,9 @@ projinit init --refresh-common [--root <폴더>] [--dry-run] [--agent claude|cod
 
 - 설정 파일도 템플릿(`src/projinit/templates/<언어>/projinit.toml`)이며 처음 만드는 파일에 들어간다. 빈 자리는 `version`(실행 중인 ProjInit 버전), `source`(설치 출처), `agents`(쓸 에이전트의 TOML 목록), `language`(프로젝트의 언어), `repository`(원격 저장소 주소)다. 설정 파일을 먼저 채운 뒤, 그 설정으로 `render_values`를 만들어 나머지 파일을 채운다.
 - [DEFAULT_SOURCE](../../../src/projinit/init.py#DEFAULT_SOURCE): 설치 출처의 기본값 `git+https://github.com/qazcdesnu/ProjInit`.
-- [NO_REPOSITORY](../../../src/projinit/init.py#NO_REPOSITORY): 원격 저장소가 아직 없을 때 쓰는 값 `아직 없음`. 원격 저장소를 만들면 설정의 `template.repository`를 고치고 `--refresh-common`으로 공통 문서를 다시 만든다.
+- [낱말 표](Language.md#97-낱말-표)의 `not_yet`: 원격 저장소가 아직 없을 때 쓰는 값. 한국어로 `아직 없음`이다. 원격 저장소를 만들면 설정의 `template.repository`를 고치고 `--refresh-common`으로 공통 문서를 다시 만든다.
 - [package_version](../../../src/projinit/init.py#package_version): 실행 중인 `projinit` 패키지의 버전.
-- [repository_url](../../../src/projinit/init.py#repository_url): 원격 저장소 주소를 정한다. 인자로 받은 값, git `origin` 주소, `NO_REPOSITORY` 순서다.
+- [repository_url](../../../src/projinit/init.py#repository_url): 원격 저장소 주소를 정한다. 인자로 받은 값, git `origin` 주소, 낱말 표의 `not_yet` 순서다.
 - [init_project](../../../src/projinit/init.py#init_project): 폴더, 원격 주소, 쓸 에이전트(기본 `("claude",)`)를 받아 `common_files`의 공통 파일과 처음 만드는 파일(설정 파일 포함)을 채워 쓰고, 만든 파일의 상대 경로 목록을 돌려준다. 하나라도 이미 있으면 아무것도 쓰지 않고 그 목록을 담아 `InitError`를 낸다. 폴더가 git 저장소가 아니면 `git init`을 하고, `core.hooksPath`를 `.githooks`로 설정한다. `EXECUTABLE_FILES`에는 실행 권한을 준다. 폴더가 없으면 만든다.
 - [refresh_common](../../../src/projinit/init.py#refresh_common): [refresh_actions](../../../src/projinit/init.py#refresh_actions)를 부르고 경로만 돌려준다. 하는 일은 다음과 같다. `Project`를 받아 `common_files`의 공통 파일을 `render_values`의 값으로 다시 채워 쓰고(실행 권한 포함), `ensure_ignored`를 부른 뒤, 내용이 바뀐 파일의 상대 경로 목록을 돌려준다(`.gitignore`를 고쳤으면 포함). 다른 파일은 건드리지 않는다.
 - [GITIGNORE](../../../src/projinit/init.py#GITIGNORE): `.gitignore`.

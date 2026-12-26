@@ -3,10 +3,13 @@
 @doc: knowledge/semantic/design/Language.md#9-구현
 """
 
+import functools
 import locale
 import os
 import re
-from collections.abc import Callable, Iterator, Mapping
+import subprocess
+import sys
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 
 from projinit.lang import en, ko
@@ -25,6 +28,7 @@ _TABLES = {"ko": ko, "en": en}
 _LOCALE_VARIABLES = ("LC_ALL", "LC_MESSAGES", "LANG")
 _NO_LOCALE = ("", "C", "POSIX")
 _KOREAN_RE = re.compile(r"ko(?![a-z])|korean", re.IGNORECASE)
+_APPLE_TIMEOUT_SECONDS = 5
 
 _current: str | None = None
 
@@ -36,11 +40,34 @@ def _system_locale() -> str:
         return ""
 
 
-def detect(environ: Mapping[str, str] | None = None, system: Callable[[], str] = _system_locale) -> str:
-    """Return the language the computer is set to: the forcing variable, then the locale variables, then the operating system.
+@functools.cache
+def _apple_locale() -> str:
+    """Return the system language of macOS, or nothing elsewhere or when it cannot be read."""
+    if sys.platform != "darwin":
+        return ""
+    try:
+        read = subprocess.run(
+            ["defaults", "read", "-g", "AppleLocale"], capture_output=True, encoding="utf-8", timeout=_APPLE_TIMEOUT_SECONDS
+        )
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        return ""
+    return read.stdout.strip() if read.returncode == 0 else ""
+
+
+def detect(
+    environ: Mapping[str, str] | None = None,
+    system: Callable[[], str] = _system_locale,
+    apple: Callable[[], str] | None = None,
+) -> str:
+    """Return the language the computer is set to: the forcing variable, the locale variables, macOS, then the operating system.
+
+    The macOS setting of this computer is read only with the real environment; a given environment
+    stands for another computer, whose macOS setting is what apple returns.
 
     @doc: knowledge/semantic/design/Language.md#9-구현
     """
+    if apple is None:
+        apple = _apple_locale if environ is None else str
     environ = os.environ if environ is None else environ
     forced = environ.get(ENV, "").strip().lower()
     if forced in LANGUAGES:
@@ -49,7 +76,7 @@ def detect(environ: Mapping[str, str] | None = None, system: Callable[[], str] =
         value = environ.get(name, "").strip()
         if value.partition(".")[0] not in _NO_LOCALE:
             return _language_of(value)
-    return _language_of(system())
+    return _language_of(apple().strip() or system())
 
 
 def _language_of(value: str) -> str:
@@ -96,6 +123,15 @@ def words() -> Words:
     @doc: knowledge/semantic/design/Language.md#9-구현
     """
     return _TABLES[current()].WORDS
+
+
+def match_word(value: str, choices: Iterable[str]) -> str | None:
+    """Return the choice a command argument names, whatever its letter case, or None when it names none.
+
+    @doc: knowledge/semantic/design/Language.md#97-낱말-표
+    """
+    given = value.strip().casefold()
+    return next((choice for choice in choices if choice.casefold() == given), None)
 
 
 def t(key: str, **values: object) -> str:

@@ -10,17 +10,13 @@ import subprocess
 import sys
 from dataclasses import dataclass
 
+from projinit.lang import words
+
 # @doc: knowledge/semantic/design/Orca.md#21-orcayaml
 ORCA_YAML = "orca.yaml"
 # @doc: knowledge/semantic/design/Orca.md#22-worktreeinclude
 WORKTREE_INCLUDE = ".worktreeinclude"
 
-_INCLUDE_TEXT = """\
-# 새 worktree에 복사할 무시 파일 목록이다. Orca가 주 작업 트리의 이 파일을 읽는다.
-# 한 줄에 저장소 루트 기준 경로 하나를 적는다. git이 무시하는 파일이나 폴더만 복사된다.
-# glob(*, ?)과 제외(!)는 쓸 수 없고, 경로 뒤에 주석을 붙일 수 없다.
-# 예: .env
-"""
 _VERSION_RE = re.compile(r"v?(\d+\.\d+\.\d+\S*)")
 _TIMEOUT_SECONDS = 10
 
@@ -31,7 +27,7 @@ def orca_yaml(command: str) -> str:
     @doc: knowledge/semantic/design/Orca.md#21-orcayaml
     """
     return (
-        "# Orca가 worktree를 만들고 지울 때 읽는 설정이다. 형식: https://orca.dev/docs/model/orca-yaml\n"
+        f"{words().orca_yaml_text}\n"
         "scripts:\n"
         "  setup: |\n"
         f"    {command} worktree setup\n"
@@ -46,7 +42,7 @@ def worktree_include() -> str:
 
     @doc: knowledge/semantic/design/Orca.md#22-worktreeinclude
     """
-    return _INCLUDE_TEXT
+    return words().orca_include_text
 
 
 @dataclass(frozen=True)

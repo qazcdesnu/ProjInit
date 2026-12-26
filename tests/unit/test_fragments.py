@@ -10,8 +10,6 @@ from unittest import mock
 
 from projinit.config import Project, load_project
 from projinit.fragments import (
-    FINISHED,
-    IN_PROGRESS,
     Fragment,
     FragmentError,
     fragment_path,
@@ -22,7 +20,10 @@ from projinit.fragments import (
     uses_fragments,
     write_fragment,
 )
+from projinit.lang import ko
 from tests.support import RepoTestCase
+
+IN_PROGRESS, FINISHED = ko.WORDS.running, ko.WORDS.done
 
 _BLOCK = (
     "## M2-T3 결제 API 오류 처리",

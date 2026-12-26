@@ -13,7 +13,7 @@ from projinit.config import CONFIG_FILE, ConfigError, Project, load_project, rep
 from projinit.doclib import Problem
 from projinit.init import package_version
 from projinit.managed import QUESTIONS_DOC, has_conflict_markers, is_fixed, read_base, read_questions
-from projinit.template import AGENT_MARK, AGENTS_DIR, CLAUDE_ONLY_SKILLS, TemplateError, common_files, render_common, render_values, team_agent_files, template_dir
+from projinit.template import AGENTS_DIR, CLAUDE_ONLY_SKILLS, TemplateError, common_files, render_common, render_values, team_agent_files, template_dir
 
 _SKILL_DIRS = {"claude": ".claude/skills", "codex": ".agents/skills"}
 _SKILL_NAME_RE = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
@@ -121,7 +121,7 @@ def check_team_agents(project: Project) -> list[Problem]:
             problems.append(Problem(path, 1, "설정에서 만든 역할 정의와 다름 (init --refresh-common으로 다시 만든다)"))
     agents_dir = project.root / AGENTS_DIR
     for path in sorted(agents_dir.glob("*.md")) if agents_dir.is_dir() else []:
-        if path.relative_to(project.root).as_posix() not in expected and AGENT_MARK in path.read_text(encoding="utf-8"):
+        if path.relative_to(project.root).as_posix() not in expected and lang.words().agent_mark in path.read_text(encoding="utf-8"):
             problems.append(Problem(path, 1, "설정에 없는 역할의 역할 정의 (init --refresh-common이 지운다)"))
     return problems
 

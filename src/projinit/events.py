@@ -10,27 +10,17 @@ from pathlib import Path
 
 from projinit.config import Project
 from projinit.doclib import Problem, iter_prose_lines
+from projinit.lang import words
 from projinit.rule_ids import RuleSection, rule_id_format, rule_problem
 
 # @doc: knowledge/semantic/design/Checkers.md#61-사건-기록-검사
 EVENTS_GLOB = "Events-M*.md"
-
-# @doc: knowledge/semantic/design/Checkers.md#61-사건-기록-검사
-EVENT_KINDS = ("사용자 요청", "사용자 결정", "맡김", "보고", "수락", "반려", "사용자에게 올림", "사용자에게 알림")
-
-# @doc: knowledge/semantic/design/Checkers.md#61-사건-기록-검사
-# @doc: knowledge/semantic/design/Team.md#14-실제-사용-기록에서-고친-것-i46
-REJECT_CRITERIA = ("보고 충돌", "지나치게 구체적", "지나치게 넓음", "결정 충돌", "근거 없음", "완료 조건 미달")
-
-# @doc: knowledge/semantic/design/Learning.md#105-사건과-검토-대기-목록
-RULE_FIELD = "규칙"
 
 _EVENT_RE = re.compile(r"^- E(\d+) ([^:]+): \S")
 _DETAIL_RE = re.compile(r"^\s+- ([^:]+):\s*(.*)$")
 _NAME_RE = re.compile(r"Events-M(\d+)\.md")
 _ACTORS_RE = re.compile(r"^\S.*\S? → \S.*$")
 _LINK_TARGET_RE = re.compile(r"(?<!!)(\[[^\]]*\])\([^)\s]+(?:\s+\"[^\"]*\")?\)")
-_REQUIRED = ("날짜", "작업", "주체")
 
 
 @dataclass
@@ -133,35 +123,36 @@ def _check_event(event: Event, known: set[str], rules: dict[str, RuleSection] | 
     def report(message: str) -> None:
         problems.append(Problem(event.path, event.line, f"{event.id}: {message}"))
 
-    if event.kind not in EVENT_KINDS:
-        report(f"모르는 사건 종류: {event.kind} ({', '.join(EVENT_KINDS)} 중 하나)")
-    for name in _REQUIRED:
+    table = words()
+    if event.kind not in table.event_kinds:
+        report(f"모르는 사건 종류: {event.kind} ({', '.join(table.event_kinds)} 중 하나)")
+    for name in (table.field_date, table.field_task, table.field_parties):
         if not event.fields.get(name):
             report(f"'{name}' 필드 없음")
-    day = event.fields.get("날짜")
+    day = event.fields.get(table.field_date)
     if day:
         try:
             date.fromisoformat(day)
         except ValueError:
             report(f"날짜 형식 오류: {day}")
-    work = event.fields.get("작업")
+    work = event.fields.get(table.field_task)
     if work and work not in known:
         report(f"로드맵·이슈에 없는 작업: {work}")
-    actors = event.fields.get("주체")
+    actors = event.fields.get(table.field_parties)
     if actors and not _ACTORS_RE.match(actors):
         report("주체 형식 오류: '<누가> → <누구에게>'여야 함")
-    rule = event.fields.get(RULE_FIELD)
+    rule = event.fields.get(table.field_rule)
     if rule is not None:
         problem = rule_problem(rule, rules if rules is not None else {}) if rules is not None or not rule_id_format(rule) else None
         if problem:
             report(problem)
-    if event.kind == "반려":
-        criterion = event.fields.get("반려 기준")
+    if event.kind == table.kind_rejected:
+        criterion = event.fields.get(table.field_reject_reason)
         if not criterion:
             report("반려에 '반려 기준' 필드 없음")
-        elif criterion not in REJECT_CRITERIA:
-            report(f"모르는 반려 기준: {criterion} ({', '.join(REJECT_CRITERIA)} 중 하나)")
-        if not event.fields.get("고칠 점"):
+        elif criterion not in table.reject_criteria:
+            report(f"모르는 반려 기준: {criterion} ({', '.join(table.reject_criteria)} 중 하나)")
+        if not event.fields.get(table.field_to_fix):
             report("반려에 '고칠 점' 필드 없음")
     return problems
 

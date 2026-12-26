@@ -11,9 +11,12 @@ from contextlib import redirect_stdout
 from tests.support import RepoTestCase
 from projinit.run_checks import run_all
 from projinit.config import load_config, load_project
-from projinit.init import CODEX_START_HINT, NO_REPOSITORY, START_HINT, ensure_ignored, init_project, main, package_version, refresh_common, repository_url
+from projinit.init import CODEX_START_HINT, START_HINT, ensure_ignored, init_project, main, package_version, refresh_common, repository_url
 from projinit.config import Config
+from projinit.lang import ko
 from projinit.template import COMMON_FILES, EXECUTABLE_FILES, INITIAL_FILES, common_files
+
+NO_REPOSITORY = ko.WORDS.not_yet
 
 
 class InitTest(RepoTestCase):

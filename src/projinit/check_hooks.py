@@ -14,6 +14,7 @@ from pathlib import Path
 from projinit import system
 from projinit.config import CONFIG_FILE, Config, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem
+from projinit.lang import words
 
 # @doc: knowledge/semantic/design/Checkers.md#8-강제-장치-검사기
 CLAUDE_SETTINGS = ".claude/settings.json"
@@ -62,7 +63,7 @@ class HookSpec:
 HOOK_SPECS = (
     HookSpec("session_start", "context", 120),
     HookSpec("post_edit", "check --hook post-edit", 60, (("claude", "Edit|Write|MultiEdit"), ("codex", "apply_patch"))),
-    HookSpec("stop", "check --hook stop", 180, status="검증 검사 실행 중"),
+    HookSpec("stop", "check --hook stop", 180, status="hook_stop_status"),
 )
 # @doc: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘
 HOOK_EVENTS = {"session_start": "SessionStart", "post_edit": "PostToolUse", "stop": "Stop"}
@@ -89,7 +90,7 @@ def agent_hooks(agent: str, command: str) -> dict:
     for spec in HOOK_SPECS:
         entry: dict = {"type": "command", "command": agent_hook_command(agent, spec, command), "timeout": spec.timeout}
         if spec.status:
-            entry["statusMessage"] = spec.status
+            entry["statusMessage"] = getattr(words(), spec.status)
         group: dict = {"hooks": [entry]}
         matcher = dict(spec.matchers).get(agent)
         if matcher:

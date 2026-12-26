@@ -25,7 +25,8 @@ from projinit.check_tasks import (
 )
 from projinit.config import INDEX_NAME, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem, display_path, extract_links, resolve_link
-from projinit.events import RULE_FIELD, Event, find_event_files, parse_events
+from projinit.events import Event, find_event_files, parse_events
+from projinit.lang import words
 from projinit.records import Change, RecordError, apply_change
 from projinit.rule_ids import RuleSection, rule_sections
 from projinit.signals import REPEAT, Signal, read_signals
@@ -48,17 +49,6 @@ REJECT_RULE = "TaskRule#4.14"
 
 _RECENT_MILESTONES = 3
 _TASK_RE = re.compile(r"M(\d+)-T\d+")
-_DECISIONS = "결정 사항"
-_HELPING_EVENTS = ("수락", "사용자 결정")
-_USER_DECISION = "사용자 결정"
-_REJECT = "반려"
-_REVIEW_HEADER = (
-    "# 검토 대기 목록\n\n"
-    "이 문서는 사용자 검토를 미룬 결정을 적는다. 형식은 [작업 관리 규칙]({rule}#68-검토-대기-목록)을 따르며, "
-    "항목은 지우지 않는다. 전체 문서 목록은 [문서 인덱스]({index})에서 확인한다.\n"
-)
-_KEPT = "지금 규칙을 그대로 둔다"
-_WHY = "규칙 변경은 사람이 승인해야 한다"
 _TITLE_LIMIT = 60
 _NOT_ADDED = "올리지 않음: 보고 고른 것만 손으로 올린다"
 
@@ -116,9 +106,9 @@ def _recent_start(tasks: list, records: list[Record]) -> str | None:
         return None
     recent = set(started[:_RECENT_MILESTONES])
     days = [
-        record.fields["시작일"]
+        record.fields[words().field_started]
         for record in records
-        if (match := _TASK_RE.fullmatch(record.id)) and int(match.group(1)) in recent and record.fields.get("시작일")
+        if (match := _TASK_RE.fullmatch(record.id)) and int(match.group(1)) in recent and record.fields.get(words().field_started)
     ]
     return min(days) if days else None
 
@@ -159,19 +149,20 @@ def _usage(history: _History) -> list[RuleUsage]:
         if event and event not in entry.events:
             entry.events.append(event)
 
+    table = words()
     for record in history.records:
-        lines = [line for section, line in record.lines if section == _DECISIONS]
+        lines = [line for section, line in record.lines if section == table.section_decisions]
         for rule in _linked_rules(record.path, lines, anchors):
-            count(rule, "helped", record.fields.get("시작일", ""))
+            count(rule, "helped", record.fields.get(table.field_started, ""))
     for event in history.events:
-        day = event.fields.get("날짜", "")
-        rule = event.fields.get(RULE_FIELD)
-        if event.kind in _HELPING_EVENTS:
+        day = event.fields.get(table.field_date, "")
+        rule = event.fields.get(table.field_rule)
+        if event.kind in (table.kind_accepted, table.kind_user_decision):
             for linked in _linked_rules(event.path, event.lines, anchors):
                 count(linked, "helped", day, event.id)
         if rule:
-            count(rule, "bypassed" if event.kind == _USER_DECISION else "helped", day, event.id)
-        if event.kind == _REJECT:
+            count(rule, "bypassed" if event.kind == table.kind_user_decision else "helped", day, event.id)
+        if event.kind == table.kind_rejected:
             count(REJECT_RULE, "blocked", day, event.id)
     for signal in history.signals:
         if signal.kind == "check-fail":
@@ -211,7 +202,7 @@ class Candidate:
 
     @property
     def title(self) -> str:
-        return f"규칙 후보: {self.target + ' ' if self.target else ''}{self.summary}"
+        return f"{words().rule_candidate}: {self.target + ' ' if self.target else ''}{self.summary}"
 
     @property
     def addable(self) -> bool:
@@ -220,11 +211,12 @@ class Candidate:
 
     @property
     def other_choice(self) -> str:
+        table = words()
         if self.kind == "지우기":
-            return f"{self.target} 절을 지운다"
+            return table.rules_delete_text.format(rule=self.target)
         if self.kind == "더하기":
-            return "규칙을 더한다"
-        return f"{self.target} 절을 고친다" if self.target else "관련 규칙을 고친다"
+            return table.rules_add
+        return table.rules_fix_text.format(rule=self.target) if self.target else table.rules_fix_any
 
 
 def _short(text: str) -> str:
@@ -233,17 +225,18 @@ def _short(text: str) -> str:
 
 def _signal_candidate(kind: str, key: str, times: int, sections: dict[str, RuleSection]) -> Candidate:
     basis_key = f"{kind} `{key}`"
-    basis = f"{basis_key} {times}번"
+    table = words()
+    basis = table.rules_times_text.format(key=basis_key, times=times)
     if kind == "check-fail":
         checker, _, message = key.partition(": ")
         target = CHECKER_RULES.get(checker, "")
         target = target if target in sections else ""
         return Candidate("고치기" if target else "더하기", target, f"`{_short(message or key)}`", basis, basis_key)
     if kind == "upgrade-fix":
-        return Candidate("고치기", "", f"갱신 뒤 다시 고친 공통 파일 `{_short(key)}`", basis, basis_key)
+        return Candidate("고치기", "", table.rules_upgrade_fix_text.format(key=_short(key)), basis, basis_key)
     target = SIGNAL_RULES.get(kind, "")
     target = target if target in sections else ""
-    summary = "자율 실행 반복 상한" if kind == "stop-limit" else f"자동 반려 `{_short(key)}`"
+    summary = table.rules_stop_limit if kind == "stop-limit" else table.rules_auto_reject_text.format(key=_short(key))
     return Candidate("고치기", target, summary, basis, basis_key)
 
 
@@ -262,26 +255,25 @@ def rule_candidates(project: Project, signals: list[Signal] | None = None) -> li
         if times >= REPEAT
     ]
     rejected: dict[tuple[str, str], list[str]] = {}
+    table = words()
     for event in history.events:
-        if event.kind == _REJECT and event.fields.get("반려 기준"):
-            rejected.setdefault((event.fields.get("작업", ""), event.fields["반려 기준"]), []).append(event.id)
+        if event.kind == table.kind_rejected and event.fields.get(table.field_reject_reason):
+            rejected.setdefault((event.fields.get(table.field_task, ""), event.fields[table.field_reject_reason]), []).append(event.id)
     for (work, criterion), ids in sorted(rejected.items()):
         if len(ids) >= 2:
-            basis_key = f"반려 {work} {criterion}"
-            candidates.append(
-                Candidate("고치기", "", f"같은 반려 기준 되풀이: {criterion}", f"{basis_key} {len(ids)}번, {', '.join(ids)}", basis_key)
-            )
+            basis_key = table.rules_reject_key.format(work=work, criterion=criterion)
+            basis = table.rules_times_events_text.format(key=basis_key, times=len(ids), events=", ".join(ids))
+            candidates.append(Candidate("고치기", "", table.rules_repeat_text.format(criterion=criterion), basis, basis_key))
     usage = _usage(history)
     for entry in usage:
         if entry.bypassed:
-            basis_key = f"우회 {entry.id}"
-            candidates.append(
-                Candidate("고치기", entry.id, entry.title, f"{basis_key} {entry.bypassed}번, {', '.join(entry.events)}", basis_key)
-            )
+            basis_key = table.rules_bypass_key.format(rule=entry.id)
+            basis = table.rules_times_events_text.format(key=basis_key, times=entry.bypassed, events=", ".join(entry.events))
+            candidates.append(Candidate("고치기", entry.id, entry.title, basis, basis_key))
     for entry in usage:
         if entry.unused:
-            basis_key = f"쓰임 없음 {entry.id}"
-            candidates.append(Candidate("지우기", entry.id, entry.title, f"{basis_key} 최근 세 마일스톤", basis_key))
+            basis_key = table.rules_unused_key.format(rule=entry.id)
+            candidates.append(Candidate("지우기", entry.id, entry.title, table.rules_recent_text.format(key=basis_key), basis_key))
     return candidates
 
 
@@ -293,10 +285,10 @@ def _review_work(project: Project) -> str | None:
     finished = []
     for path in (project.doc_path(DONE_DOC), *find_done_archives(project)):
         if path.is_file():
-            finished += [record for record in parse_records(path)[0] if record.fields.get("완료일")]
+            finished += [record for record in parse_records(path)[0] if record.fields.get(words().field_finished)]
     if not finished:
         return None
-    return max(finished, key=lambda record: record.fields["완료일"]).id
+    return max(finished, key=lambda record: record.fields[words().field_finished]).id
 
 
 def add_candidates(project: Project, candidates: list[Candidate], today: str) -> Change:
@@ -309,7 +301,8 @@ def add_candidates(project: Project, candidates: list[Candidate], today: str) ->
     path = project.doc_path(REVIEW_DOC)
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
     items = parse_reviews(path, text)[0] if text else []
-    bases = [item.fields.get("근거", "") for item in items]
+    table = words()
+    bases = [item.fields.get(table.field_basis, "") for item in items]
     new = []
     for candidate in candidates:
         if candidate.addable and not any(candidate.basis_key in basis for basis in bases):
@@ -328,12 +321,12 @@ def add_candidates(project: Project, candidates: list[Candidate], today: str) ->
         ids.append(f"R{number}")
         lines += [
             f"- [ ] R{number} {candidate.title}",
-            f"  - 작업: {work}",
-            f"  - 등록일: {today}",
-            f"  - 잠정 결정: {_KEPT}",
-            f"  - 다른 선택지: {candidate.other_choice}",
-            f"  - 미룬 이유: {_WHY}",
-            f"  - 근거: {candidate.basis}",
+            f"  - {table.field_task}: {work}",
+            f"  - {table.field_registered}: {today}",
+            f"  - {table.field_provisional}: {table.rules_kept}",
+            f"  - {table.field_alternatives}: {candidate.other_choice}",
+            f"  - {table.field_why_deferred}: {table.rules_why}",
+            f"  - {table.field_basis}: {candidate.basis}",
         ]
     return Change({path: "\n".join(lines) + "\n"}, ", ".join(ids))
 
@@ -341,7 +334,7 @@ def add_candidates(project: Project, candidates: list[Candidate], today: str) ->
 def _new_review_doc(project: Project, path: Path) -> list[str]:
     rule = Path(os.path.relpath(project.doc_path("TaskRule.md"), path.parent)).as_posix()
     index = Path(os.path.relpath(project.doc_path(INDEX_NAME), path.parent)).as_posix()
-    return _REVIEW_HEADER.format(rule=rule, index=index).splitlines()
+    return [words().review_title, "", words().review_intro.format(rule=rule, index=index)]
 
 
 def _parser() -> argparse.ArgumentParser:

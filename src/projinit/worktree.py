@@ -15,7 +15,8 @@ from projinit.check_commits import check_branch, work_statuses
 from projinit.check_tasks import ONGOING_DOC, parse_records
 from projinit.config import CONFIG_FILE, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem
-from projinit.fragments import IN_PROGRESS, list_fragments, uses_fragments
+from projinit.fragments import list_fragments, uses_fragments
+from projinit.lang import words
 from projinit.managed import git_env
 from projinit.orca import orca_status
 from projinit.system import find_sh
@@ -70,7 +71,7 @@ def unfinished_records(project: Project) -> list[str]:
     @doc: knowledge/semantic/design/Orca.md#32-worktree-archive
     """
     fragments, problems = list_fragments(project)
-    lines = [fragment.block[0].removeprefix("## ") for fragment in fragments if fragment.state == IN_PROGRESS]
+    lines = [fragment.block[0].removeprefix("## ") for fragment in fragments if fragment.state == words().running]
     lines += [problem.format(project.root) for problem in problems]
     ongoing = project.doc_path(ONGOING_DOC)
     if not uses_fragments(project) and ongoing.is_file():

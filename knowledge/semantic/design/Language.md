@@ -107,9 +107,59 @@
 - 작업 ID(`M1-T2`, `I3`), 사건·사실 ID(`E1`, `S1`), 규칙 후보 ID(`R1`), 상태 표시(`[ ]`, `[~]`, `[x]`)는 언어와 무관하다.
 - 파일 이름(`Roadmap.md`, `Ongoing.md`, `Events-M1.md`)은 이미 영어이고 두 언어가 같다.
 
+위 표에 없던 낱말은 M21-T3이 같은 기준으로 아래처럼 정했다. 모든 낱말의 정본은 `lang/ko.py`와 `lang/en.py`다.
+
+| 쓰는 곳 | 한국어 | 영어 |
+| --- | --- | --- |
+| 완료한 경량 이슈의 필드 | 완료일 | Finished |
+| 사실·결정 목록과 자율 실행 기록의 필드 | 등록일, 근거, 상태, 시작일 | Registered, Basis, State, Started |
+| 검토 대기 항목의 필드 | 작업, 등록일, 근거, 결정 | Task, Registered, Basis, Decision |
+| blackboard의 필드 | 범위, 완료 조건 | Scope, Done when |
+| 작업자 보고의 필드 | 작업, 결과, 근거 | Task, Result, Basis |
+| 평가의 필드 | 작업, 반려 기준, 고칠 점 | Task, Reject reason, To fix |
+| 기록 명령이 작업 기록에 쓰는 글 | `작업을 시작했다.`, ``완료 절차의 `facts` 절차: …``, `완료 절차의 정본 병합: …`, `취소했다. …`, `다시 볼 문서 절: …`, `… 외 <n>개`, `` `projinit check` 통과.``, `완료 조건 <명령> 통과.`, `취소해 검증하지 않았다.` | `Started the task.`, ``Finishing step, `facts`: …``, `Finishing step, merge into the source documents: …`, `Cancelled. …`, `Document sections to read again: …`, `… and <n> more`, `` `projinit check` passed.``, `Done-when <command> passed.`, `Cancelled, so not verified.` |
+| 규칙 후보의 근거가 시작하는 말 | `반려 <작업> <기준>`, `우회 <규칙>`, `쓰임 없음 <규칙>` | `Rejected <task> <reason>`, `Bypassed <rule>`, `Unused <rule>` |
+| 규칙 후보 항목의 글 | 지금 규칙을 그대로 둔다, 규칙 변경은 사람이 승인해야 한다, `<규칙> 절을 지운다`, 규칙을 더한다, `<규칙> 절을 고친다`, 관련 규칙을 고친다, `<근거> <n>번`, `<근거> 최근 세 마일스톤` | Keep the rule as it is, A person must approve a rule change, `Delete section <rule>`, Add a rule, `Fix section <rule>`, Fix the related rule, `<basis> <n> times`, `<basis> in the last three milestones` |
+| 규칙 후보의 요약 | `갱신 뒤 다시 고친 공통 파일 …`, 자율 실행 반복 상한, `자동 반려 …`, `같은 반려 기준 되풀이: …` | `Common file fixed again after an upgrade …`, Autonomous run repeat limit, `Auto reject …`, `Same reject reason again: …` |
+| 개선 보고의 종류와 제목 | 규칙, `[개선 보고] ` | Rule, `[Feedback] ` |
+| 개선 보고의 칸 머리 | ProjInit 버전, 증상, 재현, 기대 동작, 제안, 근거 | ProjInit version, Symptom, Reproduction, Expected behavior, Proposal, Basis |
+| 개선 보고 초안의 상태와 필드 | 초안, 보냄, 링크, 버림, 상태, 종류, 열쇠, 횟수 | Draft, Sent, Link, Discarded, State, Kind, Key, Count |
+| 갱신 질문의 종류 | 충돌, 고친 고정 파일, 고친 채 빠진 파일, 출처 모름 | Conflict, Changed fixed file, Changed retired file, Unknown origin |
+| 3-way 병합의 충돌 표시 이름 | 프로젝트, 기준본, 새 템플릿 | project, base, new template |
+| 도움말 원본의 제목 | `## 설정`, `## 지금 값` | `## Settings`, `## Current values` |
+| Stop hook의 `statusMessage` | 검증 검사 실행 중 | Running verification checks |
+| 역할 정의의 첫 줄 | `<!-- projinit이 projinit.toml의 [team]에서 만든다. 손으로 고치지 않고 projinit team으로 바꾼다. -->` | `<!-- projinit makes this from [team] in projinit.toml. Do not edit it by hand; change it with projinit team. -->` |
+
+- 개선 보고의 칸 머리는 이 저장소의 이슈 양식(`.github/ISSUE_TEMPLATE/feedback.yml`)의 칸 이름과 같아야 한다. 영어 양식은 위의 영어 머리를 쓴다.
+- 갱신 질문의 고를 것을 적은 글, 역할 정의의 설명, Orca 파일의 주석, 개선 보고 초안의 근거 글도 낱말 표에 있다. 코드가 프로젝트의 파일에 쓰는 글이기 때문이다.
+
+영어 템플릿(M21-T5)과 영어 도움말(M21-T6)이 맞춰야 하는 줄은 이렇다. 기록 명령과 검사기가 템플릿의 이 줄을 찾는다. 6절의 테스트(`tests/unit/test_words.py`)가 템플릿 폴더가 있는 언어마다 본다.
+
+| 파일 | 한국어 | 영어 |
+| --- | --- | --- |
+| `knowledge/prospective/Issue.md` | 이슈가 없을 때의 줄 `등록된 이슈 없음.` | `No issues registered.` |
+| `knowledge/episodic/Ongoing.md` | 기록이 없을 때의 줄 `없음` | `None` |
+| `knowledge/episodic/Done.md` | 머리말 문단이 `이 문서는`으로 시작하고 그 안에 ` 전체 문서 목록은`이 있다. 보관 문서 링크는 그 앞에 ` 보관 문서: <링크>.`로 들어간다 | 머리말 문단이 `This document`로 시작하고 그 안에 ` The full list of documents`가 있다. 링크는 ` Archives: <link>.`로 들어간다 |
+| `knowledge/index.md` | 사건 기록을 안내하는 행이 `\| 사건 기록 (`으로 시작한다. 선택 링크의 제목은 `"선택"`이다 | 행이 `\| Event record (`으로 시작한다. 제목은 `"optional"`이다 |
+| `team/worker.md`, `team/evaluator.md` | 첫 줄이 역할 정의의 첫 줄이다. 형식 예의 제목은 `## 보고`, `## 평가`다 | 첫 줄이 영어 첫 줄이다. 제목은 `## Report`, `## Evaluation`이다 |
+| `help/<언어>/setup.md` | 설정 표의 제목 `## 설정` | `## Settings` |
+
 ### 4.3 코드가 만드는 문서
 
 템플릿 없이 코드가 머리말을 쓰는 문서가 있다: 사건 기록, 사실·결정 목록, 검토 대기 목록, 자율 실행 기록, 완료 보관 문서, 기록 조각, 개선 보고 초안, 갱신 질문. 이 머리말과 그 안의 링크 앵커(`TaskRule.md#610-사건-기록` 같은 것)도 낱말 표에 둔다. 앵커가 그 언어의 규칙 문서에 실제로 있는지는 테스트가 본다(6절).
+
+영어 머리말이 쓰는 앵커는 아래와 같다. 영어 작업 관리 규칙(`TaskRule.md`)의 절 제목이 이 앵커를 만들어야 한다.
+
+| 절 | 한국어 앵커 | 영어 제목 | 영어 앵커 |
+| --- | --- | --- | --- |
+| 4.15 | `415-사실결정-목록` | `4.15 Facts list` | `415-facts-list` |
+| 5 | `5-기록-형식` | `5. Record format` | `5-record-format` |
+| 6.8 | `68-검토-대기-목록` | `6.8 Review queue` | `68-review-queue` |
+| 6.9 | `69-자율-실행-기록` | `6.9 Autonomous run log` | `69-autonomous-run-log` |
+| 6.10 | `610-사건-기록` | `6.10 Event records` | `610-event-records` |
+| 6.11 | `611-사실결정-목록` | `6.11 Facts list` | `611-facts-list` |
+
+영어 머리말이 부르는 문서 이름은 이렇다: 사건 기록 `Event record`, 사실·결정 목록 `Facts list`, 검토 대기 목록 `Review queue`, 자율 실행 기록 `Autonomous run log`, 완료 보관 `Done archive`, 작업 기록 조각 `task record fragment`, 개선 보고 초안 `feedback draft`, 갱신 질문 `Upgrade questions`, 작업 관리 규칙 `task management rules`, 문서 인덱스 `document index`, 완료 `Done`.
 
 ### 4.4 한국어에만 있는 처리
 
@@ -201,18 +251,18 @@
 
 ## 9. 구현
 
-M21-T2가 만든 것이다. 낱말 표의 낱말은 M21-T3이, 영어 메시지는 M21-T4가 채운다.
+9.1절부터 9.6절은 M21-T2가, 9.7절은 M21-T3이 만든 것이다. 영어 메시지는 M21-T4가 채운다.
 
 ### 9.1 언어 패키지
 
 [src/projinit/lang/](../../../src/projinit/lang/__init__.py)가 지금 언어와 두 표를 가진다. 다른 `projinit` 모듈을 불러오지 않으므로 어느 모듈에서든 쓴다.
 
 - [LANGUAGES](../../../src/projinit/lang/__init__.py#LANGUAGES): 지원하는 언어 `("ko", "en")`. [DEFAULT](../../../src/projinit/lang/__init__.py#DEFAULT)는 설정에 키가 없을 때의 언어 `ko`다. [NAMES](../../../src/projinit/lang/__init__.py#NAMES)는 언어를 사람에게 보일 때의 이름이다(`한국어`, `English`). [ENV](../../../src/projinit/lang/__init__.py#ENV)는 환경 변수의 이름 `PROJINIT_LANGUAGE`다.
-- [detect](../../../src/projinit/lang/__init__.py#detect): 2.2절의 차례로 컴퓨터의 언어를 고른다. 환경과 운영 체제의 값을 읽는 함수를 인자로 받을 수 있어 테스트가 값을 준다. 주지 않으면 `os.environ`과 `locale.getlocale()`을 읽는다. `PROJINIT_LANGUAGE`가 `ko`도 `en`도 아니면 없는 것으로 본다. `C.UTF-8`처럼 `.` 앞이 `C`나 `POSIX`인 값도 비어 있는 것으로 본다. 값이 `ko` 뒤에 글자가 아닌 것이 오거나 끝나면(`ko`, `ko_KR.UTF-8`), 또는 `Korean`으로 시작하면 한국어다. 대소문자는 가리지 않는다. `kok_IN`처럼 `ko`로 시작하는 다른 언어는 영어로 본다.
+- [detect](../../../src/projinit/lang/__init__.py#detect): 2.2절의 차례로 컴퓨터의 언어를 고른다. 환경과 운영 체제의 값을 읽는 함수를 인자로 받을 수 있어 테스트가 값을 준다. 주지 않으면 `os.environ`과 `locale.getlocale()`을 읽는다. macOS의 시스템 언어를 읽는 함수(`apple`)도 인자로 받는다. 주지 않으면, 환경을 주지 않았을 때만 이 컴퓨터의 `defaults read -g AppleLocale`을 읽는다(macOS가 아니거나 명령이 실패하면 빈 값이고, 프로세스에서 한 번만 읽는다). 환경을 준 호출은 다른 컴퓨터를 뜻하므로 이 컴퓨터의 값을 읽지 않는다. 읽은 값이 비어 있으면 운영 체제의 값으로 넘어간다. `PROJINIT_LANGUAGE`가 `ko`도 `en`도 아니면 없는 것으로 본다. `C.UTF-8`처럼 `.` 앞이 `C`나 `POSIX`인 값도 비어 있는 것으로 본다. 값이 `ko` 뒤에 글자가 아닌 것이 오거나 끝나면(`ko`, `ko_KR.UTF-8`), 또는 `Korean`으로 시작하면 한국어다. 대소문자는 가리지 않는다. `kok_IN`처럼 `ko`로 시작하는 다른 언어는 영어로 본다.
 - [use](../../../src/projinit/lang/__init__.py#use): 지금 언어를 바꾼다. `None`을 주면 정한 언어를 지워 다시 컴퓨터의 언어를 따른다. 모르는 언어면 `ValueError`다.
 - [current](../../../src/projinit/lang/__init__.py#current): 지금 언어. `use`로 정한 언어가 없으면 부를 때마다 `detect`의 값이다.
 - [using](../../../src/projinit/lang/__init__.py#using): `with` 블록 안에서만 언어를 바꾸고 나올 때 앞의 것으로 되돌린다.
-- [words](../../../src/projinit/lang/__init__.py#words): 지금 언어의 낱말 표. 표의 모양은 [Words](../../../src/projinit/lang/table.py#Words)([src/projinit/lang/table.py](../../../src/projinit/lang/table.py))이고 지금은 낱말이 없다.
+- [words](../../../src/projinit/lang/__init__.py#words): 지금 언어의 낱말 표. 표의 모양은 [Words](../../../src/projinit/lang/table.py#Words)([src/projinit/lang/table.py](../../../src/projinit/lang/table.py))다(9.7절).
 - [t](../../../src/projinit/lang/__init__.py#t): 메시지 하나를 지금 언어로 돌려준다(5.1절). 지금 언어의 메시지 표에서 열쇠를 찾고, 없으면 열쇠인 한국어 글을 쓴다. 값은 `str.format`으로 넣는다.
 - [src/projinit/lang/ko.py](../../../src/projinit/lang/ko.py), [src/projinit/lang/en.py](../../../src/projinit/lang/en.py): 언어마다의 낱말 표 [ko.WORDS](../../../src/projinit/lang/ko.py#WORDS), [en.WORDS](../../../src/projinit/lang/en.py#WORDS)와 메시지 표 [ko.MESSAGES](../../../src/projinit/lang/ko.py#MESSAGES), [en.MESSAGES](../../../src/projinit/lang/en.py#MESSAGES). 한국어 메시지 표는 늘 비어 있다. 한국어 글이 열쇠이기 때문이다.
 
@@ -247,3 +297,17 @@ M21-T2가 만든 것이다. 낱말 표의 낱말은 M21-T3이, 영어 메시지�
 - `tests/support.py`의 `RepoTestCase`는 테스트마다 앞뒤로 `use(None)`을 불러, 한 테스트가 읽은 설정의 언어가 다음 테스트에 남지 않게 한다.
 - [tests/unit/test_lang.py](../../../tests/unit/test_lang.py)가 2절, 3절, 이 절을 본다. 영어 템플릿이 필요한 테스트는 한국어 폴더를 베껴 규칙 문서 하나만 고친 임시 폴더를 `TEMPLATES_ROOT`로 준다.
 - 설정 키 `projinit.language`는 도움말이 없어도 되는 키(`help.UNGUIDED`)에 넣었다. 도움말의 처음 설정 주제에 언어를 적는 일(2.4절)은 영어 도움말과 함께 M21-T6이 한다.
+
+### 9.7 낱말 표
+
+4절을 구현한다.
+
+- [Words](../../../src/projinit/lang/table.py#Words)는 낱말마다 필드 하나를 가진 고정된 dataclass다. 필드에 기본값이 없으므로 한 언어의 표가 낱말 하나를 빠뜨리면 모듈을 불러올 때 오류가 난다. 값은 모두 글자열이다. 값이 들어갈 자리가 있는 글(머리말, 기록에 쓰는 글)은 `{이름}` 자리를 두고 `str.format`으로 채운다. 그런 이름은 `_text`, `_title`, `_intro`, `_row`, `_key`로 끝난다.
+- 여러 낱말을 묶어 쓰는 곳은 `Words`의 읽기 전용 속성으로 둔다: `record_sections`(작업 기록의 절 여섯, 기록 차례), `placeholder_lines`(자리표시 줄 둘), `event_kinds`, `reject_criteria`, `fact_kinds`, `run_states`, `fragment_states`, `feedback_fields`(개선 보고의 칸 ID → 머리).
+- [ko.WORDS](../../../src/projinit/lang/ko.py#WORDS)와 [en.WORDS](../../../src/projinit/lang/en.py#WORDS)가 두 언어의 표다. 한국어 값은 M21-T3 전의 코드에 있던 글자와 같다.
+- 코드는 [words](../../../src/projinit/lang/__init__.py#words)`()`를 쓸 때마다 부른다. 모듈 수준의 상수나 미리 만든 정규식에 낱말을 담아 두지 않는다. 그래서 낱말을 담던 상수(`EVENT_KINDS`, `REJECT_CRITERIA`, `RULE_FIELD`, `FACT_KINDS`, `PLACEHOLDER_LINES`, `RUN_STATES`, `IN_PROGRESS`, `FINISHED`, `OPTIONAL_TITLE`, `CONFIRM_PREFIX`, `PROTECT_MARK`, `CANDIDATE_RE`, `NO_REPOSITORY`, `RULE_KIND`, `TITLE_PREFIX`, `AGENT_MARK`)는 없앴고, 쓰던 곳은 표의 이름으로 부른다. 낱말이 든 정규식은 쓰는 함수 안에서 `re.escape`한 낱말로 만든다.
+- hook 목록의 항목(`check_hooks.HookSpec`)의 `status`는 글이 아니라 낱말 표의 이름(`hook_stop_status`)이다. `agent_hooks`가 지금 언어의 값을 `statusMessage`에 넣는다.
+- [match_word](../../../src/projinit/lang/__init__.py#match_word): 명령의 인자로 받은 낱말을 고를 수 있는 낱말들과 대소문자를 가리지 않고 견주어 표의 모양으로 돌려준다. 맞는 것이 없으면 `None`이다. `event add <종류>`, `event add --criterion`, `fact add <종류>`, `fact replace <종류>`가 쓴다. 문서에서 읽는 낱말은 표의 모양과 정확히 같아야 한다.
+- [WORD_GROUPS](../../../src/projinit/lang/table.py#WORD_GROUPS): 한 문서의 같은 자리에 함께 쓰이는 낱말의 이름을 묶은 것이다(작업 기록의 절, 사건의 필드, 사건 종류 같은 것). 테스트가 묶음마다 한 낱말이 다른 낱말의 앞부분인지 본다. 한국어의 `작업`과 `작업자`(평가의 필드)만 예외다. 한국어 값은 바꾸지 않기로 했고, 평가는 필드 이름 전체로 읽기 때문이다.
+- 낱말 표로 옮긴 것은 문서, 커밋 메시지, 설정 파일에서 읽거나 거기에 쓰는 글이다. 명령의 출력과 검사기의 문제 설명에만 나오는 글(낱말을 말하는 메시지 포함)은 메시지이고 M21-T4가 옮긴다. 다음도 메시지로 남겼다: `rules candidates`가 출력에만 쓰는 후보 종류(`고치기`, `더하기`, `지우기`), 갱신 미리 보기의 동작 이름(`쓰기`, `병합`, `질문`, `지움`, `이전`), 신호 열쇠의 자리표시(`<값>`, `<경로>`).
+- [tests/unit/test_words.py](../../../tests/unit/test_words.py)가 본다: 두 표가 같은 이름을 가진다, 빈 값이 없다, 영어 표에 한글이 없다, 두 언어의 글이 같은 `{이름}` 자리를 가진다, 묶음 안에서 앞부분이 겹치지 않는다, 표의 앵커와 템플릿이 맞춰야 하는 줄이 그 언어의 템플릿에 있다(템플릿 폴더가 있는 언어만), macOS의 시스템 언어 읽기. 그리고 `language = "en"`인 임시 프로젝트에 영어 낱말로 쓴 문서를 두고 4절의 흐름을 돌린다: 작업 시작·기록·완료·취소와 보관, 이슈, 사건(반려 포함), 사실 더하기와 대체, 검토 대기 항목과 규칙 후보, 자율 실행 기록, 커밋 제목, 보호 표시와 선택 링크, 포인터 확인 줄, blackboard와 보고·평가, 기록 조각과 개선 보고 초안, hook의 상태 글.

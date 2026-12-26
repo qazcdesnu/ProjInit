@@ -122,7 +122,7 @@
 
 ### 7.1 이슈 양식과 라벨 (M19-T5)
 
-- 보고용 이슈 양식은 [`.github/ISSUE_TEMPLATE/feedback.yml`](../../../.github/ISSUE_TEMPLATE/feedback.yml)이다. 제목 머리는 `[개선 보고] `이고 라벨 `feedback`이 붙는다. 칸 ID는 `version`(필수), `symptom`(필수), `reproduce`, `expected`, `proposal`, `evidence`다. 공개된다는 안내를 맨 위에 둔다.
+- 보고용 이슈 양식은 [`.github/ISSUE_TEMPLATE/feedback.yml`](../../../.github/ISSUE_TEMPLATE/feedback.yml)이다. 제목 머리는 `[개선 보고] `이고 라벨 `feedback`이 붙는다. 칸 ID는 `version`(필수), `symptom`(필수), `reproduce`, `expected`, `proposal`, `evidence`다. 공개된다는 안내를 맨 위에 둔다. 영어 프로젝트의 보고는 같은 칸 ID를 쓰는 영어 양식 [`.github/ISSUE_TEMPLATE/feedback-en.yml`](../../../.github/ISSUE_TEMPLATE/feedback-en.yml)을 쓴다. 제목 머리는 `[Feedback] `이다([언어 선택 설계 4.3절](Language.md#43-코드가-만드는-문서)).
 - 라벨 `feedback`은 저장소에 만들어 두었다.
 - `gh`가 없는 사용자에게 주는 링크(6.5절)는 이 양식을 칸 ID로 채운다: `https://github.com/qazcdesnu/ProjInit/issues/new?template=feedback.yml&title=<제목>&version=<버전>&symptom=<증상>&…`. 값은 URL 인코딩한다.
 - `gh issue create`로 보낼 때는 양식을 쓰지 않으므로, 본문을 양식과 같은 머리(`### ProjInit 버전`, `### 증상`, …)로 쓰고 `--label feedback`을 준다. 손으로 낸 보고와 명령으로 낸 보고가 같은 모양이 되게 하기 위해서다.
@@ -228,7 +228,7 @@ T2와 T3은 서로 기대지 않는다. T4는 T2의 신호 기록에 기댄다.
 ### 10.5 사건과 검토 대기 목록
 
 - [event_add](../../../src/projinit/records.py#event_add)는 `--rule <규칙 ID>`를 받아 `rule_problem`으로 확인한 뒤 `- 규칙: <규칙 ID>` 줄을 `근거` 다음에 적는다.
-- [check_events](../../../src/projinit/events.py#check_events)는 `rules`(`rule_sections`의 결과)를 받아, 고정되지 않은 사건의 `규칙` 필드([RULE_FIELD](../../../src/projinit/events.py#RULE_FIELD))가 형식에 맞고 그 절이 있는지 본다. `rules`를 주지 않으면 형식만 본다. 작업 관리 검사기가 늘 넘긴다.
+- [check_events](../../../src/projinit/events.py#check_events)는 `rules`(`rule_sections`의 결과)를 받아, 고정되지 않은 사건의 `규칙` 필드([낱말 표](Language.md#97-낱말-표)의 `field_rule`)가 형식에 맞고 그 절이 있는지 본다. `rules`를 주지 않으면 형식만 본다. 작업 관리 검사기가 늘 넘긴다.
 - 검토 대기 목록 검사는 `근거` 필드를 다른 필드처럼 받아들인다. 규칙 후보의 근거에 열쇠를 인라인 코드로 적으므로 자리 표시(`<경로>` 등)가 링크나 ID로 읽히지 않는다.
 
 ## 11. 테스트 (M19-T2)
@@ -243,9 +243,9 @@ T2와 T3은 서로 기대지 않는다. T4는 T2의 신호 기록에 기댄다.
 [src/projinit/check_rules.py](../../../src/projinit/check_rules.py)가 5절의 관문을 구현한다. 검사기 이름은 `check_rules`이고 [일괄 실행의 검사기 목록](Checkers.md#9-일괄-실행과-자동-실행)의 끝에 있다.
 
 - [SIZE_RATIO](../../../src/projinit/check_rules.py#SIZE_RATIO): 기준본에 대한 상한 1.5. [COMMIT_GROWTH](../../../src/projinit/check_rules.py#COMMIT_GROWTH): 커밋당 늘림의 상한 4,000바이트.
-- [PROTECT_MARK](../../../src/projinit/check_rules.py#PROTECT_MARK): 보호 표시 `<!-- projinit: 보호 -->`. 제목 바로 다음의 빈 줄이 아닌 첫 줄이 이 표시면 그 절이 보호된다. 절은 그 제목부터 같거나 높은 수준의 다음 제목 앞까지이고 하위 절을 품는다. 코드 블록 안의 줄은 제목으로 보지 않는다.
+- [낱말 표](Language.md#97-낱말-표)의 `protect_mark`: 보호 표시. 한국어로 `<!-- projinit: 보호 -->`다. 제목 바로 다음의 빈 줄이 아닌 첫 줄이 이 표시면 그 절이 보호된다. 절은 그 제목부터 같거나 높은 수준의 다음 제목 앞까지이고 하위 절을 품는다. 코드 블록 안의 줄은 제목으로 보지 않는다.
 - [CHECK_CONFIG_GLOBS](../../../src/projinit/check_rules.py#CHECK_CONFIG_GLOBS): 기본 검사 설정 경로. `.githooks/**`, `.github/workflows/**`, `.claude/settings.json`, `.codex/hooks.json`. 설정의 `[rules] check_paths`(문자열 목록, 팀 범위와 같은 glob)가 더해진다. `projinit.toml`은 `[check]`나 `[rules]` 표의 값이 `HEAD`와 다를 때만 검사 설정의 변경이다.
-- [CANDIDATE_RE](../../../src/projinit/check_rules.py#CANDIDATE_RE): 커밋 메시지(`#` 줄 제외)의 `규칙 후보: R<n>[, R<n>…]` 줄.
+- [candidate_re](../../../src/projinit/check_rules.py#candidate_re): 커밋 메시지(`#` 줄 제외)의 `규칙 후보: R<n>[, R<n>…]` 줄을 찾는 정규식을 지금 언어의 낱말([낱말 표](Language.md#97-낱말-표)의 `rule_candidate`)로 만들어 돌려준다.
 - [is_rule_doc](../../../src/projinit/check_rules.py#is_rule_doc): 루트 기준 경로가 규칙 문서인지. `<knowledge>/procedural/` 아래 파일, 진입 문서(`paths.entry`)와 `CLAUDE.md`, `.claude/skills/`, `.agents/skills/`, `.claude/commands/` 아래 파일이다.
 - [is_check_config](../../../src/projinit/check_rules.py#is_check_config): 경로가 `CHECK_CONFIG_GLOBS`나 `[rules] check_paths`에 맞는지.
 - [RuleChange](../../../src/projinit/check_rules.py#RuleChange): 이번 커밋의 변경. 바뀐 규칙 문서마다 (옛 글, 새 글)(없으면 `None`, 바이트), 바뀐 검사 설정 경로, 관문이 보지 않은 갱신 파일, `HEAD`의 규칙 문서 전체 바이트를 가진다.
@@ -302,13 +302,13 @@ T2와 T3은 서로 기대지 않는다. T4는 T2의 신호 기록에 기댄다.
 ### 14.2 초안 거리
 
 - [FEEDBACK_KINDS](../../../src/projinit/feedback.py#FEEDBACK_KINDS): ProjInit의 문제인 신호 종류 `check-fail`, `upgrade-fix`, `stop-limit`(6.2절). `check-fail`은 ProjInit 검사기만 적으므로 모두 해당한다. `auto-reject`는 프로젝트의 완료 조건이라 빠진다.
-- [RULE_KIND](../../../src/projinit/feedback.py#RULE_KIND): 사건에서 온 초안 거리의 종류 `규칙`. 열쇠는 규칙 ID다.
+- [낱말 표](Language.md#97-낱말-표)의 `kind_rule`: 사건에서 온 초안 거리의 종류. 한국어로 `규칙`이다. 열쇠는 규칙 ID다.
 - [feedback_candidates](../../../src/projinit/feedback.py#feedback_candidates): 초안 거리를 (종류, 열쇠, 횟수, 처음 문제 문장)으로 돌려준다. 신호는 `FEEDBACK_KINDS`이고 90일 안에 `REPEAT`번 이상인 것(되풀이 신호), 사건은 `규칙` 필드가 공통 규칙 문서(템플릿이 만드는 `knowledge/procedural/` 문서)의 절을 가리키는 것이고 한 번이어도 된다. 사용자가 이미 규칙과 다르게 정한 일이기 때문이다. 처음 문제 문장은 가장 이른 신호의 `detail`, 사건이면 가장 이른 사건의 첫 줄이다.
 
 ### 14.3 초안 파일
 
 - [Draft](../../../src/projinit/feedback.py#Draft): 초안 하나. 번호(`F<n>`), 경로, 상태(`초안`, `보냄 <주소>`, `링크`, `버림`), 종류, 열쇠, 횟수, 칸의 글.
-- [FIELDS](../../../src/projinit/feedback.py#FIELDS): 칸 → 이슈 본문의 머리. `version` → `ProjInit 버전`, `symptom` → `증상`, `reproduce` → `재현`, `expected` → `기대 동작`, `proposal` → `제안`, `evidence` → `근거`. 칸 ID는 이슈 양식(7.1절)과 같다. 그 밖에 `title` 칸이 있다. [REQUIRED_FIELDS](../../../src/projinit/feedback.py#REQUIRED_FIELDS): `version`, `symptom`.
+- [FIELDS](../../../src/projinit/feedback.py#FIELDS): 칸의 ID를 양식의 차례로 둔다. 칸마다 이슈 본문의 머리는 [낱말 표](Language.md#97-낱말-표)의 `feedback_fields`다. 한국어로 `version` → `ProjInit 버전`, `symptom` → `증상`, `reproduce` → `재현`, `expected` → `기대 동작`, `proposal` → `제안`, `evidence` → `근거`. 칸 ID는 이슈 양식(7.1절)과 같다. 그 밖에 `title` 칸이 있다. [REQUIRED_FIELDS](../../../src/projinit/feedback.py#REQUIRED_FIELDS): `version`, `symptom`.
 - 파일은 `<git 폴더>/projinit/feedback/F<n>.md`다. 칸의 글에서 `\`나 `<!-- field:`로 시작하는 줄은 앞에 `\`를 붙여 쓰고 읽을 때 뗀다. `edit`의 표준 입력이 표시 줄을 흉내 내 다른 칸을 덮어쓰지 못하게 하기 위해서다. `<git 폴더>/projinit`은 [signals.local_folder](../../../src/projinit/signals.py#local_folder)가 돌려준다(공통 git 폴더라 딸린 worktree도 같은 초안을 본다). 머리에 `- 상태:`, `- 종류:`, `- 열쇠:`, `- 횟수:` 줄이 있고, 칸마다 `<!-- field: <칸> -->` 줄 다음에 글이 온다. 사용자가 넣은 글의 `##` 제목과 섞이지 않게 하기 위해서다. 머리 줄은 보내지 않는다.
 - [make_draft](../../../src/projinit/feedback.py#make_draft): 초안 거리로 다음 번호의 뼈대를 쓴다. `title`은 열쇠, `version`은 ProjInit 버전, `evidence`는 `신호: <종류> '<열쇠>' <n>번`과 `처음 문제 문장: <문장>` 두 줄이고 나머지 칸은 비어 있다. 같은 (종류, 열쇠)의 초안이 버림이 아닌 상태로 있으면 새로 만들지 않고 그것을 돌려준다.
 - [read_draft](../../../src/projinit/feedback.py#read_draft), [write_draft](../../../src/projinit/feedback.py#write_draft), [list_drafts](../../../src/projinit/feedback.py#list_drafts): 초안을 읽고 쓰고 번호 차례로 모은다.
@@ -328,7 +328,7 @@ T2와 T3은 서로 기대지 않는다. T4는 T2의 신호 기록에 기댄다.
 
 ### 14.6 보내기
 
-- [issue_body](../../../src/projinit/feedback.py#issue_body): `FIELDS` 차례로 `### <머리>`와 글을 쓴다. 빈 칸은 이슈 양식처럼 `_No response_`다. 제목은 `[개선 보고] <title>`이다([TITLE_PREFIX](../../../src/projinit/feedback.py#TITLE_PREFIX)). `title` 칸이 이미 `[개선 보고]`로 시작하면 떼고 한 번만 붙인다. `show`의 제목 줄, `gh issue create`의 제목, 채운 링크의 제목, 같은 문제 찾기의 제목 낱말이 모두 같은 제목을 쓴다(I67).
+- [issue_body](../../../src/projinit/feedback.py#issue_body): `FIELDS` 차례로 `### <머리>`와 글을 쓴다. 빈 칸은 이슈 양식처럼 `_No response_`다. 제목은 `[개선 보고] <title>`이다([낱말 표](Language.md#97-낱말-표)의 `feedback_title_prefix`). `title` 칸이 이미 `[개선 보고]`로 시작하면 떼고 한 번만 붙인다. `show`의 제목 줄, `gh issue create`의 제목, 채운 링크의 제목, 같은 문제 찾기의 제목 낱말이 모두 같은 제목을 쓴다(I67).
 - [issue_link](../../../src/projinit/feedback.py#issue_link): 7.1절의 링크. `template=feedback.yml`, `title`, 칸 ID마다 값을 URL 인코딩한다(빈 칸은 뺀다).
 - [send_draft](../../../src/projinit/feedback.py#send_draft): 거르기 검사가 실패하면 보내지 않는다. 그다음:
   - `gh`가 있으면(`shutil.which`) `gh issue list --repo <저장소> --label feedback --state all --search <제목 낱말> --json number,title,url`로 같은 문제를 찾는다. 제목 낱말은 자리 표시(`<값>` 등)와 기호를 뺀 두 글자 이상 낱말 다섯 개까지다.

@@ -13,18 +13,14 @@ from pathlib import Path
 
 from projinit.config import Project
 from projinit.doclib import Problem, is_external, iter_prose_lines
+from projinit.lang import words
 from projinit.managed import git_env
 
 # @doc: knowledge/semantic/design/Orca.md#42-형식
 FRAGMENT_DIR = "tasks"
-# @doc: knowledge/semantic/design/Orca.md#42-형식
-IN_PROGRESS = "진행"
-# @doc: knowledge/semantic/design/Orca.md#42-형식
-FINISHED = "완료"
 
 _ID_RE = re.compile(r"M(\d+)-T(\d+)|([IH])(\d+)")
 _HEADING_RE = re.compile(r"^## (\S+) \S")
-_STATE_RE = re.compile(r"^- 상태:\s*(.*?)\s*$")
 # Inline code comes first so that a link shown inside it is left alone.
 _LINK_RE = re.compile(r"(?P<code>(?P<tick>`+).+?(?P=tick))|(?P<head>\[[^\]]*\]\()(?P<target>[^)\s]+)")
 
@@ -131,14 +127,9 @@ def render_fragment(fragment: Fragment) -> str:
     body = block[1:]
     while body and not body[0].strip():
         body.pop(0)
-    head = [
-        f"# {fragment.id} 작업 기록 조각",
-        "",
-        "이 문서는 worktree에서 한 작업 하나의 기록이다. 병합한 뒤 기록 명령이 진행 중·완료 기록에 합치고 지운다. "
-        "전체 문서 목록은 [문서 인덱스](../../index.md)에서 확인한다.",
-        "",
-    ]
-    return "\n".join([*head, *block[:1], "", f"- 상태: {fragment.state}", *body]) + "\n"
+    table = words()
+    head = [table.fragment_title.format(id=fragment.id), "", table.fragment_intro, ""]
+    return "\n".join([*head, *block[:1], "", f"- {table.field_state}: {fragment.state}", *body]) + "\n"
 
 
 def parse_fragment(path: Path, text: str | None = None) -> tuple[Fragment | None, list[Problem]]:
@@ -162,9 +153,10 @@ def parse_fragment(path: Path, text: str | None = None) -> tuple[Fragment | None
         return None, [Problem(path, start, f"기록 조각의 제목이 파일 이름과 다름: '## {path.stem} <제목>'이어야 함")]
     lines = text.splitlines()
     at = next((index for index in range(start, len(lines)) if lines[index].strip()), start)
-    state = _STATE_RE.match(lines[at]) if at < len(lines) else None
-    if not state or state.group(1) not in (IN_PROGRESS, FINISHED):
-        return None, [Problem(path, start, f"기록 조각의 첫 필드는 '- 상태: {IN_PROGRESS}'이나 '- 상태: {FINISHED}'여야 함")]
+    table = words()
+    state = re.match(rf"^- {re.escape(table.field_state)}:\s*(.*?)\s*$", lines[at]) if at < len(lines) else None
+    if not state or state.group(1) not in table.fragment_states:
+        return None, [Problem(path, start, f"기록 조각의 첫 필드는 '- {table.field_state}: {table.running}'이나 '- {table.field_state}: {table.done}'여야 함")]
     block = _rebase_links(_trimmed([lines[start - 1], "", *lines[at + 1 :]]), FRAGMENT_DIR)
     return Fragment(path.stem, state.group(1), tuple(block)), []
 

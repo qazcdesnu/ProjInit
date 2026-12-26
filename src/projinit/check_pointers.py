@@ -26,11 +26,10 @@ from projinit.doclib import (
     section_anchor,
 )
 from projinit.check_tasks import ONGOING_DOC, WorkItem, read_work_items
+from projinit.lang import words
 from projinit.languages import DEFINITION
 
 _LINE_ANCHOR_RE = re.compile(r"L\d+(-L?\d+)?")
-# @doc: knowledge/semantic/design/Checkers.md#4-포인터-검사기
-CONFIRM_PREFIX = "- 포인터 확인: "
 
 
 @dataclass(frozen=True)
@@ -217,9 +216,10 @@ def _head_code_links(root: Path, doc: Path) -> set[tuple[Path, str]]:
 
 
 def _confirmed(lines: list[str], expected: str) -> bool:
+    start = words().pointer_check + expected
     for line in lines:
         line = line.strip()
-        if line.startswith(CONFIRM_PREFIX + expected) and line[len(CONFIRM_PREFIX + expected) :].strip():
+        if line.startswith(start) and line[len(start) :].strip():
             return True
     return False
 
@@ -267,7 +267,7 @@ def check_confirmations(
                     pointer.doc,
                     pointer.line,
                     f"포인터 확인 필요: {_describe(symbol, root)}의 @doc이 이 문서 포인터보다 먼저 있었음. "
-                    f"문서를 다시 읽고 진행 중 기록에 `{CONFIRM_PREFIX}{expected} <이유>`를 남긴다",
+                    f"문서를 다시 읽고 진행 중 기록에 `{words().pointer_check}{expected} <이유>`를 남긴다",
                 )
             )
     return problems

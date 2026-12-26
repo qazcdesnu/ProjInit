@@ -13,6 +13,7 @@ from pathlib import Path
 from projinit.check_tasks import read_work_items
 from projinit.config import ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem
+from projinit.lang import words
 from projinit.signals import normalize, report_signals
 
 # @doc: knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기
@@ -21,12 +22,9 @@ SUBJECT_MAX_LENGTH = 72
 GIT_SUBJECT_PREFIXES = ("Merge ", "Revert ", "fixup! ", "squash! ")
 
 _ID = r"M\d+-T\d+|[IH]\d+"
-_IN_PROGRESS = "(진행 중)"
-_SUBJECT_RE = re.compile(rf"^((?:{_ID})(?:, (?:{_ID}))*)(\(진행 중\))?: (\S.*)$")
 _BRANCH_RE = re.compile(r"^(m\d+-t\d+|[ih]\d+)((?:-[a-z0-9]+)+)$")
 _MILESTONE_BRANCH_RE = re.compile(r"^(m\d+)((?:-[a-z0-9]+)+)$")
 _MILESTONE_TITLE_RE = re.compile(r"^(M\d+): (\S.*)$")
-_FORMAT = "<작업 ID>[, <작업 ID>…][(진행 중)]: <요약>"
 # Field and record separators that cannot appear in commit messages.
 _FIELD_SEP, _RECORD_SEP = "\x1f", "\x1e"
 
@@ -45,7 +43,8 @@ def parse_subject(subject: str) -> tuple[list[str], bool, str] | None:
 
     @doc: knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기
     """
-    match = _SUBJECT_RE.match(subject)
+    mark = re.escape(words().in_progress_mark)
+    match = re.match(rf"^((?:{_ID})(?:, (?:{_ID}))*)({mark})?: (\S.*)$", subject)
     if not match:
         return None
     return match.group(1).split(", "), match.group(2) is not None, match.group(3)
@@ -75,11 +74,11 @@ def check_message(
         problems.append("제목 다음 줄은 비어 있어야 함")
     parsed = parse_subject(subject)
     if parsed is None:
-        problems.append(f"제목 형식 오류: '{_FORMAT}'이어야 함")
+        problems.append(f"제목 형식 오류: '<작업 ID>[, <작업 ID>…][{words().in_progress_mark}]: <요약>'이어야 함")
         return problems
     ids, in_progress, summary = parsed
     if in_progress and is_pr_title:
-        problems.append(f"PR 제목에는 {_IN_PROGRESS}을 붙이지 않음")
+        problems.append(f"PR 제목에는 {words().in_progress_mark}을 붙이지 않음")
     if summary.endswith("."):
         problems.append("요약은 마침표로 끝내지 않음")
     for work_id in sorted({work_id for work_id in ids if ids.count(work_id) > 1}):

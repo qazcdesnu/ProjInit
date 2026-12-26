@@ -3,6 +3,36 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md), [M13 기록 명령과 가벼운 규칙](Done-M13.md), [M14 안전한 갱신](Done-M14.md), [M15 두 에이전트 같은 수준](Done-M15.md), [M16 추적과 어긋남, 기억 점검](Done-M16.md), [M17 긴 실행, 팀, Orca 결합](Done-M17.md), [M18 측정](Done-M18.md), [M19 배우는 고리와 개선 보고](Done-M19.md), [M20 처음 쓰는 경험과 도움말](Done-M20.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## M21-T3 낱말 표: 검사기와 기록 명령이 기록 형식의 낱말을 표에서 읽고, 한국어와 영어 낱말을 채움
+
+- 시작일: 2026-12-26
+- 완료일: 2026-12-26
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-26: 작업을 시작했다.
+- 2026-12-26: 완료 절차의 `facts` 절차: 올리지 않음: 낱말의 정본은 lang/ko.py, lang/en.py이고 Language.md 4절에 있다
+- 2026-12-26: 완료 절차의 정본 병합: Language.md 4.2절, 4.3절, 9.7절, Learning.md의 영어 이슈 양식, Checkers·Team·Orca·Templates의 포인터
+
+### 결정 사항
+- 없음
+
+### 변경 파일
+- `.DS_Store`, `.github/ISSUE_TEMPLATE/feedback-en.yml`, `knowledge/semantic/design/Checkers.md`, `knowledge/semantic/design/Language.md`, `knowledge/semantic/design/Learning.md`, `knowledge/semantic/design/Orca.md`, `knowledge/semantic/design/Team.md`, `knowledge/semantic/design/Templates.md`, `src/projinit/board.py`, `src/projinit/check_commits.py`, `src/projinit/check_hooks.py`, `src/projinit/check_pointers.py`, `src/projinit/check_rules.py`, `src/projinit/check_tasks.py`, `src/projinit/check_template.py`, `src/projinit/doclib.py`, `src/projinit/events.py`, `src/projinit/facts.py`, `src/projinit/feedback.py`, `src/projinit/fragments.py`, `src/projinit/handoff.py`, `src/projinit/help.py`, `src/projinit/init.py`, `src/projinit/lang/__init__.py`, `src/projinit/lang/en.py`, `src/projinit/lang/ko.py`, `src/projinit/lang/table.py`, `src/projinit/managed.py`, `src/projinit/memory.py`, `src/projinit/orca.py`, `src/projinit/records.py`, `src/projinit/report.py`, `src/projinit/rules.py`, `src/projinit/run_checks.py`, `src/projinit/status.py`, `src/projinit/tasks.py`, `src/projinit/template.py`, `src/projinit/worktree.py`, `tests/unit/test_fragments.py`, `tests/unit/test_init.py`, `tests/unit/test_words.py`, `tests/unit/test_worktree.py`
+
+### 결과
+- 검사기와 기록 명령이 기록 형식의 낱말을 언어별 낱말 표(lang.words)에서 읽고 쓴다. 영어 낱말을 채웠고 명령 인자의 낱말은 대소문자를 가리지 않는다. macOS에서는 언어 변수가 없으면 시스템 언어를 읽는다. 한국어 프로젝트의 출력과 파일은 전과 같다. 영어 개선 보고 양식을 더했다
+- 다시 볼 문서 절: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘 ↔ src/projinit/check_hooks.py#HOOK_SPECS: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘 ↔ src/projinit/check_hooks.py#agent_hooks: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기 ↔ src/projinit/check_commits.py#check_message: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기 ↔ src/projinit/check_commits.py#parse_subject: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#2-공통-모듈 ↔ src/projinit/doclib.py#Link: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#2-공통-모듈 ↔ src/projinit/doclib.py#extract_links: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#20-blackboard ↔ src/projinit/board.py#parse_board: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제 ↔ src/projinit/check_template.py#check_team_agents: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제 ↔ src/projinit/template.py#team_agent_files: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/board.py#parse_board: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/report.py#check_worker_report: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/report.py#team_report_main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/report.py#team_report_main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/template.py#team_agent_files: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/check_tasks.py#collect_problems: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/check_tasks.py#current_milestones: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#append_to_section: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#archive_milestone: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#event_add: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#25-기록-명령 ↔ src/projinit/records.py#fact_replace: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; … 외 65개
+
+### 검증
+- 작업자가 uv run projinit check 통과를 확인했고 평가자가 단위 테스트 전체 786개와 옛 코드와의 한국어 출력 비교를 확인했다
+
+
 ## M21-T2 언어 설정과 언어별 폴더: `language` 키, `init --language`, 한국어 템플릿 옮기기, `lang` 모듈의 뼈대
 
 - 시작일: 2026-12-26

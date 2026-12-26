@@ -127,11 +127,9 @@ _VALUES: dict[str, Callable[[Config], object]] = {
     "feedback.mode": lambda config: config.feedback,
     **_TEAM_VALUES,
 }
-_VALUES_HEADING = "## 지금 값"
 _EMPTY = "(비어 있음)"
 _LIST_LIMIT = 8
 _HUMAN_TITLE = "사람이 쓰는 명령"
-_SETUP_TABLE_HEADING = "## 설정"
 _REGION_OPEN_RE = re.compile(r"<!-- projinit:help (\S+) -->")
 _REGION_CLOSE = "<!-- /projinit:help -->"
 _NEXT = "명령마다의 옵션은 `projinit <명령> --help`로, 주제별 도움말은 `projinit help`로 본다."
@@ -231,7 +229,7 @@ def render_topic(key: str, config: Config | None = None) -> str:
     if config is None or not TOPICS[key]:
         return text
     values = [f"- `{setting}`: `{setting_value(config, setting)}`" for setting in TOPICS[key]]
-    return text + "\n" + "\n".join([_VALUES_HEADING, "", *values]) + "\n"
+    return text + "\n" + "\n".join([lang.words().help_values_heading, "", *values]) + "\n"
 
 
 def _command_lines(kind: str) -> list[str]:
@@ -319,7 +317,7 @@ def _commands_region() -> list[str]:
 
 
 def _setup_region() -> list[str]:
-    section = read_topic("setup").split(f"\n{_SETUP_TABLE_HEADING}\n", 1)[1].split("\n## ", 1)[0]
+    section = read_topic("setup").split(f"\n{lang.words().help_settings_heading}\n", 1)[1].split("\n## ", 1)[0]
     return [line for line in section.splitlines() if line.startswith("|")]
 
 

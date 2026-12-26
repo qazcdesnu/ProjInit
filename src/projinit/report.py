@@ -14,22 +14,17 @@ from pathlib import Path
 
 from projinit.board import BOARD_DOC, parse_board, team_state_dir
 from projinit.config import ConfigError, Project, Role, load_project, role_of, slot_names
-from projinit.events import REJECT_CRITERIA
 from projinit.guard import agent_worktree, locate
+from projinit.lang import words
 from projinit.signals import report_signals
 from projinit.tasks import CriterionResult, run_criteria
 from projinit.team import EVALUATOR, matches
 
-_REPORT_FIELDS = ("작업", "결과", "바꾼 파일", "검사", "근거", "막힌 점")
-_EVALUATION_FIELDS = ("작업", "작업자", "판정", "반려 기준", "고칠 점", "확인한 것")
-_RESULTS = ("완료", "막힘")
-_VERDICTS = ("수락 권고", "반려 권고")
 _FIELD_RE = re.compile(r"^\s*- ([^:]+):\s*(.*)$")
 _CODE_PATH_RE = re.compile(r"`([^`]+)`")
 _STALE_SECONDS = 3600
 # @doc: knowledge/semantic/design/Team.md#163-자동-반려
 AUTO_REJECT_LIMIT = 3
-_AUTO_REJECT_FIELD = "자동 반려"
 
 
 def parse_section(text: str, title: str) -> dict[str, str] | None:
@@ -62,20 +57,25 @@ def check_worker_report(project: Project, role: Role, text: str, worktree: Path 
     @doc: knowledge/semantic/design/Checkers.md#22-보고와-평가-검사
     @doc: knowledge/semantic/design/Team.md#164-구현
     """
-    fields = parse_section(text, "보고")
+    table = words()
+    fields = parse_section(text, table.section_report)
     if fields is None:
         return ["마지막 응답을 '## 보고' 절로 끝내야 함 (팀 규칙 4. 보고)"]
-    problems = _missing(fields, _REPORT_FIELDS)
-    result = fields.get("결과", "")
-    if result and result not in _RESULTS:
-        problems.append(f"결과는 {' 또는 '.join(_RESULTS)}여야 함: {result}")
-    work = fields.get("작업", "")
+    problems = _missing(
+        fields,
+        (table.field_task, table.field_result, table.field_changed, table.field_checks, table.field_basis, table.field_blockers),
+    )
+    result = fields.get(table.field_result, "")
+    results = (table.done, table.blocked)
+    if result and result not in results:
+        problems.append(f"결과는 {' 또는 '.join(results)}여야 함: {result}")
+    work = fields.get(table.field_task, "")
     board = project.doc_path(BOARD_DOC)
     assigned = {(item.id, item.role) for item in parse_board(board)[0]} if board.is_file() else set()
     if work and (work, role.name) not in assigned:
         problems.append(f"blackboard에 {work} → {role.name}로 맡긴 일이 없음")
-    changed_text = fields.get("바꾼 파일", "")
-    if changed_text and changed_text != "없음":
+    changed_text = fields.get(table.field_changed, "")
+    if changed_text and changed_text != table.none:
         changed = _changed_files(worktree or project.root)
         for path in _CODE_PATH_RE.findall(changed_text) or [part.strip() for part in changed_text.split(",")]:
             path = report_path(project, path, worktree)
@@ -83,7 +83,7 @@ def check_worker_report(project: Project, role: Role, text: str, worktree: Path 
                 problems.append(f"바꾼 파일이 범위 밖: {path}")
             elif changed is not None and path not in changed:
                 problems.append(f"바꾼 파일이 git에서 바뀌지 않음: {path}")
-    if result == "완료" and fields.get("검사", "") in ("", "없음"):
+    if result == table.done and fields.get(table.field_checks, "") in ("", table.none):
         problems.append("결과가 완료면 검사에 실행한 명령과 결과를 적어야 함")
     return problems
 
@@ -136,8 +136,9 @@ def auto_reject(project: Project, role: Role, fields: dict[str, str], worktree: 
     @doc: knowledge/semantic/design/Team.md#163-자동-반려
     @doc: knowledge/semantic/design/Learning.md#102-신호를-적는-곳
     """
-    work = fields.get("작업", "")
-    if fields.get("결과") != "완료" or not work:
+    table = words()
+    work = fields.get(table.field_task, "")
+    if fields.get(table.field_result) != table.done or not work:
         return None
     failed = _criteria_failures(project, work, worktree)
     failures = [result.describe() for result in failed]
@@ -161,13 +162,13 @@ def auto_reject(project: Project, role: Role, fields: dict[str, str], worktree: 
             f"{who} 완료 조건이 채워지지 않아 되돌린다 (자동 반려 {count + 1}/{AUTO_REJECT_LIMIT}). "
             f"고친 뒤 다시 보고한다. 자기 범위 밖 때문이면 결과를 막힘으로 보고한다.\n{summary}"
         ) + (f"\n{notice}" if notice else "")
-    if fields.get(_AUTO_REJECT_FIELD) or asked:
+    if fields.get(table.field_auto_reject) or asked:
         state.unlink(missing_ok=True)
         return None
     _write_state(state, count, True)
     return (
         f"{who} 자동 반려가 {AUTO_REJECT_LIMIT}번을 넘었다. 더 고치지 말고 보고에 "
-        f"'- {_AUTO_REJECT_FIELD}: <남은 실패 요약>' 줄을 더해 다시 끝낸다. 리드가 이 줄을 본다.\n{summary}"
+        f"'- {table.field_auto_reject}: <남은 실패 요약>' 줄을 더해 다시 끝낸다. 리드가 이 줄을 본다.\n{summary}"
     )
 
 
@@ -202,21 +203,26 @@ def check_evaluation(project: Project, text: str) -> list[str]:
 
     @doc: knowledge/semantic/design/Checkers.md#22-보고와-평가-검사
     """
-    fields = parse_section(text, "평가")
+    table = words()
+    fields = parse_section(text, table.evaluation)
     if fields is None:
         return ["마지막 응답을 '## 평가' 절로 끝내야 함 (팀 규칙 5. 평가)"]
-    problems = _missing(fields, _EVALUATION_FIELDS)
-    verdict = fields.get("판정", "")
-    if verdict and verdict not in _VERDICTS:
-        problems.append(f"판정은 {' 또는 '.join(_VERDICTS)}여야 함: {verdict}")
-    worker = fields.get("작업자", "")
+    problems = _missing(
+        fields,
+        (table.field_task, table.field_worker, table.field_verdict, table.field_reject_reason, table.field_to_fix, table.field_checked),
+    )
+    verdict = fields.get(table.field_verdict, "")
+    verdicts = (table.verdict_accept, table.verdict_reject)
+    if verdict and verdict not in verdicts:
+        problems.append(f"판정은 {' 또는 '.join(verdicts)}여야 함: {verdict}")
+    worker = fields.get(table.field_worker, "")
     if worker and worker not in {role.name for role in project.config.team.roles}:
         problems.append(f"작업자가 설정의 역할이 아님: {worker}")
-    if verdict == "반려 권고":
-        criteria = [part.strip() for part in fields.get("반려 기준", "").split(",") if part.strip()]
-        if not criteria or any(criterion not in REJECT_CRITERIA for criterion in criteria):
-            problems.append(f"반려 권고면 반려 기준을 {', '.join(REJECT_CRITERIA)} 가운데서 적어야 함")
-        if fields.get("고칠 점", "") in ("", "없음"):
+    if verdict == table.verdict_reject:
+        criteria = [part.strip() for part in fields.get(table.field_reject_reason, "").split(",") if part.strip()]
+        if not criteria or any(criterion not in table.reject_criteria for criterion in criteria):
+            problems.append(f"반려 권고면 반려 기준을 {', '.join(table.reject_criteria)} 가운데서 적어야 함")
+        if fields.get(table.field_to_fix, "") in ("", table.none):
             problems.append("반려 권고면 고칠 점을 적어야 함")
     return problems
 
@@ -307,7 +313,7 @@ def team_report_main(argv: list[str] | None = None) -> int:
             print(f"- {problem}", file=sys.stderr)
         return 2
     if role and not problems:
-        reason = auto_reject(project, role, parse_section(text, "보고") or {}, worktree)
+        reason = auto_reject(project, role, parse_section(text, words().section_report) or {}, worktree)
         if reason:
             print(reason, file=sys.stderr)
             return 2

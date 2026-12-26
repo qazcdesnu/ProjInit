@@ -21,7 +21,6 @@ from projinit.config import AGENTS, CONFIG_FILE, FEEDBACK_MODES, Config, ConfigE
 from projinit.signals import note_upgrade
 from projinit.managed import Question, git_env, add_questions, is_fixed, managed_texts, merge_texts, read_base, remove_base, write_base, written_by_projinit
 from projinit.template import (
-    AGENT_MARK,
     AGENTS_DIR,
     EXECUTABLE_FILES,
     INITIAL_FILES,
@@ -42,8 +41,6 @@ from projinit.template import (
 DEFAULT_SOURCE = "git+https://github.com/qazcdesnu/ProjInit"
 # @doc: knowledge/semantic/design/Language.md#22-초기화할-때-고르기
 LANGUAGE_NOTE = "init: 언어는 {name}({language})다. 다른 언어로 하려면 만든 것을 지우고 --language로 다시 초기화한다"
-# @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
-NO_REPOSITORY = "아직 없음"
 # @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
 START_HINT = "이 폴더에서 Claude Code를 열고 /start를 입력하면 첫 작업을 시작합니다."
 # @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
@@ -86,7 +83,7 @@ def repository_url(root: Path, given: str | None) -> str:
         origin = _git(root, "remote", "get-url", "origin")
         if origin.returncode == 0 and origin.stdout.strip():
             return origin.stdout.strip()
-    return NO_REPOSITORY
+    return lang.words().not_yet
 
 
 def init_project(root: Path, repository: str | None, agents: tuple[str, ...] = ("claude",), language: str | None = None) -> list[str]:
@@ -164,7 +161,6 @@ WRITE = "쓰기"
 MERGE = "병합"
 # @doc: knowledge/semantic/design/Templates.md#102-미리-보기
 QUESTION = "질문"
-_CONFLICT, _FIXED_CHANGED, _RETIRED_CHANGED, _UNKNOWN = "충돌", "고친 고정 파일", "고친 채 빠진 파일", "출처 모름"
 
 # @doc: knowledge/semantic/design/Templates.md#102-미리-보기
 DELETE = "지움"
@@ -245,7 +241,7 @@ def _apply_file(
         return None
     if base is None:
         if not trusted and not written_by_projinit(root, relative, strict):
-            questions.append(Question(relative, _UNKNOWN, "ProjInit이 쓴 것인지 알 수 없다. 고를 것: 지금 파일 유지, 새 템플릿으로 바꾸기, 둘을 합치기"))
+            questions.append(Question(relative, lang.words().question_unknown, lang.words().question_unknown_text))
             return FileAction(QUESTION, relative)
         base = current
     if current == base:
@@ -254,12 +250,12 @@ def _apply_file(
     if base == new and not is_fixed(relative):
         return None  # a user change on an unchanged template stays as it is
     if is_fixed(relative):
-        questions.append(Question(relative, _FIXED_CHANGED, "고정 파일이라 새 템플릿과 같아야 한다. 고를 것: 사용자 수정을 버리고 새 템플릿으로 바꾸기, 수정을 다른 곳(다른 워크플로, check.commands)으로 옮긴 뒤 바꾸기"))
+        questions.append(Question(relative, lang.words().question_fixed_changed, lang.words().question_fixed_changed_text))
         return FileAction(QUESTION, relative)
     merged, conflict = merge_texts(current, base, new, relative)
     _write(path, merged, executable)
     if conflict:
-        questions.append(Question(relative, _CONFLICT, "사용자 수정과 새 템플릿이 부딪친다. 충돌 부분을 보이고 고를 것: 사용자 수정 유지, 새 템플릿으로 바꾸기, 둘을 합치기"))
+        questions.append(Question(relative, lang.words().question_conflict, lang.words().question_conflict_text))
         return FileAction(QUESTION, relative)
     return FileAction(MERGE, relative)
 
@@ -276,7 +272,7 @@ def _retire_file(root: Path, relative: str, questions: list[Question], strict: b
     else:
         changed = path.read_text(encoding="utf-8") != base
     if changed:
-        questions.append(Question(relative, _RETIRED_CHANGED, "설정에서 빠졌지만 사용자가 고친 파일이다. 고를 것: 지우기, 프로젝트 파일로 남기기"))
+        questions.append(Question(relative, lang.words().question_retired_changed, lang.words().question_retired_changed_text))
         return FileAction(QUESTION, relative)
     path.unlink()
     parent = path.parent
@@ -385,7 +381,7 @@ def _write_agents(project: Project, texts: dict[str, str], strict: bool, questio
     agents_dir = project.root / AGENTS_DIR
     for path in sorted(agents_dir.glob("*.md")) if agents_dir.is_dir() else []:
         relative = path.relative_to(project.root).as_posix()
-        if relative not in agents and AGENT_MARK in path.read_text(encoding="utf-8"):
+        if relative not in agents and lang.words().agent_mark in path.read_text(encoding="utf-8"):
             if action := _retire_file(project.root, relative, questions):
                 actions.append(action)
     return actions

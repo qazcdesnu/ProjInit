@@ -13,10 +13,13 @@ from unittest import mock
 
 from projinit.check_hooks import CLAUDE_SETTINGS, CODEX_HOOKS, COMMIT_MSG_HOOK, PRE_COMMIT_HOOK, agent_hooks
 from projinit.config import load_project
-from projinit.fragments import FINISHED, IN_PROGRESS, Fragment, write_fragment
+from projinit.fragments import Fragment, write_fragment
+from projinit.lang import ko
 from projinit.orca import OrcaStatus
 from projinit.worktree import check_command, main
 from tests.support import RepoTestCase
+
+IN_PROGRESS, FINISHED = ko.WORDS.running, ko.WORDS.done
 
 _ROADMAP = "# 로드맵\n\n## M2 결제\n\n- [x] M2-T1 앞 일\n- [~] M2-T2 다른 일\n- [ ] M2-T3 오류 처리\n"
 _ONGOING = "# 진행 중\n\n## M2-T2 다른 일\n\n- 시작일: 2026-12-18\n\n### 계획\n- 한다.\n"

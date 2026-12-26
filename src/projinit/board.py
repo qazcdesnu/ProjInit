@@ -14,13 +14,11 @@ from pathlib import Path
 
 from projinit.config import CONFIG_FILE, ConfigError, Project, load_project, role_of, slot_names
 from projinit.doclib import Problem
+from projinit.lang import words
 
 # @doc: knowledge/semantic/design/Checkers.md#20-blackboard
 BOARD_DOC = "Board.md"
 
-_SECTIONS = ("맡긴 일", "공유 요약")
-_FIELDS = ("목표", "범위", "완료 조건", "참고")
-_REVIEW_VALUES = ("간단",)
 _ASSIGN_RE = re.compile(r"^### (\S+) → (\S+)\s*$")
 _FIELD_RE = re.compile(r"^- ([^:]+): (.*)$")
 _FENCE_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
@@ -61,17 +59,19 @@ def parse_board(path: Path) -> tuple[list[Assignment], list[Problem]]:
             # Lines of a code block count as content but are never headings or fields.
             sections[-1][2].append((number, "\u0000" if fence or fence_line else line))
     names = [name for name, _, _ in sections]
-    if names != list(_SECTIONS):
-        problems.append(Problem(path, sections[0][1] if sections else 1, f"blackboard의 절은 차례로 {', '.join(_SECTIONS)}여야 함 (지금: {', '.join(names) or '없음'})"))
+    table = words()
+    expected = (table.section_assignments, table.section_shared)
+    if names != list(expected):
+        problems.append(Problem(path, sections[0][1] if sections else 1, f"blackboard의 절은 차례로 {', '.join(expected)}여야 함 (지금: {', '.join(names) or '없음'})"))
     assignments: list[Assignment] = []
     for name, line, body in sections:
         content = [(number, text) for number, text in body if text.strip()]
         if not content:
             problems.append(Problem(path, line, f"빈 절은 본문에 '없음' 한 줄을 둔다: {name}"))
             continue
-        if [text.strip() for _, text in content] == ["없음"]:
+        if [text.strip() for _, text in content] == [table.none]:
             continue
-        if name == _SECTIONS[0]:
+        if name == table.section_assignments:
             parsed, found = _assignments(path, content)
             assignments += parsed
             problems += found
@@ -93,13 +93,19 @@ def _assignments(path: Path, content: list[tuple[int, str]]) -> tuple[list[Assig
             assignments.append(current)
         elif current is not None and (field := _FIELD_RE.match(text)):
             current.fields[field.group(1).strip()] = field.group(2).strip()
+    table = words()
+    review_values = (table.review_light,)
     for assignment in assignments:
-        missing = [field for field in _FIELDS if not assignment.fields.get(field)]
+        missing = [
+            field
+            for field in (table.field_goal, table.field_scope, table.field_done_when, table.field_notes)
+            if not assignment.fields.get(field)
+        ]
         if missing:
             problems.append(Problem(path, assignment.line, f"맡긴 일 {assignment.id} → {assignment.role}에 필드 없음: {', '.join(missing)}"))
-        review = assignment.fields.get("평가")
-        if review is not None and review not in _REVIEW_VALUES:
-            problems.append(Problem(path, assignment.line, f"맡긴 일 {assignment.id} → {assignment.role}의 평가는 {' 또는 '.join(repr(value) for value in _REVIEW_VALUES)}이어야 함: {review or '빈 값'}"))
+        review = assignment.fields.get(table.evaluation)
+        if review is not None and review not in review_values:
+            problems.append(Problem(path, assignment.line, f"맡긴 일 {assignment.id} → {assignment.role}의 평가는 {' 또는 '.join(repr(value) for value in review_values)}이어야 함: {review or '빈 값'}"))
     return assignments, problems
 
 

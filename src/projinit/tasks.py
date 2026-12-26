@@ -28,6 +28,7 @@ from projinit.check_tasks import (
 from projinit.config import ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem, display_path
 from projinit.fragments import list_fragments
+from projinit.lang import words
 from projinit.system import end_process_tree, shell_arguments
 
 # @doc: knowledge/semantic/design/Tasks.md#5-완료-조건-실행
@@ -120,8 +121,8 @@ def _stopped_work(project: Project) -> tuple[dict[str, list[str]], list[Problem]
     reviews, problems = parse_reviews(path)
     stopped: dict[str, list[str]] = {}
     for review in reviews:
-        if review.status == " " and review.fields.get("멈춤"):
-            stopped.setdefault(review.fields.get("작업", ""), []).append(review.id)
+        if review.status == " " and review.fields.get(words().stopped):
+            stopped.setdefault(review.fields.get(words().field_task, ""), []).append(review.id)
     return stopped, problems
 
 

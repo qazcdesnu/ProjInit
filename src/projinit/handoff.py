@@ -15,7 +15,6 @@ from pathlib import Path
 
 from projinit.check_tasks import (
     ONGOING_DOC,
-    PLACEHOLDER_LINES,
     REVIEW_DOC,
     RUN_LOG_DOC,
     AutonomousRun,
@@ -26,7 +25,8 @@ from projinit.check_tasks import (
     parse_run_log,
 )
 from projinit.config import ConfigError, Project, load_project, report_config_error
-from projinit.fragments import IN_PROGRESS, list_fragments
+from projinit.fragments import list_fragments
+from projinit.lang import words
 from projinit.run_checks import run_progress
 
 # @doc: knowledge/semantic/design/LongRun.md#93-구현
@@ -54,7 +54,7 @@ def _entries(record: Record, section: str) -> list[str]:
     """Return the entries of a record section, with their indented lines joined to them."""
     entries: list[str] = []
     for name, line in record.lines:
-        if name != section or line.startswith("#") or line in PLACEHOLDER_LINES:
+        if name != section or line.startswith("#") or line in words().placeholder_lines:
             continue
         if line.startswith("- ") or not entries:
             entries.append(line.removeprefix("- "))
@@ -73,7 +73,7 @@ def ongoing_records(project: Project) -> list[Record]:
     records = parse_records(path)[0] if path.is_file() else []
     known = {record.id for record in records}
     for fragment in list_fragments(project)[0]:
-        if fragment.state == IN_PROGRESS and fragment.id not in known:
+        if fragment.state == words().running and fragment.id not in known:
             records.append(fragment_record(project, fragment))
     return records
 
@@ -100,9 +100,10 @@ def _branch(root: Path) -> str:
 
 
 def _run_line(project: Project, run: AutonomousRun) -> str:
-    line = f"- 자율 실행: {run.fields.get('범위', '범위 없음')}, 상태 {run.fields.get('상태', '없음')}"
-    if run.fields.get("멈춘 이유"):
-        line += f", 멈춘 이유: {_clip(run.fields['멈춘 이유'])}"
+    table = words()
+    line = f"- 자율 실행: {run.fields.get(table.field_scope, '범위 없음')}, 상태 {run.fields.get(table.field_state, '없음')}"
+    if run.fields.get(table.field_stop_reason):
+        line += f", 멈춘 이유: {_clip(run.fields[table.field_stop_reason])}"
     progress = run_progress(project)
     if progress is not None:
         line += f", 남은 태스크 {_listed(list(progress.left))}" if progress.left else ", 남은 태스크 없음(마무리할 것)"
@@ -111,10 +112,10 @@ def _run_line(project: Project, run: AutonomousRun) -> str:
 
 def _work_lines(record: Record) -> list[str]:
     lines = [f"- 진행 중: {_clip(record.lines[0][1].removeprefix('## '))}"]
-    progress = _entries(record, "진행 기록")
+    progress = _entries(record, words().section_progress)
     if progress:
         lines.append(f"  - 마지막 진행 기록: {_clip(progress[-1])}")
-    lines += [f"  - 결정: {_clip(entry)}" for entry in _entries(record, "결정 사항")[-_MAX_DECISIONS:]]
+    lines += [f"  - 결정: {_clip(entry)}" for entry in _entries(record, words().section_decisions)[-_MAX_DECISIONS:]]
     return lines
 
 
@@ -129,8 +130,8 @@ def _open_reviews(project: Project) -> list[str]:
         if item.status == "x":
             continue
         title = _clip(source[item.line - 1].removeprefix("- [ ] "), _MAX_TITLE)
-        stopped = ", 멈춤" if item.fields.get("멈춤") else ""
-        found.append(f"{title}({item.fields.get('작업', '작업 없음')}{stopped})")
+        stopped = ", 멈춤" if item.fields.get(words().stopped) else ""
+        found.append(f"{title}({item.fields.get(words().field_task, '작업 없음')}{stopped})")
     return found
 
 
