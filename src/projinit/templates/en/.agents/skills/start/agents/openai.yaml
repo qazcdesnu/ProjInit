@@ -1,0 +1,3 @@
+# Used only when called with $start, so the first-task steps do not cut into other conversations.
+policy:
+  allow_implicit_invocation: false
