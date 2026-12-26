@@ -19,6 +19,7 @@ from tests.support import RepoTestCase
 from projinit import feedback, lang, records, run_checks
 from projinit.check_commits import check_message
 from projinit.config import load_project
+from projinit.doclib import problem_count
 from projinit.init import init_project
 from projinit.lang import MessageTable, en, ko, t
 
@@ -116,6 +117,12 @@ class MessageTableTest(unittest.TestCase):
             self.assertEqual(t(key, id="M1-T1"), "M1-T1: 기록 조각이 이미 있음")
         with lang.using("en"), mock.patch.dict(en.MESSAGES, {key: "{id}: the record fragment already exists"}):
             self.assertEqual(t(key, id="M1-T1"), "M1-T1: the record fragment already exists")
+
+    def test_a_problem_count_is_singular_in_english_for_one_and_korean_as_before(self) -> None:
+        with lang.using("ko"):
+            self.assertEqual([problem_count("check_docs", count) for count in (1, 2)], ["check_docs: 문제 1건", "check_docs: 문제 2건"])
+        with lang.using("en"):
+            self.assertEqual([problem_count("check_docs", count) for count in (1, 2)], ["check_docs: 1 problem", "check_docs: 2 problems"])
 
     def test_a_missing_english_message_shows_the_korean_text(self) -> None:
         with lang.using("en"):

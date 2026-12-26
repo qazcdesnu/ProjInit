@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from projinit.doclib import Problem
+from projinit.doclib import Problem, problem_count
 from projinit.lang import t
 
 
@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     for problem in problems:
         print(problem.format(root))
     if problems:
-        print(t("check_pr_order: 문제 {count}건", count=len(problems)))
+        print(problem_count("check_pr_order", len(problems)))
         return 1
     earlier = sum(pr["number"] < args.pr for pr in open_prs)
     print(t("check_pr_order: 통과 (앞선 열린 PR {earlier}개 포함)", earlier=earlier))

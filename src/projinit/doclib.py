@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from projinit.config import Project
-from projinit.lang import words
+from projinit.lang import t, words
 
 # @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
 README_DOC = "README.md"
@@ -62,6 +62,16 @@ class Problem:
 
     def format(self, root: Path) -> str:
         return f"{display_path(self.path, root)}:{self.line}: {self.message}"
+
+
+def problem_count(name: str, count: int) -> str:
+    """Return the line a checker ends with when it found problems: its name and how many, singular in English for one.
+
+    @doc: knowledge/semantic/design/Language.md#98-메시지-표
+    """
+    if count == 1:
+        return t("{name}: 문제 1건", name=name)
+    return t("{name}: 문제 {count}건", name=name, count=count)
 
 
 def actual_case(path: Path, root: Path) -> str | None:

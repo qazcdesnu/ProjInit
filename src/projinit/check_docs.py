@@ -21,6 +21,7 @@ from projinit.doclib import (
     heading_anchors,
     is_external,
     iter_prose_lines,
+    problem_count,
     resolve_link,
     strip_inline_code,
     written_path,
@@ -202,7 +203,7 @@ def main(argv: list[str] | None = None) -> int:
     for problem in problems:
         print(problem.format(root))
     if problems:
-        print(t("check_docs: 문제 {count}건", count=len(problems)))
+        print(problem_count("check_docs", len(problems)))
         return 1
     print(t("check_docs: 통과 (문서 {count}개)", count=len(find_doc_files(project))))
     return 0

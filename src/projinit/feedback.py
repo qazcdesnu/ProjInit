@@ -556,7 +556,11 @@ def _run(project: Project, args: argparse.Namespace) -> tuple[int, list[str]]:
     if args.action == "check":
         problems = find_problems(project, draft)
         if problems:
-            return 1, [_problem_line(problem) for problem in problems] + [t("feedback: {id} 문제 {count}건", id=draft.id, count=len(problems))]
+            if len(problems) == 1:
+                summary = t("feedback: {id} 문제 1건", id=draft.id)
+            else:
+                summary = t("feedback: {id} 문제 {count}건", id=draft.id, count=len(problems))
+            return 1, [_problem_line(problem) for problem in problems] + [summary]
         return 0, [t("feedback: {id} 거르기 검사 통과", id=draft.id)]
     if args.action == "discard":
         _require_open(draft)

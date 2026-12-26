@@ -1,4 +1,4 @@
-"""Tests that the English templates say the same rules as the Korean ones.
+"""Tests that the English templates and help say the same as the Korean ones.
 
 @doc: knowledge/semantic/design/Language.md#6-두-언어가-어긋나지-않게-하는-검사
 """
@@ -10,6 +10,7 @@ from collections import Counter
 from contextlib import redirect_stdout
 
 from projinit.config import load_project
+from projinit.help import HELP_DIR
 from projinit.init import init_project
 from projinit.lang import en, ko
 from projinit.run_checks import run_all
@@ -163,6 +164,38 @@ class TemplateParityTest(unittest.TestCase):
             self.assertEqual(len(english), len(korean), relative)
             for number, (one, other) in enumerate(zip(korean, english), start=1):
                 self.assertRegex(other, f"^(?:{_line_pattern(one).pattern})$", f"{relative}:{number}")
+
+
+def _help_files(language: str) -> list[str]:
+    return sorted(path.name for path in (HELP_DIR / language).glob("*.md"))
+
+
+def _help(language: str, name: str) -> str:
+    return (HELP_DIR / language / name).read_text(encoding="utf-8")
+
+
+class HelpParityTest(unittest.TestCase):
+    """@doc: knowledge/semantic/design/Language.md#6-두-언어가-어긋나지-않게-하는-검사"""
+
+    def test_both_folders_hold_the_same_topics(self) -> None:
+        self.assertEqual(_help_files("en"), _help_files("ko"))
+        self.assertEqual(len(_help_files("ko")), 12)
+
+    def test_english_help_has_no_korean(self) -> None:
+        for name in _help_files("en"):
+            for number, line in enumerate(_help("en", name).splitlines(), start=1):
+                self.assertIsNone(_HANGUL_RE.search(line), f"{name}:{number}: {line}")
+
+    def test_topics_keep_their_headings_tables_and_code_blocks(self) -> None:
+        for name in _help_files("ko"):
+            korean, english = _help("ko", name), _help("en", name)
+            self.assertEqual(_headings(english), _headings(korean), name)
+            self.assertEqual(_tables(english), _tables(korean), name)
+            self.assertEqual(len(_split(english)[1]), len(_split(korean)[1]), name)
+
+    def test_setup_topic_uses_the_settings_heading_of_each_language(self) -> None:
+        for language, table in (("ko", ko.WORDS), ("en", en.WORDS)):
+            self.assertIn(f"\n{table.help_settings_heading}\n", _help(language, "setup.md"), language)
 
 
 class EnglishProjectTest(RepoTestCase):

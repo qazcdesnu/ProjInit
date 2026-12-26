@@ -1,7 +1,7 @@
 {
   "name": "projinit",
   "version": "0.14.0",
-  "description": "ProjInit을 터미널 없이 말로 초기화·갱신하고 설정을 안내하는 skill",
+  "description": "Skills to initialize and upgrade ProjInit and explain its settings by talking, without a terminal",
   "author": {
     "name": "qazcdesnu"
   },

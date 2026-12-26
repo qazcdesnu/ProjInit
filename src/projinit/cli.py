@@ -48,7 +48,15 @@ def _lazy(module: str, args: list[str]) -> int:
 
 def _use_project_language(args: list[str]) -> None:
     # The subcommand builds its --help and argument errors before it reads the settings, so read the language first.
-    root = Path(args[args.index("--root") + 1]) if "--root" in args[:-1] else Path(".")
+    root = Path(".")
+    for index, argument in enumerate(args):
+        # Both forms argparse takes: --root <path> and --root=<path>.
+        if argument == "--root" and index + 1 < len(args):
+            root = Path(args[index + 1])
+            break
+        if argument.startswith("--root="):
+            root = Path(argument.removeprefix("--root="))
+            break
     if (root / CONFIG_FILE).is_file():
         try:
             load_config(root)

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from projinit import lang
 from projinit.config import CONFIG_FILE, ConfigError, Project, load_project, report_config_error
-from projinit.doclib import Problem
+from projinit.doclib import Problem, problem_count
 from projinit.init import package_version
 from projinit.managed import QUESTIONS_DOC, has_conflict_markers, is_fixed, read_base, read_questions
 from projinit.template import AGENTS_DIR, CLAUDE_ONLY_SKILLS, TemplateError, common_files, render_common, render_values, team_agent_files, template_dir
@@ -213,7 +213,7 @@ def main(argv: list[str] | None = None) -> int:
     for problem in problems:
         print(problem.format(root))
     if problems:
-        print(t("check_template: 문제 {count}건", count=len(problems)))
+        print(problem_count("check_template", len(problems)))
         return 1
     modified = len(user_modified(project))
     extra = t(", 사용자 수정 {modified}개", modified=modified) if modified else ""

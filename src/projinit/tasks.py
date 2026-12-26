@@ -26,7 +26,7 @@ from projinit.check_tasks import (
     parse_roadmap,
 )
 from projinit.config import ConfigError, Project, load_project, report_config_error
-from projinit.doclib import Problem, display_path
+from projinit.doclib import Problem, display_path, problem_count
 from projinit.fragments import list_fragments
 from projinit.lang import t, words
 from projinit.system import end_process_tree, shell_arguments
@@ -353,7 +353,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             for problem in error.problems:
                 print(problem.format(root))
-            print(t("tasks: 문제 {count}건", count=len(error.problems)))
+            print(problem_count("tasks", len(error.problems)))
         return 1
     unknown = [view.item.id for view in views if view.item.status == "~" and view.item.link is None and not view.scope_known]
     shown = [view for view in views if view.ready] if args.ready else views

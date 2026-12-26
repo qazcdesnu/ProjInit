@@ -3,6 +3,41 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md), [M13 기록 명령과 가벼운 규칙](Done-M13.md), [M14 안전한 갱신](Done-M14.md), [M15 두 에이전트 같은 수준](Done-M15.md), [M16 추적과 어긋남, 기억 점검](Done-M16.md), [M17 긴 실행, 팀, Orca 결합](Done-M17.md), [M18 측정](Done-M18.md), [M19 배우는 고리와 개선 보고](Done-M19.md), [M20 처음 쓰는 경험과 도움말](Done-M20.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## M21-T6 영어 도움말, README를 영어와 한국어로 나누기, 플러그인 skill, 템플릿 저장소 도구
+
+- 시작일: 2026-12-26
+- 완료일: 2026-12-26
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-26: 작업을 시작했다.
+- 포인터 확인: knowledge/semantic/design/Language.md → tests/unit/test_language_parity.py: M21-T5가 먼저 만든 테스트를 M21-T4가 9.6절에 링크했다. 절 내용이 테스트와 맞다
+- 포인터 확인: knowledge/semantic/design/Language.md → tests/unit/test_language_parity.py#TemplateParityTest: M21-T5가 먼저 만든 테스트를 M21-T4가 9.6절에 링크했다. 절 내용이 테스트와 맞다
+- 포인터 확인: knowledge/semantic/design/Language.md → tests/unit/test_language_parity.py#EnglishProjectTest: M21-T5가 먼저 만든 테스트를 M21-T4가 9.6절에 링크했다. 절 내용이 테스트와 맞다
+- 2026-12-26: 결정: 평가자가 올린 셋은 사용자에게 묻지 않고 리드가 정했다. 사용자의 결정이 필요한 공개 모양이 아니기 때문이다. README 예의 버전은 릴리스 때 0.15.0으로 올리고, README의 reject criteria는 낱말 표대로 reject reasons로 고쳤다. done-when은 Done when 필드를 가리키는 글로 두었다. 비어 있는 도움말 구역은 core의 --language 뒤에 채운다
+- 2026-12-26: 결정: 평가자가 올린 둘은 리드가 정했다. 다른 개수 메시지의 영어 복수형은 이슈로 올려 다음에 고치고, help 도구의 자기 메시지는 개발 도구라 지금 언어를 따르게 둔다
+- 2026-12-26: 완료 절차의 `facts` 절차: 올리지 않음: Language.md 5.4절, 5.5절, 9.9절과 Guide.md 7절에 있다
+- 2026-12-26: 완료 절차의 정본 병합: Language.md 9.9절, Guide.md 5.2절·7절·9.2절·12절, Package.md 11절, Agents.md 플러그인 절, Templates.md 11절
+
+### 결정 사항
+- 없음
+
+### 변경 파일
+- `.github/template/README.ko.md`, `.projinit/base/knowledge/procedural/DocumentationRule.md`, `.projinit/base/knowledge/procedural/TeamRule.md`, `knowledge/episodic/Board.md`, `knowledge/procedural/DocumentationRule.md`, `knowledge/procedural/TeamRule.md`, `knowledge/semantic/design/Guide.md`, `knowledge/semantic/design/Language.md`, `knowledge/semantic/design/LongRun.md`, `knowledge/semantic/design/Team.md`, `knowledge/semantic/design/Templates.md`, `knowledge/semantic/design/Trace.md`, `projinit.toml`, `src/projinit/board.py`, `src/projinit/check_commits.py`, `src/projinit/check_docs.py`, `src/projinit/check_hooks.py`, `src/projinit/check_materials.py`, `src/projinit/check_pointers.py`, `src/projinit/check_pr_order.py`, `src/projinit/check_rules.py`, `src/projinit/check_tasks.py`, `src/projinit/check_template.py`, `src/projinit/cli.py`, `src/projinit/code_index.py`, `src/projinit/config.py`, `src/projinit/events.py`, `src/projinit/facts.py`, `src/projinit/feedback.py`, `src/projinit/fragments.py`, `src/projinit/guard.py`, `src/projinit/handoff.py`, `src/projinit/help.py`, `src/projinit/init.py`, `src/projinit/lang/__init__.py`, `src/projinit/lang/en.py`, `src/projinit/managed.py`, `src/projinit/memory.py`, `src/projinit/records.py`, `src/projinit/report.py`, `src/projinit/rule_ids.py`, `src/projinit/rules.py`, `src/projinit/run_checks.py`, `src/projinit/session_context.py`, `src/projinit/signals.py`, `src/projinit/status.py`, `src/projinit/tasks.py`, `src/projinit/team.py`, `src/projinit/template.py`, `src/projinit/templates/ko/knowledge/procedural/DocumentationRule.md`, `src/projinit/templates/ko/knowledge/procedural/TeamRule.md`, `src/projinit/trace.py`, `src/projinit/upgrade.py`, `src/projinit/workflow.py`, `src/projinit/worktree.py`, `tests/unit/test_init.py`, `tests/unit/test_lang.py`, `tests/unit/test_messages.py`, `tests/unit/test_team.py`, `tests/unit/test_template.py`, `tests/unit/test_trace.py`, `tests/unit/test_upgrade.py`, `tests/unit/test_words.py`, `tests/unit/test_workflow.py`
+
+### 결과
+- 영어 도움말 한 벌과 두 언어의 처음 설정 주제에 언어 행을 더했다. README를 영어(README.md)와 한국어(README.ko.md)로 나눴고 도움말 구역 도구가 언어를 받는다. 빠진 도움말 검사가 두 언어를 본다. 플러그인 skill을 영어로 바꾸고 초기화 skill이 언어를 묻는다. 템플릿 저장소 도구가 언어를 받고 영어 템플릿 README를 더했다. 검증 도구의 설정 예에 language 키를 넣었다
+- 다시 볼 문서 절: knowledge/semantic/design/Checkers.md#1-실행-방법 ↔ src/projinit/cli.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기 ↔ src/projinit/check_commits.py#check_branch: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기 ↔ src/projinit/check_commits.py#check_message: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기 ↔ src/projinit/check_commits.py#check_pr_title: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#10-커밋-메시지-검사기 ↔ src/projinit/check_commits.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#11-설정 ↔ src/projinit/config.py#load_config: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#11-설정 ↔ src/projinit/config.py#report_config_error: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#13-pr-순서-검사기 ↔ src/projinit/check_pr_order.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#14-템플릿-일치-검사기 ↔ src/projinit/check_template.py#check_common_files: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#14-템플릿-일치-검사기 ↔ src/projinit/check_template.py#check_skills: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#14-템플릿-일치-검사기 ↔ src/projinit/check_template.py#check_version: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#14-템플릿-일치-검사기 ↔ src/projinit/check_template.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기 ↔ src/projinit/check_docs.py#check_links: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기 ↔ src/projinit/check_materials.py#check_legacy_frozen: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기 ↔ src/projinit/check_materials.py#check_listed: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기 ↔ src/projinit/check_materials.py#check_nested_git: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기 ↔ src/projinit/check_materials.py#check_private: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기 ↔ src/projinit/check_materials.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기 ↔ src/projinit/check_pointers.py#collect_code_pointers: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#16-세션-시작-안내 ↔ src/projinit/session_context.py#ensure_hooks_path: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; … 외 243개
+
+### 검증
+- 평가자가 english 몫(test_language_parity, 도움말 출력, README)과 core 몫(다섯 모듈 108개, 복수형, --root=, README 도구)을 확인했다. 작업자가 projinit check의 검사기 여덟 통과를 확인했다
+
+
 ## M21-T4 메시지 표: 메시지를 감싸고 영어 메시지를 채움
 
 - 시작일: 2026-12-26

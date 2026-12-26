@@ -176,6 +176,14 @@ class Words:
     # Help sources, hook settings and role definition files.
     help_values_heading: str
     help_settings_heading: str
+    help_section_when: str
+    help_section_default: str
+    help_section_change: str
+    help_section_usage: str
+    help_section_more: str
+    help_section_checkers: str
+    help_command_line: str
+    help_say_line: str
     hook_stop_status: str
     agent_mark: str
     agent_evaluator_text: str
@@ -274,6 +282,14 @@ class Words:
 
 # @doc: knowledge/semantic/design/Language.md#97-낱말-표
 WORD_GROUPS: dict[str, tuple[str, ...]] = {
+    "help sections": (
+        "help_section_when",
+        "help_section_default",
+        "help_section_change",
+        "help_section_usage",
+        "help_section_more",
+        "help_section_checkers",
+    ),
     "record sections": (
         "section_plan",
         "section_progress",

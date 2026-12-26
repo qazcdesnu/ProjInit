@@ -120,7 +120,7 @@ hook을 에이전트와 무관한 목록([HOOK_SPECS](../../../src/projinit/chec
 - ProjInit 저장소가 마켓이 된다. 파일은 다음과 같다.
   - `.claude-plugin/marketplace.json`: 마켓 `projinit`, 플러그인 하나 `projinit`(`source: ./plugins/projinit`). Codex도 이 위치의 마켓 파일을 읽는다(문서의 옛 위치 호환).
   - `plugins/projinit/.claude-plugin/plugin.json`과 `plugins/projinit/plugin.json`: 이름 `projinit`, 설명, 버전. 버전은 ProjInit 패키지 버전과 같게 두고 단위 테스트가 확인한다. Codex는 플러그인 뿌리의 `plugin.json`을 먼저 읽는다.
-  - `plugins/projinit/skills/<이름>/SKILL.md`: `projinit-init`, `projinit-upgrade`, `projinit-help`. Agent Skills 표준 규칙을 지키고, 부르는 방법은 두 에이전트에 맞게 둘 다 적는다.
+  - `plugins/projinit/skills/<이름>/SKILL.md`: `projinit-init`, `projinit-upgrade`, `projinit-help`. Agent Skills 표준 규칙을 지키고, 부르는 방법은 두 에이전트에 맞게 둘 다 적는다. 플러그인은 프로젝트 밖에 깔려 프로젝트의 언어를 모르므로 영어로 쓰고, 사용자가 쓰는 언어로 답하라고 적는다. 초기화 skill은 프로젝트의 언어를 묻는다([언어 선택 설계 5.4절](Language.md#54-도움말과-readme)).
 - skill은 최신 릴리스 태그를 `git ls-remote --tags`로 찾아 `uvx --from git+https://github.com/qazcdesnu/ProjInit@<태그> projinit ...`을 실행한다. 프로젝트에 이미 설정이 있으면 `upgrade`, 없으면 `init`이다. 명령을 실행하기 전에 무엇을 할지 사용자에게 보이고 확인을 받는다.
 - 테스트는 [tests/unit/test_plugin.py](../../../tests/unit/test_plugin.py)다. 마켓이 플러그인을 가리키는지, 두 매니페스트가 같고 버전이 패키지 버전과 같은지, skill이 표준 규칙을 지키는지 본다. 릴리스 때 버전을 올리면 매니페스트도 함께 올린다.
 - 설치: Claude Code는 `/plugin marketplace add qazcdesnu/ProjInit` 뒤 `/plugin install projinit@projinit`, Codex는 `codex plugin marketplace add`와 `codex plugin add`다.

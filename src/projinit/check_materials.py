@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 from projinit.config import ConfigError, Project, load_project, report_config_error
-from projinit.doclib import Problem, display_path, extract_links, is_external, resolve_link
+from projinit.doclib import Problem, display_path, extract_links, is_external, resolve_link, problem_count
 from projinit.lang import t
 
 # @doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기
@@ -145,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
     for problem in problems:
         print(problem.format(root))
     if problems:
-        print(t("check_materials: 문제 {count}건", count=len(problems)))
+        print(problem_count("check_materials", len(problems)))
         return 1
     counts = (len(material_files(project.reference_dir)), len(material_files(project.legacy_dir)))
     print(t("check_materials: 통과 (참고 자료 {reference}개, 기존 프로젝트 파일 {legacy}개)", reference=counts[0], legacy=counts[1]))

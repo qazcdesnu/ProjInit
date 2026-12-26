@@ -45,7 +45,7 @@ slot = "worker-3"
 
 [team.roles.english]
 description = "영어 템플릿과 영어 도움말: 한국어 원본과 같은 규칙을 영어로 쓴다"
-paths = ["src/projinit/templates/en/**", "src/projinit/help/en/**", "tests/unit/test_language_parity.py"]
+paths = ["src/projinit/templates/en/**", "src/projinit/help/en/**", "src/projinit/help/ko/setup.md", "tests/unit/test_language_parity.py", "README.md"]
 read = []
 model = ""
 slot = "worker-4"

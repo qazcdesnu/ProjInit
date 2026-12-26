@@ -1,0 +1,58 @@
+# Terms
+
+Explains, one line each, the words in the ProjInit documents and help.
+
+- **agent**: An AI tool that writes code and runs commands for the user. Claude Code and Codex are supported.
+- **session**: One conversation with an agent. A new one does not remember the earlier conversation, so records are kept in the repository.
+- **cloud session**: A session that runs not on your computer but on a computer that Claude Code on the web or the mobile app provides. Files only on your computer are not there.
+- **init**: Making rule documents and automatic checks in a folder (`projinit init`).
+- **upgrade**: Bringing an initialized project up to a new ProjInit version (`projinit upgrade`).
+- **common files**: The rule documents and automatic checks that ProjInit makes and an upgrade remakes.
+- **base copy**: The common files exactly as ProjInit last wrote them (`.projinit/base/`). An upgrade uses it to tell where the user made changes.
+- **entry document**: The document the agent reads first, `AGENTS.md`. It leads to every rule document.
+- **knowledge store**: The `knowledge/` folder that holds every document of the project.
+- **document index**: The list of every document, `knowledge/index.md`.
+- **roadmap**: The to-do document with the milestones and tasks.
+- **milestone**: One stage that groups several tasks. Called `M1`, `M2` and so on.
+- **task**: One thing to do inside a milestone. Called `M1-T3` and so on.
+- **issue**: A problem found during work or a request outside the plan. Called `I2` and so on.
+- **task ID**: The name tag of a task or issue (`M1-T3`, `I2`). Commits, branches, PRs and records point at the work with this ID.
+- **commit**: Saving changes in git, or one bundle saved that way.
+- **working tree**: The folder where the repository is checked out. The files you are changing now are here.
+- **clone**: Getting a whole remote repository onto your computer (`git clone`), or the repository you got that way.
+- **push**: Sending the commits on your computer to the remote repository (`git push`).
+- **branch**: A line of work kept apart from the main code (`main`).
+- **PR**: A request to merge a branch's changes into `main` (pull request). Checks and review come before the merge.
+- **merge**: Joining a branch's changes into `main`. Accepting a PR merges it.
+- **PR unit**: How much one PR holds. One task (`task`) or one milestone (`milestone`).
+- **question timing**: Whether to ask as soon as something needs deciding (`now`) or to ask together (`batch`).
+- **autonomous run**: The agent going on working up to a set scope without coming back to the user.
+- **review queue**: The document that gathers deferred decisions and rule candidates. Decide them one at a time with `/review`.
+- **hook**: A command that runs on its own at a set time. It runs checks when the agent ends its turn (Stop hook) and when you commit (git hook).
+- **CI**: Checks that run on their own on GitHub when a PR is opened or changed (GitHub Actions).
+- **skill**: A file that writes down, step by step, a procedure the agent often does. Called with `/<name>` in Claude Code and `$<name>` in Codex.
+- **checker**: A program that checks one rule. Its name starts with `check_`, like `check_docs`.
+- **batch check**: Running every checker and the project's tests at once (`projinit check`).
+- **pointer**: An arrow that links documents and code. Documents point at code with links, and code points at documents with `@doc:` comments.
+- **symbol**: One named thing in code. Functions, classes and constants are symbols.
+- **anchor**: The address of one section in a document. Written after `#` in a link (`TaskRule.md#41-start`).
+- **material folders**: `reference/`, `legacy/` and `private/`, where you put material for the agent.
+- **ongoing record, done record**: The documents that write down, for each task, what was done, decisions, changed files and verification.
+- **event record**: The document that writes down who asked whom for what, and what was decided.
+- **facts list**: The document that gathers facts, decisions and preferences used again after a task.
+- **team**: A way of working split into a lead, workers and an evaluator.
+- **lead**: The session that talks with the user. In a team, it splits and assigns the work and commits.
+- **worker**: An agent the lead assigns work to. It reads and writes only inside the scope of its role.
+- **evaluator**: The agent that reviews a worker's report.
+- **role**: The name of the work a worker does, and where it writes and reads.
+- **worker slot**: A place a worker is started from (`worker-1` and so on). Roles are given to slots.
+- **team spec**: The settings with the team's roles, scopes and number of worker slots. It is `[team]` in `projinit.toml`.
+- **glob**: A path pattern that points at many files at once. `src/api/**` is every file under `src/api/`.
+- **blackboard**: The document where the lead writes the work assigned to workers.
+- **signal**: A record kept only on this computer, such as work blocked by a check or a stop, to count whether it repeats.
+- **rule candidate**: A proposal to change a rule, picked from repeated signals. The user decides.
+- **rule change gate**: The check that looks at commits that change rule documents.
+- **check settings**: The files that set what the checks look at (checker code, git hooks, CI settings). They cannot be changed in the same commit as rule documents.
+- **feedback**: A write-up of a problem of ProjInit itself, sent to the ProjInit repository.
+- **upgrade PR**: The PR that CI opens when a new ProjInit version comes out.
+- **worktree**: The same repository checked out once more in another folder (git worktree). You can keep one per task.

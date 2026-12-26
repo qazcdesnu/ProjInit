@@ -13,7 +13,7 @@ from pathlib import Path
 
 from projinit import system
 from projinit.config import CONFIG_FILE, Config, ConfigError, Project, load_project, report_config_error
-from projinit.doclib import Problem
+from projinit.doclib import Problem, problem_count
 from projinit.lang import t, words
 
 # @doc: knowledge/semantic/design/Checkers.md#8-강제-장치-검사기
@@ -303,7 +303,7 @@ def main(argv: list[str] | None = None) -> int:
     for problem in problems:
         print(problem.format(root))
     if problems:
-        print(t("check_hooks: 문제 {count}건", count=len(problems)))
+        print(problem_count("check_hooks", len(problems)))
         return 1
     agents = ", ".join(project.config.agents) or t("없음")
     print(t("check_hooks: 통과 (에이전트 hook: {agents}, pre-commit, commit-msg, core.hooksPath)", agents=agents))

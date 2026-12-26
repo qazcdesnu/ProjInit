@@ -32,7 +32,7 @@ HOOK = "hook"
 # @doc: knowledge/semantic/design/Guide.md#23-주제와-명령설정의-연결
 TOPICS: dict[str, tuple[str, ...]] = {
     "start": (),
-    "setup": ("workflow.pr_unit", "workflow.questions", "team.enabled", "feedback.mode", "projinit.agents"),
+    "setup": ("workflow.pr_unit", "workflow.questions", "team.enabled", "feedback.mode", "projinit.agents", "projinit.language"),
     "workflow": ("workflow.pr_unit", "workflow.questions", "workflow.upgrade_pr", "workflow.stop_limit", "workflow.host_branches"),
     "materials": ("paths.reference", "paths.legacy", "paths.private"),
     "team": ("team.enabled", "team.roles", "team.slots", "team.isolation", "team.evaluator_model", "team.lead_paths", "team.shared_read"),
@@ -48,7 +48,6 @@ TOPICS: dict[str, tuple[str, ...]] = {
 # Settings keys no topic guides, each with the reason.
 def _unguided_reasons() -> dict[str, str]:
     return {
-        "projinit.language": t("언어는 초기화할 때 정하고 만든 뒤에는 바꾸지 않는다"),
         "projinit.source": t("초기화가 적는 ProjInit의 출처라 사람이 바꾸지 않는다"),
         "projinit.command": t("ProjInit 저장소처럼 작업 트리의 코드로 돌릴 때만 쓰는 실행 명령이다"),
         "paths.knowledge": t("지식 저장소의 위치는 초기화가 정하고 갱신이 옮긴다"),
@@ -153,6 +152,7 @@ _TEAM_VALUES: dict[str, Callable[[Config], object]] = {
 _VALUES: dict[str, Callable[[Config], object]] = {
     "projinit.version": lambda config: config.version,
     "projinit.agents": lambda config: config.agents,
+    "projinit.language": lambda config: config.language,
     "paths.code_roots": lambda config: config.code_roots,
     "paths.reference": lambda config: config.reference,
     "paths.legacy": lambda config: config.legacy,
@@ -371,21 +371,27 @@ README_REGIONS: dict[str, Callable[[], list[str]]] = {
 }
 
 
-def readme_region(name: str) -> str:
-    """Return the text of one help region of the README, with plain projinit as the run command.
+def readme_region(name: str, language: str | None = None) -> str:
+    """Return the text of one help region of the README in a language (the current one if None), with plain projinit as the run command.
 
     @doc: knowledge/semantic/design/Guide.md#83-readme의-도움말-구역
+    @doc: knowledge/semantic/design/Language.md#54-도움말과-readme
     """
     if name not in README_REGIONS:
         raise ReadmeError(t("모르는 구역: {name} ({regions} 중 하나여야 함)", name=name, regions=", ".join(README_REGIONS)))
+    with lang.using(language or lang.current()):
+        lines = README_REGIONS[name]()
     # A README is read outside any project, so the command mark becomes the plain command.
-    return "\n".join(README_REGIONS[name]()).replace(COMMAND_MARK, "projinit") + "\n"
+    return "\n".join(lines).replace(COMMAND_MARK, "projinit") + "\n"
 
 
-def rewrite_readme(text: str) -> tuple[str, list[str]]:
-    """Return a README with every help region rewritten from the source, and the names of the regions that differed.
+def rewrite_readme(text: str, language: str | None = None) -> tuple[str, list[str]]:
+    """Return a README with every help region rewritten from the source of a language, and the names of the regions that differed.
+
+    The language is the current one if None.
 
     @doc: knowledge/semantic/design/Guide.md#83-readme의-도움말-구역
+    @doc: knowledge/semantic/design/Language.md#54-도움말과-readme
     """
     written: list[str] = []
     changed: list[str] = []
@@ -400,7 +406,7 @@ def rewrite_readme(text: str) -> tuple[str, list[str]]:
         elif opened:
             raise ReadmeError(t("구역 {region}을 닫는 표시({mark})가 없음", region=region, mark=_REGION_CLOSE))
         elif line.rstrip("\r\n") == _REGION_CLOSE:
-            new = readme_region(region)
+            new = readme_region(region, language)
             # Git on Windows checks the README out with CRLF; the same text with other line ends is not a difference.
             if "".join(old).replace("\r\n", "\n") == new:
                 written += [*old, line]
@@ -416,20 +422,24 @@ def rewrite_readme(text: str) -> tuple[str, list[str]]:
 
 
 def readme_main(argv: list[str] | None = None) -> int:
-    """Rewrite the help regions of a README, or with --check only tell which differ; return the exit code.
+    """Rewrite the help regions of a README from the source of --language, or with --check only tell which differ.
+
+    Returns the exit code.
 
     @doc: knowledge/semantic/design/Guide.md#83-readme의-도움말-구역
+    @doc: knowledge/semantic/design/Language.md#54-도움말과-readme
     """
     use_utf8_streams()
     parser = argparse.ArgumentParser(prog="python -m projinit.help", description=t("README의 도움말 구역을 원본에서 다시 쓴다"))
     parser.add_argument("--readme", required=True, type=Path, help=t("도움말 구역이 있는 파일"))
     parser.add_argument("--check", action="store_true", help=t("쓰지 않고, 원본과 다른 구역이 있으면 종료 코드 1"))
+    parser.add_argument("--language", choices=lang.LANGUAGES, default=lang.DEFAULT, help=t("구역을 만들 도움말 원본의 언어(기본: ko)"))
     args = parser.parse_args(argv)
     try:
         # newline="" keeps the line ends as they are, so the text outside the regions is not touched.
         with args.readme.open(encoding="utf-8", newline="") as file:
             text = file.read()
-        new, changed = rewrite_readme(text)
+        new, changed = rewrite_readme(text, args.language)
     except (OSError, UnicodeDecodeError, ReadmeError) as error:
         print(f"{args.readme}: {error}", file=sys.stderr)
         return 1

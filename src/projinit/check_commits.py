@@ -12,7 +12,7 @@ from pathlib import Path
 
 from projinit.check_tasks import read_work_items
 from projinit.config import ConfigError, Project, load_project, report_config_error
-from projinit.doclib import Problem
+from projinit.doclib import Problem, problem_count
 from projinit.lang import t, words
 from projinit.signals import normalize, report_signals
 
@@ -252,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
     for problem in problems:
         print(problem.format(root))
     if problems:
-        print(t("check_commits: 문제 {count}건", count=len(problems)))
+        print(problem_count("check_commits", len(problems)))
         if args.message_file is not None and args.subject is None and args.branch is None:
             entries = [("check-fail", f"check_commits: {normalize(problem.message)}", problem.message) for problem in problems]
             notice = report_signals(project, entries)

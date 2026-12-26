@@ -15,7 +15,7 @@ from pathlib import Path
 
 from projinit.board import BOARD_DOC, check_board, parse_board
 from projinit.config import ConfigError, Project, load_project, report_config_error
-from projinit.doclib import Problem, iter_prose_lines, strip_inline_code
+from projinit.doclib import Problem, iter_prose_lines, strip_inline_code, problem_count
 from projinit.events import (
     EVENTS_GLOB,
     Event,
@@ -1141,7 +1141,7 @@ def main(argv: list[str] | None = None) -> int:
     for problem in problems:
         print(problem.format(root))
     if problems:
-        print(t("check_tasks: 문제 {count}건", count=len(problems)))
+        print(problem_count("check_tasks", len(problems)))
         return 1
     items = parse_roadmap(project.doc_path(ROADMAP_DOC))[0] + parse_issues(project.doc_path(ISSUE_DOC))[0]
     ongoing = parse_records(project.doc_path(ONGOING_DOC))[0]

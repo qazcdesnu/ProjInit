@@ -15,7 +15,7 @@ from pathlib import Path
 
 from projinit.check_tasks import REVIEW_DOC, parse_reviews
 from projinit.config import CLAUDE_ENTRY, CONFIG_FILE, ConfigError, Project, load_project, report_config_error
-from projinit.doclib import Problem, display_path, extract_links, is_external, iter_prose_lines, resolve_link
+from projinit.doclib import Problem, display_path, extract_links, is_external, iter_prose_lines, resolve_link, problem_count
 from projinit.lang import t, words
 from projinit.managed import BASE_DIR
 from projinit.rule_ids import numbered_headings
@@ -363,7 +363,7 @@ def main(argv: list[str] | None = None) -> int:
     print("\n".join(lines))
     if hint:
         print(t("규칙을 지우거나 보호된 절을 바꾸려면 검토 대기 목록에서 사용자가 결정한 규칙 후보를 커밋 메시지에 '{rule_candidate}: R<n>' 줄로 적는다", rule_candidate=words().rule_candidate))
-    print(t("check_rules: 문제 {count}건", count=len(problems)))
+    print(problem_count("check_rules", len(problems)))
     if args.message_file is not None:
         notice = report_signals(project, check_fail_entries("check_rules", "\n".join(lines)))
         if notice:

@@ -22,6 +22,7 @@ from projinit.doclib import (
     find_doc_files,
     heading_anchors,
     is_external,
+    problem_count,
     resolve_link,
     section_anchor,
 )
@@ -311,7 +312,10 @@ def main(argv: list[str] | None = None) -> int:
     if pointer_problems:
         for problem in problems:
             print(problem.format(root))
-        print(t("check_pointers: 문서→코드 포인터 문제 {count}건을 먼저 고친다. 코드 쪽 검사는 그 뒤에 한다", count=len(pointer_problems)))
+        if len(pointer_problems) == 1:
+            print(t("check_pointers: 문서→코드 포인터 문제 1건을 먼저 고친다. 코드 쪽 검사는 그 뒤에 한다"))
+        else:
+            print(t("check_pointers: 문서→코드 포인터 문제 {count}건을 먼저 고친다. 코드 쪽 검사는 그 뒤에 한다", count=len(pointer_problems)))
         return 1
     problems += (
         check_doc_pointers(root, modules)
@@ -322,7 +326,7 @@ def main(argv: list[str] | None = None) -> int:
     for problem in problems:
         print(problem.format(root))
     if problems:
-        print(t("check_pointers: 문제 {count}건", count=len(problems)))
+        print(problem_count("check_pointers", len(problems)))
         return 1
     doc_pointer_count = sum(len(module.doc_pointers) for module in modules.values())
     stub_count = sum(len(module.stubs) for module in modules.values())

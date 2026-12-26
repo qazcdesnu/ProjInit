@@ -117,7 +117,10 @@ def archive(root: Path) -> int:
     if not lines:
         print(t("worktree archive: 끝내지 않은 작업 기록 없음"))
         return 0
-    print(t("worktree archive: 끝내지 않은 작업 기록 {count}건", count=len(lines)))
+    if len(lines) == 1:
+        print(t("worktree archive: 끝내지 않은 작업 기록 1건"))
+    else:
+        print(t("worktree archive: 끝내지 않은 작업 기록 {count}건", count=len(lines)))
     for line in lines:
         print(f"- {line}")
     return 0

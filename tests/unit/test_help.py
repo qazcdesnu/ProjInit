@@ -2,15 +2,17 @@
 
 @doc: knowledge/semantic/design/Guide.md#7-빠진-도움말-검사
 @doc: knowledge/semantic/design/Guide.md#31-projinit-help
+@doc: knowledge/semantic/design/Language.md#99-도움말과-readme의-두-언어
 """
 
 import contextlib
 import io
 import re
 import unittest
+from collections.abc import Iterator
 from pathlib import Path
 
-from projinit import cli, config, help as guide, template
+from projinit import cli, config, help as guide, lang, template
 from projinit.run_checks import CHECKS
 from tests.support import RepoTestCase
 
@@ -55,10 +57,16 @@ def _run(*args: str) -> tuple[int, str, str]:
 
 
 class MissingHelpTests(unittest.TestCase):
-    """The tables, the topic files and the code they guide stay in step.
+    """The tables, the topic files of every language and the code they guide stay in step.
 
     @doc: knowledge/semantic/design/Guide.md#7-빠진-도움말-검사
     """
+
+    def languages(self) -> Iterator[str]:
+        """Yield each language with it made the current one, inside a subtest of that language."""
+        for language in lang.LANGUAGES:
+            with self.subTest(language=language), lang.using(language):
+                yield language
 
     def test_every_subcommand_is_in_the_command_table_and_back(self) -> None:
         names = [command.name for command in guide.COMMANDS]
@@ -66,82 +74,100 @@ class MissingHelpTests(unittest.TestCase):
         self.assertEqual(set(names), set(cli._SUBCOMMANDS))
 
     def test_commands_have_a_kind_and_human_ones_a_summary_and_a_topic_file(self) -> None:
-        for command in guide.COMMANDS:
-            with self.subTest(command=command.name):
-                self.assertIn(command.kind, (guide.HUMAN, guide.RECORD, guide.HOOK))
-                self.assertIn(command.topic, guide.TOPICS)
-                if command.kind == guide.HUMAN:
-                    self.assertTrue(command.summary.strip())
-                    self.assertTrue(guide.topic_path(command.topic).is_file())
+        for _ in self.languages():
+            for command in guide.COMMANDS:
+                with self.subTest(command=command.name):
+                    self.assertIn(command.kind, (guide.HUMAN, guide.RECORD, guide.HOOK))
+                    self.assertIn(command.topic, guide.TOPICS)
+                    if command.kind == guide.HUMAN:
+                        self.assertTrue(command.summary.strip())
+                        self.assertTrue(guide.topic_path(command.topic).is_file())
 
     def test_every_settings_key_is_guided_or_listed_with_a_reason(self) -> None:
         guided = {key for keys in guide.TOPICS.values() for key in keys}
         self.assertEqual(_settings_keys(), guided | set(guide.UNGUIDED))
         self.assertFalse(guided & set(guide.UNGUIDED))
-        self.assertTrue(all(reason.strip() for reason in guide.UNGUIDED.values()))
+        for _ in self.languages():
+            self.assertTrue(all(reason.strip() for reason in guide.UNGUIDED.values()))
         for key in guided:
             with self.subTest(key=key):
                 self.assertTrue(guide.setting_value(config.Config(), key))
 
     def test_topic_keys_and_files_are_the_same(self) -> None:
-        files = {path.stem for path in guide.help_dir().glob("*.md")}
-        self.assertEqual(files, set(guide.TOPICS))
         self.assertEqual(len(guide.TOPICS), 12)
+        for language in self.languages():
+            folder = guide.HELP_DIR / language
+            self.assertEqual(guide.help_dir(), folder)
+            self.assertEqual({path.stem for path in folder.glob("*.md")}, set(guide.TOPICS))
 
     def test_topics_start_with_a_title_and_a_one_line_summary(self) -> None:
-        for key in guide.TOPICS:
-            with self.subTest(topic=key):
-                lines = guide.read_topic(key).splitlines()
-                self.assertRegex(lines[0], r"^# \S")
-                self.assertEqual(lines[1], "")
-                self.assertTrue(lines[2].strip())
-                self.assertFalse(lines[2].startswith(("#", "-", "|")))
-                self.assertEqual(lines[3], "")
-                self.assertEqual(guide.topic_heading(key), (lines[0][2:], lines[2]))
+        for _ in self.languages():
+            for key in guide.TOPICS:
+                with self.subTest(topic=key):
+                    lines = guide.read_topic(key).splitlines()
+                    self.assertRegex(lines[0], r"^# \S")
+                    self.assertEqual(lines[1], "")
+                    self.assertTrue(lines[2].strip())
+                    self.assertFalse(lines[2].startswith(("#", "-", "|")))
+                    self.assertEqual(lines[3], "")
+                    self.assertEqual(guide.topic_heading(key), (lines[0][2:], lines[2]))
 
     def test_topics_keep_the_sections_of_the_format(self) -> None:
-        for key in guide.TOPICS:
-            if key in _PLAIN:
-                continue
-            with self.subTest(topic=key):
-                text = guide.read_topic(key)
-                wanted = ["언제 쓰나", "쓰는 법"] if key in _USAGE else ["언제 쓰나", "기본값", "바꾸는 법"]
-                self.assertEqual(_headings(text)[: len(wanted)], wanted)
-                how = _section(text, wanted[-1])
-                self.assertRegex(how, r"(?m)^- 명령: ")
-                self.assertRegex(how, r"(?m)^- 말로: ")
+        for _ in self.languages():
+            table = lang.words()
+            for key in guide.TOPICS:
+                if key in _PLAIN:
+                    continue
+                with self.subTest(topic=key):
+                    text = guide.read_topic(key)
+                    if key in _USAGE:
+                        wanted = [table.help_section_when, table.help_section_usage]
+                    else:
+                        wanted = [table.help_section_when, table.help_section_default, table.help_section_change]
+                    self.assertEqual(_headings(text)[: len(wanted)], wanted)
+                    self.assertEqual(_headings(text)[-1], table.help_section_more)
+                    how = _section(text, wanted[-1])
+                    self.assertRegex(how, rf"(?m)^{re.escape(table.help_command_line)}")
+                    self.assertRegex(how, rf"(?m)^{re.escape(table.help_say_line)}")
 
     def test_terms_is_a_list_of_words(self) -> None:
-        lines = [line for line in guide.read_topic("terms").splitlines()[4:] if line.strip()]
-        self.assertGreater(len(lines), 10)
-        for line in lines:
-            self.assertRegex(line, r"^- \*\*[^*]+\*\*: \S")
+        for _ in self.languages():
+            lines = [line for line in guide.read_topic("terms").splitlines()[4:] if line.strip()]
+            self.assertGreater(len(lines), 10)
+            for line in lines:
+                self.assertRegex(line, r"^- \*\*[^*]+\*\*: \S")
 
     def test_setup_table_uses_the_summaries_of_the_topics(self) -> None:
-        setup = guide.read_topic("setup")
-        for key in ("workflow", "team", "feedback", "agents", "upgrade"):
-            with self.subTest(topic=key):
-                self.assertIn(f"| {guide.topic_heading(key)[1]} |", setup)
-        for step in range(1, 7):
-            self.assertRegex(setup, rf"(?m)^{step}\. ")
+        for _ in self.languages():
+            setup = guide.read_topic("setup")
+            for key in ("workflow", "team", "feedback", "agents", "upgrade"):
+                with self.subTest(topic=key):
+                    self.assertIn(f"| {guide.topic_heading(key)[1]} |", setup)
+            for step in range(1, 7):
+                self.assertRegex(setup, rf"(?m)^{step}\. ")
+            self.assertIn(f"\n{lang.words().help_settings_heading}\n", setup)
+            self.assertIn("`language`", _section(setup, lang.words().help_settings_heading.removeprefix("## ")))
 
     def test_checks_topic_has_a_section_for_every_checker(self) -> None:
-        text = guide.read_topic("checks")
-        self.assertIn("검사기", _headings(text))
-        sections = _headings(_section(text, "검사기"), 3)
-        for name, _ in CHECKS:
-            with self.subTest(checker=name):
-                self.assertIn(name, sections)
+        for _ in self.languages():
+            text = guide.read_topic("checks")
+            heading = lang.words().help_section_checkers
+            self.assertIn(heading, _headings(text))
+            sections = _headings(_section(text, heading), 3)
+            for name, _ in CHECKS:
+                with self.subTest(checker=name):
+                    self.assertIn(name, sections)
 
     def test_every_skill_is_named_in_a_command_or_a_topic(self) -> None:
         skills = _skill_names()
         self.assertIn("start", skills)
         self.assertIn("team-review", skills)
         commands = {command.name for command in guide.COMMANDS}
-        texts = "\n".join(guide.read_topic(key) for key in guide.TOPICS)
-        for name in skills:
-            with self.subTest(skill=name):
-                self.assertTrue(name in commands or f"`{name}`" in texts or f"`/{name}`" in texts)
+        for _ in self.languages():
+            texts = "\n".join(guide.read_topic(key) for key in guide.TOPICS)
+            for name in skills:
+                with self.subTest(skill=name):
+                    self.assertTrue(name in commands or f"`{name}`" in texts or f"`/{name}`" in texts)
 
 
 _KINDS = {
@@ -256,7 +282,11 @@ class HelpCommandTests(RepoTestCase):
         self.assertTrue(out.getvalue().startswith("# 용어\n"))
 
 
-_REPO_README = Path(__file__).resolve().parents[2] / "README.md"
+_REPO = Path(__file__).resolve().parents[2]
+# Each README of the repository and the language of the help source its regions come from (Language.md 5.4).
+_REPO_READMES = {"README.md": "en", "README.ko.md": "ko"}
+# The header of the settings region in each language.
+_SETUP_HEADERS = {"ko": "| 설정 | 쉬운 설명 | 기본 |", "en": "| Setting | Plain description | Default |"}
 _README = "# 제목\n\n앞 글 `<projinit>`\n\n<!-- projinit:help {name} -->\n옛 글\n<!-- /projinit:help -->\n\n뒤 글\n"
 
 
@@ -282,14 +312,42 @@ class ReadmeRegionTests(RepoTestCase):
         for key in guide.TOPICS:
             title, summary = guide.topic_heading(key)
             self.assertIn(f"| `{key}` | {title} | {summary} |\n", topics)
-        setup = guide.readme_region("setup")
-        self.assertTrue(setup.startswith("| 설정 | 쉬운 설명 | 기본 |\n| --- | --- | --- |\n"))
-        self.assertEqual(len(setup.splitlines()), 10)
-        self.assertNotIn("적용", setup)
-        for name in guide.README_REGIONS:
-            text = guide.readme_region(name)
-            self.assertNotIn("<projinit>", text)
-            self.assertTrue(all(line.startswith("|") for line in text.splitlines()))
+        for language, header in _SETUP_HEADERS.items():
+            with self.subTest(language=language):
+                setup = guide.readme_region("setup", language)
+                self.assertTrue(setup.startswith(f"{header}\n| --- | --- | --- |\n"))
+                # The header, the rule and nine settings, the language last; not the table of how each is applied.
+                self.assertEqual(len(setup.splitlines()), 11)
+                self.assertIn("`language`", setup.splitlines()[-1])
+                self.assertNotIn("<projinit>", setup)
+                for name in guide.README_REGIONS:
+                    text = guide.readme_region(name, language)
+                    self.assertNotIn("<projinit>", text)
+                    self.assertTrue(all(line.startswith("|") for line in text.splitlines()))
+
+    def test_the_language_picks_the_help_source_and_keeps_the_current_one(self) -> None:
+        with lang.using("en"):
+            english = guide.readme_region("topics")
+            self.assertEqual(guide.readme_region("topics", "en"), english)
+            self.assertNotEqual(guide.readme_region("topics", "ko"), english)
+            self.assertEqual(lang.current(), "en")
+            for key in guide.TOPICS:
+                title, summary = guide.topic_heading(key)
+                self.assertIn(f"| `{key}` | {title} | {summary} |\n", english)
+        self.assertIn("| Command | What it does |\n", guide.readme_region("commands", "en"))
+        self.assertEqual(guide.readme_region("commands"), guide.readme_region("commands", "ko"))
+
+    def test_readme_tool_takes_the_language_and_defaults_to_korean(self) -> None:
+        text = _README.format(name="setup")
+        path = self.write("README.md", text)
+        self.assertEqual(_readme("--readme", str(path), "--language", "en")[0], 0)
+        self.assertIn(_SETUP_HEADERS["en"], path.read_text(encoding="utf-8"))
+        self.assertEqual(_readme("--readme", str(path), "--check", "--language", "en")[0], 0)
+        self.assertEqual(_readme("--readme", str(path), "--check")[0], 1)
+        self.assertEqual(_readme("--readme", str(path))[0], 0)
+        self.assertIn(_SETUP_HEADERS["ko"], path.read_text(encoding="utf-8"))
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            guide.readme_main(["--readme", str(path), "--language", "fr"])
 
     def test_rewrites_only_between_the_marks_with_lf(self) -> None:
         text = "".join(_README.format(name=name) for name in guide.README_REGIONS)
@@ -359,9 +417,10 @@ class ReadmeRegionTests(RepoTestCase):
         self.assertEqual(raised.exception.code, 2)
         self.assertIn("옛 글", path.read_text(encoding="utf-8"))
 
-    def test_regions_of_the_repository_readme_are_the_source(self) -> None:
-        # The README has no regions until the lead puts the marks in; then they must match the source.
-        with _REPO_README.open(encoding="utf-8", newline="") as file:
-            text = file.read()
-        self.assertEqual(guide.rewrite_readme(text)[1], [])
+    def test_regions_of_the_repository_readmes_are_the_source(self) -> None:
+        for name, language in _REPO_READMES.items():
+            with self.subTest(readme=name):
+                with (_REPO / name).open(encoding="utf-8", newline="") as file:
+                    text = file.read()
+                self.assertEqual(guide.rewrite_readme(text, language)[1], [])
 

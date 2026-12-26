@@ -1,21 +1,24 @@
 ---
 name: projinit-init
-description: 지금 폴더를 ProjInit 프로젝트로 초기화한다(규칙 문서, 작업 기록, 검사 hook, 절차 skill). 사용자가 "이 폴더를 ProjInit으로 초기화해 줘", "ProjInit으로 프로젝트 시작"처럼 말하거나 /projinit-init(Codex는 $projinit-init)로 부를 때 쓴다. 이미 projinit.toml이 있으면 projinit-upgrade를 쓴다.
+description: Initializes the current folder as a ProjInit project (rule documents, work records, check hooks, procedure skills). Use when the user says things like "initialize this folder with ProjInit" or "start a project with ProjInit", or calls /projinit-init (in Codex, $projinit-init). If projinit.toml already exists, use projinit-upgrade instead.
 ---
 
-# ProjInit 초기화
+# ProjInit init
 
-1. 지금 폴더가 맞는지 확인한다. `projinit.toml`이 이미 있으면 초기화하지 않고 `projinit-upgrade`를 안내한다.
-2. 최신 릴리스 태그를 찾는다.
+Answer in the language the user writes in.
+
+1. Check that this is the right folder. If `projinit.toml` already exists, do not initialize; point to `projinit-upgrade`.
+2. Find the latest release tag.
    ```sh
    git ls-remote --tags --refs https://github.com/qazcdesnu/ProjInit 'v*' | sed 's|.*refs/tags/||' | sort -V | tail -1
    ```
-3. 사용자에게 한 번에 하나씩 묻는다.
-   - 쓰는 에이전트: Claude Code, Codex, 둘 다(기본 Claude Code).
-   - 원격 저장소 주소가 있는지(없으면 나중에 정해도 된다).
-4. 실행할 명령을 보이고 확인을 받은 뒤 실행한다. `<태그>`는 2에서 찾은 값이다.
+3. Ask the user one question at a time.
+   - The project's language: Korean (`ko`) or English (`en`). It is the language of the rule documents, records and messages, and it cannot be changed later. Suggest the language the user writes in.
+   - The agents in use: Claude Code, Codex, or both (default Claude Code).
+   - Whether there is a remote repository address (it can be decided later).
+4. Show the command to run, get a yes, then run it. `<tag>` is the value found in step 2.
    ```sh
-   uvx --from git+https://github.com/qazcdesnu/ProjInit@<태그> projinit init [--agent claude] [--agent codex] [--repository <주소>]
+   uvx --from git+https://github.com/qazcdesnu/ProjInit@<tag> projinit init --language <ko|en> [--agent claude] [--agent codex] [--repository <address>]
    ```
-5. 만든 것을 짧게 알린다: `AGENTS.md`(진입 문서), `knowledge/`(규칙과 기록), 검사 hook, 절차 skill.
-6. 첫 작업은 Claude Code에서 `/start`, Codex에서 `$start`로 시작한다고 알린다. 나중에 바꿀 수 있는 설정(PR 단위, 질문 시점, 갱신 PR, 팀)은 `projinit-help`로 볼 수 있다고 덧붙인다.
+5. Briefly say what was made: `AGENTS.md` (the entry document), `knowledge/` (rules and records), check hooks, procedure skills.
+6. Say that the first task starts with `/start` in Claude Code and `$start` in Codex. Add that the settings that can change later (PR unit, question timing, upgrade PR, team) can be seen with `projinit-help`.

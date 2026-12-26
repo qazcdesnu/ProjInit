@@ -165,9 +165,9 @@ CI는 `.github/workflows/os.yml`이다. 세 운영체제에서 새 프로젝트�
 
 1. 버전을 올린다: `pyproject.toml`, `uv.lock`(`uv lock`), 플러그인의 `plugin.json` 둘, README의 버전.
 2. 비용 지표를 재어 [측정 기록](../Measurements.md)에 한 줄을 더한다([비용 지표 설계](Metrics.md)).
-3. README의 도움말 구역을 다시 쓴다: `uv run python -m projinit.help --readme README.md`([도움말 설계 8.3절](Guide.md#83-readme의-도움말-구역)).
+3. README 둘의 도움말 구역을 다시 쓴다: `uv run python -m projinit.help --readme README.md --language en`, `--readme README.ko.md --language ko`([도움말 설계 8.3절](Guide.md#83-readme의-도움말-구역)).
 4. 전체 검사와 테스트를 통과시키고 PR을 병합한다.
 5. `main`에 태그 `v<버전>`을 달고 GitHub 릴리스를 만든다. `uvx --from git+https://github.com/qazcdesnu/ProjInit@v<버전> projinit --help`로 설치를 확인한다.
-6. 템플릿 저장소를 새 버전으로 다시 만든다: `sh .github/template.sh <버전> .`이 만든 폴더의 커밋 하나를 `qazcdesnu/projinit-template`의 `main`에 올린다([도움말 설계 9.2절](Guide.md#92-템플릿-저장소)).
+6. 템플릿 저장소 둘을 새 버전으로 다시 만든다: `sh .github/template.sh <버전> . ko`가 만든 폴더의 커밋 하나를 `qazcdesnu/projinit-template`의 `main`에, `sh .github/template.sh <버전> . en`의 것을 `qazcdesnu/projinit-template-en`의 `main`에 올린다([도움말 설계 9.2절](Guide.md#92-템플릿-저장소), [언어 선택 설계 5.5절](Language.md#55-템플릿-저장소)).
 7. 이 버전이 고친 GitHub 이슈에 버전을 적어 닫는다([배우는 고리 설계 7.2절](Learning.md#72-받은-보고-분류)).
 

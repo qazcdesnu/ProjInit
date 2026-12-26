@@ -251,7 +251,7 @@
 
 ## 9. 구현
 
-9.1절부터 9.6절은 M21-T2가, 9.7절은 M21-T3이, 9.8절은 M21-T4가 만든 것이다.
+9.1절부터 9.6절은 M21-T2가, 9.7절은 M21-T3이, 9.8절은 M21-T4가, 9.9절은 M21-T6이 만든 것이다.
 
 ### 9.1 언어 패키지
 
@@ -297,7 +297,7 @@
 - `tests/support.py`의 `RepoTestCase`는 테스트마다 앞뒤로 `use(None)`을 불러, 한 테스트가 읽은 설정의 언어가 다음 테스트에 남지 않게 한다.
 - [tests/unit/test_lang.py](../../../tests/unit/test_lang.py)가 2절, 3절, 이 절을 본다. 영어 템플릿이 필요한 테스트는 한국어 폴더를 베껴 규칙 문서 하나만 고친 임시 폴더를 `TEMPLATES_ROOT`로 준다.
 - 6절 표의 템플릿 행은 M21-T5가 만든 [tests/unit/test_language_parity.py](../../../tests/unit/test_language_parity.py)가 본다. [TemplateParityTest](../../../tests/unit/test_language_parity.py#TemplateParityTest)는 두 템플릿 폴더의 파일 목록, 규칙 문서의 제목과 절 번호, 빈 자리·코드 블록·보호 표시·표의 행 수, 문서가 링크하는 파일, skill 이름, 언어와 무관한 파일, 영어 템플릿의 한글을, [EnglishProjectTest](../../../tests/unit/test_language_parity.py#EnglishProjectTest)는 영어로 초기화한 빈 프로젝트가(팀을 켠 것도) 검사기를 통과하는지를 본다.
-- 설정 키 `projinit.language`는 도움말이 없어도 되는 키(`help.UNGUIDED`)에 넣었다. 도움말의 처음 설정 주제에 언어를 적는 일(2.4절)은 영어 도움말과 함께 M21-T6이 한다.
+- 설정 키 `projinit.language`는 처음에 도움말이 없어도 되는 키(`help.UNGUIDED`)에 넣었다. M21-T6이 처음 설정 주제(`setup`)의 설정 표에 언어 행을 더한 뒤로는 그 주제가 안내하는 키다(9.9절).
 
 ### 9.7 낱말 표
 
@@ -321,9 +321,20 @@
 - 쓰는 법: `t("<한국어 글>", 이름=값)`. 열쇠는 언제나 글자 그대로다. 메시지를 조각으로 이어 붙이지 않고 문장 하나를 열쇠 하나로 둔다. 갈래마다 글이 다르면(`만들었다`/`이미 만들어 두었다`) 열쇠를 둘로 나눈다. 낱말(필드 이름, `(진행 중)`, `멈춤`, `없음` 같은 것)은 `words()`의 값을 값으로 넣는다. 그래서 영어 글은 낱말 표가 바뀌어도 따라간다.
 - 모듈을 불러올 때 만들어 두는 메시지는 없다. 불러올 때의 언어가 굳기 때문이다. 메시지였던 상수는 함수가 됐다: [language_note](../../../src/projinit/init.py#language_note), [start_hint](../../../src/projinit/init.py#start_hint), [codex_start_hint](../../../src/projinit/init.py#codex_start_hint), [next_step](../../../src/projinit/upgrade.py#next_step), [dry_run_note](../../../src/projinit/upgrade.py#dry_run_note), [upgrade_pr_hint](../../../src/projinit/workflow.py#upgrade_pr_hint), [experimental_notice](../../../src/projinit/team.py#experimental_notice), [unknown](../../../src/projinit/status.py#unknown). 열쇠로 찾는 메시지 표(`help.UNGUIDED`, `run_checks.FIX_HINTS`)는 [MessageTable](../../../src/projinit/lang/__init__.py#MessageTable)이다. 읽을 때마다 함수를 불러 지금 언어로 만든다. `help.Command`의 `summary`는 읽을 때 지금 언어로 돌려주는 속성이다.
 - 코드가 비교에 쓰던 글은 언어와 무관한 값으로 바꾸고 보일 때만 옮긴다: 갱신 미리 보기의 동작(`init.WRITE` 등은 `write`, `merge`, `question`, `delete`, `migrate`이고 `FileAction.label`이 이름을 돌려준다), 포인터 쌍의 방향(`trace.DOC_TO_CODE` 등은 `doc-to-code`, `code-to-doc`, `both`이고 출력과 JSON은 `PointerPair.direction_label`을 쓴다). 그래서 한국어 출력은 전과 같다. `rules candidates`의 후보 종류는 한 프로세스 안에서만 비교하므로 `t`의 값을 그대로 쓴다.
-- 하위 명령은 설정을 읽기 전에 `--help`와 인자 오류를 만든다. 그래서 [cli.main](../../../src/projinit/cli.py#main)은 하위 명령을 부르기 전에 `--root`(없으면 지금 폴더)에 설정 파일이 있으면 읽어 지금 언어를 그 프로젝트의 언어로 바꾼다. 읽지 못하면 그대로 둔다. 프로젝트 밖의 `projinit --help`와 없는 명령의 안내는 2.2절의 언어다.
+- 하위 명령은 설정을 읽기 전에 `--help`와 인자 오류를 만든다. 그래서 [cli.main](../../../src/projinit/cli.py#main)은 하위 명령을 부르기 전에 `--root`(없으면 지금 폴더)에 설정 파일이 있으면 읽어 지금 언어를 그 프로젝트의 언어로 바꾼다. `--root <경로>`와 `--root=<경로>` 두 꼴을 모두 알아본다(argparse가 둘 다 받기 때문이다). [ProjectLanguageTest](../../../tests/unit/test_cli.py#ProjectLanguageTest)가 두 꼴을 본다. 읽지 못하면 그대로 둔다. 프로젝트 밖의 `projinit --help`와 없는 명령의 안내는 2.2절의 언어다.
+- 개수에 따라 영어 글이 단수와 복수로 갈리는 메시지는 열쇠를 둘로 나눈다. 한 건일 때의 열쇠는 `1`을 글자로 적는다(`feedback: {id} 문제 1건`, `worktree archive: 끝내지 않은 작업 기록 1건`, `check_pointers: 문서→코드 포인터 문제 1건을 먼저 고친다. …`). 그래서 한국어 출력은 그대로다. 검사기가 끝에 적는 문제 수 줄은 [problem_count](../../../src/projinit/doclib.py#problem_count)`(<검사기 이름>, <개수>)`가 만든다: 한국어 `<이름>: 문제 N건`, 영어 `<이름>: 1 problem`과 `<이름>: N problems`. `check_*`와 `tasks`가 쓴다. 다른 개수 메시지(`{count} documents` 같은 것)는 아직 나누지 않았다.
 - 개선 보고 링크([issue_link](../../../src/projinit/feedback.py#issue_link))는 언어마다 이 저장소의 이슈 양식을 고른다: 한국어 `feedback.yml`, 영어 `feedback-en.yml`. 칸 ID는 같다.
 - 옮기지 않는 한국어: docstring과 주석, `migrate.py`와 `migrations.py`(옛 이전 단계는 한국어 프로젝트에만 돈다, 7절), 기억 검색의 조사 떼기(`memory.korean_stem`과 그 낱말).
 - 영어 글은 영어 규칙 문서의 출력 예와 같게 쓴다(검증 도구의 `parse failed`, `projinit.toml:<line>: settings error: <message>`, `PR #<n>:1: does not include PR #<n> (<branch>)`). 규칙 문서의 절은 영어 문서 이름과 절 번호로 가리킨다(`task management rules 4.9`).
 - 새 메시지를 더할 때: (1) 코드에 `t("<한국어 글>", 이름=값)`을 쓴다. (2) `lang/en.py`의 `MESSAGES`에 같은 열쇠와 영어 글을 더한다. 영어는 쉬운 낱말과 짧은 문장으로 쓰고 낱말은 영어 낱말 표의 것을 쓴다. (3) 메시지를 지우거나 고치면 표의 열쇠도 지우거나 고친다. 아래 테스트가 빠진 열쇠와 남은 열쇠를 잡는다.
 - [tests/unit/test_messages.py](../../../tests/unit/test_messages.py)가 본다: 모든 `t`의 첫 인자가 글자 그대로이고 그 `{이름}`이 넘긴 값의 이름과 같다, 코드의 열쇠와 영어 표의 열쇠가 같다, 영어 글이 열쇠와 같은 `{이름}`을 가지고 한글이 없다, `src/projinit/*.py`의 한글 문자열이 위의 옮기지 않는 것과 `t`의 열쇠뿐이다, 없는 열쇠는 한국어로 보인다, `MessageTable`이 읽을 때의 언어로 만든다. 그리고 영어로 초기화한 프로젝트에서 커밋 검사기의 문제 설명, `task start`의 오류, Stop hook의 안내가 영어이고 개선 보고 링크가 `feedback-en.yml`을 쓰는 것, `PROJINIT_LANGUAGE=en`인 프로젝트 밖의 `projinit --help`가 영어인 것을 본다.
+
+### 9.9 도움말과 README의 두 언어
+
+5.4절과 6절의 도움말 행을 구현한다. 도움말 원본 글(`help/en/`)은 M21-T6의 english가 썼다.
+
+- 영어 도움말이 들어왔으므로 [help_dir](../../../src/projinit/help.py#help_dir)는 언제나 지금 언어의 폴더를 돌려준다. 폴더가 없을 때 한국어로 돌아가는 갈래는 새 언어를 더하는 동안의 안전장치로 남겨 둔다.
+- 처음 설정 주제가 언어를 안내하므로 `help.TOPICS`의 `setup`에 `projinit.language`를 더하고 `help.UNGUIDED`에서 뺐다. 프로젝트 안의 `help setup`이 `## 지금 값` 절에 언어를 보인다.
+- README의 도움말 구역: [readme_region](../../../src/projinit/help.py#readme_region)과 [rewrite_readme](../../../src/projinit/help.py#rewrite_readme)가 언어를 인자로 받는다(`None`이면 지금 언어). 구역을 만드는 동안만 `using`으로 그 언어를 지금 언어로 하므로, 명령 요약(`t`)과 주제 글이 함께 그 언어로 나온다. [readme_main](../../../src/projinit/help.py#readme_main)은 `--language ko|en`을 받고 기본은 `ko`다. 이 저장소는 `--readme README.md --language en`과 `--readme README.ko.md --language ko`로 돌린다.
+- 빠진 도움말 검사(Guide.md 7절)의 영어 절 이름과 줄 머리는 낱말 표에 둔다: `help_section_when`, `help_section_default`, `help_section_change`, `help_section_usage`, `help_section_more`, `help_section_checkers`, `help_command_line`, `help_say_line`. 이 낱말은 주제 글을 쓰는 기준이고 코드는 테스트에서만 읽는다. 묶음 `help sections`가 같은 문서의 절 이름끼리 겹치지 않는지 보게 한다.
+- [tests/unit/test_help.py](../../../tests/unit/test_help.py)의 빠진 도움말 검사는 `lang.LANGUAGES`마다 그 언어를 지금 언어로 하고 돈다: 주제 파일 목록, 2.2절의 형식(첫 절들과 끝 절 `More`/`더 알기`, 바꾸는 법의 줄 머리), `terms`의 줄 모양, `setup`의 설정 표와 언어 행, `checks`의 검사기 절, skill 이름, 명령 요약과 `UNGUIDED`의 까닭. README 검사는 `README.md`를 `en`, `README.ko.md`를 `ko`로 본다. 두 도움말 폴더의 구조(제목 차례, 표의 행 수, 코드 블록 수)는 [tests/unit/test_language_parity.py](../../../tests/unit/test_language_parity.py)가 본다.
