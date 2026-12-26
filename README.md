@@ -4,7 +4,7 @@
 
 ProjInit is **a tool that initializes Claude Code and Codex projects**. It lays a system of rules on two axes, documents and code, into an empty repository. Open Claude Code there and type `/start`, and Claude asks what project you want to make and starts the first task. The goal is to work the same way in any project. It also works on Claude Code on the web, without a terminal.
 
-> Status: the latest release is `v0.14.0`. Progress is in the [roadmap](knowledge/prospective/Roadmap.md).
+> Status: the latest release is `v0.15.0`. Progress is in the [roadmap](knowledge/prospective/Roadmap.md).
 
 ## What it does
 
@@ -25,7 +25,7 @@ An initialized project has these from the start.
 Make an empty repository on GitHub, open it in [Claude Code on the web](https://claude.ai/code), and paste this sentence.
 
 ```text
-Initialize this repository with ProjInit. Run `uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.14.0 projinit init --language en`, then read AGENTS.md and start the first task (/start).
+Initialize this repository with ProjInit. Run `uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit init --language en`, then read AGENTS.md and start the first task (/start).
 ```
 
 Claude initializes the repository and asks what you want to make. A sentence or two, or whatever comes to mind, is enough, and you need not decide what you do not know. Talking with you, it writes the product vision and the first roadmap, walks you through the settings, and opens a PR.
@@ -35,7 +35,7 @@ To skip making the repository, press the **Use this template** button of the [te
 ### Start in a terminal
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.14.0 projinit init --language en --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit init --language en --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -133,7 +133,7 @@ If you gathered material before development (research notes, specs, papers, outs
 ```sh
 mkdir -p ~/my-project/reference
 cp ~/Downloads/payment-api.pdf ~/notes/research.md ~/my-project/reference/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.14.0 projinit init --language en --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit init --language en --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -173,7 +173,7 @@ If you have a project done without ProjInit, copy it into `legacy/<name>/` of a 
 ```sh
 mkdir -p ~/my-project/legacy
 rsync -a --exclude .git --exclude node_modules ~/old-project/ ~/my-project/legacy/old-project/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.14.0 projinit init --language en --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit init --language en --root ~/my-project
 ```
 
 Type `/start` and Claude reads the legacy project first, and starts from what it understood to write the product vision and the first roadmap with you. From then on the legacy project is an archive and is not changed. You may put in reference material too; then Claude reads both first. The rules are in the [material folder rules](knowledge/procedural/MaterialRule.md).
@@ -199,8 +199,8 @@ The defaults are the old way of working. So if you `upgrade` from an earlier ver
 **Changing it in a terminal.** To change it without Claude, use the `workflow` command in the project folder. Run without values, it shows the current values. Use this command instead of editing `projinit.toml` by hand. The command checks that the values and the branch match.
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.14.0 projinit workflow
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.14.0 projinit workflow --pr-unit milestone --questions batch
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit workflow
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit workflow --pr-unit milestone --questions batch
 ```
 
 The PR unit changes only on a task branch that fits the new unit. On a branch that does not fit, the command refuses and tells why. The changed settings need a commit, so ask Claude: "Commit the workflow change".
@@ -313,9 +313,9 @@ enabled = true
 Ask `projinit trace` about the document sections and symbols joined by document links and `@doc:` comments in code.
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.14.0 projinit trace src/app.py#login      # the document section behind this function
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.14.0 projinit trace knowledge/semantic/design/Auth.md#2-login   # the symbols that build this section
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.14.0 projinit trace --all --json   # every pointer
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit trace src/app.py#login      # the document section behind this function
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit trace knowledge/semantic/design/Auth.md#2-login   # the symbols that build this section
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit trace --all --json   # every pointer
 ```
 
 When a task is finished (`task done`), it tells you, as "document sections to look at again", the pointers where only the symbol changed in that task and the joined document section stayed the same (or the other way round). It does not block. The finishing steps have a merge-into-source step that writes whether changed behavior went into the design and rule documents, and a check catches design or rule documents that quote a replaced decision (`S<n>`).

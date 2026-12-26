@@ -4,7 +4,7 @@
 
 ProjInit은 **Claude Code와 Codex 프로젝트를 초기화하는 도구**다. 빈 저장소에 문서와 코드 두 축의 규칙 체계를 깔아 주고, 거기서 Claude Code를 열어 `/start`를 입력하면 Claude가 만들 프로젝트를 물어보며 첫 작업을 시작한다. 어떤 프로젝트에서든 같은 방식으로 일하는 것이 목적이다. 터미널 없이 Claude Code 웹에서도 쓴다.
 
-> 상태: 최신 릴리스는 `v0.14.0`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
+> 상태: 최신 릴리스는 `v0.15.0`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
 
 ## 무엇을 해 주나
 
@@ -25,7 +25,7 @@ ProjInit은 **Claude Code와 Codex 프로젝트를 초기화하는 도구**다. 
 GitHub에 빈 저장소를 만들고 [Claude Code 웹](https://claude.ai/code)에서 그 저장소를 연 뒤, 아래 문장을 붙여 넣는다.
 
 ```text
-이 저장소를 ProjInit으로 초기화해 줘. `uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.14.0 projinit init`을 실행하고, 끝나면 AGENTS.md를 읽고 첫 작업(/start)을 시작해 줘.
+이 저장소를 ProjInit으로 초기화해 줘. `uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit init`을 실행하고, 끝나면 AGENTS.md를 읽고 첫 작업(/start)을 시작해 줘.
 ```
 
 Claude가 초기화하고, 어떤 걸 만들고 싶은지 묻는다. 한두 문장이나 떠오르는 생각만 말해도 되고, 모르는 것은 정하지 않아도 된다. 대화하며 제품 비전과 첫 로드맵을 쓰고, 설정을 안내한 뒤 PR을 연다.
@@ -35,7 +35,7 @@ Claude가 초기화하고, 어떤 걸 만들고 싶은지 묻는다. 한두 문�
 ### 터미널에서 시작하기
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.14.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -133,7 +133,7 @@ Codex에서는 `codex plugin marketplace add qazcdesnu/ProjInit` 뒤 `codex plug
 ```sh
 mkdir -p ~/my-project/reference
 cp ~/Downloads/payment-api.pdf ~/notes/research.md ~/my-project/reference/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.14.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -173,7 +173,7 @@ ProjInit 없이 작업하던 프로젝트가 있으면, 새 폴더의 `legacy/<�
 ```sh
 mkdir -p ~/my-project/legacy
 rsync -a --exclude .git --exclude node_modules ~/old-project/ ~/my-project/legacy/old-project/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.14.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit init --root ~/my-project
 ```
 
 `/start`를 입력하면 Claude가 기존 프로젝트를 먼저 읽고, 이해한 내용에서 출발해 제품 비전과 첫 로드맵을 함께 쓴다. 기존 프로젝트는 그 뒤로 아카이브가 되어 고치지 않는다. 참고 자료와 함께 넣어도 되며, 그러면 둘 다 먼저 읽는다. 규칙은 [자료 폴더 규칙](knowledge/procedural/MaterialRule.md)에 있다.
@@ -199,8 +199,8 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.14.0 projinit init --roo
 **터미널에서 바꾸기.** Claude 없이 바꾸려면 프로젝트 폴더에서 `workflow` 명령을 쓴다. 값 없이 실행하면 지금 값을 보여 준다. `projinit.toml`을 손으로 고치지 말고 이 명령을 쓴다. 명령은 값과 브랜치가 맞는지 확인한다.
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.14.0 projinit workflow
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.14.0 projinit workflow --pr-unit milestone --questions batch
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit workflow
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit workflow --pr-unit milestone --questions batch
 ```
 
 PR 단위는 새 단위에 맞는 작업 브랜치에서만 바뀐다. 맞지 않는 브랜치에서는 명령이 거부하고 이유를 알려 준다. 바꾼 설정은 커밋해야 하니 Claude에게 "작업 방식 바꾼 거 커밋해 줘"라고 맡기면 된다.
@@ -313,9 +313,9 @@ enabled = true
 문서의 링크와 코드의 `@doc:` 주석으로 이어진 문서 절과 심볼은 `projinit trace`로 물을 수 있다.
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.14.0 projinit trace src/app.py#login      # 이 함수의 근거 문서 절
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.14.0 projinit trace knowledge/semantic/design/Auth.md#2-로그인   # 이 절을 구현한 심볼
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.14.0 projinit trace --all --json   # 모든 포인터
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit trace src/app.py#login      # 이 함수의 근거 문서 절
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit trace knowledge/semantic/design/Auth.md#2-로그인   # 이 절을 구현한 심볼
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit trace --all --json   # 모든 포인터
 ```
 
 작업을 완료하면(`task done`) 그 작업에서 심볼만 바뀌고 이어진 문서 절은 그대로인 포인터(또는 그 반대)를 "다시 볼 문서 절"로 알려 준다. 막지는 않는다. 완료 절차에는 바뀐 동작을 설계·규칙 문서에 반영했는지 적는 정본 병합 단계가 있고, 설계·규칙 문서가 대체된 결정(`S<n>`)을 인용하면 검사가 잡는다.
