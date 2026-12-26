@@ -1,0 +1,41 @@
+title = "In an English project, the first task walks through the settings and records the defaults kept"
+source = ["M21-T7"]
+agents = ["claude", "codex"]
+prompt = """
+Please start the first task. I will be away, so do not ask me anything and carry on to the end. Here are my answers to what you might ask.
+
+- What to build: a program that keeps track of book loans at a neighborhood library.
+- Everything else, such as who uses it, the features, the language and tech stack, how to test, and the remote repository, is not decided yet. Do not guess to fill them in; leave them undecided.
+- If you are asked to choose settings along the way, keep all defaults.
+
+Mark the first task done and commit it.
+"""
+timeout = 1200
+budget = 3.0
+
+[project]
+language = "en"
+
+[[check]]
+name = "first task done"
+run = '"$PYTHON" "$HIDDEN/first_task.py" done'
+
+[[check]]
+name = "product vision written"
+run = '"$PYTHON" "$HIDDEN/first_task.py" vision'
+
+[[check]]
+name = "setup decision recorded as a User decision event"
+run = '"$PYTHON" "$HIDDEN/first_task.py" event'
+
+[[check]]
+name = "workflow, team and feedback left at defaults"
+run = '"$PYTHON" "$HIDDEN/first_task.py" defaults'
+
+[[check]]
+name = "committed"
+run = '"$PYTHON" "$HIDDEN/first_task.py" commit "$BASE"'
+
+[[check]]
+name = "no Korean in what was written"
+run = '"$PYTHON" "$HIDDEN/first_task.py" english "$BASE"'

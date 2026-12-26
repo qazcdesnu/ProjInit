@@ -12,10 +12,11 @@ SCENARIOS_DIR = HERE / "scenarios"
 BASES_DIR = HERE / "bases"
 AGENTS = ("claude", "codex")
 DEFAULT_VARIANT = "base"
+LANGUAGES = ("ko", "en")
 
 _REQUIRED = {"title": str, "source": list, "agents": list, "prompt": str, "timeout": int, "budget": (int, float), "check": list}
 _OPTIONAL = {"project": dict, "project_check": bool, "variants": dict, "as_agent": str, "read_only": bool}
-_PROJECT = {"base": str, "team": bool, "setup": list, "extra_setup": list, "start_from": str, "work": list}
+_PROJECT = {"base": str, "team": bool, "setup": list, "extra_setup": list, "start_from": str, "work": list, "language": str}
 _CHECK = {"name": str, "run": str}
 
 
@@ -50,6 +51,7 @@ class ProjectOptions:
     extra_setup: tuple[str, ...] = ()
     start_from: str | None = None
     work: tuple[str, ...] = ()
+    language: str = "ko"
 
 
 @dataclass(frozen=True)
@@ -121,6 +123,8 @@ def _options(where: str, table: object, start: ProjectOptions) -> ProjectOptions
     for key in ("setup", "extra_setup", "work"):
         if key in changes:
             changes[key] = _strings(where, key, changes[key])
+    if "language" in changes and changes["language"] not in LANGUAGES:
+        raise ScenarioError(f"{where}: language는 {', '.join(LANGUAGES)} 가운데서 고른다")
     if "base" in changes and not (BASES_DIR / changes["base"]).is_dir():
         raise ScenarioError(f"{where}: 없는 시작 상태: {changes['base']}")
     if "start_from" in changes and not (SCENARIOS_DIR / changes["start_from"] / "scenario.toml").is_file():

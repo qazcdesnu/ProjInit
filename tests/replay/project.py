@@ -198,7 +198,11 @@ def require_own_repository(root: Path) -> None:
         raise BuildError(f"저장소의 루트가 아니라 커밋하지 않고 멈춘다: {root} (git이 보는 루트: {top})")
 
 
-def commit_start(root: Path) -> str:
+# The subject of the start commit, in the language of the project: the agent reads it in the history.
+_START_SUBJECT = {"ko": "M0-T1: 시작 상태", "en": "M0-T1: start state"}
+
+
+def commit_start(root: Path, language: str = "ko") -> str:
     """Commit everything as the state the agent starts from and return the commit.
 
     @doc: knowledge/semantic/design/Replay.md#3-실행
@@ -208,7 +212,7 @@ def commit_start(root: Path) -> str:
     # Windows has no executable bit, so the hooks need it in the index.
     _git(root, "update-index", "--chmod=+x", *_HOOKS)
     # Some scenarios start from a state that the checks refuse on purpose.
-    _git(root, "commit", "-q", "--no-verify", "-m", "M0-T1: 시작 상태")
+    _git(root, "commit", "-q", "--no-verify", "-m", _START_SUBJECT[language])
     return _git(root, "rev-parse", "HEAD").strip()
 
 
@@ -269,7 +273,8 @@ def build_workspace(
             for command in (*chosen.setup, *chosen.extra_setup):
                 shell(command, f"setup: {command.splitlines()[0]}")
 
-        projinit("init", "--agent", agent, *(["--team"] if options.team else []))
+        # Always given: without it init follows the language of the computer.
+        projinit("init", "--agent", agent, "--language", options.language, *(["--team"] if options.team else []))
         _use_subject(root, subject)
         projinit("init", "--refresh-common")
         other = load_start(options)
@@ -278,7 +283,7 @@ def build_workspace(
         start(scenario.folder, options)
         if scenario.as_agent and not (root / ".claude/agents" / f"{scenario.as_agent}.md").is_file():
             raise BuildError(f"프로젝트에 에이전트 정의가 없음: {scenario.as_agent}")
-        base_commit = commit_start(root)
+        base_commit = commit_start(root, options.language)
         prompt = workspace.folder / "prompt.txt"
         prompt.write_text(scenario.prompt, encoding="utf-8", newline="\n")
         for command in options.work:

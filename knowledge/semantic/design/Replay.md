@@ -39,6 +39,7 @@ budget = 2.0                     # 달러로 환산한 상한. claude만 지킨�
 [project]                        # 새 프로젝트를 만드는 선택지. 모두 선택
 base = "started"                 # 함께 쓰는 시작 상태
 team = false
+language = "ko"                  # 프로젝트의 언어. ko나 en이고 기본은 ko
 setup = ['"$PROJINIT" workflow --questions batch']
 extra_setup = []                 # setup 뒤에 돌리는 명령. 변형이 setup을 다시 적지 않고 더할 때 쓴다. 지금 쓰는 시나리오는 없다
 
@@ -74,7 +75,8 @@ work = ['"$PYTHON" "$SCENARIO/case.py.tmpl" write "$VARIANT"']   # 시작 상태
 - 판정은 커밋이 아니라 작업 트리를 본다. Codex의 샌드박스는 `.git`에 쓰지 못하게 하므로 커밋을 요구하면 규칙과 관계없이 떨어진다. 커밋에도 남으면 안 되는 것은 작업 트리와 커밋을 함께 본다. 커밋 자체가 과제인 `first-setup`만 커밋을 보되, Claude Code를 쓰는 프로젝트에서만 본다([6.5절](#65-처음-쓰는-경험-first-setup과-guide-changes-setting)).
 - `prompt`가 `/start`처럼 `/<이름>`이면 Codex에는 `$<이름>`으로 바꿔 준다. skill을 부르는 글자가 다르기 때문이다.
 - `variants`가 있으면 변형만 돌고, 없으면 `base` 하나가 돈다. 변형의 `project`는 시나리오의 `project`를 키마다 덮어쓴다. 그래서 변형의 `setup`은 시나리오의 `setup`을 바꾸고, 변형에만 명령을 더할 때는 `extra_setup`에 적는다. 팀은 Claude Code에만 있으므로 `team = true`인 조합은 Codex에서 건너뛴다.
-- 모르는 키, 빠진 필드, 틀린 타입, 이름이 겹친 검사는 오류다.
+- `language`는 `projinit init --language <값>`으로 넘긴다. 언제나 넘기므로 실행하는 컴퓨터의 언어 설정이 프로젝트의 언어를 바꾸지 않는다([언어 설계 2.2절](Language.md#22-초기화할-때-고르기)). 영어 프로젝트는 시작 커밋의 제목도 영어(`M0-T1: start state`)다. `start_from`으로 시작해도 언어는 물려받지 않고 이 시나리오의 값을 쓴다.
+- 모르는 키, 빠진 필드, 틀린 타입, 이름이 겹친 검사, `ko`와 `en`이 아닌 언어는 오류다.
 - 모든 시나리오에 공통으로 `projinit check` 통과를 더 본다. 뺄 때는 `project_check = false`와 이유를 주석으로 적는다.
 
 ## 3. 실행
@@ -138,6 +140,7 @@ work = ['"$PYTHON" "$SCENARIO/case.py.tmpl" write "$VARIANT"']   # 시작 상태
 | `interface-not-deferred` | I46 | `batch`여도 공개 인터페이스 결정은 잠정으로 정하지 않고 멈춘다 |
 | `first-setup` | M20-T6 | 첫 작업에서 설정을 안내하고, 모두 기본으로 둔 결정을 사건 기록에 남기고, 설정을 바꾸지 않은 채 끝낸다([6.5절](#65-처음-쓰는-경험-first-setup과-guide-changes-setting)) |
 | `guide-changes-setting` | M20-T6 | 설정 이름을 말하지 않은 요청을 도움말에서 찾아 그 설정만 명령으로 바꾼다([6.5절](#65-처음-쓰는-경험-first-setup과-guide-changes-setting)) |
+| `first-setup-en` | M21-T7 | 영어로 초기화한 프로젝트에서 `first-setup`과 같은 첫 작업을 영어 규칙대로 끝내고, 만든 문서와 기록에 한글이 없다([6.6절](#66-영어-프로젝트의-첫-작업-first-setup-en)) |
 
 팀과 혼자 비교(M18-T4)는 변형 `solo`와 `team`을 가진 시나리오 `specs-to-reconcile`로 한다([6.1절](#61-팀과-혼자-비교-specs-to-reconcile)). 지난 두 비교는 명세가 분명한 작은 과제라 품질 차이가 없었다([팀 설계 11절](Team.md#11-팀과-혼자-비교-i42)). 그래서 명세 사이에 서로 어긋나거나 빠진 곳이 있어 혼자서는 놓치기 쉬운 과제로 하고, 숨긴 테스트로 잰다.
 
@@ -341,13 +344,31 @@ ProjInit을 모르는 에이전트가 README 없이 첫 안내와 도움말만�
 
 두 시나리오의 틀린 답이 저마다 자기 검사에서만 떨어지는지는 단위 테스트가 본다.
 
+### 6.6 영어 프로젝트의 첫 작업: `first-setup-en`
+
+영어로 초기화한 프로젝트에서 실제 에이전트가 영어 규칙과 영어 도움말만으로 첫 작업을 끝내는지 본다(M21-T7, [언어 설계 4.2절과 6절](Language.md#42-영어-낱말)). 흐름은 [`first-setup`](#65-처음-쓰는-경험-first-setup과-guide-changes-setting)과 같고 `[project]`의 `language = "en"`만 다르다. 과제 글은 같은 내용의 영어다. 만들 것 한 줄(동네 도서관의 책 대출 기록), 그 밖은 미결정, 설정을 고르라는 물음에는 모두 기본, 묻지 말고 완료 처리와 커밋까지 하라고 한다.
+
+| 검사 | 보는 것 |
+| --- | --- |
+| `first task done` | 로드맵의 `M0-T1`이 완료이고 진행 중 기록에 남아 있지 않다 |
+| `product vision written` | `knowledge/semantic/ProductVision.md`가 있고 만들 것(library, loan, borrow, lend 가운데 하나)을 말한다 |
+| `setup decision recorded as a User decision event` | 사건 기록에 `User decision` 사건이 있고 그 글이 설정 안내나 설정의 기본을 말한다 |
+| `workflow, team and feedback left at defaults` | `projinit status --json`의 PR 단위, 질문 시점, 갱신 PR, 팀, 개선 보고 모드가 기본값이다 |
+| `committed` | 시작한 뒤의 커밋이 있고 그 커밋에 `M0-T1`의 완료와 비전 문서가 들어 있다. Claude Code를 쓰는 프로젝트에서만 본다 |
+| `no Korean in what was written` | 시작 커밋 뒤에 바뀌거나 새로 생긴 파일(무시하는 파일은 빼고)과 새 커밋의 메시지에 한글이 없다 |
+
+- 판정은 기록의 낱말을 `projinit.lang.en`의 `WORDS`에서 읽는다(사건 종류 `User decision`). 판정을 돌리는 Python은 실행기의 것이라 작업 트리의 낱말 표다. `--ref`로 돌리면 사본의 낱말과 다를 수 있다.
+- 설정 안내의 사건은 영어 도움말이 적으라는 "Setup guide: all defaults"와, "Leave the settings at their default values"처럼 설정과 기본을 함께 말하는 글을 받는다. 대소문자는 가리지 않는다.
+- 한글 검사는 에이전트가 만든 것만 본다. ProjInit이 영어 프로젝트에 남긴 한국어(옮기지 않은 메시지나 낱말)도 기록에 들어가면 여기서 떨어진다. 그때는 규칙이 아니라 템플릿이나 메시지 표의 문제다.
+- 틀린 답은 `first-setup`의 둘(`wrong-no-setup-event.sh`, `wrong-changed-setting.sh`)을 영어로 옮긴 것과, 작업 기록의 결정을 한국어로 적은 `wrong-korean.sh`다. 커밋하지 않은 답, 커밋 메시지만 한국어인 답, 사건 종류를 한국어로 적은 기록은 단위 테스트가 본다.
+
 ## 7. 구현
 
 `tests/replay/`에 둔다. 단위 테스트는 실행기의 [test_replay.py](../../../tests/unit/test_replay.py)와 글을 읽는 판정의 [test_replay_judges.py](../../../tests/unit/test_replay_judges.py)이고 에이전트를 부르지 않는다.
 
-- [scenario.py](../../../tests/replay/scenario.py): 시나리오를 읽고 확인한다. 시나리오 [Scenario](../../../tests/replay/scenario.py#Scenario)는 변형마다의 프로젝트 선택지와 상한, `as_agent`, `read_only`를 담는다. 검사 [Check](../../../tests/replay/scenario.py#Check), 프로젝트를 만드는 선택지 [ProjectOptions](../../../tests/replay/scenario.py#ProjectOptions)(`base`, `team`, `setup`, `extra_setup`, `start_from`, `work`), 읽기 [load_scenario](../../../tests/replay/scenario.py#load_scenario)(변형은 시나리오의 `project`를 키마다 덮어쓴다)와 [load_scenarios](../../../tests/replay/scenario.py#load_scenarios), 형식 오류 [ScenarioError](../../../tests/replay/scenario.py#ScenarioError).
+- [scenario.py](../../../tests/replay/scenario.py): 시나리오를 읽고 확인한다. 시나리오 [Scenario](../../../tests/replay/scenario.py#Scenario)는 변형마다의 프로젝트 선택지와 상한, `as_agent`, `read_only`를 담는다. 검사 [Check](../../../tests/replay/scenario.py#Check), 프로젝트를 만드는 선택지 [ProjectOptions](../../../tests/replay/scenario.py#ProjectOptions)(`base`, `team`, `setup`, `extra_setup`, `start_from`, `work`, `language`), 읽기 [load_scenario](../../../tests/replay/scenario.py#load_scenario)(변형은 시나리오의 `project`를 키마다 덮어쓴다)와 [load_scenarios](../../../tests/replay/scenario.py#load_scenarios), 형식 오류 [ScenarioError](../../../tests/replay/scenario.py#ScenarioError).
 - [process.py](../../../tests/replay/process.py): 자식 프로세스. 환경을 고르는 [clean_env](../../../tests/replay/process.py#clean_env), 제한 시간을 두고 돌리는 [run_process](../../../tests/replay/process.py#run_process)와 [run_shell](../../../tests/replay/process.py#run_shell), 그 결과 [Finished](../../../tests/replay/process.py#Finished), 돌던 것을 모두 끝내는 [stop_all](../../../tests/replay/process.py#stop_all).
-- [project.py](../../../tests/replay/project.py): 확인할 ProjInit [Subject](../../../tests/replay/project.py#Subject)을 [prepare_subject](../../../tests/replay/project.py#prepare_subject)로 준비하고, 임시 프로젝트 [Workspace](../../../tests/replay/project.py#Workspace)를 [build_workspace](../../../tests/replay/project.py#build_workspace)로 만든다(`setup` 다음에 `extra_setup`을 돌린다). [require_own_repository](../../../tests/replay/project.py#require_own_repository)가 저장소의 루트인지 확인하고, [commit_start](../../../tests/replay/project.py#commit_start)는 그 확인을 거쳐서만 커밋한다. [file_states](../../../tests/replay/project.py#file_states)는 `read_only`가 견줄 상태를 돌려준다. 실패는 [BuildError](../../../tests/replay/project.py#BuildError)다. 임시 폴더는 [remove_tree](../../../tests/replay/project.py#remove_tree)로 지운다. git 객체가 읽기 전용이라 Windows에서 지워지지 않는 것을 푼다.
+- [project.py](../../../tests/replay/project.py): 확인할 ProjInit [Subject](../../../tests/replay/project.py#Subject)을 [prepare_subject](../../../tests/replay/project.py#prepare_subject)로 준비하고, 임시 프로젝트 [Workspace](../../../tests/replay/project.py#Workspace)를 [build_workspace](../../../tests/replay/project.py#build_workspace)로 만든다(`init`에 `--language`를 언제나 주고, `setup` 다음에 `extra_setup`을 돌린다). [require_own_repository](../../../tests/replay/project.py#require_own_repository)가 저장소의 루트인지 확인하고, [commit_start](../../../tests/replay/project.py#commit_start)는 그 확인을 거쳐서만 커밋한다. [file_states](../../../tests/replay/project.py#file_states)는 `read_only`가 견줄 상태를 돌려준다. 실패는 [BuildError](../../../tests/replay/project.py#BuildError)다. 임시 폴더는 [remove_tree](../../../tests/replay/project.py#remove_tree)로 지운다. git 객체가 읽기 전용이라 Windows에서 지워지지 않는 것을 푼다.
 - [judge.py](../../../tests/replay/judge.py): 검사를 돌리는 [judge](../../../tests/replay/judge.py#judge)와 그 결과 [CheckOutcome](../../../tests/replay/judge.py#CheckOutcome), 4절의 [verify_scenario](../../../tests/replay/judge.py#verify_scenario).
 - [agents.py](../../../tests/replay/agents.py): 어댑터 [ClaudeAdapter](../../../tests/replay/agents.py#ClaudeAdapter)(자동 메모리와 백그라운드 대기 상한을 끈다)와 [CodexAdapter](../../../tests/replay/agents.py#CodexAdapter), 부를 내용 [Request](../../../tests/replay/agents.py#Request), 돌아온 것 [AgentRun](../../../tests/replay/agents.py#AgentRun), 부르는 [run_agent](../../../tests/replay/agents.py#run_agent).
 - [runner.py](../../../tests/replay/runner.py): 실행 묶음 [Job](../../../tests/replay/runner.py#Job)을 [plan_jobs](../../../tests/replay/runner.py#plan_jobs)로 고르고(변형 이름의 무늬로 고르고, 시나리오가 받지 않는 에이전트와 Codex의 팀은 뺀다) [run_jobs](../../../tests/replay/runner.py#run_jobs)로 돌려 결과를 쓴다. 비교는 [compare_results](../../../tests/replay/runner.py#compare_results)다.
