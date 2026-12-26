@@ -16,7 +16,7 @@ commit_baseline = "18e5cf3"
 
 [team]
 enabled = true
-lead_paths = ["knowledge/prospective/**", "knowledge/episodic/**", "knowledge/semantic/*.md", "knowledge/semantic/vision/**", "knowledge/index.md", "projinit.toml", "knowledge/procedural/**", "knowledge/semantic/design/Checkers.md", "knowledge/semantic/design/Templates.md", "knowledge/semantic/design/Agents.md", "knowledge/semantic/design/Package.md", "knowledge/semantic/design/Materials.md", "knowledge/semantic/design/Memory.md", "knowledge/semantic/design/Upgrade.md", "knowledge/semantic/design/Trace.md", "knowledge/semantic/design/Parallel.md", "knowledge/semantic/design/Team.md", "knowledge/semantic/design/Learning.md", "knowledge/semantic/design/Guide.md", "README.md", "AGENTS.md", "CLAUDE.md", "pyproject.toml", "uv.lock", "plugins/**", ".claude-plugin/**", ".projinit/**", ".github/**", ".githooks/**", ".claude/**", "src/projinit/cli.py", "src/projinit/config.py", "src/projinit/template.py", "src/projinit/managed.py", "src/projinit/init.py", "src/projinit/check_hooks.py", "src/projinit/check_template.py", "src/projinit/migrations.py", "src/projinit/upgrade.py", "src/projinit/workflow.py", "src/projinit/doclib.py", "src/projinit/templates/knowledge/**", "src/projinit/templates/projinit.toml", "src/projinit/templates/.github/**", "src/projinit/templates/skills/**", "tests/unit/test_cli.py", "tests/unit/test_config.py", "tests/unit/test_template.py", "tests/unit/test_init.py", "tests/unit/test_check_hooks.py", "tests/unit/test_migrations.py", "tests/unit/test_upgrade.py"]
+lead_paths = ["knowledge/prospective/**", "knowledge/episodic/**", "knowledge/semantic/*.md", "knowledge/semantic/vision/**", "knowledge/index.md", "projinit.toml", "knowledge/procedural/**", "knowledge/semantic/design/Checkers.md", "knowledge/semantic/design/Templates.md", "knowledge/semantic/design/Agents.md", "knowledge/semantic/design/Package.md", "knowledge/semantic/design/Materials.md", "knowledge/semantic/design/Memory.md", "knowledge/semantic/design/Upgrade.md", "knowledge/semantic/design/Trace.md", "knowledge/semantic/design/Parallel.md", "knowledge/semantic/design/Team.md", "knowledge/semantic/design/Learning.md", "knowledge/semantic/design/Guide.md", "README.md", "AGENTS.md", "CLAUDE.md", "pyproject.toml", "uv.lock", "plugins/**", ".claude-plugin/**", ".projinit/**", ".github/**", ".githooks/**", ".claude/**", "src/projinit/cli.py", "src/projinit/config.py", "src/projinit/template.py", "src/projinit/managed.py", "src/projinit/init.py", "src/projinit/check_hooks.py", "src/projinit/check_template.py", "src/projinit/migrations.py", "src/projinit/upgrade.py", "src/projinit/workflow.py", "src/projinit/doclib.py", "src/projinit/templates/knowledge/**", "src/projinit/templates/projinit.toml", "src/projinit/templates/.github/**", "src/projinit/templates/skills/**", "tests/unit/test_cli.py", "tests/unit/test_config.py", "tests/unit/test_template.py", "tests/unit/test_init.py", "tests/unit/test_check_hooks.py", "tests/unit/test_migrations.py", "tests/unit/test_upgrade.py", "knowledge/semantic/design/Language.md", "README.ko.md", "src/projinit/templates/ko/knowledge/**", "src/projinit/templates/ko/skills/**", "src/projinit/templates/ko/projinit.toml", "src/projinit/templates/ko/.github/**"]
 shared_read = ["AGENTS.md", "CLAUDE.md", "knowledge/index.md", "knowledge/procedural/**", "knowledge/episodic/Board.md", "projinit.toml", "knowledge/semantic/**", "src/**", "tests/**", "README.md", "pyproject.toml"]
 evaluator_model = ""
 slots = 4
@@ -42,6 +42,13 @@ paths = ["src/projinit/**", "tests/unit/**", "tests/scenario/**", "tests/*.py", 
 read = []
 model = ""
 slot = "worker-3"
+
+[team.roles.english]
+description = "영어 템플릿과 영어 도움말: 한국어 원본과 같은 규칙을 영어로 쓴다"
+paths = ["src/projinit/templates/en/**", "src/projinit/help/en/**"]
+read = []
+model = ""
+slot = "worker-4"
 
 [template]
 # 공통 문서(PR 규칙)의 빈 자리 repository에 들어갈 원격 저장소 주소.
