@@ -11,14 +11,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from projinit import lang
 from projinit.check_hooks import projinit_command
 from projinit.config import CONFIG_FILE, Config, ConfigError, load_config
 from projinit.system import use_utf8_streams
 
 # @doc: knowledge/semantic/design/Guide.md#21-위치와-주제
 HELP_DIR = Path(__file__).resolve().parent / "help"
-# @doc: knowledge/semantic/design/Guide.md#21-위치와-주제
-LANGUAGE = "ko"
 # @doc: knowledge/semantic/design/Guide.md#22-주제-파일의-형식
 COMMAND_MARK = "<projinit>"
 # @doc: knowledge/semantic/design/Guide.md#32-projinit---help와-명령의-종류
@@ -48,6 +47,7 @@ TOPICS: dict[str, tuple[str, ...]] = {
 # Settings keys no topic guides, each with the reason.
 # @doc: knowledge/semantic/design/Guide.md#7-빠진-도움말-검사
 UNGUIDED: dict[str, str] = {
+    "projinit.language": "언어는 초기화할 때 정하고 만든 뒤에는 바꾸지 않는다",
     "projinit.source": "초기화가 적는 ProjInit의 출처라 사람이 바꾸지 않는다",
     "projinit.command": "ProjInit 저장소처럼 작업 트리의 코드로 돌릴 때만 쓰는 실행 명령이다",
     "paths.knowledge": "지식 저장소의 위치는 초기화가 정하고 갱신이 옮긴다",
@@ -137,12 +137,22 @@ _REGION_CLOSE = "<!-- /projinit:help -->"
 _NEXT = "명령마다의 옵션은 `projinit <명령> --help`로, 주제별 도움말은 `projinit help`로 본다."
 
 
+def help_dir() -> Path:
+    """Return the topic folder of the current language, or the Korean one while that language has no topics.
+
+    @doc: knowledge/semantic/design/Language.md#9-구현
+    @doc: knowledge/semantic/design/Guide.md#121-도움말-원본과-projinit-help-m20-t2
+    """
+    folder = HELP_DIR / lang.current()
+    return folder if folder.is_dir() else HELP_DIR / lang.DEFAULT
+
+
 def topic_path(key: str) -> Path:
     """Return the file of a topic in the package.
 
     @doc: knowledge/semantic/design/Guide.md#21-위치와-주제
     """
-    return HELP_DIR / LANGUAGE / f"{key}.md"
+    return help_dir() / f"{key}.md"
 
 
 def read_topic(key: str) -> str:

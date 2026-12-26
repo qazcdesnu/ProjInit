@@ -34,7 +34,7 @@
 - [RuleSize](../../../tests/metrics/measure.py#RuleSize), [RecordLines](../../../tests/metrics/measure.py#RecordLines), [CheckTime](../../../tests/metrics/measure.py#CheckTime): 지표 하나씩의 값. [Metrics](../../../tests/metrics/measure.py#Metrics)가 이를 버전, 환경과 함께 묶는다.
 - [MetricsError](../../../tests/metrics/measure.py#MetricsError): 잴 수 없는 이유.
 - [read_documents](../../../tests/metrics/measure.py#read_documents): 폴더 바로 아래에서 이름 형식이 맞는 파일의 글을 작업 트리나 ref의 git 객체에서 읽는다. 체크아웃하지 않는다.
-- [rule_size](../../../tests/metrics/measure.py#rule_size), [record_lines](../../../tests/metrics/measure.py#record_lines), [check_time](../../../tests/metrics/measure.py#check_time): 지표를 잰다.
+- [rule_size](../../../tests/metrics/measure.py#rule_size), [record_lines](../../../tests/metrics/measure.py#record_lines), [check_time](../../../tests/metrics/measure.py#check_time): 지표를 잰다. `rule_size`는 한국어 템플릿(`src/projinit/templates/ko/`)을 잰다. 그 폴더에 규칙 문서가 없으면 언어 폴더로 나누기 전의 자리(`src/projinit/templates/`)를 재므로, 옛 커밋과도 견줄 수 있다([언어 선택 설계](Language.md#3-폴더-구조)).
 - [environment](../../../tests/metrics/measure.py#environment): 운영체제, 프로세서 이름, Python 버전을 한 줄로 돌려준다.
 - [measure](../../../tests/metrics/measure.py#measure): 세 지표를 모은다. ref를 받으면 검사 시간과 환경을 비운다.
 - [table_row](../../../tests/metrics/measure.py#table_row), [details](../../../tests/metrics/measure.py#details): 표의 한 줄과 자세한 값을 만든다.

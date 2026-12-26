@@ -23,8 +23,9 @@ from projinit.system import is_windows, use_utf8_streams
 from tests.scenario.project import baseline
 
 _REPO = Path(__file__).resolve().parents[2]
-_TEMPLATES = "src/projinit/templates"
-_RULES = f"{_TEMPLATES}/knowledge/procedural"
+# The Korean templates are measured; a commit from before the language folders has them right in the template folder.
+_TEMPLATE_DIRS = ("src/projinit/templates/ko", "src/projinit/templates")
+_RULES = "knowledge/procedural"
 _ENTRIES = ("AGENTS.md", "CLAUDE.md")
 _RECORDS = "knowledge/episodic"
 _RUNS = 3
@@ -132,12 +133,17 @@ def rule_size(root: Path, ref: str | None = None) -> RuleSize:
 
     @doc: knowledge/semantic/design/Metrics.md#1-지표
     """
-    rules = read_documents(root, _RULES, "*.md", ref)
+    templates, rules = _TEMPLATE_DIRS[0], {}
+    for folder in _TEMPLATE_DIRS:
+        found = read_documents(root, f"{folder}/{_RULES}", "*.md", ref)
+        if found:
+            templates, rules = folder, found
+            break
     if not rules:
-        raise MetricsError(f"규칙 문서가 없음: {_RULES}")
+        raise MetricsError(f"규칙 문서가 없음: {_TEMPLATE_DIRS[0]}/{_RULES}")
     entries: dict[str, str] = {}
     for name in _ENTRIES:
-        entries |= read_documents(root, _TEMPLATES, name, ref)
+        entries |= read_documents(root, templates, name, ref)
     missing = [name for name in _ENTRIES if name not in entries]
     if missing:
         raise MetricsError(f"진입 문서가 없음: {', '.join(missing)}")

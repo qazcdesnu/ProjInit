@@ -88,7 +88,7 @@
 
 ### 8.2 skill: 원본 한 벌, 위치 둘
 
-- skill 템플릿 원본은 `src/projinit/templates/skills/<이름>/SKILL.md` 한 벌이다. frontmatter는 표준 필드(`name`, `description`)만 쓴다.
+- skill 템플릿 원본은 `src/projinit/templates/<언어>/skills/<이름>/SKILL.md`로 언어마다 한 벌이다. frontmatter는 표준 필드(`name`, `description`)만 쓴다.
 - 켠 에이전트마다 위치에 만든다: Claude는 `.claude/skills/<이름>/SKILL.md`, Codex는 `.agents/skills/<이름>/SKILL.md`. 본문은 같고, 에이전트 전용 설정만 다르다.
   - Claude Code: 명시 호출만 쓸 skill은 frontmatter에 `disable-model-invocation: true`를 더한다.
   - Codex: 같은 skill에 `agents/openai.yaml`(`policy.allow_implicit_invocation: false`)을 둔다.

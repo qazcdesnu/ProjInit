@@ -208,7 +208,7 @@
 ## M21 언어를 고르는 템플릿
 
 - [x] M21-T1 설계: 템플릿과 도움말의 언어 선택, 검사기 메시지, 기록 형식의 키워드, 기존 한국어 프로젝트
-- [ ] M21-T2 언어 설정과 언어별 폴더: `language` 키, `init --language`, 한국어 템플릿 옮기기, `lang` 모듈의 뼈대
+- [x] M21-T2 언어 설정과 언어별 폴더: `language` 키, `init --language`, 한국어 템플릿 옮기기, `lang` 모듈의 뼈대
   - 의존: M21-T1
   - 쓰기 범위: `src/projinit/**`, `tests/**`, `knowledge/semantic/design/Language.md`
 - [ ] M21-T3 낱말 표: 검사기와 기록 명령이 기록 형식의 낱말을 표에서 읽고, 한국어와 영어 낱말을 채움

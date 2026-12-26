@@ -8,11 +8,12 @@ import re
 import sys
 from pathlib import Path
 
+from projinit import lang
 from projinit.config import CONFIG_FILE, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem
 from projinit.init import package_version
 from projinit.managed import QUESTIONS_DOC, has_conflict_markers, is_fixed, read_base, read_questions
-from projinit.template import AGENT_MARK, AGENTS_DIR, CLAUDE_ONLY_SKILLS, TemplateError, common_files, render_common, render_values, team_agent_files
+from projinit.template import AGENT_MARK, AGENTS_DIR, CLAUDE_ONLY_SKILLS, TemplateError, common_files, render_common, render_values, team_agent_files, template_dir
 
 _SKILL_DIRS = {"claude": ".claude/skills", "codex": ".agents/skills"}
 _SKILL_NAME_RE = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
@@ -22,8 +23,39 @@ def check_common_files(project: Project) -> list[Problem]:
     """Report common files that are missing, conflicted or differ from their filled templates without a matching base, and open questions.
 
     @doc: knowledge/semantic/design/Checkers.md#14-템플릿-일치-검사기
+    @doc: knowledge/semantic/design/Language.md#24-언어를-바꾸려-할-때
     """
+    language = project.config.language
+    if not template_dir(language).is_dir():
+        return [Problem(project.root / CONFIG_FILE, 1, f"language = \"{language}\"의 템플릿이 이 버전에 없음. {_LANGUAGE_FIXED}")]
     values = render_values(project.config)
+    problems = []
+    with lang.using(language):
+        problems += _check_files(project, values)
+    for number, question in read_questions(project.root):
+        problems.append(Problem(project.root / QUESTIONS_DOC, number, f"갱신 질문이 남아 있음: {question.path} ({question.kind})"))
+    return problems
+
+
+_LANGUAGE_FIXED = "만든 뒤에 언어를 바꾸는 것은 지원하지 않는다: language를 처음 값으로 되돌린다"
+
+
+def _written_in(project: Project, relative: str, values: dict[str, str], text: str, base: str | None) -> str | None:
+    """Return the other language whose template made a file or its base copy, or None."""
+    for other in lang.LANGUAGES:
+        if other == project.config.language or not template_dir(other).is_dir():
+            continue
+        try:
+            with lang.using(other):
+                rendered = render_common(relative, project.config, values)
+        except (TemplateError, OSError):
+            continue
+        if rendered in (text, base):
+            return other
+    return None
+
+
+def _check_files(project: Project, values: dict[str, str]) -> list[Problem]:
     problems = []
     for relative in common_files(project.config):
         path = project.root / relative
@@ -39,6 +71,10 @@ def check_common_files(project: Project) -> list[Problem]:
         if text == expected:
             continue
         base = read_base(project.root, relative)
+        other = _written_in(project, relative, values, text, base)
+        if other is not None:
+            # One line tells the cause; every rule document would differ the same way.
+            return [Problem(project.root / CONFIG_FILE, 1, f"language가 \"{project.config.language}\"인데 {relative}는 \"{other}\" 템플릿에서 나옴. {_LANGUAGE_FIXED}")]
         if has_conflict_markers(text):
             problems.append(Problem(path, 1, "충돌 표시가 남아 있음 (.projinit/questions.md의 질문대로 사용자에게 묻고 정리한다)"))
         elif is_fixed(relative):
@@ -47,8 +83,6 @@ def check_common_files(project: Project) -> list[Problem]:
             problems.append(Problem(path, 1, "템플릿과 다름 (init --refresh-common으로 다시 만든다)"))
         elif base != expected:
             problems.append(Problem(path, 1, "기준본이 지금 템플릿과 다름 (upgrade나 init --refresh-common으로 다시 만든다)"))
-    for number, question in read_questions(project.root):
-        problems.append(Problem(project.root / QUESTIONS_DOC, number, f"갱신 질문이 남아 있음: {question.path} ({question.kind})"))
     return problems
 
 

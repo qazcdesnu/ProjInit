@@ -41,7 +41,7 @@ ProjInit 자신도 같은 경계를 따른다. 이 저장소의 `knowledge/seman
 
 [자기 적용 원칙](../ProductVision.md#3-핵심-요구사항)대로 원본은 하나다.
 
-- 원본은 패키지 안의 `src/projinit/templates/`다. 패키지와 함께 배포되므로 `uvx`로 받은 어느 버전에서든 그 버전의 템플릿을 쓴다.
+- 원본은 패키지 안의 `src/projinit/templates/<언어>/`다. 언어마다 폴더 하나이고 지금은 `ko`가 있다([언어 선택 설계 3절](Language.md#3-폴더-구조)). 패키지와 함께 배포되므로 `uvx`로 받은 어느 버전에서든 그 버전의 템플릿을 쓴다.
 - 이 저장소의 공통 문서(`AGENTS.md`, `CLAUDE.md`, 위 1절의 공통 규칙 문서)는 템플릿을 이 저장소의 값으로 채운 결과와 **같아야 한다**. 다르면 검사기가 잡는다(5절). 그래서 공통 규칙을 고칠 때는 템플릿을 고치고 다시 만든다.
 - 다시 만드는 명령은 `projinit init --refresh-common`이다. 공통 문서만 템플릿에서 다시 쓰고 다른 파일은 건드리지 않는다. 이전에 미룬 갱신 기능(`upgrade`) 전체가 아니라, 공통 문서를 다시 쓰는 일만 한다.
 
@@ -85,9 +85,9 @@ ProjInit 자신도 같은 경계를 따른다. 이 저장소의 `knowledge/seman
 
 ## 8. 구현
 
-[src/projinit/template.py](../../../src/projinit/template.py)가 템플릿을 읽고 빈 자리를 채운다. 템플릿 파일은 `src/projinit/templates/` 아래에 초기화한 프로젝트와 같은 상대 경로로 둔다.
+[src/projinit/template.py](../../../src/projinit/template.py)가 템플릿을 읽고 빈 자리를 채운다. 템플릿 파일은 `src/projinit/templates/<언어>/` 아래에 초기화한 프로젝트와 같은 상대 경로로 둔다.
 
-- [TEMPLATE_DIR](../../../src/projinit/template.py#TEMPLATE_DIR): 템플릿 디렉터리.
+- [template_dir](../../../src/projinit/template.py#template_dir): 지금 언어의 템플릿 디렉터리([언어 선택 설계](Language.md#93-언어별-템플릿-폴더)).
 - [COMMON_FILES](../../../src/projinit/template.py#COMMON_FILES): 에이전트와 무관한 공통 파일의 상대 경로. `AGENTS.md`, 1절의 공통 규칙 문서 아홉 개, git hook 두 개, CI와 PR 템플릿이다.
 - [AGENT_FILES](../../../src/projinit/template.py#AGENT_FILES): 에이전트 이름 → 그 에이전트를 켰을 때만 만드는 공통 파일([에이전트 지원 설계](Agents.md#4-에이전트별-공통-파일)). `claude`는 `.claude/settings.json`, `.claude/commands/start.md`, `.claude/commands/workflow.md`, `.claude/commands/review.md`, `codex`는 `AGENTS.md`, `.codex/hooks.json`, `.agents/skills/start/SKILL.md`, `.agents/skills/start/agents/openai.yaml`, `.agents/skills/workflow/SKILL.md`, `.agents/skills/review/SKILL.md`이다.
 - [TEAM_FILES](../../../src/projinit/template.py#TEAM_FILES): 팀을 켠 프로젝트에만 있는 공통 파일. 리드의 팀 skill이다([팀 운영 설계 8절](Team.md#8-켜고-끄기와-명령)).
@@ -115,11 +115,11 @@ ProjInit 자신도 같은 경계를 따른다. 이 저장소의 `knowledge/seman
 [src/projinit/init.py](../../../src/projinit/init.py)가 `projinit init`을 구현한다.
 
 ```sh
-projinit init [--root <폴더>] [--repository <원격 저장소 주소>] [--agent <claude|codex>]…
+projinit init [--root <폴더>] [--repository <원격 저장소 주소>] [--agent <claude|codex>]… [--language ko|en]
 projinit init --refresh-common [--root <폴더>] [--dry-run] [--agent claude|codex]…
 ```
 
-- 설정 파일도 템플릿(`src/projinit/templates/projinit.toml`)이며 처음 만드는 파일에 들어간다. 빈 자리는 `version`(실행 중인 ProjInit 버전), `source`(설치 출처), `agents`(쓸 에이전트의 TOML 목록), `repository`(원격 저장소 주소)다. 설정 파일을 먼저 채운 뒤, 그 설정으로 `render_values`를 만들어 나머지 파일을 채운다.
+- 설정 파일도 템플릿(`src/projinit/templates/<언어>/projinit.toml`)이며 처음 만드는 파일에 들어간다. 빈 자리는 `version`(실행 중인 ProjInit 버전), `source`(설치 출처), `agents`(쓸 에이전트의 TOML 목록), `language`(프로젝트의 언어), `repository`(원격 저장소 주소)다. 설정 파일을 먼저 채운 뒤, 그 설정으로 `render_values`를 만들어 나머지 파일을 채운다.
 - [DEFAULT_SOURCE](../../../src/projinit/init.py#DEFAULT_SOURCE): 설치 출처의 기본값 `git+https://github.com/qazcdesnu/ProjInit`.
 - [NO_REPOSITORY](../../../src/projinit/init.py#NO_REPOSITORY): 원격 저장소가 아직 없을 때 쓰는 값 `아직 없음`. 원격 저장소를 만들면 설정의 `template.repository`를 고치고 `--refresh-common`으로 공통 문서를 다시 만든다.
 - [package_version](../../../src/projinit/init.py#package_version): 실행 중인 `projinit` 패키지의 버전.
@@ -131,7 +131,7 @@ projinit init --refresh-common [--root <폴더>] [--dry-run] [--agent claude|cod
 - [InitError](../../../src/projinit/init.py#InitError): 초기화할 수 없을 때의 오류.
 - [START_HINT](../../../src/projinit/init.py#START_HINT): 초기화를 마친 뒤 출력하는 사용법. Claude Code를 열고 `/start`를 입력하라는 안내다.
 - [CODEX_START_HINT](../../../src/projinit/init.py#CODEX_START_HINT): Codex를 켰을 때의 사용법. 프로젝트와 `/hooks`의 hook을 신뢰한 뒤 Codex에서 `$start`를 입력하라는 안내다. 초기화는 Claude를 켰으면 `START_HINT`를, Codex를 켰으면 이 안내를(둘 다 켰으면 둘 다) 마지막에 출력한다.
-- [main](../../../src/projinit/init.py#main): 위 두 동작을 실행한다. 초기화는 `--agent <이름>`을 여러 번 받는다(`claude`, `codex`, 없으면 `claude`). 그리고 만들거나 바꾼 파일을 한 줄씩 출력한다. 초기화한 경우 마지막에 `START_HINT`를 출력한다. 오류는 `init: <메시지>`로 출력하고 종료 코드 1로 끝난다.
+- [main](../../../src/projinit/init.py#main): 위 두 동작을 실행한다. 초기화는 `--agent <이름>`을 여러 번 받는다(`claude`, `codex`, 없으면 `claude`). `--language`로 프로젝트의 언어를 받고 없으면 컴퓨터의 언어를 따른다([언어 선택 설계 2.2절](Language.md#22-초기화할-때-고르기)). 그리고 만들거나 바꾼 파일을 한 줄씩 출력한다. 초기화한 경우 마지막에 `START_HINT`를 출력한다. 오류는 `init: <메시지>`로 출력하고 종료 코드 1로 끝난다.
 - `projinit` 명령의 하위 명령 `init`이 이 `main`을 부른다.
 
 테스트는 [tests/unit/test_init.py](../../../tests/unit/test_init.py)다. 빈 폴더 초기화 결과의 파일 목록과 검증 전체(`check`의 모든 검사기) 통과, hook 실행 권한과 `core.hooksPath`, git 저장소 생성, 원격 주소 결정 순서, 이미 있는 파일 때문에 실패하면 아무것도 쓰지 않음, `--refresh-common`이 고친 공통 문서를 되돌리고 다른 파일은 그대로 둠, `.gitignore`가 없을 때·다른 줄만 있을 때·이미 줄이 있을 때·폴더 위치를 바꿨을 때를 검사한다.

@@ -6,6 +6,7 @@
 import io
 import json
 import os
+import shutil
 import subprocess
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -18,7 +19,8 @@ from tests.metrics import measure as metrics
 from tests.support import RepoTestCase
 
 _REPO = Path(__file__).resolve().parents[2]
-_TEMPLATES = "src/projinit/templates"
+_OLD_TEMPLATES = "src/projinit/templates"
+_TEMPLATES = f"{_OLD_TEMPLATES}/ko"
 _RECORD = "## {work} 제목\n\n- 시작일: 2026-12-01\n\n### 계획\n{plan}\n"
 
 
@@ -67,9 +69,22 @@ class RuleSizeTest(_MetricsCase):
         self.assertEqual((size.rules_total, size.entries_total, size.total), (24, 18, 42))
 
     def test_rule_total_is_what_the_budget_limits(self) -> None:
-        folder = template.TEMPLATE_DIR / "knowledge" / "procedural"
+        folder = template.template_dir() / "knowledge" / "procedural"
         expected = sum(len(path.read_text(encoding="utf-8").encode("utf-8")) for path in folder.glob("*.md"))
         self.assertEqual(metrics.rule_size(_REPO).rules_total, expected)
+
+    def test_measures_the_templates_from_before_the_language_folders(self) -> None:
+        shutil.move(self.root / _TEMPLATES, self.root / "moved")
+        shutil.rmtree(self.root / _OLD_TEMPLATES)
+        shutil.move(self.root / "moved", self.root / _OLD_TEMPLATES)
+        self.commit()
+        for ref in (None, "v1"):
+            size = metrics.rule_size(self.root, ref)
+            self.assertEqual((size.rules, size.entries), ({"A.md": 20, "B.md": 4}, {"AGENTS.md": 7, "CLAUDE.md": 11}))
+
+    def test_language_folder_comes_before_the_old_place(self) -> None:
+        self.write(f"{_OLD_TEMPLATES}/knowledge/procedural/Old.md", "옛 규칙\n")
+        self.assertEqual(set(metrics.rule_size(self.root).rules), {"A.md", "B.md"})
 
     def test_reads_a_commit_instead_of_the_working_tree(self) -> None:
         self.commit()

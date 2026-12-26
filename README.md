@@ -425,4 +425,4 @@ uv run projinit check
 
 테스트는 단위 테스트(`tests/unit/`)와, 실제 프로젝트를 만들어 규칙을 하나씩 일부러 깨뜨려 보는 시나리오 테스트(`tests/scenario/`) 두 종류다. `projinit check`가 둘 다 실행한다.
 
-공통 규칙 문서는 `src/projinit/templates/`가 원본이다. 공통 규칙을 바꿀 때는 템플릿을 고친 뒤 `uv run projinit init --refresh-common`으로 이 저장소의 문서에 반영한다. 구조와 개발 언어 규칙은 [시스템 구조](knowledge/semantic/Architecture.md)에 있다.
+공통 규칙 문서는 `src/projinit/templates/ko/`가 원본이다. 공통 규칙을 바꿀 때는 템플릿을 고친 뒤 `uv run projinit init --refresh-common`으로 이 저장소의 문서에 반영한다. 구조와 개발 언어 규칙은 [시스템 구조](knowledge/semantic/Architecture.md)에 있다.

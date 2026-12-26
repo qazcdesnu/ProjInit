@@ -365,7 +365,7 @@ class CommandsTest(_RecordsBase):
         self.assert_checks_pass()
 
     def test_first_issue_replaces_the_empty_list_line(self) -> None:
-        template = (Path(records.__file__).parent / "templates/knowledge/prospective/Issue.md").read_text(encoding="utf-8")
+        template = (Path(records.__file__).parent / "templates/ko/knowledge/prospective/Issue.md").read_text(encoding="utf-8")
         self.assertTrue(template.endswith("\n등록된 이슈 없음.\n"))
         self.write("knowledge/episodic/Ongoing.md", _ONGOING.replace("- 관련 이슈: I2\n", "- 관련 이슈: 없음\n"))
         self.write("knowledge/prospective/Issue.md", template)

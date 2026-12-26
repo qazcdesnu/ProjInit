@@ -16,7 +16,7 @@ commit_baseline = "18e5cf3"
 
 [team]
 enabled = true
-lead_paths = ["knowledge/prospective/**", "knowledge/episodic/**", "knowledge/semantic/*.md", "knowledge/semantic/vision/**", "knowledge/index.md", "projinit.toml", "knowledge/procedural/**", "knowledge/semantic/design/Checkers.md", "knowledge/semantic/design/Templates.md", "knowledge/semantic/design/Agents.md", "knowledge/semantic/design/Package.md", "knowledge/semantic/design/Materials.md", "knowledge/semantic/design/Memory.md", "knowledge/semantic/design/Upgrade.md", "knowledge/semantic/design/Trace.md", "knowledge/semantic/design/Parallel.md", "knowledge/semantic/design/Team.md", "knowledge/semantic/design/Learning.md", "knowledge/semantic/design/Guide.md", "README.md", "AGENTS.md", "CLAUDE.md", "pyproject.toml", "uv.lock", "plugins/**", ".claude-plugin/**", ".projinit/**", ".github/**", ".githooks/**", ".claude/**", "src/projinit/cli.py", "src/projinit/config.py", "src/projinit/template.py", "src/projinit/managed.py", "src/projinit/init.py", "src/projinit/check_hooks.py", "src/projinit/check_template.py", "src/projinit/migrations.py", "src/projinit/upgrade.py", "src/projinit/workflow.py", "src/projinit/doclib.py", "src/projinit/templates/knowledge/**", "src/projinit/templates/projinit.toml", "src/projinit/templates/.github/**", "src/projinit/templates/skills/**", "tests/unit/test_cli.py", "tests/unit/test_config.py", "tests/unit/test_template.py", "tests/unit/test_init.py", "tests/unit/test_check_hooks.py", "tests/unit/test_migrations.py", "tests/unit/test_upgrade.py", "knowledge/semantic/design/Language.md", "README.ko.md", "src/projinit/templates/ko/knowledge/**", "src/projinit/templates/ko/skills/**", "src/projinit/templates/ko/projinit.toml", "src/projinit/templates/ko/.github/**"]
+lead_paths = ["knowledge/prospective/**", "knowledge/episodic/**", "knowledge/semantic/*.md", "knowledge/semantic/vision/**", "knowledge/index.md", "projinit.toml", "knowledge/procedural/**", "knowledge/semantic/design/Checkers.md", "knowledge/semantic/design/Templates.md", "knowledge/semantic/design/Agents.md", "knowledge/semantic/design/Package.md", "knowledge/semantic/design/Materials.md", "knowledge/semantic/design/Memory.md", "knowledge/semantic/design/Upgrade.md", "knowledge/semantic/design/Trace.md", "knowledge/semantic/design/Parallel.md", "knowledge/semantic/design/Team.md", "knowledge/semantic/design/Learning.md", "knowledge/semantic/design/Guide.md", "README.md", "AGENTS.md", "CLAUDE.md", "pyproject.toml", "uv.lock", "plugins/**", ".claude-plugin/**", ".projinit/**", ".github/**", ".githooks/**", ".claude/**", "src/projinit/cli.py", "src/projinit/config.py", "src/projinit/template.py", "src/projinit/managed.py", "src/projinit/init.py", "src/projinit/check_hooks.py", "src/projinit/check_template.py", "src/projinit/migrations.py", "src/projinit/upgrade.py", "src/projinit/workflow.py", "src/projinit/doclib.py", "tests/unit/test_cli.py", "tests/unit/test_config.py", "tests/unit/test_template.py", "tests/unit/test_init.py", "tests/unit/test_check_hooks.py", "tests/unit/test_migrations.py", "tests/unit/test_upgrade.py", "knowledge/semantic/design/Language.md", "README.ko.md", "src/projinit/templates/ko/knowledge/**", "src/projinit/templates/ko/skills/**", "src/projinit/templates/ko/projinit.toml", "src/projinit/templates/ko/.github/**"]
 shared_read = ["AGENTS.md", "CLAUDE.md", "knowledge/index.md", "knowledge/procedural/**", "knowledge/episodic/Board.md", "projinit.toml", "knowledge/semantic/**", "src/**", "tests/**", "README.md", "pyproject.toml"]
 evaluator_model = ""
 slots = 4
@@ -37,8 +37,8 @@ model = ""
 slot = "worker-2"
 
 [team.roles.core]
-description = "projinit 패키지: 측정하다 드러난 제품 문제를 고친다"
-paths = ["src/projinit/**", "tests/unit/**", "tests/scenario/**", "tests/*.py", "knowledge/semantic/design/**"]
+description = "projinit 패키지와 그 테스트"
+paths = ["src/projinit/**", "tests/unit/**", "tests/scenario/**", "tests/metrics/**", "tests/*.py", "knowledge/semantic/design/**"]
 read = []
 model = ""
 slot = "worker-3"
@@ -60,7 +60,7 @@ questions = "batch"
 upgrade_pr = false
 
 [rules]
-check_paths = ["src/projinit/check*.py", "src/projinit/run_checks.py", "src/projinit/events.py", "src/projinit/guard.py", "src/projinit/config.py", "src/projinit/templates/.githooks/**", "src/projinit/templates/.github/workflows/**"]
+check_paths = ["src/projinit/check*.py", "src/projinit/run_checks.py", "src/projinit/events.py", "src/projinit/guard.py", "src/projinit/config.py", "src/projinit/templates/*/.githooks/**", "src/projinit/templates/*/.github/workflows/**"]
 
 [feedback]
 mode = "batch"

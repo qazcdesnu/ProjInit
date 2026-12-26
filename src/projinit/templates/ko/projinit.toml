@@ -5,6 +5,8 @@ version = "{{version}}"
 source = "{{source}}"
 # 쓰는 코딩 에이전트: claude(Claude Code), codex(Codex). 바꾸면 init --refresh-common을 실행한다.
 agents = {{agents}}
+# 프로젝트의 언어: ko(한국어), en(영어). 초기화할 때 정하며 만든 뒤에는 바꾸지 않는다.
+language = "{{language}}"
 
 [paths]
 knowledge = "knowledge"

@@ -84,7 +84,7 @@ class MissingHelpTests(unittest.TestCase):
                 self.assertTrue(guide.setting_value(config.Config(), key))
 
     def test_topic_keys_and_files_are_the_same(self) -> None:
-        files = {path.stem for path in (guide.HELP_DIR / guide.LANGUAGE).glob("*.md")}
+        files = {path.stem for path in guide.help_dir().glob("*.md")}
         self.assertEqual(files, set(guide.TOPICS))
         self.assertEqual(len(guide.TOPICS), 12)
 

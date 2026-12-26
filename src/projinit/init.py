@@ -16,6 +16,7 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import TypeVar
 
+from projinit import lang
 from projinit.config import AGENTS, CONFIG_FILE, FEEDBACK_MODES, Config, ConfigError, Project, load_project, report_config_error
 from projinit.signals import note_upgrade
 from projinit.managed import Question, git_env, add_questions, is_fixed, managed_texts, merge_texts, read_base, remove_base, write_base, written_by_projinit
@@ -34,10 +35,13 @@ from projinit.template import (
     render_common,
     render_values,
     team_agent_files,
+    template_dir,
 )
 
 # @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
 DEFAULT_SOURCE = "git+https://github.com/qazcdesnu/ProjInit"
+# @doc: knowledge/semantic/design/Language.md#22-초기화할-때-고르기
+LANGUAGE_NOTE = "init: 언어는 {name}({language})다. 다른 언어로 하려면 만든 것을 지우고 --language로 다시 초기화한다"
 # @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
 NO_REPOSITORY = "아직 없음"
 # @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
@@ -85,18 +89,28 @@ def repository_url(root: Path, given: str | None) -> str:
     return NO_REPOSITORY
 
 
-def init_project(root: Path, repository: str | None, agents: tuple[str, ...] = ("claude",)) -> list[str]:
-    """Write the common and initial files into a folder and return their relative paths.
+def init_project(root: Path, repository: str | None, agents: tuple[str, ...] = ("claude",), language: str | None = None) -> list[str]:
+    """Write the common and initial files into a folder in a language and return their relative paths.
+
+    Without a language the computer's is used. The language becomes the current one.
 
     @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
+    @doc: knowledge/semantic/design/Language.md#22-초기화할-때-고르기
     """
     root = root.resolve()
     agents = tuple(agent for agent in AGENTS if agent in agents)
-    settings = {"version": package_version(), "source": DEFAULT_SOURCE, "repository": repository_url(root, repository)}
+    language = language or lang.detect()
+    if language not in lang.LANGUAGES:
+        raise InitError(f"모르는 언어: {language} ({', '.join(lang.LANGUAGES)} 중에서 고른다)")
+    if not template_dir(language).is_dir():
+        raise InitError(f"{lang.NAMES[language]}({language}) 템플릿이 이 버전에 없어 초기화하지 않음. 없는 폴더: templates/{language}")
+    lang.use(language)
+    settings = {"version": package_version(), "source": DEFAULT_SOURCE, "repository": repository_url(root, repository), "language": language}
     config = Config(
         version=settings["version"],
         source=settings["source"],
         agents=agents,
+        language=language,
         template=(("repository", settings["repository"]),),
     )
     targets = common_files(config) + INITIAL_FILES
@@ -388,6 +402,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--repository")
     parser.add_argument("--agent", action="append", choices=AGENTS, dest="agents")
+    parser.add_argument("--language", choices=lang.LANGUAGES, help="프로젝트의 언어. 주지 않으면 컴퓨터의 언어 설정을 따른다")
     parser.add_argument("--refresh-common", action="store_true")
     parser.add_argument("--dry-run", action="store_true", help="--refresh-common이 바꿀 것만 보여 준다")
     parser.add_argument("--team", action="store_true", help="리드·작업자 팀을 켜고 초기화한다(Claude Code만)")
@@ -396,6 +411,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.feedback and args.refresh_common:
             raise InitError("--feedback은 새로 초기화할 때 쓴다. 바꾸려면 projinit feedback --mode <값>")
+        if args.language and args.refresh_common:
+            raise InitError("--language는 새로 초기화할 때 쓴다. 만든 뒤에 언어를 바꾸는 것은 지원하지 않는다")
         if args.refresh_common and args.agents:
             if args.dry_run:
                 raise InitError("--agent는 --dry-run과 함께 쓰지 않는다")
@@ -421,7 +438,8 @@ def main(argv: list[str] | None = None) -> int:
             agents = tuple(args.agents or ("claude",))
             if args.team and "claude" not in agents:
                 raise InitError("팀은 Claude Code에서만 쓴다: --agent claude가 있어야 함")
-            created = init_project(args.root, args.repository, agents)
+            language = args.language or lang.detect()
+            created = init_project(args.root, args.repository, agents, language)
             if args.team:
                 from projinit.team import set_team_enabled
 
@@ -433,6 +451,7 @@ def main(argv: list[str] | None = None) -> int:
             for relative in created:
                 print(f"만듦: {relative}")
             print(f"init: 파일 {len(created)}개를 만듦")
+            print(LANGUAGE_NOTE.format(name=lang.NAMES[language], language=language))
             from projinit.workflow import UPGRADE_PR_HINT
 
             print(UPGRADE_PR_HINT)

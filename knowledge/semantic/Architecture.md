@@ -7,7 +7,7 @@
 | 경로 | 용도 |
 | --- | --- |
 | `knowledge/` | 모든 문서(지식 저장소). 메모리 종류별 폴더 procedural·semantic·episodic·prospective로 나눈다. 코드 작업의 규칙이다. |
-| `src/` | 제품 코드. `src/projinit/`이 `projinit` 패키지이며, `src/projinit/templates/`가 초기화 템플릿 원본이다([템플릿 구성 설계](design/Templates.md)). |
+| `src/` | 제품 코드. `src/projinit/`이 `projinit` 패키지이며, `src/projinit/templates/<언어>/`가 초기화 템플릿 원본이고 `src/projinit/lang/`이 언어별 낱말과 메시지다([템플릿 구성 설계](design/Templates.md), [언어 선택 설계](design/Language.md)). |
 | `tests/` | 자동 테스트. |
 | `pyproject.toml`, `.python-version`, `uv.lock` | uv 프로젝트 설정. [2. 언어와 스타일](#2-언어와-스타일)을 따른다. |
 | `projinit.toml` | 검사기 설정. [검증 도구의 설정](../procedural/VerificationTools.md#11-설정)에 규정된다. |

@@ -8,6 +8,8 @@ import tomllib
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from projinit import lang
+
 # @doc: knowledge/semantic/design/Checkers.md#11-설정
 CONFIG_FILE = "projinit.toml"
 # @doc: knowledge/semantic/design/Checkers.md#11-설정
@@ -57,6 +59,7 @@ _KEYS = {
     ("projinit", "source"): ("source", False),
     ("projinit", "command"): ("command", False),
     ("projinit", "agents"): ("agents", True),
+    ("projinit", "language"): ("language", False),
     ("paths", "knowledge"): ("knowledge", False),
     ("paths", "entry"): ("entry", False),
     ("paths", "code_roots"): ("code_roots", True),
@@ -145,12 +148,14 @@ class Config:
 
     @doc: knowledge/semantic/design/Checkers.md#11-설정
     @doc: knowledge/semantic/design/Learning.md#122-이어-붙인-곳
+    @doc: knowledge/semantic/design/Language.md#21-설정-키
     """
 
     version: str = ""
     source: str = ""
     command: str = ""
     agents: tuple[str, ...] = ("claude",)
+    language: str = lang.DEFAULT
     knowledge: str = "knowledge"
     entry: str = "AGENTS.md"
     code_roots: tuple[str, ...] = ("src", "tests")
@@ -265,7 +270,10 @@ class ConfigError(Exception):
 def load_config(root: Path) -> Config:
     """Read the settings file of a project, or return the defaults when there is none.
 
+    The language of a settings file that was read becomes the current language.
+
     @doc: knowledge/semantic/design/Checkers.md#11-설정
+    @doc: knowledge/semantic/design/Language.md#23-지금-언어
     """
     path = root / CONFIG_FILE
     if not path.is_file():
@@ -301,6 +309,9 @@ def load_config(root: Path) -> Config:
     unknown = [agent for agent in values.get("agents", ()) if agent not in AGENTS]
     if unknown:
         raise ConfigError(f"모르는 에이전트: {', '.join(unknown)} ({', '.join(AGENTS)} 중에서 고른다)")
+    language = values.get("language", lang.DEFAULT)
+    if language not in lang.LANGUAGES:
+        raise ConfigError(f"모르는 언어: {language} ({', '.join(lang.LANGUAGES)} 중에서 고른다)")
     pr_unit = values.get("pr_unit", "task")
     if pr_unit not in PR_UNITS:
         raise ConfigError(f"모르는 PR 단위: {pr_unit} ({', '.join(PR_UNITS)} 중에서 고른다)")
@@ -313,6 +324,7 @@ def load_config(root: Path) -> Config:
     team = values.get("team")
     if isinstance(team, TeamConfig) and team.enabled and "claude" not in values.get("agents", ("claude",)):
         raise ConfigError("팀은 Claude Code에서만 쓴다: projinit.agents에 claude가 있어야 함")
+    lang.use(language)
     return Config(**values)
 
 

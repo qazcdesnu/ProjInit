@@ -7,13 +7,25 @@ import json
 import re
 from pathlib import Path
 
+from projinit import lang
 from projinit.check_hooks import agent_hooks, projinit_command
 from projinit.orca import ORCA_YAML, WORKTREE_INCLUDE, orca_yaml, worktree_include
 from projinit.config import AGENTS, Config, Project, slot_names
 from projinit.team import EVALUATOR, shared_read
 
-# @doc: knowledge/semantic/design/Templates.md#8-구현
-TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
+# @doc: knowledge/semantic/design/Language.md#9-구현
+TEMPLATES_ROOT = Path(__file__).resolve().parent / "templates"
+
+
+def template_dir(language: str | None = None) -> Path:
+    """Return the template folder of a language, the current one when none is given.
+
+    @doc: knowledge/semantic/design/Language.md#9-구현
+    @doc: knowledge/semantic/design/Templates.md#8-구현
+    """
+    return TEMPLATES_ROOT / (language or lang.current())
+
+
 # @doc: knowledge/semantic/design/Templates.md#8-구현
 COMMON_FILES = (
     "AGENTS.md",
@@ -135,7 +147,7 @@ def render(relative: str, values: dict[str, str]) -> str:
     @doc: knowledge/semantic/design/Templates.md#8-구현
     @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
     """
-    text = (TEMPLATE_DIR / relative).read_text(encoding="utf-8")
+    text = (template_dir() / relative).read_text(encoding="utf-8")
     missing = sorted({name for name in _PLACEHOLDER_RE.findall(text) if name not in values})
     if missing:
         raise TemplateError(f"{relative}: 값이 없는 빈 자리: {', '.join(missing)}")

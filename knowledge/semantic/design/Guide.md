@@ -17,7 +17,7 @@
 
 ### 2.1 위치와 주제
 
-원본은 패키지 안의 `src/projinit/help/ko/<열쇠>.md`다. 주제마다 파일 하나다. `ko`는 언어 폴더이고 M21이 다른 언어를 옆에 더한다.
+원본은 패키지 안의 `src/projinit/help/ko/<열쇠>.md`다. 주제마다 파일 하나다. `ko`는 언어 폴더다. 다른 언어는 옆 폴더에 둔다([언어 선택 설계 5.4절](Language.md#54-도움말과-readme)).
 
 | 열쇠 | 제목 | 담는 것 |
 | --- | --- | --- |
@@ -272,7 +272,7 @@ T3과 T4는 T2에 기댄다. T3과 T4는 서로 기대지 않는다. T5는 T2~T4
 
 [src/projinit/help.py](../../../src/projinit/help.py)가 2절과 3.1절을 구현한다. 주제 글은 `src/projinit/help/ko/`에 있다.
 
-- [HELP_DIR](../../../src/projinit/help.py#HELP_DIR), [LANGUAGE](../../../src/projinit/help.py#LANGUAGE): 원본 폴더와 언어 폴더의 이름. [topic_path](../../../src/projinit/help.py#topic_path)가 주제의 파일을 돌려준다.
+- [HELP_DIR](../../../src/projinit/help.py#HELP_DIR): 원본 폴더. 언어 폴더는 [help_dir](../../../src/projinit/help.py#help_dir)가 지금 언어로 정한다([언어 선택 설계](Language.md#93-언어별-템플릿-폴더)). [topic_path](../../../src/projinit/help.py#topic_path)가 주제의 파일을 돌려준다.
 - [TOPICS](../../../src/projinit/help.py#TOPICS): 주제 열쇠에서 그 주제가 안내하는 설정 키로 가는 표. 차례가 주제 목록의 차례다. `setup`은 설정 안내의 표에 지금 값을 채울 수 있게, 묻는 설정의 키를 가진다. 그래서 한 키를 여러 주제가 안내할 수 있다.
 - [Command](../../../src/projinit/help.py#Command), [COMMANDS](../../../src/projinit/help.py#COMMANDS): 명령의 이름, 종류([HUMAN](../../../src/projinit/help.py#HUMAN), [RECORD](../../../src/projinit/help.py#RECORD), [HOOK](../../../src/projinit/help.py#HOOK)), 한 줄 설명, 주제. 종류가 사람이 아닌 명령에도 주제를 두어 `help <명령>`이 늘 답한다.
 - [UNGUIDED](../../../src/projinit/help.py#UNGUIDED): 어느 주제도 안내하지 않는 설정 키와 까닭.

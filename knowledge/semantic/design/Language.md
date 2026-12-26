@@ -29,7 +29,8 @@
 - 주지 않으면 컴퓨터의 언어 설정을 따른다(E244). 한국어면 `ko`, 아니면 `en`이다. 읽는 차례는 이렇다.
   1. 환경 변수 `PROJINIT_LANGUAGE`(`ko`나 `en`). 테스트와 CI가 결과를 고정하려고 쓴다.
   2. 환경 변수 `LC_ALL`, `LC_MESSAGES`, `LANG` 가운데 처음으로 비어 있지 않은 것. `C`와 `POSIX`는 비어 있는 것으로 본다.
-  3. 운영 체제가 알려 주는 언어(Python `locale`).
+  3. macOS에서는 시스템 언어(`defaults read -g AppleLocale`). 터미널이 아닌 곳에서 띄운 셸에는 위의 변수가 없을 때가 많기 때문이다(E248). 읽지 못하면 다음으로 넘어간다.
+  4. 운영 체제가 알려 주는 언어(Python `locale`).
   - 값이 `ko`나 `Korean`으로 시작하면 한국어이고, 다른 값이거나 알 수 없으면 영어다.
 - `init`은 고른 언어를 출력에 한 줄로 알린다. 다른 언어를 원하면 지우고 `--language`로 다시 만들면 된다.
 - `--refresh-common`과 `upgrade`는 언어를 고르지 않는다. 설정의 언어를 쓴다.
@@ -197,3 +198,52 @@
 - M21-T3이 영어 낱말 표를 끝내야 M21-T5가 시작한다. 영어 규칙 문서가 그 낱말을 쓰기 때문이다.
 - M21-T4와 M21-T5는 쓰는 곳이 겹치지 않으므로 함께 한다.
 - 6절의 검사는 그 검사가 보는 것을 만드는 작업이 함께 만든다.
+
+## 9. 구현
+
+M21-T2가 만든 것이다. 낱말 표의 낱말은 M21-T3이, 영어 메시지는 M21-T4가 채운다.
+
+### 9.1 언어 패키지
+
+[src/projinit/lang/](../../../src/projinit/lang/__init__.py)가 지금 언어와 두 표를 가진다. 다른 `projinit` 모듈을 불러오지 않으므로 어느 모듈에서든 쓴다.
+
+- [LANGUAGES](../../../src/projinit/lang/__init__.py#LANGUAGES): 지원하는 언어 `("ko", "en")`. [DEFAULT](../../../src/projinit/lang/__init__.py#DEFAULT)는 설정에 키가 없을 때의 언어 `ko`다. [NAMES](../../../src/projinit/lang/__init__.py#NAMES)는 언어를 사람에게 보일 때의 이름이다(`한국어`, `English`). [ENV](../../../src/projinit/lang/__init__.py#ENV)는 환경 변수의 이름 `PROJINIT_LANGUAGE`다.
+- [detect](../../../src/projinit/lang/__init__.py#detect): 2.2절의 차례로 컴퓨터의 언어를 고른다. 환경과 운영 체제의 값을 읽는 함수를 인자로 받을 수 있어 테스트가 값을 준다. 주지 않으면 `os.environ`과 `locale.getlocale()`을 읽는다. `PROJINIT_LANGUAGE`가 `ko`도 `en`도 아니면 없는 것으로 본다. `C.UTF-8`처럼 `.` 앞이 `C`나 `POSIX`인 값도 비어 있는 것으로 본다. 값이 `ko` 뒤에 글자가 아닌 것이 오거나 끝나면(`ko`, `ko_KR.UTF-8`), 또는 `Korean`으로 시작하면 한국어다. 대소문자는 가리지 않는다. `kok_IN`처럼 `ko`로 시작하는 다른 언어는 영어로 본다.
+- [use](../../../src/projinit/lang/__init__.py#use): 지금 언어를 바꾼다. `None`을 주면 정한 언어를 지워 다시 컴퓨터의 언어를 따른다. 모르는 언어면 `ValueError`다.
+- [current](../../../src/projinit/lang/__init__.py#current): 지금 언어. `use`로 정한 언어가 없으면 부를 때마다 `detect`의 값이다.
+- [using](../../../src/projinit/lang/__init__.py#using): `with` 블록 안에서만 언어를 바꾸고 나올 때 앞의 것으로 되돌린다.
+- [words](../../../src/projinit/lang/__init__.py#words): 지금 언어의 낱말 표. 표의 모양은 [Words](../../../src/projinit/lang/table.py#Words)([src/projinit/lang/table.py](../../../src/projinit/lang/table.py))이고 지금은 낱말이 없다.
+- [t](../../../src/projinit/lang/__init__.py#t): 메시지 하나를 지금 언어로 돌려준다(5.1절). 지금 언어의 메시지 표에서 열쇠를 찾고, 없으면 열쇠인 한국어 글을 쓴다. 값은 `str.format`으로 넣는다.
+- [src/projinit/lang/ko.py](../../../src/projinit/lang/ko.py), [src/projinit/lang/en.py](../../../src/projinit/lang/en.py): 언어마다의 낱말 표 [ko.WORDS](../../../src/projinit/lang/ko.py#WORDS), [en.WORDS](../../../src/projinit/lang/en.py#WORDS)와 메시지 표 [ko.MESSAGES](../../../src/projinit/lang/ko.py#MESSAGES), [en.MESSAGES](../../../src/projinit/lang/en.py#MESSAGES). 한국어 메시지 표는 늘 비어 있다. 한국어 글이 열쇠이기 때문이다.
+
+### 9.2 설정과 지금 언어
+
+- [Config](../../../src/projinit/config.py#Config)의 `language` 필드가 `[projinit] language`다. 기본은 `ko`다. [load_config](../../../src/projinit/config.py#load_config)가 값을 확인해 `ko`도 `en`도 아니면 "모르는 언어" 설정 오류를 낸다.
+- `load_config`는 설정 파일을 읽었으면 그 언어로 `use`를 부른다(2.3절). 설정 파일이 없는 폴더에서는 부르지 않으므로 지금 언어가 그대로다. 설정 오류가 나도 부르지 않는다.
+
+### 9.3 언어별 템플릿 폴더
+
+- [TEMPLATES_ROOT](../../../src/projinit/template.py#TEMPLATES_ROOT): 언어 폴더들이 든 `src/projinit/templates/`. 그 안에는 언어 폴더만 둔다.
+- [template_dir](../../../src/projinit/template.py#template_dir): 언어의 템플릿 폴더 `templates/<언어>/`. 언어를 주지 않으면 지금 언어다. `TEMPLATE_DIR` 상수를 대신한다. `render`가 이 폴더에서 읽으므로 갱신과 템플릿 검사도 프로젝트의 언어를 따른다.
+- 한국어 템플릿은 `src/projinit/templates/ko/`에 있다. 영어 폴더는 M21-T5가 만든다.
+- [help_dir](../../../src/projinit/help.py#help_dir): 지금 언어의 도움말 폴더 `help/<언어>/`. `help.LANGUAGE` 상수를 대신한다. 그 언어의 폴더가 없으면 한국어 폴더를 돌려준다. 영어 도움말(M21-T6)이 들어오기 전에 영어 컴퓨터에서 `projinit help`가 죽지 않게 하려는 것이다.
+
+### 9.4 초기화
+
+- [init_project](../../../src/projinit/init.py#init_project)가 `language` 인자를 받는다. 주지 않으면 `detect`의 값이다. 그 언어의 템플릿 폴더가 없으면 아무것도 쓰기 전에 `InitError`를 낸다. 메시지는 언어의 이름과 없는 폴더(`templates/<언어>`)를 알린다. 폴더가 있으면 `use`로 지금 언어를 바꾸고 만든다.
+- 설정 템플릿(`templates/<언어>/projinit.toml`)에 빈 자리 `language`가 있고 `init_project`가 고른 언어를 넣는다. 그래서 `init`은 언제나 `language`를 적는다.
+- `projinit init --language ko|en`. 주지 않으면 `detect`의 값이다. 만든 뒤 [LANGUAGE_NOTE](../../../src/projinit/init.py#LANGUAGE_NOTE)의 글로 고른 언어와 바꾸는 방법을 한 줄로 알린다. `--refresh-common`과 함께 주면 오류다.
+
+### 9.5 템플릿 검사
+
+[check_common_files](../../../src/projinit/check_template.py#check_common_files)가 2.4절을 구현한다. 두 경우 모두 `projinit.toml`의 문제 한 건만 내고 파일마다의 문제는 내지 않는다. 메시지는 언어를 바꾸는 것을 지원하지 않는다는 것과 `language`를 되돌리라는 것을 알린다.
+
+- 설정의 언어의 템플릿 폴더가 없다.
+- 공통 파일이 템플릿과 다른데, 그 파일이나 기준본이 다른 언어의 템플릿으로 만든 것과 같다.
+
+### 9.6 테스트
+
+- [tests/__init__.py](../../../tests/__init__.py)가 `PROJINIT_LANGUAGE=ko`를 둔다. 테스트가 띄우는 하위 프로세스도 이 값을 물려받는다.
+- `tests/support.py`의 `RepoTestCase`는 테스트마다 앞뒤로 `use(None)`을 불러, 한 테스트가 읽은 설정의 언어가 다음 테스트에 남지 않게 한다.
+- [tests/unit/test_lang.py](../../../tests/unit/test_lang.py)가 2절, 3절, 이 절을 본다. 영어 템플릿이 필요한 테스트는 한국어 폴더를 베껴 규칙 문서 하나만 고친 임시 폴더를 `TEMPLATES_ROOT`로 준다.
+- 설정 키 `projinit.language`는 도움말이 없어도 되는 키(`help.UNGUIDED`)에 넣었다. 도움말의 처음 설정 주제에 언어를 적는 일(2.4절)은 영어 도움말과 함께 M21-T6이 한다.
