@@ -134,11 +134,33 @@ def match_word(value: str, choices: Iterable[str]) -> str | None:
     return next((choice for choice in choices if choice.casefold() == given), None)
 
 
-def t(key: str, **values: object) -> str:
+def t(key: str, /, **values: object) -> str:
     """Return a message in the current language with its values filled in; the key is the Korean text.
 
     A key the table of the language lacks is shown in Korean.
 
     @doc: knowledge/semantic/design/Language.md#9-구현
+    @doc: knowledge/semantic/design/Language.md#98-메시지-표
     """
     return _TABLES[current()].MESSAGES.get(key, key).format(**values)
+
+
+class MessageTable(Mapping[str, str]):
+    """A read-only mapping of messages that a function builds again in the current language on every read.
+
+    A module-level table of messages would keep the language of the moment the module was imported.
+
+    @doc: knowledge/semantic/design/Language.md#98-메시지-표
+    """
+
+    def __init__(self, build: Callable[[], Mapping[str, str]]) -> None:
+        self._build = build
+
+    def __getitem__(self, key: str) -> str:
+        return self._build()[key]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._build())
+
+    def __len__(self) -> int:
+        return len(self._build())

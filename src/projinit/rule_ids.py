@@ -9,6 +9,7 @@ from pathlib import Path
 
 from projinit.config import Project
 from projinit.doclib import iter_prose_lines, section_anchor
+from projinit.lang import t
 
 _RULE_ID_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_-]*)#(\d+(?:\.\d+)*)$")
 _HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s+(\d+(?:\.\d+)*)\.?\s+(.+?)\s*$")
@@ -82,9 +83,9 @@ def rule_problem(value: str, sections: dict[str, RuleSection]) -> str | None:
     """
     match = _RULE_ID_RE.match(value.strip())
     if not match:
-        return f"규칙 형식 오류: '<규칙 문서 이름>#<절 번호>'여야 함 (예: TaskRule#4.10): {value}"
+        return t("규칙 형식 오류: '<규칙 문서 이름>#<절 번호>'여야 함 (예: TaskRule#4.10): {value}", value=value)
     if not any(section.path.stem == match.group(1) for section in sections.values()):
-        return f"없는 규칙 문서: {match.group(1)}"
+        return t("없는 규칙 문서: {doc}", doc=match.group(1))
     if value.strip() not in sections:
-        return f"없는 규칙 절: {value.strip()}"
+        return t("없는 규칙 절: {detail}", detail=value.strip())
     return None

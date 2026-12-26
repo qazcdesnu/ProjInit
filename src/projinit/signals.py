@@ -14,6 +14,7 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from projinit.config import Project
+from projinit.lang import t
 
 # @doc: knowledge/semantic/design/Learning.md#101-신호-기록
 SIGNAL_KINDS = ("check-fail", "stop-limit", "upgrade-fix", "auto-reject")
@@ -90,8 +91,8 @@ def normalize(text: str) -> str:
 
     @doc: knowledge/semantic/design/Learning.md#101-신호-기록
     """
-    text = _QUOTED_RE.sub("<값>", text)
-    text = _PATH_RE.sub("<경로>", text)
+    text = _QUOTED_RE.sub(t("<값>"), text)
+    text = _PATH_RE.sub(t("<경로>"), text)
     text = _ID_RE.sub("<ID>", text)
     text = _NUMBER_RE.sub("<n>", text)
     return " ".join(text.replace("`", "'").split())
@@ -196,8 +197,8 @@ def repeat_notice(project: Project, reached: list[tuple[str, str, int]]) -> str:
     """
     if not reached or project.config.questions != _NOW_MODE:
         return ""
-    found = "; ".join(f"{kind} '{key}' {count}번" for kind, key, count in reached)
-    return f"되풀이 신호: {found}. `projinit rules candidates`로 규칙 후보를 보고 사용자에게 알리세요."
+    found = "; ".join(t("{kind} '{key}' {count}번", kind=kind, key=key, count=count) for kind, key, count in reached)
+    return t("되풀이 신호: {found}. `projinit rules candidates`로 규칙 후보를 보고 사용자에게 알리세요.", found=found)
 
 
 def report_signals(project: Project, entries: list[tuple[str, str, str]]) -> str:
@@ -318,7 +319,7 @@ def upgrade_fix_entries(root: Path) -> list[tuple[str, str, str]]:
     staged_now = staged_blobs(root, [name for name in names if isinstance(written.get(name), str)])
     # Committing later exactly what the upgrade wrote is no fix; an old record without hashes cannot tell, so it counts.
     return [
-        ("upgrade-fix", name, f"projinit upgrade가 쓴 {name}을(를) 다음 커밋이 다시 고침")
+        ("upgrade-fix", name, t("projinit upgrade가 쓴 {name}을(를) 다음 커밋이 다시 고침", name=name))
         for name in names
         if not isinstance(written.get(name), str) or staged_now.get(name, "") != written[name]
     ]

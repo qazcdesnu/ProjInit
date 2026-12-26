@@ -13,7 +13,7 @@ from pathlib import Path
 from projinit.config import ConfigError, Project, load_project, report_config_error
 from projinit.events import EVENTS_GLOB, parse_events
 from projinit.facts import FACTS_DOC, parse_facts
-from projinit.lang import words
+from projinit.lang import t, words
 
 KINDS = ("semantic", "episodic")
 
@@ -203,7 +203,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("query", nargs="+")
     parser.add_argument("--kind", choices=KINDS)
     parser.add_argument("--limit", type=int, default=10)
-    parser.add_argument("--all", action="store_true", help="대체된 사실 항목도 넣는다")
+    parser.add_argument("--all", action="store_true", help=t("대체된 사실 항목도 넣는다"))
     parser.add_argument("--root", type=Path, default=Path("."))
     args = parser.parse_args(argv)
     root = args.root.resolve()
@@ -213,7 +213,7 @@ def main(argv: list[str] | None = None) -> int:
         return report_config_error(error)
     hits = search(collect_units(project), " ".join(args.query), args.kind, args.limit, args.all)
     if not hits:
-        print("memory: 맞는 결과 없음. 다른 말이나 더 짧은 말로 다시 찾는다.")
+        print(t("memory: 맞는 결과 없음. 다른 말이나 더 짧은 말로 다시 찾는다."))
         return 0
     for unit, snippet in hits:
         print(format_hit(unit, snippet, root))

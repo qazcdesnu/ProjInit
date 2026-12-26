@@ -7,7 +7,7 @@
 import argparse
 import re
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -15,6 +15,7 @@ from projinit import lang
 from projinit.check_hooks import projinit_command
 from projinit.config import CONFIG_FILE, Config, ConfigError, load_config
 from projinit.system import use_utf8_streams
+from projinit.lang import MessageTable, t
 
 # @doc: knowledge/semantic/design/Guide.md#21-위치와-주제
 HELP_DIR = Path(__file__).resolve().parent / "help"
@@ -45,16 +46,20 @@ TOPICS: dict[str, tuple[str, ...]] = {
 }
 
 # Settings keys no topic guides, each with the reason.
+def _unguided_reasons() -> dict[str, str]:
+    return {
+        "projinit.language": t("언어는 초기화할 때 정하고 만든 뒤에는 바꾸지 않는다"),
+        "projinit.source": t("초기화가 적는 ProjInit의 출처라 사람이 바꾸지 않는다"),
+        "projinit.command": t("ProjInit 저장소처럼 작업 트리의 코드로 돌릴 때만 쓰는 실행 명령이다"),
+        "paths.knowledge": t("지식 저장소의 위치는 초기화가 정하고 갱신이 옮긴다"),
+        "paths.entry": t("진입 문서의 이름은 초기화가 정한다"),
+        "check.commit_baseline": t("커밋 검사의 기준 커밋은 초기화나 갱신이 적는다"),
+        "integrations.orca.enabled": t("Orca 연동은 따로 쓰는 실험 기능이라 README의 Orca 절이 안내한다"),
+    }
+
+
 # @doc: knowledge/semantic/design/Guide.md#7-빠진-도움말-검사
-UNGUIDED: dict[str, str] = {
-    "projinit.language": "언어는 초기화할 때 정하고 만든 뒤에는 바꾸지 않는다",
-    "projinit.source": "초기화가 적는 ProjInit의 출처라 사람이 바꾸지 않는다",
-    "projinit.command": "ProjInit 저장소처럼 작업 트리의 코드로 돌릴 때만 쓰는 실행 명령이다",
-    "paths.knowledge": "지식 저장소의 위치는 초기화가 정하고 갱신이 옮긴다",
-    "paths.entry": "진입 문서의 이름은 초기화가 정한다",
-    "check.commit_baseline": "커밋 검사의 기준 커밋은 초기화나 갱신이 적는다",
-    "integrations.orca.enabled": "Orca 연동은 따로 쓰는 실험 기능이라 README의 Orca 절이 안내한다",
-}
+UNGUIDED: Mapping[str, str] = MessageTable(_unguided_reasons)
 
 
 @dataclass(frozen=True)
@@ -66,39 +71,74 @@ class Command:
 
     name: str
     kind: str
-    summary: str
     topic: str
+
+    @property
+    def summary(self) -> str:
+        """The one-line summary of the command in the current language."""
+        return _command_summaries()[self.name]
 
 
 # @doc: knowledge/semantic/design/Guide.md#23-주제와-명령설정의-연결
 COMMANDS: tuple[Command, ...] = (
-    Command("init", HUMAN, "폴더를 초기화하거나 공통 파일을 다시 만든다", "start"),
-    Command("upgrade", HUMAN, "초기화한 프로젝트를 새 ProjInit 버전으로 올린다", "upgrade"),
-    Command("help", HUMAN, "주제별 도움말을 보여 준다", "start"),
-    Command("status", HUMAN, "지금 설정과 할 일을 한 화면에 보여 준다", "start"),
-    Command("workflow", HUMAN, "작업 방식(PR 단위, 질문 시점, 갱신 PR)을 보거나 바꾼다", "workflow"),
-    Command("team", HUMAN, "팀을 켜고 끄고, 역할과 작업자 칸을 보거나 바꾼다", "team"),
-    Command("check", HUMAN, "모든 검사와 프로젝트의 테스트를 한 번에 돌린다", "checks"),
-    Command("memory", HUMAN, "지난 결정과 사건, 작업 기록을 찾는다", "memory"),
-    Command("rules", HUMAN, "규칙의 쓰임을 세고 규칙 후보를 고른다", "rules"),
-    Command("feedback", HUMAN, "개선 보고 모드를 바꾸고 초안을 다루고 보낸다", "feedback"),
-    Command("tasks", HUMAN, "작업의 상태와 지금 시작할 수 있는 작업을 보여 준다", "workflow"),
-    Command("trace", HUMAN, "문서 절과 코드를 잇는 포인터를 묻는다", "checks"),
-    Command("task", RECORD, "작업의 시작, 진행, 완료를 기록한다", "memory"),
-    Command("issue", RECORD, "이슈를 등록하고 닫는다", "memory"),
-    Command("event", RECORD, "사건 기록에 사건을 적는다", "memory"),
-    Command("fact", RECORD, "사실·결정 목록에 항목을 올리거나 대체한다", "memory"),
-    Command("run", RECORD, "자율 실행의 시작, 멈춤, 끝을 기록한다", "workflow"),
-    Command("handoff", RECORD, "새 세션이 이어받을 작업 상태를 보여 준다", "workflow"),
-    Command("worktree", RECORD, "git worktree에서 일할 준비를 점검한다", "team"),
-    Command("commit-msg", HOOK, "커밋 메시지를 검사한다", "checks"),
-    Command("commits", HOOK, "커밋 제목과 PR 제목, 브랜치 이름을 검사한다", "checks"),
-    Command("pr-order", HOOK, "PR의 순서를 검사한다", "checks"),
-    Command("context", HOOK, "세션을 시작할 때의 안내를 만든다", "materials"),
-    Command("team-board", HOOK, "작업자에게 blackboard를 넣어 준다", "team"),
-    Command("team-guard", HOOK, "작업자의 범위 밖 읽기와 쓰기를 막는다", "team"),
-    Command("team-report", HOOK, "작업자의 보고를 검사한다", "team"),
+    Command("init", HUMAN, "start"),
+    Command("upgrade", HUMAN, "upgrade"),
+    Command("help", HUMAN, "start"),
+    Command("status", HUMAN, "start"),
+    Command("workflow", HUMAN, "workflow"),
+    Command("team", HUMAN, "team"),
+    Command("check", HUMAN, "checks"),
+    Command("memory", HUMAN, "memory"),
+    Command("rules", HUMAN, "rules"),
+    Command("feedback", HUMAN, "feedback"),
+    Command("tasks", HUMAN, "workflow"),
+    Command("trace", HUMAN, "checks"),
+    Command("task", RECORD, "memory"),
+    Command("issue", RECORD, "memory"),
+    Command("event", RECORD, "memory"),
+    Command("fact", RECORD, "memory"),
+    Command("run", RECORD, "workflow"),
+    Command("handoff", RECORD, "workflow"),
+    Command("worktree", RECORD, "team"),
+    Command("commit-msg", HOOK, "checks"),
+    Command("commits", HOOK, "checks"),
+    Command("pr-order", HOOK, "checks"),
+    Command("context", HOOK, "materials"),
+    Command("team-board", HOOK, "team"),
+    Command("team-guard", HOOK, "team"),
+    Command("team-report", HOOK, "team"),
 )
+
+
+def _command_summaries() -> dict[str, str]:
+    return {
+        "init": t("폴더를 초기화하거나 공통 파일을 다시 만든다"),
+        "upgrade": t("초기화한 프로젝트를 새 ProjInit 버전으로 올린다"),
+        "help": t("주제별 도움말을 보여 준다"),
+        "status": t("지금 설정과 할 일을 한 화면에 보여 준다"),
+        "workflow": t("작업 방식(PR 단위, 질문 시점, 갱신 PR)을 보거나 바꾼다"),
+        "team": t("팀을 켜고 끄고, 역할과 작업자 칸을 보거나 바꾼다"),
+        "check": t("모든 검사와 프로젝트의 테스트를 한 번에 돌린다"),
+        "memory": t("지난 결정과 사건, 작업 기록을 찾는다"),
+        "rules": t("규칙의 쓰임을 세고 규칙 후보를 고른다"),
+        "feedback": t("개선 보고 모드를 바꾸고 초안을 다루고 보낸다"),
+        "tasks": t("작업의 상태와 지금 시작할 수 있는 작업을 보여 준다"),
+        "trace": t("문서 절과 코드를 잇는 포인터를 묻는다"),
+        "task": t("작업의 시작, 진행, 완료를 기록한다"),
+        "issue": t("이슈를 등록하고 닫는다"),
+        "event": t("사건 기록에 사건을 적는다"),
+        "fact": t("사실·결정 목록에 항목을 올리거나 대체한다"),
+        "run": t("자율 실행의 시작, 멈춤, 끝을 기록한다"),
+        "handoff": t("새 세션이 이어받을 작업 상태를 보여 준다"),
+        "worktree": t("git worktree에서 일할 준비를 점검한다"),
+        "commit-msg": t("커밋 메시지를 검사한다"),
+        "commits": t("커밋 제목과 PR 제목, 브랜치 이름을 검사한다"),
+        "pr-order": t("PR의 순서를 검사한다"),
+        "context": t("세션을 시작할 때의 안내를 만든다"),
+        "team-board": t("작업자에게 blackboard를 넣어 준다"),
+        "team-guard": t("작업자의 범위 밖 읽기와 쓰기를 막는다"),
+        "team-report": t("작업자의 보고를 검사한다"),
+    }
 
 _TEAM_VALUES: dict[str, Callable[[Config], object]] = {
     "team.enabled": lambda config: config.team.enabled,
@@ -127,12 +167,9 @@ _VALUES: dict[str, Callable[[Config], object]] = {
     "feedback.mode": lambda config: config.feedback,
     **_TEAM_VALUES,
 }
-_EMPTY = "(비어 있음)"
 _LIST_LIMIT = 8
-_HUMAN_TITLE = "사람이 쓰는 명령"
 _REGION_OPEN_RE = re.compile(r"<!-- projinit:help (\S+) -->")
 _REGION_CLOSE = "<!-- /projinit:help -->"
-_NEXT = "명령마다의 옵션은 `projinit <명령> --help`로, 주제별 도움말은 `projinit help`로 본다."
 
 
 def help_dir() -> Path:
@@ -190,8 +227,8 @@ def setting_value(config: Config, key: str) -> str:
         return "true" if value else "false"
     if isinstance(value, tuple):
         # A long list (the lead's write scope) would bury the other values; the settings file has it.
-        return f"{len(value)}개" if len(value) > _LIST_LIMIT else ", ".join(value) or _EMPTY
-    return str(value) or _EMPTY
+        return t("{count}개", count=len(value)) if len(value) > _LIST_LIMIT else ", ".join(value) or t("(비어 있음)")
+    return str(value) or t("(비어 있음)")
 
 
 def run_command(config: Config | None) -> str:
@@ -203,7 +240,7 @@ def run_command(config: Config | None) -> str:
 
 
 def _topic_table() -> list[str]:
-    lines = ["| 주제 | 제목 | 설명 |", "| --- | --- | --- |"]
+    lines = [t("| 주제 | 제목 | 설명 |"), "| --- | --- | --- |"]
     for key in TOPICS:
         title, summary = topic_heading(key)
         lines.append(f"| `{key}` | {title} | {summary} |")
@@ -215,8 +252,8 @@ def render_topic_list(config: Config | None = None) -> str:
 
     @doc: knowledge/semantic/design/Guide.md#31-projinit-help
     """
-    lines = ["# ProjInit 도움말", "", *_topic_table()]
-    lines += ["", f"`{COMMAND_MARK} help <주제>`로 자세히, `{COMMAND_MARK} status`로 지금 설정을 본다."]
+    lines = [t("# ProjInit 도움말"), "", *_topic_table()]
+    lines += ["", t("`{command} help <주제>`로 자세히, `{command} status`로 지금 설정을 본다.", command=COMMAND_MARK)]
     return "\n".join(lines).replace(COMMAND_MARK, run_command(config)) + "\n"
 
 
@@ -238,6 +275,10 @@ def _command_lines(kind: str) -> list[str]:
     return [f"  {command.name.ljust(width)}  {command.summary}" for command in commands]
 
 
+def _next_help() -> str:
+    return t("명령마다의 옵션은 `projinit <명령> --help`로, 주제별 도움말은 `projinit help`로 본다.")
+
+
 def usage() -> str:
     """Return the text of projinit --help: the commands people use, the ones agents use, then the hook ones.
 
@@ -245,20 +286,20 @@ def usage() -> str:
     """
     hooks = ", ".join(command.name for command in COMMANDS if command.kind == HOOK)
     lines = [
-        "ProjInit: 프로젝트에 문서와 코드의 규칙을 깔고, 에이전트가 그 규칙대로 일하게 한다.",
+        t("ProjInit: 프로젝트에 문서와 코드의 규칙을 깔고, 에이전트가 그 규칙대로 일하게 한다."),
         "",
-        "쓰는 법: projinit <명령> [옵션]",
+        t("쓰는 법: projinit <명령> [옵션]"),
         "",
-        _HUMAN_TITLE,
+        t("사람이 쓰는 명령"),
         *_command_lines(HUMAN),
         "",
-        "에이전트가 쓰는 명령",
+        t("에이전트가 쓰는 명령"),
         *_command_lines(RECORD),
         "",
-        "hook과 CI가 부르는 명령",
+        t("hook과 CI가 부르는 명령"),
         f"  {hooks}",
         "",
-        _NEXT,
+        _next_help(),
     ]
     return "\n".join(lines) + "\n"
 
@@ -268,7 +309,7 @@ def unknown_command(name: str) -> str:
 
     @doc: knowledge/semantic/design/Guide.md#32-projinit---help와-명령의-종류
     """
-    return "\n".join([f"모르는 명령: {name}", "", _HUMAN_TITLE, *_command_lines(HUMAN), "", _NEXT]) + "\n"
+    return "\n".join([t("모르는 명령: {name}", name=name), "", t("사람이 쓰는 명령"), *_command_lines(HUMAN), "", _next_help()]) + "\n"
 
 
 def _project_config(root: Path) -> Config | None:
@@ -287,9 +328,9 @@ def main(argv: list[str] | None = None) -> int:
     @doc: knowledge/semantic/design/Guide.md#31-projinit-help
     """
     use_utf8_streams()
-    parser = argparse.ArgumentParser(prog="projinit help", description="주제별 도움말을 보여 준다")
-    parser.add_argument("name", nargs="?", help="주제 열쇠나 명령 이름. 없으면 주제 목록")
-    parser.add_argument("--root", default=".", help="프로젝트 폴더(기본: 지금 폴더)")
+    parser = argparse.ArgumentParser(prog="projinit help", description=t("주제별 도움말을 보여 준다"))
+    parser.add_argument("name", nargs="?", help=t("주제 열쇠나 명령 이름. 없으면 주제 목록"))
+    parser.add_argument("--root", default=".", help=t("프로젝트 폴더(기본: 지금 폴더)"))
     args = parser.parse_args(argv)
     config = _project_config(Path(args.root).resolve())
     if args.name is None:
@@ -297,7 +338,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     key = find_topic(args.name)
     if key is None:
-        print(f"모르는 주제나 명령: {args.name}\n", file=sys.stderr)
+        print(t("모르는 주제나 명령: {name}", name=args.name) + "\n", file=sys.stderr)
         print(render_topic_list(config), end="", file=sys.stderr)
         return 1
     print(render_topic(key, config), end="")
@@ -313,7 +354,7 @@ class ReadmeError(Exception):
 
 def _commands_region() -> list[str]:
     rows = [f"| `projinit {command.name}` | {command.summary} |" for command in COMMANDS if command.kind == HUMAN]
-    return ["| 명령 | 하는 일 |", "| --- | --- |", *rows]
+    return [t("| 명령 | 하는 일 |"), "| --- | --- |", *rows]
 
 
 def _setup_region() -> list[str]:
@@ -336,7 +377,7 @@ def readme_region(name: str) -> str:
     @doc: knowledge/semantic/design/Guide.md#83-readme의-도움말-구역
     """
     if name not in README_REGIONS:
-        raise ReadmeError(f"모르는 구역: {name} ({', '.join(README_REGIONS)} 중 하나여야 함)")
+        raise ReadmeError(t("모르는 구역: {name} ({regions} 중 하나여야 함)", name=name, regions=", ".join(README_REGIONS)))
     # A README is read outside any project, so the command mark becomes the plain command.
     return "\n".join(README_REGIONS[name]()).replace(COMMAND_MARK, "projinit") + "\n"
 
@@ -357,7 +398,7 @@ def rewrite_readme(text: str) -> tuple[str, list[str]]:
             if opened:
                 region, old = opened.group(1), []
         elif opened:
-            raise ReadmeError(f"구역 {region}을 닫는 표시({_REGION_CLOSE})가 없음")
+            raise ReadmeError(t("구역 {region}을 닫는 표시({mark})가 없음", region=region, mark=_REGION_CLOSE))
         elif line.rstrip("\r\n") == _REGION_CLOSE:
             new = readme_region(region)
             # Git on Windows checks the README out with CRLF; the same text with other line ends is not a difference.
@@ -370,7 +411,7 @@ def rewrite_readme(text: str) -> tuple[str, list[str]]:
         else:
             old.append(line)
     if region is not None:
-        raise ReadmeError(f"구역 {region}을 닫는 표시({_REGION_CLOSE})가 없음")
+        raise ReadmeError(t("구역 {region}을 닫는 표시({mark})가 없음", region=region, mark=_REGION_CLOSE))
     return "".join(written), changed
 
 
@@ -380,9 +421,9 @@ def readme_main(argv: list[str] | None = None) -> int:
     @doc: knowledge/semantic/design/Guide.md#83-readme의-도움말-구역
     """
     use_utf8_streams()
-    parser = argparse.ArgumentParser(prog="python -m projinit.help", description="README의 도움말 구역을 원본에서 다시 쓴다")
-    parser.add_argument("--readme", required=True, type=Path, help="도움말 구역이 있는 파일")
-    parser.add_argument("--check", action="store_true", help="쓰지 않고, 원본과 다른 구역이 있으면 종료 코드 1")
+    parser = argparse.ArgumentParser(prog="python -m projinit.help", description=t("README의 도움말 구역을 원본에서 다시 쓴다"))
+    parser.add_argument("--readme", required=True, type=Path, help=t("도움말 구역이 있는 파일"))
+    parser.add_argument("--check", action="store_true", help=t("쓰지 않고, 원본과 다른 구역이 있으면 종료 코드 1"))
     args = parser.parse_args(argv)
     try:
         # newline="" keeps the line ends as they are, so the text outside the regions is not touched.
@@ -393,13 +434,13 @@ def readme_main(argv: list[str] | None = None) -> int:
         print(f"{args.readme}: {error}", file=sys.stderr)
         return 1
     if not changed:
-        print(f"{args.readme}: 도움말 구역이 원본과 같음")
+        print(t("{readme}: 도움말 구역이 원본과 같음", readme=args.readme))
         return 0
     if args.check:
-        print(f"{args.readme}: 원본과 다른 도움말 구역: {', '.join(changed)}", file=sys.stderr)
+        print(t("{readme}: 원본과 다른 도움말 구역: {changed}", readme=args.readme, changed=", ".join(changed)), file=sys.stderr)
         return 1
     args.readme.write_text(new, encoding="utf-8", newline="\n")
-    print(f"{args.readme}: 도움말 구역을 다시 씀: {', '.join(changed)}")
+    print(t("{readme}: 도움말 구역을 다시 씀: {changed}", readme=args.readme, changed=", ".join(changed)))
     return 0
 
 

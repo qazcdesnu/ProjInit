@@ -13,7 +13,7 @@ from pathlib import Path
 
 from projinit.config import Project
 from projinit.doclib import Problem, is_external, iter_prose_lines
-from projinit.lang import words
+from projinit.lang import t, words
 from projinit.managed import git_env
 
 # @doc: knowledge/semantic/design/Orca.md#42-형식
@@ -92,7 +92,7 @@ def fragment_path(project: Project, work_id: str) -> Path:
     """
     folder = fragments_dir(project)
     if not _ID_RE.fullmatch(work_id):
-        raise FragmentError([Problem(folder, 1, f"작업 ID 형식 오류: {work_id}")])
+        raise FragmentError([Problem(folder, 1, t("작업 ID 형식 오류: {work_id}", work_id=work_id))])
     return folder / f"{work_id}.md"
 
 
@@ -138,25 +138,25 @@ def parse_fragment(path: Path, text: str | None = None) -> tuple[Fragment | None
     @doc: knowledge/semantic/design/Orca.md#43-함수
     """
     if not _ID_RE.fullmatch(path.stem):
-        return None, [Problem(path, 1, f"기록 조각의 파일 이름이 작업 ID가 아님: {path.name}")]
+        return None, [Problem(path, 1, t("기록 조각의 파일 이름이 작업 ID가 아님: {name}", name=path.name))]
     if text is None:
         try:
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as error:
-            return None, [Problem(path, 1, f"기록 조각을 읽을 수 없음: {error}")]
+            return None, [Problem(path, 1, t("기록 조각을 읽을 수 없음: {error}", error=error))]
     headings = [(number, line) for number, line in iter_prose_lines(text) if line.startswith("## ")]
     if len(headings) != 1:
-        return None, [Problem(path, 1, f"기록 조각에는 '## <작업 ID> <제목>' 기록이 하나여야 함 ({len(headings)}개)")]
+        return None, [Problem(path, 1, t("기록 조각에는 '## <작업 ID> <제목>' 기록이 하나여야 함 ({count}개)", count=len(headings)))]
     start, heading = headings[0]
     match = _HEADING_RE.match(heading)
     if not match or match.group(1) != path.stem:
-        return None, [Problem(path, start, f"기록 조각의 제목이 파일 이름과 다름: '## {path.stem} <제목>'이어야 함")]
+        return None, [Problem(path, start, t("기록 조각의 제목이 파일 이름과 다름: '## {stem} <제목>'이어야 함", stem=path.stem))]
     lines = text.splitlines()
     at = next((index for index in range(start, len(lines)) if lines[index].strip()), start)
     table = words()
     state = re.match(rf"^- {re.escape(table.field_state)}:\s*(.*?)\s*$", lines[at]) if at < len(lines) else None
     if not state or state.group(1) not in table.fragment_states:
-        return None, [Problem(path, start, f"기록 조각의 첫 필드는 '- {table.field_state}: {table.running}'이나 '- {table.field_state}: {table.done}'여야 함")]
+        return None, [Problem(path, start, t("기록 조각의 첫 필드는 '- {field_state}: {running}'이나 '- {field_state}: {done}'여야 함", field_state=table.field_state, running=table.running, done=table.done))]
     block = _rebase_links(_trimmed([lines[start - 1], "", *lines[at + 1 :]]), FRAGMENT_DIR)
     return Fragment(path.stem, state.group(1), tuple(block)), []
 

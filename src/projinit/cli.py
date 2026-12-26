@@ -6,8 +6,10 @@
 import sys
 from collections.abc import Callable
 from importlib import import_module
+from pathlib import Path
 
 from projinit import board, check_commits, check_pr_order, guard, init, memory, records, report, run_checks, session_context, team, upgrade, workflow
+from projinit.config import CONFIG_FILE, ConfigError, load_config
 from projinit.system import use_utf8_streams
 
 _SUBCOMMANDS: dict[str, Callable[[list[str] | None], int]] = {
@@ -44,6 +46,16 @@ def _lazy(module: str, args: list[str]) -> int:
     return import_module(f"projinit.{module}").main(args)
 
 
+def _use_project_language(args: list[str]) -> None:
+    # The subcommand builds its --help and argument errors before it reads the settings, so read the language first.
+    root = Path(args[args.index("--root") + 1]) if "--root" in args[:-1] else Path(".")
+    if (root / CONFIG_FILE).is_file():
+        try:
+            load_config(root)
+        except (ConfigError, OSError, UnicodeDecodeError):
+            pass
+
+
 def _commit_msg(args: list[str]) -> int:
     # The message exists only at this stage, so the rule change gate checks what the commit keeps here.
     message = check_commits.main(["--message-file", *args])
@@ -56,6 +68,7 @@ def main(argv: list[str] | None = None) -> int:
     @doc: knowledge/semantic/design/Checkers.md#1-실행-방법
     @doc: knowledge/semantic/design/Learning.md#122-이어-붙인-곳
     @doc: knowledge/semantic/design/Guide.md#32-projinit---help와-명령의-종류
+    @doc: knowledge/semantic/design/Language.md#98-메시지-표
     """
     use_utf8_streams()
     arguments = sys.argv[1:] if argv is None else list(argv)
@@ -70,6 +83,7 @@ def main(argv: list[str] | None = None) -> int:
 
         print(unknown_command(name), end="", file=sys.stderr)
         return 2
+    _use_project_language(rest)
     return _SUBCOMMANDS[name](rest)
 
 

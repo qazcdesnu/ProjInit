@@ -10,6 +10,7 @@ from pathlib import Path
 
 from projinit.config import ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem, display_path, extract_links, is_external, resolve_link
+from projinit.lang import t
 
 # @doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기
 REFERENCE_DOC = "Reference.md"
@@ -59,9 +60,9 @@ def check_listed(project: Project) -> list[Problem]:
     list_doc = project.doc_path(LEGACY_DOC)
     shown = display_path(list_doc, project.root)
     if not list_doc.is_file():
-        return [Problem(files[0], 1, f"목록 문서 없음: {shown}")]
+        return [Problem(files[0], 1, t("목록 문서 없음: {shown}", shown=shown))]
     return [
-        Problem(path, 1, f"목록 문서에 없는 자료: {shown}에 링크 필요")
+        Problem(path, 1, t("목록 문서에 없는 자료: {shown}에 링크 필요", shown=shown))
         for path in unlisted_files(project.legacy_dir, list_doc)
     ]
 
@@ -88,7 +89,7 @@ def check_legacy_frozen(project: Project) -> list[Problem]:
     for line in status.stdout.splitlines():
         for relative in line[3:].split(" -> "):
             if any(relative == folder or relative.startswith(f"{folder}/") for folder in committed):
-                problems.append(Problem(root / relative, 1, "커밋된 기존 프로젝트를 바꿈: 기존 프로젝트는 고치지 않는다"))
+                problems.append(Problem(root / relative, 1, t("커밋된 기존 프로젝트를 바꿈: 기존 프로젝트는 고치지 않는다")))
     return problems
 
 
@@ -103,7 +104,7 @@ def check_private(project: Project) -> list[Problem]:
         return []
     private = project.config.private.strip("/")
     tracked = _git(root, "-c", "core.quotePath=false", "ls-files", "--", f"{private}/").stdout.splitlines()
-    problems = [Problem(root / path, 1, "로컬 자료가 git에 추적됨: git rm --cached로 빼고 커밋하지 않는다") for path in tracked if path]
+    problems = [Problem(root / path, 1, t("로컬 자료가 git에 추적됨: git rm --cached로 빼고 커밋하지 않는다")) for path in tracked if path]
     relative = [path.relative_to(root).as_posix() for path in files]
     ignored = subprocess.run(
         ["git", "-C", str(root), "check-ignore", "--no-index", "-z", "--stdin"],
@@ -113,7 +114,7 @@ def check_private(project: Project) -> list[Problem]:
     ).stdout.decode("utf-8").split("\0")
     if set(relative) - set(ignored):
         problems.append(
-            Problem(project.private_dir, 1, f"로컬 자료가 git에서 빠지지 않음: .gitignore에 /{private}/를 더한다")
+            Problem(project.private_dir, 1, t("로컬 자료가 git에서 빠지지 않음: .gitignore에 /{private}/를 더한다", private=private))
         )
     return problems
 
@@ -125,7 +126,7 @@ def check_nested_git(project: Project) -> list[Problem]:
     """
     if not project.legacy_dir.is_dir():
         return []
-    return [Problem(path, 1, "기존 프로젝트 안의 .git: 빼고 넣는다") for path in sorted(project.legacy_dir.rglob(".git"))]
+    return [Problem(path, 1, t("기존 프로젝트 안의 .git: 빼고 넣는다")) for path in sorted(project.legacy_dir.rglob(".git"))]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -144,10 +145,10 @@ def main(argv: list[str] | None = None) -> int:
     for problem in problems:
         print(problem.format(root))
     if problems:
-        print(f"check_materials: 문제 {len(problems)}건")
+        print(t("check_materials: 문제 {count}건", count=len(problems)))
         return 1
     counts = (len(material_files(project.reference_dir)), len(material_files(project.legacy_dir)))
-    print(f"check_materials: 통과 (참고 자료 {counts[0]}개, 기존 프로젝트 파일 {counts[1]}개)")
+    print(t("check_materials: 통과 (참고 자료 {reference}개, 기존 프로젝트 파일 {legacy}개)", reference=counts[0], legacy=counts[1]))
     return 0
 
 

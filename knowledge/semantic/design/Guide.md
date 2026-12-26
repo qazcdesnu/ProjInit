@@ -292,7 +292,7 @@ T3과 T4는 T2에 기댄다. T3과 T4는 서로 기대지 않는다. T5는 T2~T4
 - [cli.main](../../../src/projinit/cli.py#main): 인자가 없거나 `-h`, `--help`면 `usage()`를 출력하고 종료 코드 0이다. 모르는 명령이면 `unknown_command()`를 표준 오류에 적고 종료 코드 2다. 그 밖에는 남은 인자를 하위 명령에 그대로 넘긴다. argparse를 쓰지 않아 하위 명령의 `--help`는 하위 명령이 받는다.
 
 - [StatusLine](../../../src/projinit/status.py#StatusLine): 줄 하나. 열쇠, 이름, 보일 글, `--json`의 값, 도움말 주제. 검토 대기와 진행 중의 주제는 `workflow`다.
-- [read_status](../../../src/projinit/status.py#read_status): 여덟 줄을 차례로 읽는다. 한 줄을 읽다 어떤 예외가 나도 그 줄만 [UNKNOWN](../../../src/projinit/status.py#UNKNOWN)(`확인하지 못함`)이고 값은 `null`이다.
+- [read_status](../../../src/projinit/status.py#read_status): 여덟 줄을 차례로 읽는다. 한 줄을 읽다 어떤 예외가 나도 그 줄만 [unknown](../../../src/projinit/status.py#unknown)의 글(`확인하지 못함`)이고 값은 `null`이다.
   - 버전: 설정에 버전이 없으면(실행 명령을 지정한 프로젝트) 실행 중인 패키지의 버전이다. 새 버전은 `최신`, `새 버전 <x.y.z>이 있음`, `새 버전 확인하지 못함`, `--offline`이면 `새 버전은 묻지 않음`이다.
   - 팀: 끄면 `끔`, 켜면 역할 수와 작업자 칸 수.
   - 자료 폴더: 폴더마다 파일 수(`.git` 안은 빼고).

@@ -21,11 +21,17 @@ from projinit.config import (
     report_config_error,
     slot_names,
 )
+from projinit.lang import t
 
 # @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
 EVALUATOR = "evaluator"
 # @doc: knowledge/semantic/design/Team.md#161-실험-기능
-EXPERIMENTAL_NOTICE = "팀은 실험 기능이다. 설정과 hook, 역할 본문, 보고 형식이 1.x 안에서 바뀔 수 있고 1.0 호환성 약속에 들지 않는다."
+# @doc: knowledge/semantic/design/Language.md#98-메시지-표
+def experimental_notice() -> str:
+    """Return the notice that the team is an experiment outside the 1.0 compatibility promise."""
+    return t("팀은 실험 기능이다. 설정과 hook, 역할 본문, 보고 형식이 1.x 안에서 바뀔 수 있고 1.0 호환성 약속에 들지 않는다.")
+
+
 # @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
 DEFAULT_LEAD_PATHS = (
     "{knowledge}/prospective/**",
@@ -189,17 +195,17 @@ def set_team_enabled(project: Project, enabled: bool) -> list[str]:
 
     code = _write(project.root, replace(project.config.team, enabled=enabled))
     if code:
-        raise ConfigError("팀 설정을 쓰지 못함")
+        raise ConfigError(t("팀 설정을 쓰지 못함"))
     changed = []
     if enabled and project.config.pr_unit == "task":
         problem = branch_problem(project.root, "milestone")
         if problem:
-            print(f"team: PR 단위를 milestone으로 바꾸지 못했다: {problem}")
-            print("team: 마일스톤 브랜치에서 `projinit workflow --pr-unit milestone`으로 바꾼다 (팀 규칙 2절).")
+            print(t("team: PR 단위를 milestone으로 바꾸지 못했다: {problem}", problem=problem))
+            print(t("team: 마일스톤 브랜치에서 `projinit workflow --pr-unit milestone`으로 바꾼다 (팀 규칙 2절)."))
         else:
             path = project.root / CONFIG_FILE
             path.write_text(set_workflow_value(path.read_text(encoding="utf-8"), "pr_unit", "milestone"), encoding="utf-8", newline="\n")
-            print("team: 여러 작업을 함께 맡기도록 PR 단위를 milestone으로 바꿨다 (팀 규칙 2절).")
+            print(t("team: 여러 작업을 함께 맡기도록 PR 단위를 milestone으로 바꿨다 (팀 규칙 2절)."))
             changed.append(CONFIG_FILE)
     return changed + refresh_common(load_project(project.root))
 
@@ -215,24 +221,24 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="projinit team", description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))
     commands = parser.add_subparsers(dest="command")
-    commands.add_parser("on", help="팀을 켜고 공통 파일을 다시 만든다")
-    commands.add_parser("off", help="팀을 끄고 공통 파일을 다시 만든다")
-    settings = commands.add_parser("set", help="리드 쓰기 범위, 공통 읽기, 평가자 모델, 작업자 칸 수, 격리 방식을 바꾼다")
+    commands.add_parser("on", help=t("팀을 켜고 공통 파일을 다시 만든다"))
+    commands.add_parser("off", help=t("팀을 끄고 공통 파일을 다시 만든다"))
+    settings = commands.add_parser("set", help=t("리드 쓰기 범위, 공통 읽기, 평가자 모델, 작업자 칸 수, 격리 방식을 바꾼다"))
     settings.add_argument("--lead-paths", nargs="*")
     settings.add_argument("--shared-read", nargs="*")
     settings.add_argument("--evaluator-model")
     settings.add_argument("--slots", type=int)
-    settings.add_argument("--isolation", choices=TEAM_ISOLATIONS, help="작업자를 같은 작업 트리(none)나 git worktree(worktree)에서 띄운다")
-    role = commands.add_parser("role", help="역할을 더하거나 바꾸거나 지운다")
+    settings.add_argument("--isolation", choices=TEAM_ISOLATIONS, help=t("작업자를 같은 작업 트리(none)나 git worktree(worktree)에서 띄운다"))
+    role = commands.add_parser("role", help=t("역할을 더하거나 바꾸거나 지운다"))
     role_commands = role.add_subparsers(dest="role_command", required=True)
-    add = role_commands.add_parser("add", help="역할을 더하거나 바꾼다")
+    add = role_commands.add_parser("add", help=t("역할을 더하거나 바꾼다"))
     add.add_argument("name")
     add.add_argument("--paths", nargs="+")
     add.add_argument("--description")
     add.add_argument("--read", nargs="*")
     add.add_argument("--model")
-    add.add_argument("--slot", help="이 역할을 맡을 작업자 칸(worker-<k>). 새 역할에 주지 않으면 빈 칸을 받는다")
-    remove = role_commands.add_parser("remove", help="역할을 지운다")
+    add.add_argument("--slot", help=t("이 역할을 맡을 작업자 칸(worker-<k>). 새 역할에 주지 않으면 빈 칸을 받는다"))
+    remove = role_commands.add_parser("remove", help=t("역할을 지운다"))
     remove.add_argument("name")
     args = parser.parse_args(argv)
     root = args.root.resolve()
@@ -247,7 +253,7 @@ def main(argv: list[str] | None = None) -> int:
         except ConfigError as error:
             return report_config_error(error)
         for relative in changed:
-            print(f"다시 씀: {relative}")
+            print(t("다시 씀: {relative}", relative=relative))
         project = load_project(root)
     if args.command == "set":
         changes = {
@@ -268,24 +274,24 @@ def main(argv: list[str] | None = None) -> int:
         from projinit.init import write_team_agents
 
         for action in write_team_agents(project):
-            print(f"다시 씀: {action.path}")
+            print(t("다시 씀: {path}", path=action.path))
     if args.command == "role":
         roles = {role.name: role for role in team.roles}
         if args.role_command == "remove":
             if args.name not in roles:
-                print(f"team: 역할 없음: {args.name}")
+                print(t("team: 역할 없음: {name}", name=args.name))
                 return 1
             del roles[args.name]
         else:
             current = roles.get(args.name)
             if current is None and not args.paths:
-                print(f"team: 새 역할 {args.name}에는 --paths가 있어야 한다")
+                print(t("team: 새 역할 {name}에는 --paths가 있어야 한다", name=args.name))
                 return 1
             if current is None and not args.slot:
                 used = {role.slot for role in roles.values()}
                 free = [name for name in slot_names(team) if name not in used]
                 if not free:
-                    print(f"team: 빈 작업자 칸 없음. team set --slots로 칸을 늘리거나 역할을 지운다")
+                    print(t("team: 빈 작업자 칸 없음. team set --slots로 칸을 늘리거나 역할을 지운다"))
                     return 1
                 args.slot = free[0]
             current = current or Role(args.name)
@@ -308,7 +314,7 @@ def main(argv: list[str] | None = None) -> int:
         from projinit.init import write_team_agents
 
         for action in write_team_agents(project):
-            print(f"다시 씀: {action.path}")
+            print(t("다시 씀: {path}", path=action.path))
     _show(project)
     return 0
 
@@ -330,15 +336,15 @@ def _write(root: Path, team: TeamConfig) -> int:
 
 def _show(project: Project) -> None:
     team = project.config.team
-    print(f"team: {EXPERIMENTAL_NOTICE}")
+    print(f"team: {experimental_notice()}")
     print(f"enabled = {'true' if team.enabled else 'false'}")
     print(f"lead_paths = {', '.join(lead_paths(project))}")
     print(f"shared_read = {', '.join(shared_read(project))}")
-    print(f"{EVALUATOR}: 모델 {team.evaluator_model or '리드와 같음'}")
-    print(f"작업자 칸: {', '.join(slot_names(team))}")
-    print(f"isolation = {team.isolation}" + (" (Agent 도구에 isolation: \"worktree\"를 넘겨 띄운다)" if team.isolation == "worktree" else ""))
+    print(t("{evaluator}: 모델 {model}", evaluator=EVALUATOR, model=team.evaluator_model) if team.evaluator_model else t("{evaluator}: 모델 리드와 같음", evaluator=EVALUATOR))
+    print(t("작업자 칸: {slots}", slots=", ".join(slot_names(team))))
+    print(f"isolation = {team.isolation}" + (t(' (Agent 도구에 isolation: "worktree"를 넘겨 띄운다)') if team.isolation == "worktree" else ""))
     for role in team.roles:
         extra = f"; read {', '.join(role.read)}" if role.read else ""
         model = f"; model {role.model}" if role.model else ""
         print(f"role {role.name} ({role.slot}): paths {', '.join(role.paths)}{extra}{model}" + (f" ({role.description})" if role.description else ""))
-    print(f"어느 역할에도 속하지 않는 추적 파일: {len(unowned_files(project))}개")
+    print(t("어느 역할에도 속하지 않는 추적 파일: {count}개", count=len(unowned_files(project))))

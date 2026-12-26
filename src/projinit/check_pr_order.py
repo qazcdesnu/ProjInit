@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from projinit.doclib import Problem
+from projinit.lang import t
 
 
 def _is_ancestor(root: Path, commit: str) -> bool:
@@ -40,16 +41,16 @@ def main(argv: list[str] | None = None) -> int:
     root = args.root.resolve()
     open_prs = json.loads(args.open_prs.read_text(encoding="utf-8"))
     problems = [
-        Problem(Path(f"PR #{args.pr}"), 1, f"PR #{pr['number']} ({pr['headRefName']})를 포함하지 않음")
+        Problem(Path(f"PR #{args.pr}"), 1, t("PR #{number} ({branch})를 포함하지 않음", number=pr['number'], branch=pr['headRefName']))
         for pr in missing_earlier_prs(root, open_prs, args.pr)
     ]
     for problem in problems:
         print(problem.format(root))
     if problems:
-        print(f"check_pr_order: 문제 {len(problems)}건")
+        print(t("check_pr_order: 문제 {count}건", count=len(problems)))
         return 1
     earlier = sum(pr["number"] < args.pr for pr in open_prs)
-    print(f"check_pr_order: 통과 (앞선 열린 PR {earlier}개 포함)")
+    print(t("check_pr_order: 통과 (앞선 열린 PR {earlier}개 포함)", earlier=earlier))
     return 0
 
 

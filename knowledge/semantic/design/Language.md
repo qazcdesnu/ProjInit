@@ -251,7 +251,7 @@
 
 ## 9. 구현
 
-9.1절부터 9.6절은 M21-T2가, 9.7절은 M21-T3이 만든 것이다. 영어 메시지는 M21-T4가 채운다.
+9.1절부터 9.6절은 M21-T2가, 9.7절은 M21-T3이, 9.8절은 M21-T4가 만든 것이다.
 
 ### 9.1 언어 패키지
 
@@ -282,7 +282,7 @@
 
 - [init_project](../../../src/projinit/init.py#init_project)가 `language` 인자를 받는다. 주지 않으면 `detect`의 값이다. 그 언어의 템플릿 폴더가 없으면 아무것도 쓰기 전에 `InitError`를 낸다. 메시지는 언어의 이름과 없는 폴더(`templates/<언어>`)를 알린다. 폴더가 있으면 `use`로 지금 언어를 바꾸고 만든다.
 - 설정 템플릿(`templates/<언어>/projinit.toml`)에 빈 자리 `language`가 있고 `init_project`가 고른 언어를 넣는다. 그래서 `init`은 언제나 `language`를 적는다.
-- `projinit init --language ko|en`. 주지 않으면 `detect`의 값이다. 만든 뒤 [LANGUAGE_NOTE](../../../src/projinit/init.py#LANGUAGE_NOTE)의 글로 고른 언어와 바꾸는 방법을 한 줄로 알린다. `--refresh-common`과 함께 주면 오류다.
+- `projinit init --language ko|en`. 주지 않으면 `detect`의 값이다. 만든 뒤 [language_note](../../../src/projinit/init.py#language_note)의 글로 고른 언어와 바꾸는 방법을 한 줄로 알린다. `--refresh-common`과 함께 주면 오류다.
 
 ### 9.5 템플릿 검사
 
@@ -296,6 +296,7 @@
 - [tests/__init__.py](../../../tests/__init__.py)가 `PROJINIT_LANGUAGE=ko`를 둔다. 테스트가 띄우는 하위 프로세스도 이 값을 물려받는다.
 - `tests/support.py`의 `RepoTestCase`는 테스트마다 앞뒤로 `use(None)`을 불러, 한 테스트가 읽은 설정의 언어가 다음 테스트에 남지 않게 한다.
 - [tests/unit/test_lang.py](../../../tests/unit/test_lang.py)가 2절, 3절, 이 절을 본다. 영어 템플릿이 필요한 테스트는 한국어 폴더를 베껴 규칙 문서 하나만 고친 임시 폴더를 `TEMPLATES_ROOT`로 준다.
+- 6절 표의 템플릿 행은 M21-T5가 만든 [tests/unit/test_language_parity.py](../../../tests/unit/test_language_parity.py)가 본다. [TemplateParityTest](../../../tests/unit/test_language_parity.py#TemplateParityTest)는 두 템플릿 폴더의 파일 목록, 규칙 문서의 제목과 절 번호, 빈 자리·코드 블록·보호 표시·표의 행 수, 문서가 링크하는 파일, skill 이름, 언어와 무관한 파일, 영어 템플릿의 한글을, [EnglishProjectTest](../../../tests/unit/test_language_parity.py#EnglishProjectTest)는 영어로 초기화한 빈 프로젝트가(팀을 켠 것도) 검사기를 통과하는지를 본다.
 - 설정 키 `projinit.language`는 도움말이 없어도 되는 키(`help.UNGUIDED`)에 넣었다. 도움말의 처음 설정 주제에 언어를 적는 일(2.4절)은 영어 도움말과 함께 M21-T6이 한다.
 
 ### 9.7 낱말 표
@@ -311,3 +312,18 @@
 - [WORD_GROUPS](../../../src/projinit/lang/table.py#WORD_GROUPS): 한 문서의 같은 자리에 함께 쓰이는 낱말의 이름을 묶은 것이다(작업 기록의 절, 사건의 필드, 사건 종류 같은 것). 테스트가 묶음마다 한 낱말이 다른 낱말의 앞부분인지 본다. 한국어의 `작업`과 `작업자`(평가의 필드)만 예외다. 한국어 값은 바꾸지 않기로 했고, 평가는 필드 이름 전체로 읽기 때문이다.
 - 낱말 표로 옮긴 것은 문서, 커밋 메시지, 설정 파일에서 읽거나 거기에 쓰는 글이다. 명령의 출력과 검사기의 문제 설명에만 나오는 글(낱말을 말하는 메시지 포함)은 메시지이고 M21-T4가 옮긴다. 다음도 메시지로 남겼다: `rules candidates`가 출력에만 쓰는 후보 종류(`고치기`, `더하기`, `지우기`), 갱신 미리 보기의 동작 이름(`쓰기`, `병합`, `질문`, `지움`, `이전`), 신호 열쇠의 자리표시(`<값>`, `<경로>`).
 - [tests/unit/test_words.py](../../../tests/unit/test_words.py)가 본다: 두 표가 같은 이름을 가진다, 빈 값이 없다, 영어 표에 한글이 없다, 두 언어의 글이 같은 `{이름}` 자리를 가진다, 묶음 안에서 앞부분이 겹치지 않는다, 표의 앵커와 템플릿이 맞춰야 하는 줄이 그 언어의 템플릿에 있다(템플릿 폴더가 있는 언어만), macOS의 시스템 언어 읽기. 그리고 `language = "en"`인 임시 프로젝트에 영어 낱말로 쓴 문서를 두고 4절의 흐름을 돌린다: 작업 시작·기록·완료·취소와 보관, 이슈, 사건(반려 포함), 사실 더하기와 대체, 검토 대기 항목과 규칙 후보, 자율 실행 기록, 커밋 제목, 보호 표시와 선택 링크, 포인터 확인 줄, blackboard와 보고·평가, 기록 조각과 개선 보고 초안, hook의 상태 글.
+
+### 9.8 메시지 표
+
+5.1절을 구현한다.
+
+- 모양: [en.MESSAGES](../../../src/projinit/lang/en.py#MESSAGES)는 한국어 글(열쇠)에서 영어 글로 가는 사전이다. 모듈마다 모아 적는다. [ko.MESSAGES](../../../src/projinit/lang/ko.py#MESSAGES)는 비어 있다. 두 글은 같은 `{이름}` 자리를 가진다. 글자 그대로의 중괄호는 `{{`, `}}`로 적는다. [t](../../../src/projinit/lang/__init__.py#t)의 첫 인자는 위치로만 받으므로 값의 이름으로 `key`도 쓸 수 있다.
+- 쓰는 법: `t("<한국어 글>", 이름=값)`. 열쇠는 언제나 글자 그대로다. 메시지를 조각으로 이어 붙이지 않고 문장 하나를 열쇠 하나로 둔다. 갈래마다 글이 다르면(`만들었다`/`이미 만들어 두었다`) 열쇠를 둘로 나눈다. 낱말(필드 이름, `(진행 중)`, `멈춤`, `없음` 같은 것)은 `words()`의 값을 값으로 넣는다. 그래서 영어 글은 낱말 표가 바뀌어도 따라간다.
+- 모듈을 불러올 때 만들어 두는 메시지는 없다. 불러올 때의 언어가 굳기 때문이다. 메시지였던 상수는 함수가 됐다: [language_note](../../../src/projinit/init.py#language_note), [start_hint](../../../src/projinit/init.py#start_hint), [codex_start_hint](../../../src/projinit/init.py#codex_start_hint), [next_step](../../../src/projinit/upgrade.py#next_step), [dry_run_note](../../../src/projinit/upgrade.py#dry_run_note), [upgrade_pr_hint](../../../src/projinit/workflow.py#upgrade_pr_hint), [experimental_notice](../../../src/projinit/team.py#experimental_notice), [unknown](../../../src/projinit/status.py#unknown). 열쇠로 찾는 메시지 표(`help.UNGUIDED`, `run_checks.FIX_HINTS`)는 [MessageTable](../../../src/projinit/lang/__init__.py#MessageTable)이다. 읽을 때마다 함수를 불러 지금 언어로 만든다. `help.Command`의 `summary`는 읽을 때 지금 언어로 돌려주는 속성이다.
+- 코드가 비교에 쓰던 글은 언어와 무관한 값으로 바꾸고 보일 때만 옮긴다: 갱신 미리 보기의 동작(`init.WRITE` 등은 `write`, `merge`, `question`, `delete`, `migrate`이고 `FileAction.label`이 이름을 돌려준다), 포인터 쌍의 방향(`trace.DOC_TO_CODE` 등은 `doc-to-code`, `code-to-doc`, `both`이고 출력과 JSON은 `PointerPair.direction_label`을 쓴다). 그래서 한국어 출력은 전과 같다. `rules candidates`의 후보 종류는 한 프로세스 안에서만 비교하므로 `t`의 값을 그대로 쓴다.
+- 하위 명령은 설정을 읽기 전에 `--help`와 인자 오류를 만든다. 그래서 [cli.main](../../../src/projinit/cli.py#main)은 하위 명령을 부르기 전에 `--root`(없으면 지금 폴더)에 설정 파일이 있으면 읽어 지금 언어를 그 프로젝트의 언어로 바꾼다. 읽지 못하면 그대로 둔다. 프로젝트 밖의 `projinit --help`와 없는 명령의 안내는 2.2절의 언어다.
+- 개선 보고 링크([issue_link](../../../src/projinit/feedback.py#issue_link))는 언어마다 이 저장소의 이슈 양식을 고른다: 한국어 `feedback.yml`, 영어 `feedback-en.yml`. 칸 ID는 같다.
+- 옮기지 않는 한국어: docstring과 주석, `migrate.py`와 `migrations.py`(옛 이전 단계는 한국어 프로젝트에만 돈다, 7절), 기억 검색의 조사 떼기(`memory.korean_stem`과 그 낱말).
+- 영어 글은 영어 규칙 문서의 출력 예와 같게 쓴다(검증 도구의 `parse failed`, `projinit.toml:<line>: settings error: <message>`, `PR #<n>:1: does not include PR #<n> (<branch>)`). 규칙 문서의 절은 영어 문서 이름과 절 번호로 가리킨다(`task management rules 4.9`).
+- 새 메시지를 더할 때: (1) 코드에 `t("<한국어 글>", 이름=값)`을 쓴다. (2) `lang/en.py`의 `MESSAGES`에 같은 열쇠와 영어 글을 더한다. 영어는 쉬운 낱말과 짧은 문장으로 쓰고 낱말은 영어 낱말 표의 것을 쓴다. (3) 메시지를 지우거나 고치면 표의 열쇠도 지우거나 고친다. 아래 테스트가 빠진 열쇠와 남은 열쇠를 잡는다.
+- [tests/unit/test_messages.py](../../../tests/unit/test_messages.py)가 본다: 모든 `t`의 첫 인자가 글자 그대로이고 그 `{이름}`이 넘긴 값의 이름과 같다, 코드의 열쇠와 영어 표의 열쇠가 같다, 영어 글이 열쇠와 같은 `{이름}`을 가지고 한글이 없다, `src/projinit/*.py`의 한글 문자열이 위의 옮기지 않는 것과 `t`의 열쇠뿐이다, 없는 열쇠는 한국어로 보인다, `MessageTable`이 읽을 때의 언어로 만든다. 그리고 영어로 초기화한 프로젝트에서 커밋 검사기의 문제 설명, `task start`의 오류, Stop hook의 안내가 영어이고 개선 보고 링크가 `feedback-en.yml`을 쓰는 것, `PROJINIT_LANGUAGE=en`인 프로젝트 밖의 `projinit --help`가 영어인 것을 본다.

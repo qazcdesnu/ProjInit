@@ -325,7 +325,7 @@ v0.6.1까지는 작업자를 동시에 띄우는 장치(작업자 칸, 백그라
 ### 16.1 실험 기능
 
 - 팀은 실험 기능이다(S10). 1.0 호환성 약속에서 빠지므로 `[team]` 설정, 팀 hook, 역할 본문, 보고·평가 형식은 1.x 안에서 바뀔 수 있다.
-- 알리는 곳: `team` 명령의 출력 첫 줄([EXPERIMENTAL_NOTICE](../../../src/projinit/team.py#EXPERIMENTAL_NOTICE), `team on`과 값 없는 `team`이 모두 출력한다)과 팀 skill 셋(`team-setup`, `team-assign`, `team-review`)의 첫 문단. README와 팀 규칙은 리드가 고친다.
+- 알리는 곳: `team` 명령의 출력 첫 줄([experimental_notice](../../../src/projinit/team.py#experimental_notice), `team on`과 값 없는 `team`이 모두 출력한다)과 팀 skill 셋(`team-setup`, `team-assign`, `team-review`)의 첫 문단. README와 팀 규칙은 리드가 고친다.
 
 ### 16.2 worktree 격리
 
@@ -373,7 +373,7 @@ v0.6.1까지는 작업자를 동시에 띄우는 장치(작업자 칸, 백그라
 
 ### 16.4 구현
 
-- [EXPERIMENTAL_NOTICE](../../../src/projinit/team.py#EXPERIMENTAL_NOTICE): `team` 명령이 처음에 출력하는 실험 기능 알림. [main](../../../src/projinit/team.py#main)은 `team set --isolation`을 받고 지금 설정에 `isolation`을 출력하며, [render_team_section](../../../src/projinit/team.py#render_team_section)은 `isolation`을 적는다. 명령이 `[team]`을 다시 쓸 때 격리 설정을 잃지 않게 하기 위해서다.
+- [experimental_notice](../../../src/projinit/team.py#experimental_notice): `team` 명령이 처음에 출력하는 실험 기능 알림. [main](../../../src/projinit/team.py#main)은 `team set --isolation`을 받고 지금 설정에 `isolation`을 출력하며, [render_team_section](../../../src/projinit/team.py#render_team_section)은 `isolation`을 적는다. 명령이 `[team]`을 다시 쓸 때 격리 설정을 잃지 않게 하기 위해서다.
 - [linked_worktrees](../../../src/projinit/guard.py#linked_worktrees): 이 저장소의 연결된 worktree 루트를 깊은 것부터 돌려준다. 프로젝트 루트 자신은 뺀다.
 - [locate](../../../src/projinit/guard.py#locate): 절대 경로 하나를 받아 그 경로를 담는 연결된 worktree와 그 기준 상대 경로를 돌려준다. `isolation = "worktree"`일 때만 worktree를 본다.
 - [agent_worktree](../../../src/projinit/guard.py#agent_worktree): hook 입력으로 그 작업자의 worktree를 돌려준다. 입력의 `cwd`, 그다음 범위 hook이 적은 기록 순서다.

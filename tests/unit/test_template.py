@@ -9,7 +9,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 from tests.support import RepoTestCase
-from projinit import check_docs, check_tasks, template
+from projinit import check_docs, check_tasks, lang, template
 from projinit.doclib import extract_links, is_external, resolve_link
 from projinit.config import Config
 from projinit.template import AGENT_FILES, COMMON_FILES, INITIAL_FILES, TemplateError, common_files, render, render_common, template_dir, UPGRADE_FILES
@@ -116,9 +116,13 @@ class RuleBudgetTest(unittest.TestCase):
     """@doc: knowledge/semantic/design/Templates.md#11-규칙-문서-크기-예산"""
 
     def test_rule_documents_stay_within_budget(self) -> None:
-        folder = Path(template.__file__).parent / "templates" / "ko" / "knowledge" / "procedural"
-        total = sum(len(path.read_text(encoding="utf-8").encode("utf-8")) for path in folder.glob("*.md"))
-        self.assertLessEqual(total, template.RULE_DOCS_BUDGET, f"공통 규칙 문서 {total}바이트가 예산 {template.RULE_DOCS_BUDGET}바이트를 넘음")
+        self.assertEqual(set(template.RULE_DOCS_BUDGET), set(lang.LANGUAGES))
+        for language, budget in template.RULE_DOCS_BUDGET.items():
+            folder = template.template_dir(language) / "knowledge" / "procedural"
+            with self.subTest(language=language):
+                self.assertTrue(folder.is_dir(), folder)
+                total = sum(len(path.read_text(encoding="utf-8").encode("utf-8")) for path in folder.glob("*.md"))
+                self.assertLessEqual(total, budget, f"{language} 공통 규칙 문서 {total}바이트가 예산 {budget}바이트를 넘음")
 
 
 class OrcaFilesTest(RepoTestCase):

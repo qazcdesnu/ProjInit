@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from projinit.config import CONFIG_FILE, Project
-from projinit.lang import words
+from projinit.lang import t, words
 from projinit.template import AGENTS_DIR, common_files, render_common, render_values, team_agent_files
 
 # @doc: knowledge/semantic/design/Templates.md#103-관리-파일과-기준본
@@ -138,7 +138,7 @@ def merge_texts(user: str, base: str, new: str, relative: str) -> tuple[str, boo
             encoding="utf-8",
         )
     if merged.returncode < 0 or merged.returncode > 127:
-        raise RuntimeError(f"git merge-file 실패: {merged.stderr.strip()}")
+        raise RuntimeError(t("git merge-file 실패: {detail}", detail=merged.stderr.strip()))
     result, conflict = merged.stdout, merged.returncode > 0
     if not conflict and relative.endswith(".json"):
         try:

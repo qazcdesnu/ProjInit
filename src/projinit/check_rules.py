@@ -16,7 +16,7 @@ from pathlib import Path
 from projinit.check_tasks import REVIEW_DOC, parse_reviews
 from projinit.config import CLAUDE_ENTRY, CONFIG_FILE, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem, display_path, extract_links, is_external, iter_prose_lines, resolve_link
-from projinit.lang import words
+from projinit.lang import t, words
 from projinit.managed import BASE_DIR
 from projinit.rule_ids import numbered_headings
 from projinit.signals import check_fail_entries, report_signals, staged_blobs, upgrade_commit_blobs
@@ -38,10 +38,6 @@ _CODE_SPAN_RE = re.compile(r"(`+)(.+?)\1")
 _COMMAND_RE = re.compile(r"(?:<projinit>|(?<![\w<./-])projinit)((?: [a-z][a-z0-9-]*){1,2})")
 _PATH_END_RE = re.compile(r"\.[A-Za-z]+$")
 _HEADING_RE = re.compile(r"^\s{0,3}(#{1,6})\s+\S")
-_APPROVAL_HINT = (
-    "규칙을 지우거나 보호된 절을 바꾸려면 검토 대기 목록에서 사용자가 결정한 규칙 후보를 "
-    "커밋 메시지에 '규칙 후보: R<n>' 줄로 적는다"
-)
 
 
 def is_rule_doc(project: Project, relative: str) -> bool:
@@ -167,10 +163,10 @@ def size_problems(project: Project, change: RuleChange, base: int) -> list[Probl
     where = project.root / max(growths, key=lambda name: growths[name])
     problems = []
     if growth > COMMIT_GROWTH:
-        problems.append(Problem(where, 1, f"규칙 문서를 한 커밋에 {growth}바이트 늘림: {COMMIT_GROWTH}바이트까지"))
+        problems.append(Problem(where, 1, t("규칙 문서를 한 커밋에 {growth}바이트 늘림: {commit_growth}바이트까지", growth=growth, commit_growth=COMMIT_GROWTH)))
     total = change.head_total + growth
     if base > 0 and growth > 0 and total > base * SIZE_RATIO:
-        problems.append(Problem(where, 1, f"규칙 문서 전체 {total}바이트가 기준본 {base}바이트의 {SIZE_RATIO}배를 넘는데 더 늘림"))
+        problems.append(Problem(where, 1, t("규칙 문서 전체 {total}바이트가 기준본 {base}바이트의 {size_ratio}배를 넘는데 더 늘림", total=total, base=base, size_ratio=SIZE_RATIO)))
     return problems
 
 
@@ -182,7 +178,7 @@ def separation_problems(project: Project, change: RuleChange) -> list[Problem]:
     if not change.docs:
         return []
     return [
-        Problem(project.root / name, 1, "규칙 문서와 검사 설정을 한 커밋에서 함께 바꿈: 따로 커밋한다")
+        Problem(project.root / name, 1, t("규칙 문서와 검사 설정을 한 커밋에서 함께 바꿈: 따로 커밋한다"))
         for name in change.check_configs
     ]
 
@@ -205,18 +201,18 @@ def rule_tokens(project: Project, relative: str, text: str) -> dict[tuple[str, s
         spans = [match.group(2) for match in _CODE_SPAN_RE.finditer(line)] if number in prose else [line]
         for span in spans:
             for match in _COMMAND_RE.finditer(span):
-                tokens.setdefault(("명령", f"projinit{match.group(1)}"), number)
+                tokens.setdefault((t("명령"), f"projinit{match.group(1)}"), number)
             if number in prose and _is_path(span):
-                tokens.setdefault(("파일 경로", span.strip()), number)
+                tokens.setdefault((t("파일 경로"), span.strip()), number)
     root = project.root.resolve()
     for link in extract_links(root / relative, text):
         if is_external(link.target):
             continue
         path, anchor = resolve_link(link)
         target = display_path(path, root) + (f"#{anchor}" if anchor else "")
-        tokens.setdefault(("문서 링크", target), link.line)
+        tokens.setdefault((t("문서 링크"), target), link.line)
     for line, number, _ in numbered_headings(text):
-        tokens.setdefault(("절 번호", f"{relative}#{number}"), line)
+        tokens.setdefault((t("절 번호"), f"{relative}#{number}"), line)
     return tokens
 
 
@@ -244,7 +240,7 @@ def preservation_problems(project: Project, change: RuleChange) -> list[Problem]
         for name in _unchanged_rule_docs(project, change):
             kept |= set(rule_tokens(project, name, _text(_blob(project.root, f":{name}"))))
     return [
-        Problem(project.root / name, line, f"규칙 문서에서 사라진 {kind}: '{value}'")
+        Problem(project.root / name, line, t("규칙 문서에서 사라진 {kind}: '{value}'", kind=kind, value=value))
         for (kind, value), (name, line) in sorted(missing.items(), key=lambda item: item[1])
         if (kind, value) not in kept
     ]
@@ -299,7 +295,7 @@ def protection_problems(project: Project, change: RuleChange) -> list[Problem]:
         new = _sections(_text(after)) if after is not None else {}
         for title, (line, body) in protected_sections(_text(before)).items():
             if title not in new or new[title][1] != body:
-                problems.append(Problem(project.root / name, line, f"보호된 절이 바뀜: '{title.lstrip('#').strip()}'"))
+                problems.append(Problem(project.root / name, line, t("보호된 절이 바뀜: '{detail}'", detail=title.lstrip('#').strip())))
     return problems
 
 
@@ -324,9 +320,9 @@ def approved_candidates(project: Project, message: str) -> tuple[list[str], list
     for candidate in dict.fromkeys(ids):
         item = items.get(candidate)
         if item is None:
-            problems.append(f"규칙 후보 {candidate}가 검토 대기 목록에 없음")
+            problems.append(t("규칙 후보 {candidate}가 검토 대기 목록에 없음", candidate=candidate))
         elif item.status != "x" or not decided.match(item.fields.get(words().field_review, "")):
-            problems.append(f"규칙 후보 {candidate}가 사용자가 결정한 검토 항목이 아님: [x]이고 검토가 '변경'이나 '결정'이어야 함")
+            problems.append(t("규칙 후보 {candidate}가 사용자가 결정한 검토 항목이 아님: [x]이고 {review}가 '{changed}'이나 '{decision}'이어야 함", candidate=candidate, review=words().field_review, changed=words().review_changed, decision=words().decision))
         else:
             approved.append(candidate)
     return approved, problems
@@ -348,7 +344,7 @@ def main(argv: list[str] | None = None) -> int:
         return report_config_error(error)
     change = staged_change(project)
     if change is None or not change.docs:
-        print("check_rules: 통과 (규칙 문서 변경 없음)")
+        print(t("check_rules: 통과 (규칙 문서 변경 없음)"))
         return 0
     hint = False
     if args.message_file is None:
@@ -362,12 +358,12 @@ def main(argv: list[str] | None = None) -> int:
             hint = not approved
     lines = [problem.format(root) for problem in problems]
     if not problems:
-        print(f"check_rules: 통과 (규칙 문서 {len(change.docs)}개 바뀜)")
+        print(t("check_rules: 통과 (규칙 문서 {count}개 바뀜)", count=len(change.docs)))
         return 0
     print("\n".join(lines))
     if hint:
-        print(_APPROVAL_HINT)
-    print(f"check_rules: 문제 {len(problems)}건")
+        print(t("규칙을 지우거나 보호된 절을 바꾸려면 검토 대기 목록에서 사용자가 결정한 규칙 후보를 커밋 메시지에 '{rule_candidate}: R<n>' 줄로 적는다", rule_candidate=words().rule_candidate))
+    print(t("check_rules: 문제 {count}건", count=len(problems)))
     if args.message_file is not None:
         notice = report_signals(project, check_fail_entries("check_rules", "\n".join(lines)))
         if notice:

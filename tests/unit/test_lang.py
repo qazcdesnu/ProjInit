@@ -16,7 +16,7 @@ from projinit import help as guide
 from projinit import lang, template
 from projinit.check_template import check_common_files
 from projinit.config import CONFIG_FILE, Config, ConfigError, load_config, load_project
-from projinit.init import LANGUAGE_NOTE, InitError, init_project, main
+from projinit.init import InitError, language_note, init_project, main
 from projinit.lang import en, ko
 from projinit.lang.table import Words
 from tests.support import RepoTestCase
@@ -212,23 +212,25 @@ class InitLanguageTest(_InitCase):
         self.assertEqual(code, 0, output)
         self.assertIn('\nlanguage = "ko"\n', (self.root / CONFIG_FILE).read_text(encoding="utf-8"))
         self.assertEqual(load_config(self.root).language, "ko")
-        self.assertIn(LANGUAGE_NOTE.format(name="한국어", language="ko"), output.splitlines())
+        self.assertIn(language_note("ko"), output.splitlines())
 
     def test_without_a_language_the_computers_is_used(self) -> None:
         with mock.patch.dict(os.environ, {"PROJINIT_LANGUAGE": "", "LC_ALL": "ko_KR.UTF-8"}):
             code, output = self.run_main()
         self.assertEqual(code, 0, output)
         self.assertEqual(load_config(self.root).language, "ko")
-        self.assertIn(LANGUAGE_NOTE.format(name="한국어", language="ko"), output.splitlines())
+        self.assertIn(language_note("ko"), output.splitlines())
 
     def test_a_language_without_templates_fails_and_writes_nothing(self) -> None:
-        self.assertFalse(template.template_dir("en").is_dir(), "M21-T5가 영어 템플릿을 넣으면 이 테스트를 바꾼다")
+        self.with_english_templates()
+        shutil.rmtree(template.TEMPLATES_ROOT / "en")
         for args, environ in ((("--language", "en"), {}), ((), {"PROJINIT_LANGUAGE": "en"})):
             with self.subTest(args=args), mock.patch.dict(os.environ, environ):
                 code, output = self.run_main(*args)
                 self.assertEqual(code, 1, output)
                 self.assertIn("templates/en", output)
-                self.assertIn("English(en)", output)
+                # The message is in the language chosen so far: Korean with --language, English from the environment.
+                self.assertIn("English (en)" if environ else "English(en)", output)
                 self.assertEqual(list(self.root.iterdir()), [])
         with self.assertRaises(InitError):
             init_project(self.root, None, language="en")
@@ -248,7 +250,7 @@ class InitLanguageTest(_InitCase):
         self.assertEqual(load_config(self.root).language, "en")
         self.assertEqual(lang.current(), "en")
         self.assertTrue((self.root / "knowledge/procedural/CodeRule.md").read_text(encoding="utf-8").endswith("\nEnglish.\n"))
-        self.assertIn(LANGUAGE_NOTE.format(name="English", language="en"), output.splitlines())
+        self.assertIn(language_note("en"), output.splitlines())
         self.assertEqual(check_common_files(load_project(self.root)), [])
 
     def test_refresh_does_not_choose_a_language(self) -> None:
@@ -288,12 +290,15 @@ class ChangedLanguageTest(_InitCase):
         return [(Path(problem.path).relative_to(self.root).as_posix(), problem.message) for problem in problems]
 
     def test_a_language_without_templates_is_one_problem_on_the_settings(self) -> None:
+        self.with_english_templates()
+        shutil.rmtree(template.TEMPLATES_ROOT / "en")
         self.assertEqual(self.run_main("--language", "ko")[0], 0)
         self.set_language("en")
         messages = self.messages()
         self.assertEqual([path for path, _ in messages], [CONFIG_FILE])
-        self.assertIn("언어를 바꾸는 것은 지원하지 않는다", messages[0][1])
-        self.assertIn("되돌린다", messages[0][1])
+        # The settings now say English, so the message is in English.
+        self.assertIn('No templates for language = "en"', messages[0][1])
+        self.assertIn("Changing the language after init is not supported", messages[0][1])
 
     def test_documents_of_the_other_language_are_one_problem_on_the_settings(self) -> None:
         self.with_english_templates()
@@ -302,8 +307,8 @@ class ChangedLanguageTest(_InitCase):
         self.set_language("en")
         messages = self.messages()
         self.assertEqual([path for path, _ in messages], [CONFIG_FILE])
-        self.assertIn('"ko" 템플릿에서 나옴', messages[0][1])
-        self.assertIn("언어를 바꾸는 것은 지원하지 않는다", messages[0][1])
+        self.assertIn('comes from the "ko" templates', messages[0][1])
+        self.assertIn("Changing the language after init is not supported", messages[0][1])
         self.set_language("ko")
         self.assertEqual(self.messages(), [])
 

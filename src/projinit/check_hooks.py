@@ -14,7 +14,7 @@ from pathlib import Path
 from projinit import system
 from projinit.config import CONFIG_FILE, Config, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem
-from projinit.lang import words
+from projinit.lang import t, words
 
 # @doc: knowledge/semantic/design/Checkers.md#8-강제-장치-검사기
 CLAUDE_SETTINGS = ".claude/settings.json"
@@ -139,13 +139,13 @@ def check_stop_hook(project: Project, expected: str) -> list[Problem]:
     """
     path = project.root / CLAUDE_SETTINGS
     if not path.is_file():
-        return [Problem(path, 1, f"Claude Code 설정 없음: {CLAUDE_SETTINGS}")]
+        return [Problem(path, 1, t("Claude Code 설정 없음: {claude_settings}", claude_settings=CLAUDE_SETTINGS))]
     try:
         settings = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as error:
-        return [Problem(path, error.lineno, f"JSON 형식 오류: {error.msg}")]
+        return [Problem(path, error.lineno, t("JSON 형식 오류: {detail}", detail=error.msg))]
     if expected not in _hook_commands(settings, "Stop"):
-        return [Problem(path, 1, f"Stop hook에 검사 명령 없음: {expected}")]
+        return [Problem(path, 1, t("Stop hook에 검사 명령 없음: {expected}", expected=expected))]
     return []
 
 
@@ -160,7 +160,7 @@ def check_session_start_hook(project: Project, expected: str) -> list[Problem]:
     except (OSError, json.JSONDecodeError):
         return []
     if expected not in _hook_commands(settings, "SessionStart"):
-        return [Problem(path, 1, f"SessionStart hook에 안내 명령 없음: {expected}")]
+        return [Problem(path, 1, t("SessionStart hook에 안내 명령 없음: {expected}", expected=expected))]
     return []
 
 
@@ -175,7 +175,7 @@ def check_post_edit_hook(project: Project, expected: str) -> list[Problem]:
     except (OSError, json.JSONDecodeError):
         return []
     if expected not in _hook_commands(settings, "PostToolUse"):
-        return [Problem(path, 1, f"PostToolUse hook에 편집 뒤 검사 명령 없음: {expected}")]
+        return [Problem(path, 1, t("PostToolUse hook에 편집 뒤 검사 명령 없음: {expected}", expected=expected))]
     return []
 
 
@@ -197,15 +197,15 @@ def check_codex_hooks(project: Project, commands: HookCommands) -> list[Problem]
     """
     path = project.root / CODEX_HOOKS
     if not path.is_file():
-        return [Problem(path, 1, f"Codex hook 설정 없음: {CODEX_HOOKS}")]
+        return [Problem(path, 1, t("Codex hook 설정 없음: {codex_hooks}", codex_hooks=CODEX_HOOKS))]
     try:
         settings = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as error:
-        return [Problem(path, error.lineno, f"JSON 형식 오류: {error.msg}")]
+        return [Problem(path, error.lineno, t("JSON 형식 오류: {detail}", detail=error.msg))]
     problems = []
     for event, expected in (("Stop", commands.codex_stop), ("SessionStart", commands.codex_session_start), ("PostToolUse", commands.codex_post_edit)):
         if expected not in _hook_commands(settings, event):
-            problems.append(Problem(path, 1, f"Codex {event} hook에 명령 없음: {expected}"))
+            problems.append(Problem(path, 1, t("Codex {event} hook에 명령 없음: {expected}", event=event, expected=expected)))
     return problems
 
 
@@ -229,15 +229,15 @@ def _check_git_hook(root: Path, relative: str, command: str) -> list[Problem]:
     path = root / relative
     name = path.name
     if not path.is_file():
-        return [Problem(path, 1, f"{name} hook 없음: {relative}")]
+        return [Problem(path, 1, t("{name} hook 없음: {relative}", name=name, relative=relative))]
     problems = []
     if system.is_windows():
         if _index_mode(root, relative) == "100644":
-            problems.append(Problem(path, 1, f"{name} hook에 실행 권한 없음 (git update-index --chmod=+x {relative})"))
+            problems.append(Problem(path, 1, t("{name} hook에 실행 권한 없음 (git update-index --chmod=+x {relative})", name=name, relative=relative)))
     elif not os.access(path, os.X_OK):
-        problems.append(Problem(path, 1, f"{name} hook에 실행 권한 없음"))
+        problems.append(Problem(path, 1, t("{name} hook에 실행 권한 없음", name=name)))
     if command not in path.read_text(encoding="utf-8"):
-        problems.append(Problem(path, 1, f"{name} hook에 검사 명령 없음: {command}"))
+        problems.append(Problem(path, 1, t("{name} hook에 검사 명령 없음: {command}", name=name, command=command)))
     return problems
 
 
@@ -256,13 +256,13 @@ def check_hooks_path(root: Path) -> list[Problem]:
         ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"], capture_output=True, encoding="utf-8"
     )
     if inside.returncode != 0:
-        return [Problem(root, 1, "git 저장소가 아님")]
+        return [Problem(root, 1, t("git 저장소가 아님"))]
     configured = subprocess.run(
         ["git", "-C", str(root), "config", "--get", "core.hooksPath"], capture_output=True, encoding="utf-8"
     ).stdout.strip()
     if configured != HOOKS_PATH:
         return [
-            Problem(root, 1, f"git core.hooksPath가 {HOOKS_PATH}가 아님 (git config core.hooksPath {HOOKS_PATH})")
+            Problem(root, 1, t("git core.hooksPath가 {hooks_path}가 아님 (git config core.hooksPath {hooks_path})", hooks_path=HOOKS_PATH))
         ]
     return []
 
@@ -285,7 +285,7 @@ def main(argv: list[str] | None = None) -> int:
             Problem(
                 root / CONFIG_FILE,
                 1,
-                "설정에 projinit.command도, source와 version도 없어 hook 명령을 만들 수 없음",
+                t("설정에 projinit.command도, source와 version도 없어 hook 명령을 만들 수 없음"),
             )
         ]
     else:
@@ -303,10 +303,10 @@ def main(argv: list[str] | None = None) -> int:
     for problem in problems:
         print(problem.format(root))
     if problems:
-        print(f"check_hooks: 문제 {len(problems)}건")
+        print(t("check_hooks: 문제 {count}건", count=len(problems)))
         return 1
-    agents = ", ".join(project.config.agents) or "없음"
-    print(f"check_hooks: 통과 (에이전트 hook: {agents}, pre-commit, commit-msg, core.hooksPath)")
+    agents = ", ".join(project.config.agents) or t("없음")
+    print(t("check_hooks: 통과 (에이전트 hook: {agents}, pre-commit, commit-msg, core.hooksPath)", agents=agents))
     return 0
 
 

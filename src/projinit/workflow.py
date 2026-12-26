@@ -17,13 +17,14 @@ from projinit.config import (
     load_project,
     report_config_error,
 )
+from projinit.lang import t
 
 _TABLE_RE = re.compile(r"^\s*\[")
 # @doc: knowledge/semantic/design/LongRun.md#71-cli
-UPGRADE_PR_HINT = (
-    "갱신 PR 워크플로(.github/workflows/projinit-upgrade.yml)가 PR을 열려면 GitHub 저장소 Settings → Actions → General에서 "
-    "'Allow GitHub Actions to create and approve pull requests'를 켠다. 끄려면 projinit workflow --upgrade-pr off."
-)
+# @doc: knowledge/semantic/design/Language.md#98-메시지-표
+def upgrade_pr_hint() -> str:
+    """Return how to let the upgrade workflow open pull requests in the repository settings."""
+    return t("갱신 PR 워크플로(.github/workflows/projinit-upgrade.yml)가 PR을 열려면 GitHub 저장소 Settings → Actions → General에서 'Allow GitHub Actions to create and approve pull requests'를 켠다. 끄려면 projinit workflow --upgrade-pr off.")
 
 
 def set_workflow_value(text: str, key: str, value: str | bool) -> str:
@@ -87,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--pr-unit", choices=PR_UNITS)
     parser.add_argument("--questions", choices=QUESTION_MODES)
-    parser.add_argument("--upgrade-pr", choices=("on", "off"), help="새 ProjInit 버전이 나오면 갱신 PR을 여는 워크플로를 켜고 끈다")
+    parser.add_argument("--upgrade-pr", choices=("on", "off"), help=t("새 ProjInit 버전이 나오면 갱신 PR을 여는 워크플로를 켜고 끈다"))
     args = parser.parse_args(argv)
     root = args.root.resolve()
     try:
@@ -100,8 +101,8 @@ def main(argv: list[str] | None = None) -> int:
     if changes.get("pr_unit", config.pr_unit) != config.pr_unit:
         problem = branch_problem(root, changes["pr_unit"])
         if problem:
-            print(f"workflow: 지금 브랜치에서 PR 단위를 바꿀 수 없다: {problem}")
-            print("workflow: 새 PR 단위에 맞는 작업 브랜치를 먼저 만들고 그 위에서 바꾼다.")
+            print(t("workflow: 지금 브랜치에서 PR 단위를 바꿀 수 없다: {problem}", problem=problem))
+            print(t("workflow: 새 PR 단위에 맞는 작업 브랜치를 먼저 만들고 그 위에서 바꾼다."))
             return 1
     if changes:
         path = root / CONFIG_FILE
@@ -124,9 +125,9 @@ def main(argv: list[str] | None = None) -> int:
         actions = refresh_actions(load_project(root))
         note_refresh(root, actions)
         for action in actions:
-            print(f"{action.action}: {action.path}")
+            print(f"{action.label}: {action.path}")
         if config.upgrade_pr:
-            print(UPGRADE_PR_HINT)
+            print(upgrade_pr_hint())
     print(f"pr_unit = {config.pr_unit} ({', '.join(PR_UNITS)})")
     print(f"questions = {config.questions} ({', '.join(QUESTION_MODES)})")
     print(f"upgrade_pr = {'on' if config.upgrade_pr else 'off'} (on, off)")

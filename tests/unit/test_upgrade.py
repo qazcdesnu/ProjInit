@@ -12,7 +12,7 @@ from contextlib import redirect_stdout
 from tests.support import RepoTestCase
 from projinit.config import load_config
 from projinit.init import init_project, package_version
-from projinit.upgrade import DRY_RUN_NOTE, NEXT_STEP, main, set_version
+from projinit.upgrade import dry_run_note, main, next_step, set_version
 
 
 class UpgradeTest(RepoTestCase):
@@ -44,7 +44,7 @@ class UpgradeTest(RepoTestCase):
         self.assertEqual(code, 0, output)
         self.assertIn(f"upgrade: 0.0.9 → {package_version()}", output)
         self.assertIn("쓰기: knowledge/procedural/CodeRule.md", output)
-        self.assertTrue(output.rstrip().endswith(NEXT_STEP))
+        self.assertTrue(output.rstrip().endswith(next_step()))
         config = load_config(self.root)
         self.assertEqual((config.version, config.template_values), (package_version(), {"repository": "git@github.com:me/demo.git"}))
         self.assertNotEqual((self.root / "knowledge/procedural/CodeRule.md").read_text(encoding="utf-8"), "이전 버전의 규칙\n")
@@ -74,7 +74,7 @@ class UpgradeTest(RepoTestCase):
         code, preview = self.run_main("--dry-run")
         self.assertEqual(code, 0, preview)
         self.assertIn("(미리 보기)", preview)
-        self.assertTrue(preview.rstrip().endswith(DRY_RUN_NOTE))
+        self.assertTrue(preview.rstrip().endswith(dry_run_note()))
         after = {path: path.read_bytes() for path in self.root.rglob("*") if path.is_file() and ".git" not in path.parts}
         self.assertEqual(before, after)
         code, output = self.run_main()

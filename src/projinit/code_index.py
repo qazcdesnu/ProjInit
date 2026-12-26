@@ -12,6 +12,7 @@ from tree_sitter import Node
 
 from projinit.doclib import LANGUAGE_SUFFIXES, Problem, written_path
 from projinit.languages import LANGUAGES, Definition, parse
+from projinit.lang import t
 
 _DOC_TAG_RE = re.compile(r"@doc:\s*(\S+)")
 _STUB_TAG_RE = re.compile(r"@stub:\s*(\S+)")
@@ -89,7 +90,7 @@ def index_module(path: Path, root: Path, source: bytes | None = None) -> ModuleI
     tree = parse(language, path.read_bytes() if source is None else source)
     error = _first_error(tree.root_node)
     if error is not None:
-        index.problems.append(Problem(path, error.start_point.row + 1, "파싱 실패: 구문 오류"))
+        index.problems.append(Problem(path, error.start_point.row + 1, t("파싱 실패: 구문 오류")))
         return index
     layout = _scan(tree.root_node, language.comment_types)
     index.has_code = layout.first_code is not None
@@ -184,11 +185,11 @@ def _add_comment_pointers(
     if not tags:
         return
     if first_row in layout.code_rows or _last_row(comment) in layout.code_rows:
-        index.problems.append(Problem(index.path, tags[0][0], "코드와 같은 줄의 @doc 주석은 허용되지 않음"))
+        index.problems.append(Problem(index.path, tags[0][0], t("코드와 같은 줄의 @doc 주석은 허용되지 않음")))
         return
     owner = _comment_owner(comment, layout, starts)
     if owner is None:
-        index.problems.append(Problem(index.path, tags[0][0], "@doc 주석 아래에 심볼 정의가 없음"))
+        index.problems.append(Problem(index.path, tags[0][0], t("@doc 주석 아래에 심볼 정의가 없음")))
         return
     symbol = SymbolRef(index.path, owner)
     for line, target in tags:

@@ -409,7 +409,7 @@ class EnglishRecordsTest(_EnglishProject):
         self.write("knowledge/episodic/Events-M0.md", _EVENTS + "- E2 Rejected: No fields\n  - Date: 2026-11-01\n  - Task: M0-T2\n  - Parties: Lead → api\n- E3 Refused: Unknown kind\n  - 날짜: 2026-11-01\n  - Task: M0-T2\n  - Parties: Lead → api\n")
         found = self.problems()
         self.assertEqual([problem.split(":")[0] for problem in found], ["E2", "E2", "E3", "E3"])
-        self.assertIn("Refused (User request, User decision, Assigned, Report, Accepted, Rejected, Raised to user, Told user", found[2])
+        self.assertIn("Refused (one of User request, User decision, Assigned, Report, Accepted, Rejected, Raised to user, Told user)", found[2])
         self.assertIn("'Date'", found[3])
 
     def test_fact_add_and_replace(self) -> None:

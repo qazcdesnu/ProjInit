@@ -26,7 +26,7 @@ from projinit.check_tasks import (
 from projinit.config import INDEX_NAME, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem, display_path, extract_links, resolve_link
 from projinit.events import Event, find_event_files, parse_events
-from projinit.lang import words
+from projinit.lang import t, words
 from projinit.records import Change, RecordError, apply_change
 from projinit.rule_ids import RuleSection, rule_sections
 from projinit.signals import REPEAT, Signal, read_signals
@@ -50,7 +50,6 @@ REJECT_RULE = "TaskRule#4.14"
 _RECENT_MILESTONES = 3
 _TASK_RE = re.compile(r"M(\d+)-T\d+")
 _TITLE_LIMIT = 60
-_NOT_ADDED = "올리지 않음: 보고 고른 것만 손으로 올린다"
 
 
 @dataclass
@@ -207,14 +206,14 @@ class Candidate:
     @property
     def addable(self) -> bool:
         """Whether --add puts the candidate in the review queue; delete candidates are only shown."""
-        return self.kind != "지우기"
+        return self.kind != t("지우기")
 
     @property
     def other_choice(self) -> str:
         table = words()
-        if self.kind == "지우기":
+        if self.kind == t("지우기"):
             return table.rules_delete_text.format(rule=self.target)
-        if self.kind == "더하기":
+        if self.kind == t("더하기"):
             return table.rules_add
         return table.rules_fix_text.format(rule=self.target) if self.target else table.rules_fix_any
 
@@ -231,13 +230,13 @@ def _signal_candidate(kind: str, key: str, times: int, sections: dict[str, RuleS
         checker, _, message = key.partition(": ")
         target = CHECKER_RULES.get(checker, "")
         target = target if target in sections else ""
-        return Candidate("고치기" if target else "더하기", target, f"`{_short(message or key)}`", basis, basis_key)
+        return Candidate(t("고치기") if target else t("더하기"), target, f"`{_short(message or key)}`", basis, basis_key)
     if kind == "upgrade-fix":
-        return Candidate("고치기", "", table.rules_upgrade_fix_text.format(key=_short(key)), basis, basis_key)
+        return Candidate(t("고치기"), "", table.rules_upgrade_fix_text.format(key=_short(key)), basis, basis_key)
     target = SIGNAL_RULES.get(kind, "")
     target = target if target in sections else ""
     summary = table.rules_stop_limit if kind == "stop-limit" else table.rules_auto_reject_text.format(key=_short(key))
-    return Candidate("고치기", target, summary, basis, basis_key)
+    return Candidate(t("고치기"), target, summary, basis, basis_key)
 
 
 def rule_candidates(project: Project, signals: list[Signal] | None = None) -> list[Candidate]:
@@ -263,17 +262,17 @@ def rule_candidates(project: Project, signals: list[Signal] | None = None) -> li
         if len(ids) >= 2:
             basis_key = table.rules_reject_key.format(work=work, criterion=criterion)
             basis = table.rules_times_events_text.format(key=basis_key, times=len(ids), events=", ".join(ids))
-            candidates.append(Candidate("고치기", "", table.rules_repeat_text.format(criterion=criterion), basis, basis_key))
+            candidates.append(Candidate(t("고치기"), "", table.rules_repeat_text.format(criterion=criterion), basis, basis_key))
     usage = _usage(history)
     for entry in usage:
         if entry.bypassed:
             basis_key = table.rules_bypass_key.format(rule=entry.id)
             basis = table.rules_times_events_text.format(key=basis_key, times=entry.bypassed, events=", ".join(entry.events))
-            candidates.append(Candidate("고치기", entry.id, entry.title, basis, basis_key))
+            candidates.append(Candidate(t("고치기"), entry.id, entry.title, basis, basis_key))
     for entry in usage:
         if entry.unused:
             basis_key = table.rules_unused_key.format(rule=entry.id)
-            candidates.append(Candidate("지우기", entry.id, entry.title, table.rules_recent_text.format(key=basis_key), basis_key))
+            candidates.append(Candidate(t("지우기"), entry.id, entry.title, table.rules_recent_text.format(key=basis_key), basis_key))
     return candidates
 
 
@@ -312,7 +311,7 @@ def add_candidates(project: Project, candidates: list[Candidate], today: str) ->
         return Change({}, "")
     work = _review_work(project)
     if work is None:
-        raise RecordError([Problem(path, 1, "규칙 후보를 걸 작업이 없음: 진행 중이거나 끝난 작업 기록이 있어야 함")])
+        raise RecordError([Problem(path, 1, t("규칙 후보를 걸 작업이 없음: 진행 중이거나 끝난 작업 기록이 있어야 함"))])
     number = max((int(item.id[1:]) for item in items), default=0)
     lines = text.rstrip("\n").splitlines() if text else _new_review_doc(project, path)
     ids = []
@@ -340,13 +339,13 @@ def _new_review_doc(project: Project, path: Path) -> list[str]:
 def _parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--root", type=Path, default=Path("."))
-    common.add_argument("--json", action="store_true", help="기계가 읽는 JSON으로 출력")
+    common.add_argument("--json", action="store_true", help=t("기계가 읽는 JSON으로 출력"))
     parser = argparse.ArgumentParser(prog="projinit rules", description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("usage", parents=[common], help="규칙 절마다 도운 일, 막은 일, 우회를 센다")
-    candidates = commands.add_parser("candidates", parents=[common], help="신호와 쓰임에서 규칙 후보를 고른다")
-    candidates.add_argument("--add", action="store_true", help="아직 없는 후보를 검토 대기 목록에 올린다")
-    candidates.add_argument("--date", default=None, help="등록일(YYYY-MM-DD), 기본은 오늘")
+    commands.add_parser("usage", parents=[common], help=t("규칙 절마다 도운 일, 막은 일, 우회를 센다"))
+    candidates = commands.add_parser("candidates", parents=[common], help=t("신호와 쓰임에서 규칙 후보를 고른다"))
+    candidates.add_argument("--add", action="store_true", help=t("아직 없는 후보를 검토 대기 목록에 올린다"))
+    candidates.add_argument("--date", default=None, help=t("등록일(YYYY-MM-DD), 기본은 오늘"))
     return parser
 
 
@@ -367,12 +366,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.json:
             print(json.dumps({"since": since, "rules": [asdict(entry) for entry in usage]}, ensure_ascii=False))
             return 0
-        print(f"최근 세 마일스톤: {since}부터" if since else "최근 세 마일스톤: 시작한 마일스톤이 셋보다 적어 지울 후보를 내지 않는다")
+        print(t("최근 세 마일스톤: {since}부터", since=since) if since else t("최근 세 마일스톤: 시작한 마일스톤이 셋보다 적어 지울 후보를 내지 않는다"))
         for entry in shown:
-            mark = (f" (검사기: {', '.join(entry.checkers)})" if entry.checkers else "") + (" (지울 후보)" if entry.unused else "")
-            print(f"{entry.id} {entry.title}: 도운 일 {entry.helped}, 막은 일 {entry.blocked}, 우회 {entry.bypassed}{mark}")
+            mark = (t(" (검사기: {checkers})", checkers=', '.join(entry.checkers)) if entry.checkers else "") + (t(" (지울 후보)") if entry.unused else "")
+            print(t("{id} {title}: 도운 일 {helped}, 막은 일 {blocked}, 우회 {bypassed}{mark}", id=entry.id, title=entry.title, helped=entry.helped, blocked=entry.blocked, bypassed=entry.bypassed, mark=mark))
         if not shown:
-            print("쓰임이 있는 규칙 절이 없다")
+            print(t("쓰임이 있는 규칙 절이 없다"))
         return 0
     candidates = rule_candidates(project)
     if not args.add:
@@ -380,9 +379,9 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps([{**asdict(item), "title": item.title, "addable": item.addable} for item in candidates], ensure_ascii=False))
             return 0
         for item in candidates:
-            print(f"{item.kind}: {item.title} (근거: {item.basis})" + ("" if item.addable else f" ({_NOT_ADDED})"))
+            print(t("{kind}: {title} (근거: {basis})", kind=item.kind, title=item.title, basis=item.basis) + ("" if item.addable else " (" + t("올리지 않음: 보고 고른 것만 손으로 올린다") + ")"))
         if not candidates:
-            print("규칙 후보 없음")
+            print(t("규칙 후보 없음"))
         return 0
     today = args.date or date.today().isoformat()
     try:
@@ -395,14 +394,14 @@ def main(argv: list[str] | None = None) -> int:
         else:
             for problem in error.problems:
                 print(problem.format(root))
-            print("rules: 쓰지 않았다")
+            print(t("rules: 쓰지 않았다"))
         return 1
     if args.json:
         print(json.dumps({"ok": True, "result": {"id": change.id, "changed": changed}}, ensure_ascii=False))
     elif change.id:
         print(f"{change.id}: {', '.join(changed)}")
     else:
-        print("새로 올릴 규칙 후보 없음")
+        print(t("새로 올릴 규칙 후보 없음"))
     return 0
 
 

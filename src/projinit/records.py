@@ -31,7 +31,7 @@ from projinit.check_tasks import (
 from projinit.config import INDEX_NAME, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem, display_path, iter_prose_lines
 from projinit.events import EVENTS_GLOB, find_event_files, parse_events
-from projinit.lang import match_word, words
+from projinit.lang import match_word, t, words
 from projinit.rule_ids import rule_problem, rule_sections
 from projinit.facts import FACTS_DOC, parse_facts
 from projinit.fragments import (
@@ -190,7 +190,7 @@ def _find_item(project: Project, work_id: str):
     for item in items:
         if item.id == work_id:
             return path, item
-    raise _stop(path, f"{work_id}: 로드맵이나 이슈에 없는 작업 ID")
+    raise _stop(path, t("{work_id}: 로드맵이나 이슈에 없는 작업 ID", work_id=work_id))
 
 
 def _set_status(text: str, work_id: str, status: str, suffix: str = "") -> str:
@@ -222,7 +222,7 @@ def _fragment_of(project: Project, work_id: str) -> Fragment | None:
     except FragmentError as error:
         raise RecordError(error.problems) from error
     if fragment is not None and not uses_fragments(project):
-        raise _stop(fragment_path(project, work_id), f"{work_id}: 기록 조각에 있는 작업이다. 먼저 task fold로 합친다")
+        raise _stop(fragment_path(project, work_id), t("{work_id}: 기록 조각에 있는 작업이다. 먼저 task fold로 합친다", work_id=work_id))
     return fragment
 
 
@@ -241,9 +241,9 @@ def _started_fragment(project: Project, work_id: str) -> Fragment:
     fragment = _fragment_of(project, work_id)
     path = fragment_path(project, work_id)
     if fragment is None:
-        raise _stop(path, f"{work_id}: 이 worktree에는 기록 조각이 없음. 여기서 task start로 시작한 작업만 기록하고, 주 작업 트리에서 시작한 작업은 주 작업 트리에서 기록한다")
+        raise _stop(path, t("{work_id}: 이 worktree에는 기록 조각이 없음. 여기서 task start로 시작한 작업만 기록하고, 주 작업 트리에서 시작한 작업은 주 작업 트리에서 기록한다", work_id=work_id))
     if fragment.state != words().running:
-        raise _stop(path, f"{work_id}: 기록 조각이 이미 완료 상태임")
+        raise _stop(path, t("{work_id}: 기록 조각이 이미 완료 상태임", work_id=work_id))
     return fragment
 
 
@@ -254,15 +254,15 @@ def task_start(project: Project, work_id: str, today: str, **options: object) ->
     """
     path, item = _find_item(project, work_id)
     if _fragment_of(project, work_id) is not None:
-        raise _stop(fragment_path(project, work_id), f"{work_id}: 기록 조각이 이미 있음")
+        raise _stop(fragment_path(project, work_id), t("{work_id}: 기록 조각이 이미 있음", work_id=work_id))
     if item.light is not None:
-        raise _stop(path, f"{work_id}: 경량 이슈는 시작하지 않는다. 끝나면 issue done을 쓴다", item.line)
+        raise _stop(path, t("{work_id}: 경량 이슈는 시작하지 않는다. 끝나면 issue done을 쓴다", work_id=work_id), item.line)
     if item.status != " ":
-        raise _stop(path, f"{work_id}: 상태가 [ ]가 아니라 시작할 수 없음([{item.status}])", item.line)
+        raise _stop(path, t("{work_id}: 상태가 [ ]가 아니라 시작할 수 없음([{status}])", work_id=work_id, status=item.status), item.line)
     waiting = unfinished_dependencies(project, item)
     if waiting:
         shown = ", ".join(f"{target}([{status}])" for target, status in waiting)
-        raise _stop(path, f"{work_id}: 의존 작업이 끝나지 않아 시작할 수 없음: {shown}", item.line)
+        raise _stop(path, t("{work_id}: 의존 작업이 끝나지 않아 시작할 수 없음: {shown}", work_id=work_id, shown=shown), item.line)
     work_text = _read(path)
     title = str(options.get("title") or _item_title(work_text, work_id))
     plans = [str(plan) for plan in (options.get("plan") or [])]
@@ -306,7 +306,7 @@ def task_append(project: Project, work_id: str, section: str, line: str) -> Chan
     ongoing_path = project.doc_path(ONGOING_DOC)
     event = _EVENT_ID_RE.search(line) if section == words().section_decisions and f"({words().kind_user_decision}," in line else None
     if event and event.group(0) not in _event_ids(project):
-        raise _stop(ongoing_path, f"{work_id}: 사건 기록에 없는 사건 {event.group(0)}. 먼저 event add로 적는다")
+        raise _stop(ongoing_path, t("{work_id}: 사건 기록에 없는 사건 {event}. 먼저 event add로 적는다", work_id=work_id, event=event.group(0)))
     if uses_fragments(project):
         fragment = _started_fragment(project, work_id)
         block = append_to_section(list(fragment.block), section, line)
@@ -314,7 +314,7 @@ def task_append(project: Project, work_id: str, section: str, line: str) -> Chan
     _fragment_of(project, work_id)
     header, blocks, order = _split_records(ongoing_path, _read(ongoing_path))
     if work_id not in blocks:
-        raise _stop(ongoing_path, f"{work_id}: 진행 중 기록이 없음. 먼저 task start를 쓴다")
+        raise _stop(ongoing_path, t("{work_id}: 진행 중 기록이 없음. 먼저 task start를 쓴다", work_id=work_id))
     blocks[work_id] = append_to_section(blocks[work_id], section, line)
     return Change({ongoing_path: _join_records(header, [blocks[key] for key in order], words().none)}, work_id)
 
@@ -425,10 +425,10 @@ def _finish(project: Project, work_id: str, block: list[str], today: str, suffix
     if milestone is not None:
         archive_path = done_path.parent / f"Done-M{milestone}.md"
         if archive_path.exists():
-            raise _stop(archive_path, f"M{milestone}: 보관 문서가 이미 있음")
+            raise _stop(archive_path, t("M{milestone}: 보관 문서가 이미 있음", milestone=milestone))
         done_text, archive_text = archive_milestone(done_text, work_text, milestone)
         files[archive_path] = archive_text
-        change.notes.append(f"M{milestone}이 닫혀 완료 기록을 {archive_path.name}로 보관했다")
+        change.notes.append(t("M{milestone}이 닫혀 완료 기록을 {name}로 보관했다", milestone=milestone, name=archive_path.name))
     files[done_path] = done_text
     return change
 
@@ -510,27 +510,27 @@ def task_done(
     if not fragments:
         _fragment_of(project, work_id)
         if item.status != "~":
-            raise _stop(path, f"{work_id}: 상태가 [~]가 아니라 완료할 수 없음([{item.status}])", item.line)
+            raise _stop(path, t("{work_id}: 상태가 [~]가 아니라 완료할 수 없음([{status}])", work_id=work_id, status=item.status), item.line)
     ongoing_path = project.doc_path(ONGOING_DOC)
     blocks = _current_blocks(project, work_id)
     if work_id not in blocks:
-        raise _stop(ongoing_path, f"{work_id}: 진행 중 기록이 없음")
+        raise _stop(ongoing_path, t("{work_id}: 진행 중 기록이 없음", work_id=work_id))
     if not facts.strip():
-        raise _stop(ongoing_path, f"{work_id}: --facts가 비어 있음. 올린 사실·결정 ID나 올리지 않은 이유를 적는다")
+        raise _stop(ongoing_path, t("{work_id}: --facts가 비어 있음. 올린 사실·결정 ID나 올리지 않은 이유를 적는다", work_id=work_id))
     if not canon.strip():
-        raise _stop(ongoing_path, f"{work_id}: --canon이 비어 있음. 정본(설계·규칙 문서)에 병합한 문서나 고칠 것이 없는 이유를 적는다")
+        raise _stop(ongoing_path, t("{work_id}: --canon이 비어 있음. 정본(설계·규칙 문서)에 병합한 문서나 고칠 것이 없는 이유를 적는다", work_id=work_id))
     if verify is None:
         checked = _run_check(project)
         if checked.returncode != 0:
             tail = [line for line in checked.stdout.splitlines() if line.strip()][-12:]
-            raise RecordError([Problem(project.root, 1, "일괄 검사가 실패해 완료하지 않았다:\n" + "\n".join(tail))])
+            raise RecordError([Problem(project.root, 1, "\n".join([t("일괄 검사가 실패해 완료하지 않았다:"), *tail]))])
         verify = words().verify_check
     criteria = _check_criteria(project, work_id, path, item.line)
     if criteria:
         # The commands may have written to the record.
         blocks = _current_blocks(project, work_id)
         if work_id not in blocks:
-            raise _stop(ongoing_path, f"{work_id}: 완료 조건을 돌리는 사이 진행 중 기록이 사라짐")
+            raise _stop(ongoing_path, t("{work_id}: 완료 조건을 돌리는 사이 진행 중 기록이 사라짐", work_id=work_id))
     block = blocks[work_id]
     table = words()
     facts_line = facts if facts.startswith(table.log_facts_start) else table.log_facts_text.format(facts=facts)
@@ -548,7 +548,7 @@ def task_done(
         block = append_to_section(block, table.section_verification, line)
     change = _finish(project, work_id, block, today)
     if review:
-        change = Change(change.files, change.id, [*change.notes, "한쪽만 바뀐 포인터가 있다. 문서 절이나 구현이 아직 맞는지 다시 본다:", *review])
+        change = Change(change.files, change.id, [*change.notes, t("한쪽만 바뀐 포인터가 있다. 문서 절이나 구현이 아직 맞는지 다시 본다:"), *review])
     return change
 
 
@@ -559,13 +559,13 @@ def task_cancel(project: Project, work_id: str, today: str, reason: str) -> Chan
     """
     path, item = _find_item(project, work_id)
     if item.status == "x":
-        raise _stop(path, f"{work_id}: 이미 [x]라 취소할 수 없음", item.line)
+        raise _stop(path, t("{work_id}: 이미 [x]라 취소할 수 없음", work_id=work_id), item.line)
     fragment = _fragment_of(project, work_id)
     table = words()
     if fragment is not None and fragment.state != table.running:
-        raise _stop(fragment_path(project, work_id), f"{work_id}: 기록 조각이 이미 완료 상태임")
+        raise _stop(fragment_path(project, work_id), t("{work_id}: 기록 조각이 이미 완료 상태임", work_id=work_id))
     if uses_fragments(project) and fragment is None and item.status != " ":
-        raise _stop(path, f"{work_id}: 주 작업 트리에서 시작한 작업은 주 작업 트리에서 취소한다", item.line)
+        raise _stop(path, t("{work_id}: 주 작업 트리에서 시작한 작업은 주 작업 트리에서 취소한다", work_id=work_id), item.line)
     if fragment is not None:
         blocks = {work_id: list(fragment.block)}
     else:
@@ -641,22 +641,22 @@ def task_show(project: Project, work_id: str | None) -> str:
     if work_id is None:
         rows = []
         for key in order:
-            rows.append(f"{blocks[key][0][3:]} (시작 {_started(blocks[key])})")
+            rows.append(t("{blocks} (시작 {started})", blocks=blocks[key][0][3:], started=_started(blocks[key])))
         for fragment in fragments:
             if fragment.state == words().running:
-                rows.append(f"{fragment.block[0][3:]} (시작 {_started(list(fragment.block))}, 기록 조각)")
-        return "\n".join(rows) if rows else "진행 중인 작업 없음"
+                rows.append(t("{block} (시작 {started}, 기록 조각)", block=fragment.block[0][3:], started=_started(list(fragment.block))))
+        return "\n".join(rows) if rows else t("진행 중인 작업 없음")
     if work_id in blocks:
         return _text(blocks[work_id]).rstrip("\n")
     for fragment in fragments:
         if fragment.id == work_id:
-            return _text([f"(기록 조각, 상태: {fragment.state})", *fragment.block]).rstrip("\n")
+            return _text([t("(기록 조각, {field}: {state})", field=words().field_state, state=fragment.state), *fragment.block]).rstrip("\n")
     done_path = project.doc_path(DONE_DOC)
     for path in [done_path, *sorted(done_path.parent.glob(DONE_ARCHIVE_GLOB))]:
         _, done_blocks, _ = _split_records(path, _read(path))
         if work_id in done_blocks:
             return _text(done_blocks[work_id]).rstrip("\n")
-    raise _stop(ongoing_path, f"{work_id}: 진행 중·완료 기록이 없음")
+    raise _stop(ongoing_path, t("{work_id}: 진행 중·완료 기록이 없음", work_id=work_id))
 
 
 def _started(block: list[str]) -> str:
@@ -706,17 +706,17 @@ def task_fold(project: Project, work_ids: list[str]) -> Change:
     """
     folder = fragments_dir(project)
     if uses_fragments(project):
-        raise _stop(folder, "task fold는 주 작업 트리에서 한다. 이 worktree는 기록 조각을 쓴다")
+        raise _stop(folder, t("task fold는 주 작업 트리에서 한다. 이 worktree는 기록 조각을 쓴다"))
     fragments, problems = list_fragments(project)
     if problems:
         raise RecordError(problems)
     known = {fragment.id for fragment in fragments}
     missing = [work_id for work_id in work_ids if work_id not in known]
     if missing:
-        raise _stop(folder, f"기록 조각이 없는 작업: {', '.join(missing)}")
+        raise _stop(folder, t("기록 조각이 없는 작업: {missing}", missing=", ".join(missing)))
     chosen = [fragment for fragment in fragments if not work_ids or fragment.id in work_ids]
     if not chosen:
-        raise _stop(folder, "합칠 기록 조각이 없음")
+        raise _stop(folder, t("합칠 기록 조각이 없음"))
     roadmap_path, issue_path = project.doc_path(ROADMAP_DOC), project.doc_path(ISSUE_DOC)
     ongoing_path, done_path = project.doc_path(ONGOING_DOC), project.doc_path(DONE_DOC)
     texts = {path: _read(path) for path in (roadmap_path, issue_path)}
@@ -746,9 +746,9 @@ def task_fold(project: Project, work_ids: list[str]) -> Change:
     for milestone in sorted(_closed_set(texts[roadmap_path]) - closed_before):
         archive_path = done_path.parent / f"Done-M{milestone}.md"
         if archive_path.exists():
-            raise _stop(archive_path, f"M{milestone}: 보관 문서가 이미 있음")
+            raise _stop(archive_path, t("M{milestone}: 보관 문서가 이미 있음", milestone=milestone))
         done_text, files[archive_path] = archive_milestone(done_text, texts[roadmap_path], milestone)
-        change.notes.append(f"M{milestone}이 닫혀 완료 기록을 {archive_path.name}로 보관했다")
+        change.notes.append(t("M{milestone}이 닫혀 완료 기록을 {name}로 보관했다", milestone=milestone, name=archive_path.name))
     files[done_path] = done_text
     for path, text in texts.items():
         if text != _read(path):
@@ -759,41 +759,41 @@ def task_fold(project: Project, work_ids: list[str]) -> Change:
 def _parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--root", type=Path, default=Path("."))
-    common.add_argument("--date", default=None, help="기록에 쓸 날짜(YYYY-MM-DD), 기본은 오늘")
-    common.add_argument("--json", action="store_true", help="기계가 읽는 JSON으로 출력")
-    parser = argparse.ArgumentParser(prog="projinit task", description="작업의 진행 중·완료 기록을 쓴다")
+    common.add_argument("--date", default=None, help=t("기록에 쓸 날짜(YYYY-MM-DD), 기본은 오늘"))
+    common.add_argument("--json", action="store_true", help=t("기계가 읽는 JSON으로 출력"))
+    parser = argparse.ArgumentParser(prog="projinit task", description=t("작업의 진행 중·완료 기록을 쓴다"))
     commands = parser.add_subparsers(dest="command", required=True)
-    start = commands.add_parser("start", parents=[common], help="작업을 시작한다: [~]로 바꾸고 진행 중 기록을 만든다")
+    start = commands.add_parser("start", parents=[common], help=t("작업을 시작한다: [~]로 바꾸고 진행 중 기록을 만든다"))
     start.add_argument("id")
     start.add_argument("--title")
-    start.add_argument("--basis", help="근거 문서 링크")
-    start.add_argument("--refs", help="참고 자료")
-    start.add_argument("--issue", action="append", default=[], help="관련 이슈 ID")
-    start.add_argument("--plan", action="append", default=[], help="계획 한 줄(여러 번)")
-    log = commands.add_parser("log", parents=[common], help="진행 기록에 한 줄을 덧붙인다")
+    start.add_argument("--basis", help=t("근거 문서 링크"))
+    start.add_argument("--refs", help=t("참고 자료"))
+    start.add_argument("--issue", action="append", default=[], help=t("관련 이슈 ID"))
+    start.add_argument("--plan", action="append", default=[], help=t("계획 한 줄(여러 번)"))
+    log = commands.add_parser("log", parents=[common], help=t("진행 기록에 한 줄을 덧붙인다"))
     log.add_argument("id")
     log.add_argument("text")
-    decide = commands.add_parser("decide", parents=[common], help="결정 사항에 한 줄을 덧붙인다")
+    decide = commands.add_parser("decide", parents=[common], help=t("결정 사항에 한 줄을 덧붙인다"))
     decide.add_argument("id")
     decide.add_argument("text")
-    decide.add_argument("--event", help="사용자 결정의 사건 ID(E<n>)")
-    files = commands.add_parser("files", parents=[common], help="변경 파일을 덧붙인다")
+    decide.add_argument("--event", help=t("사용자 결정의 사건 ID(E<n>)"))
+    files = commands.add_parser("files", parents=[common], help=t("변경 파일을 덧붙인다"))
     files.add_argument("id")
     files.add_argument("paths", nargs="*")
-    files.add_argument("--from-git", action="store_true", help="그 기록이 처음 커밋된 뒤 바뀐 파일을 넣는다")
-    done = commands.add_parser("done", parents=[common], help="작업을 완료한다: 검사, 기록 채우기, 완료로 옮기기, [x], 보관")
+    files.add_argument("--from-git", action="store_true", help=t("그 기록이 처음 커밋된 뒤 바뀐 파일을 넣는다"))
+    done = commands.add_parser("done", parents=[common], help=t("작업을 완료한다: 검사, 기록 채우기, 완료로 옮기기, [x], 보관"))
     done.add_argument("id")
-    done.add_argument("--result", required=True, help="결과 한 줄")
-    done.add_argument("--facts", required=True, help="사실·결정 목록 절차: 올린 S ID나 올리지 않은 이유")
-    done.add_argument("--canon", required=True, help="정본 병합: 고친 설계·규칙 문서나 고칠 것이 없는 이유")
-    done.add_argument("--verify", help="이미 돌린 검증 결과. 없으면 일괄 검사를 돌린다")
-    cancel = commands.add_parser("cancel", parents=[common], help="작업을 취소한다")
+    done.add_argument("--result", required=True, help=t("결과 한 줄"))
+    done.add_argument("--facts", required=True, help=t("사실·결정 목록 절차: 올린 S ID나 올리지 않은 이유"))
+    done.add_argument("--canon", required=True, help=t("정본 병합: 고친 설계·규칙 문서나 고칠 것이 없는 이유"))
+    done.add_argument("--verify", help=t("이미 돌린 검증 결과. 없으면 일괄 검사를 돌린다"))
+    cancel = commands.add_parser("cancel", parents=[common], help=t("작업을 취소한다"))
     cancel.add_argument("id")
     cancel.add_argument("--reason", required=True)
-    show = commands.add_parser("show", parents=[common], help="진행 중인 작업이나 기록 하나를 보여 준다")
+    show = commands.add_parser("show", parents=[common], help=t("진행 중인 작업이나 기록 하나를 보여 준다"))
     show.add_argument("id", nargs="?")
-    fold = commands.add_parser("fold", parents=[common], help="주 작업 트리에서 기록 조각을 진행 중·완료 기록과 로드맵·이슈에 합친다")
-    fold.add_argument("ids", nargs="*", help="합칠 작업 ID(없으면 모든 조각)")
+    fold = commands.add_parser("fold", parents=[common], help=t("주 작업 트리에서 기록 조각을 진행 중·완료 기록과 로드맵·이슈에 합친다"))
+    fold.add_argument("ids", nargs="*", help=t("합칠 작업 ID(없으면 모든 조각)"))
     return parser
 
 
@@ -808,7 +808,7 @@ def _build(project: Project, args: argparse.Namespace, today: str) -> Change:
     if args.command == "files":
         names = list(args.paths) + (changed_files(project, args.id) if args.from_git else [])
         if not names:
-            raise _stop(project.doc_path(ONGOING_DOC), f"{args.id}: 넣을 파일이 없음")
+            raise _stop(project.doc_path(ONGOING_DOC), t("{id}: 넣을 파일이 없음", id=args.id))
         return task_append(project, args.id, words().section_files, "- " + ", ".join(f"`{name}`" for name in names))
     if args.command == "done":
         return task_done(project, args.id, today, args.result, args.facts, args.verify, args.canon)
@@ -843,7 +843,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             for problem in error.problems:
                 print(problem.format(root))
-            print("task: 쓰지 않았다")
+            print(t("task: 쓰지 않았다"))
         return 1
     if args.json:
         print(json.dumps({"ok": True, "result": {"id": change.id, "changed": changed, "notes": change.notes}}, ensure_ascii=False))
@@ -867,7 +867,7 @@ def issue_add(project: Project, title: str, today: str, light: str | None, link:
     status = " "
     if link:
         if light:
-            raise _stop(path, "경량 이슈에는 연결 작업을 두지 않는다")
+            raise _stop(path, t("경량 이슈에는 연결 작업을 두지 않는다"))
         status = _find_item(project, link)[1].status
     table = words()
     lines = [f"- [{status}] {issue_id} {title}", f"  - {table.field_registered}: {today}"]
@@ -890,9 +890,9 @@ def issue_done(project: Project, issue_id: str, today: str) -> Change:
     """
     path, item = _find_item(project, issue_id)
     if item.light is None:
-        raise _stop(path, f"{issue_id}: 경량 이슈가 아니다. task start와 task done을 쓴다", item.line)
+        raise _stop(path, t("{issue_id}: 경량 이슈가 아니다. task start와 task done을 쓴다", issue_id=issue_id), item.line)
     if item.status == "x":
-        raise _stop(path, f"{issue_id}: 이미 [x]", item.line)
+        raise _stop(path, t("{issue_id}: 이미 [x]", issue_id=issue_id), item.line)
     lines = _lines(_set_status(_read(path), issue_id, "x"))
     at = item.line
     while at < len(lines) and lines[at].startswith("  "):
@@ -918,7 +918,7 @@ def event_add(project: Project, kind: str, summary: str, today: str, **options: 
     table = words()
     given, kind = kind, match_word(kind, table.event_kinds)
     if kind is None:
-        raise _stop(roadmap_path, f"모르는 사건 종류: {given} ({', '.join(table.event_kinds)} 중 하나)")
+        raise _stop(roadmap_path, t("모르는 사건 종류: {given} ({event_kinds} 중 하나)", given=given, event_kinds=", ".join(table.event_kinds)))
     task = options.get("task") or ""
     _find_item(project, task)
     tasks = parse_roadmap(roadmap_path)[0]
@@ -926,13 +926,13 @@ def event_add(project: Project, kind: str, summary: str, today: str, **options: 
     records += [record for path in find_done_archives(project) for record in parse_records(path)[0]]
     current = current_milestones(tasks, records)
     if not current:
-        raise _stop(roadmap_path, "진행 중인 마일스톤이 없어 사건을 적을 곳을 정할 수 없음")
+        raise _stop(roadmap_path, t("진행 중인 마일스톤이 없어 사건을 적을 곳을 정할 수 없음"))
     milestone = max(current)
     by, to = options.get("by"), options.get("to")
     if kind in (table.kind_user_request, table.kind_user_decision):
         by, to = by or table.actor_user, to or table.actor_lead
     if not by or not to:
-        raise _stop(roadmap_path, f"{kind}: --by와 --to가 있어야 함")
+        raise _stop(roadmap_path, t("{kind}: --by와 --to가 있어야 함", kind=kind))
     lines = [
         f"- E{0} {kind}: {summary}",
         f"  - {table.field_date}: {today}",
@@ -950,7 +950,7 @@ def event_add(project: Project, kind: str, summary: str, today: str, **options: 
     if kind == table.kind_rejected:
         criterion, fix = match_word(options.get("criterion") or "", table.reject_criteria), options.get("fix")
         if criterion is None or not fix:
-            raise _stop(roadmap_path, f"반려에는 --criterion({', '.join(table.reject_criteria)} 중 하나)과 --fix가 있어야 함")
+            raise _stop(roadmap_path, t("{kind}에는 --criterion({criteria} 중 하나)과 --fix가 있어야 함", kind=table.kind_rejected, criteria=", ".join(table.reject_criteria)))
         lines += [f"  - {table.field_reject_reason}: {criterion}", f"  - {table.field_to_fix}: {fix}"]
     number = max((event.number for path in find_event_files(project) for event in parse_events(path)[0]), default=0) + 1
     lines[0] = f"- E{number} {kind}: {summary}"
@@ -987,11 +987,11 @@ def _fact_lines(project: Project, kind: str, content: str, basis: list[str], tod
     table = words()
     given, kind = kind, match_word(kind, table.fact_kinds)
     if kind is None:
-        raise _stop(path, f"모르는 사실 종류: {given} ({', '.join(table.fact_kinds)} 중 하나)")
+        raise _stop(path, t("모르는 사실 종류: {given} ({fact_kinds} 중 하나)", given=given, fact_kinds=", ".join(table.fact_kinds)))
     if not basis:
-        raise _stop(path, "--basis가 있어야 함(작업 ID, 사건 ID, 검토 항목 ID)")
+        raise _stop(path, t("--basis가 있어야 함(작업 ID, 사건 ID, 검토 항목 ID)"))
     if kind == table.kind_preference and not any(_EVENT_ID_RE.fullmatch(item) for item in basis):
-        raise _stop(path, "선호의 근거에는 사건 ID(E<n>)가 있어야 함")
+        raise _stop(path, t("{kind}의 {field}에는 사건 ID(E<n>)가 있어야 함", kind=words().kind_preference, field=words().field_basis))
     if path.is_file():
         lines = _lines(_read(path))
         number = max((int(fact.id[1:]) for fact in parse_facts(path)[0]), default=0) + 1
@@ -1028,14 +1028,14 @@ def fact_replace(project: Project, old_id: str, kind: str, content: str, basis: 
     path = project.doc_path(FACTS_DOC)
     old = next((fact for fact in (parse_facts(path)[0] if path.is_file() else []) if fact.id == old_id), None)
     if old is None:
-        raise _stop(path, f"{old_id}: 사실·결정 목록에 없음")
+        raise _stop(path, t("{old_id}: 사실·결정 목록에 없음", old_id=old_id))
     path, lines, fact_id = _fact_lines(project, kind, content, basis, today)
     at = old.line
     table = words()
     while at < len(lines) and lines[at].startswith("  "):
         if lines[at].strip().startswith(f"- {table.field_state}:"):
             if lines[at].strip() != f"- {table.field_state}: {table.valid}":
-                raise _stop(path, f"{old_id}: 상태가 유효가 아니라 대체할 수 없음", at + 1)
+                raise _stop(path, t("{old_id}: {field}가 {valid}가 아니라 대체할 수 없음", old_id=old_id, field=words().field_state, valid=words().valid), at + 1)
             lines[at] = f"  - {table.field_state}: {table.replaced}, {fact_id}"
         at += 1
     return Change({path: _text(lines)}, fact_id)
@@ -1045,7 +1045,7 @@ def _run_sections(lines: list[str]) -> tuple[int, int, int]:
     """Return the indexes of the current run heading, the end of its body and the past runs heading."""
     current = next((number for number, line in enumerate(lines) if line.strip() == f"## {words().section_current_run}"), None)
     if current is None:
-        raise RecordError([Problem(Path(RUN_LOG_DOC), 1, "'## 지금 실행' 절 없음")])
+        raise RecordError([Problem(Path(RUN_LOG_DOC), 1, t("'## {section}' 절 없음", section=words().section_current_run))])
     end = next((number for number in range(current + 1, len(lines)) if lines[number].startswith("## ")), len(lines))
     past = next((number for number, line in enumerate(lines) if line.strip() == f"## {words().section_past_runs}"), len(lines))
     return current, end, past
@@ -1082,21 +1082,21 @@ def run_command(project: Project, action: str, today: str, **options: str | None
     running = body != [table.none] and bool(body)
     if action == "start":
         if running:
-            raise _stop(path, "이미 지금 실행이 있음. run end로 마치거나 run resume으로 잇는다", current + 1)
+            raise _stop(path, t("이미 {section}이 있음. run end로 마치거나 run resume으로 잇는다", section=words().section_current_run), current + 1)
         new_body = [
             f"- {table.field_scope}: {options.get('start')} ~ {options.get('end')}",
             f"- {table.field_started}: {today}",
             f"{state} {table.running}",
         ]
     elif not running:
-        raise _stop(path, "지금 실행이 없음. run start로 시작한다", current + 1)
+        raise _stop(path, t("{section}이 없음. run start로 시작한다", section=words().section_current_run), current + 1)
     elif action == "stop":
         if fields.get(table.field_state) != table.running:
-            raise _stop(path, "지금 실행이 진행 상태가 아님", current + 1)
+            raise _stop(path, t("{section}이 {running} 상태가 아님", section=words().section_current_run, running=words().running), current + 1)
         new_body = [line for line in body if not line.startswith((state, reason))] + [f"{state} {table.stopped}", f"{reason} {options.get('reason')}"]
     elif action == "resume":
         if fields.get(table.field_state) != table.stopped:
-            raise _stop(path, "지금 실행이 멈춤 상태가 아님", current + 1)
+            raise _stop(path, t("{section}이 {stopped} 상태가 아님", section=words().section_current_run, stopped=words().stopped), current + 1)
         new_body = [line for line in body if not line.startswith((state, reason))] + [f"{state} {table.running}"]
     else:
         note = f" {options['note']}" if options.get("note") else ""
@@ -1117,48 +1117,48 @@ def run_command(project: Project, action: str, today: str, **options: str | None
 def _command_parser(group: str) -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--root", type=Path, default=Path("."))
-    common.add_argument("--date", default=None, help="기록에 쓸 날짜(YYYY-MM-DD), 기본은 오늘")
-    common.add_argument("--json", action="store_true", help="기계가 읽는 JSON으로 출력")
-    titles = {"issue": "이슈를 등록하고 경량 이슈를 닫는다", "event": "사건 기록에 사건을 적는다", "fact": "사실·결정 목록에 항목을 올린다", "run": "자율 실행 기록을 쓴다"}
+    common.add_argument("--date", default=None, help=t("기록에 쓸 날짜(YYYY-MM-DD), 기본은 오늘"))
+    common.add_argument("--json", action="store_true", help=t("기계가 읽는 JSON으로 출력"))
+    titles = {"issue": t("이슈를 등록하고 경량 이슈를 닫는다"), "event": t("사건 기록에 사건을 적는다"), "fact": t("사실·결정 목록에 항목을 올린다"), "run": t("자율 실행 기록을 쓴다")}
     parser = argparse.ArgumentParser(prog=f"projinit {group}", description=titles[group])
     commands = parser.add_subparsers(dest="command", required=True)
     if group == "issue":
-        add = commands.add_parser("add", parents=[common], help="다음 번호의 이슈를 등록한다")
+        add = commands.add_parser("add", parents=[common], help=t("다음 번호의 이슈를 등록한다"))
         add.add_argument("title")
-        add.add_argument("--light", help="경량 이슈의 결과 한 줄")
-        add.add_argument("--link", help="연결 작업 ID")
-        add.add_argument("--hotfix", action="store_true", help="H 이슈로 등록한다")
-        done = commands.add_parser("done", parents=[common], help="경량 이슈를 닫는다")
+        add.add_argument("--light", help=t("경량 이슈의 결과 한 줄"))
+        add.add_argument("--link", help=t("연결 작업 ID"))
+        add.add_argument("--hotfix", action="store_true", help=t("H 이슈로 등록한다"))
+        done = commands.add_parser("done", parents=[common], help=t("경량 이슈를 닫는다"))
         done.add_argument("id")
     elif group == "event":
-        add = commands.add_parser("add", parents=[common], help="다음 번호의 사건을 적는다")
+        add = commands.add_parser("add", parents=[common], help=t("다음 번호의 사건을 적는다"))
         add.add_argument("kind", help=", ".join(words().event_kinds))
         add.add_argument("summary")
-        add.add_argument("--task", required=True, help="관련 작업 ID")
-        add.add_argument("--by", help="누가(사용자 요청·결정은 기본 사용자)")
-        add.add_argument("--to", help="누구에게(사용자 요청·결정은 기본 리드)")
-        add.add_argument("--basis", help="근거 링크")
-        add.add_argument("--criterion", help="반려 기준")
-        add.add_argument("--fix", help="반려의 고칠 점")
-        add.add_argument("--rule", help="규칙과 다르게 정했거나 규칙 때문에 우회한 사건의 규칙 항목 ID(예: TaskRule#4.10)")
+        add.add_argument("--task", required=True, help=t("관련 작업 ID"))
+        add.add_argument("--by", help=t("누가(사용자 요청·결정은 기본 사용자)"))
+        add.add_argument("--to", help=t("누구에게(사용자 요청·결정은 기본 리드)"))
+        add.add_argument("--basis", help=t("근거 링크"))
+        add.add_argument("--criterion", help=t("반려 기준"))
+        add.add_argument("--fix", help=t("반려의 고칠 점"))
+        add.add_argument("--rule", help=t("규칙과 다르게 정했거나 규칙 때문에 우회한 사건의 규칙 항목 ID(예: TaskRule#4.10)"))
     elif group == "fact":
-        add = commands.add_parser("add", parents=[common], help="다음 번호의 항목을 올린다")
+        add = commands.add_parser("add", parents=[common], help=t("다음 번호의 항목을 올린다"))
         add.add_argument("kind", help=", ".join(words().fact_kinds))
         add.add_argument("content")
-        add.add_argument("--basis", nargs="+", required=True, help="작업 ID, 사건 ID, 검토 항목 ID")
-        replace = commands.add_parser("replace", parents=[common], help="새 항목을 올리고 옛 항목을 대체됨으로 바꾼다")
+        add.add_argument("--basis", nargs="+", required=True, help=t("작업 ID, 사건 ID, 검토 항목 ID"))
+        replace = commands.add_parser("replace", parents=[common], help=t("새 항목을 올리고 옛 항목을 대체됨으로 바꾼다"))
         replace.add_argument("old")
         replace.add_argument("kind", help=", ".join(words().fact_kinds))
         replace.add_argument("content")
         replace.add_argument("--basis", nargs="+", required=True)
     else:
-        start = commands.add_parser("start", parents=[common], help="지금 실행을 적는다")
+        start = commands.add_parser("start", parents=[common], help=t("지금 실행을 적는다"))
         start.add_argument("start")
         start.add_argument("end")
-        stop = commands.add_parser("stop", parents=[common], help="지금 실행을 멈춘다")
+        stop = commands.add_parser("stop", parents=[common], help=t("지금 실행을 멈춘다"))
         stop.add_argument("--reason", required=True)
-        commands.add_parser("resume", parents=[common], help="멈춘 실행을 다시 진행한다")
-        end = commands.add_parser("end", parents=[common], help="지금 실행을 지난 실행으로 옮긴다")
+        commands.add_parser("resume", parents=[common], help=t("멈춘 실행을 다시 진행한다"))
+        end = commands.add_parser("end", parents=[common], help=t("지금 실행을 지난 실행으로 옮긴다"))
         end.add_argument("--note")
     return parser
 
@@ -1188,7 +1188,7 @@ def _report(project_root: Path, args: argparse.Namespace, run: Callable[[], Chan
         else:
             for problem in error.problems:
                 print(problem.format(project_root))
-            print(f"{label}: 쓰지 않았다")
+            print(t("{label}: 쓰지 않았다", label=label))
         return 1
     if args.json:
         print(json.dumps({"ok": True, "result": {"id": change.id, "changed": changed, "notes": change.notes}}, ensure_ascii=False))
