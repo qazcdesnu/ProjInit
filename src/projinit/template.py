@@ -159,7 +159,7 @@ def render(relative: str, values: dict[str, str]) -> str:
 AGENTS_DIR = ".claude/agents"
 
 # @doc: knowledge/semantic/design/Templates.md#11-규칙-문서-크기-예산
-RULE_DOCS_BUDGET: dict[str, int] = {"ko": 162_584, "en": 155_000}
+RULE_DOCS_BUDGET: dict[str, int] = {"ko": 162_705, "en": 155_000}
 
 _WORKER_TOOLS = "Read, Grep, Glob, Edit, Write, Bash, Skill, WebSearch, WebFetch"
 _EVALUATOR_TOOLS = "Read, Grep, Glob, Bash, Skill"

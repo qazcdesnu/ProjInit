@@ -164,6 +164,7 @@ version = "0.1.0"        # The ProjInit version this project uses (git tag v0.1.
 source = "git+https://github.com/qazcdesnu/ProjInit"   # Install source
 command = ""             # Run command. If empty, made from version and source
 agents = ["claude"]      # The coding agents in use: claude (Claude Code), codex (Codex)
+language = "en"          # Language of documents, records and messages: ko, en. Set at init; do not change it
 
 [paths]
 knowledge = "knowledge"  # Knowledge store (document folder)

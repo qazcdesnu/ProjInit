@@ -164,6 +164,7 @@ version = "0.1.0"        # 이 프로젝트가 쓰는 ProjInit 버전 (git 태�
 source = "git+https://github.com/qazcdesnu/ProjInit"   # 설치 출처
 command = ""             # 실행 명령. 비우면 version과 source로 만든다
 agents = ["claude"]      # 쓰는 코딩 에이전트: claude(Claude Code), codex(Codex)
+language = "ko"          # 문서와 기록, 메시지의 언어: ko, en. 초기화할 때 정하고 바꾸지 않는다
 
 [paths]
 knowledge = "knowledge"  # 지식 저장소(문서 폴더)
