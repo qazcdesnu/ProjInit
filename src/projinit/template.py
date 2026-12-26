@@ -7,13 +7,26 @@ import json
 import re
 from pathlib import Path
 
+from projinit import lang
 from projinit.check_hooks import agent_hooks, projinit_command
 from projinit.orca import ORCA_YAML, WORKTREE_INCLUDE, orca_yaml, worktree_include
 from projinit.config import AGENTS, Config, Project, slot_names
 from projinit.team import EVALUATOR, shared_read
+from projinit.lang import t
 
-# @doc: knowledge/semantic/design/Templates.md#8-구현
-TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
+# @doc: knowledge/semantic/design/Language.md#9-구현
+TEMPLATES_ROOT = Path(__file__).resolve().parent / "templates"
+
+
+def template_dir(language: str | None = None) -> Path:
+    """Return the template folder of a language, the current one when none is given.
+
+    @doc: knowledge/semantic/design/Language.md#9-구현
+    @doc: knowledge/semantic/design/Templates.md#8-구현
+    """
+    return TEMPLATES_ROOT / (language or lang.current())
+
+
 # @doc: knowledge/semantic/design/Templates.md#8-구현
 COMMON_FILES = (
     "AGENTS.md",
@@ -135,22 +148,18 @@ def render(relative: str, values: dict[str, str]) -> str:
     @doc: knowledge/semantic/design/Templates.md#8-구현
     @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
     """
-    text = (TEMPLATE_DIR / relative).read_text(encoding="utf-8")
+    text = (template_dir() / relative).read_text(encoding="utf-8")
     missing = sorted({name for name in _PLACEHOLDER_RE.findall(text) if name not in values})
     if missing:
-        raise TemplateError(f"{relative}: 값이 없는 빈 자리: {', '.join(missing)}")
+        raise TemplateError(t("{relative}: 값이 없는 빈 자리: {missing}", relative=relative, missing=", ".join(missing)))
     return _PLACEHOLDER_RE.sub(lambda match: values[match.group(1)], text)
-
-
-# @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
-AGENT_MARK = "<!-- projinit이 projinit.toml의 [team]에서 만든다. 손으로 고치지 않고 projinit team으로 바꾼다. -->"
 
 
 # @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
 AGENTS_DIR = ".claude/agents"
 
 # @doc: knowledge/semantic/design/Templates.md#11-규칙-문서-크기-예산
-RULE_DOCS_BUDGET = 162_455
+RULE_DOCS_BUDGET: dict[str, int] = {"ko": 162_705, "en": 155_000}
 
 _WORKER_TOOLS = "Read, Grep, Glob, Edit, Write, Bash, Skill, WebSearch, WebFetch"
 _EVALUATOR_TOOLS = "Read, Grep, Glob, Bash, Skill"
@@ -170,7 +179,7 @@ def team_agent_files(project: Project) -> dict[str, str]:
     files = {
         f"{AGENTS_DIR}/{EVALUATOR}.md": _agent(
             EVALUATOR,
-            "리드·작업자 팀의 평가자. 리드가 맡긴 작업자의 보고를 반려 기준으로 검토해 수락 권고나 반려 권고를 낸다.",
+            lang.words().agent_evaluator_text,
             _EVALUATOR_TOOLS,
             team.evaluator_model,
             render("team/evaluator.md", {}),
@@ -180,7 +189,7 @@ def team_agent_files(project: Project) -> dict[str, str]:
         body = render("team/worker.md", {"slot": slot, "reads": shared})
         files[f"{AGENTS_DIR}/{slot}.md"] = _agent(
             slot,
-            "리드·작업자 팀의 작업자 칸. 리드가 팀 스펙에서 이 칸에 배정한 역할로, blackboard로 맡긴 일을 그 역할의 범위 안에서 한다.",
+            lang.words().agent_worker_text,
             _WORKER_TOOLS,
             "",
             body,
@@ -228,14 +237,14 @@ def render_common(relative: str, config: Config, values: dict[str, str]) -> str:
         return text
     if relative == ORCA_YAML:
         if "projinit" not in values:
-            raise TemplateError(f"{relative}: 값이 없는 빈 자리: projinit")
+            raise TemplateError(t("{relative}: 값이 없는 빈 자리: projinit", relative=relative))
         return orca_yaml(values["projinit"])
     if relative == WORKTREE_INCLUDE:
         return worktree_include()
     agent = HOOK_FILES.get(relative)
     if agent is not None:
         if "projinit" not in values:
-            raise TemplateError(f"{relative}: 값이 없는 빈 자리: projinit")
+            raise TemplateError(t("{relative}: 값이 없는 빈 자리: projinit", relative=relative))
         text = json.dumps({"hooks": agent_hooks(agent, values["projinit"])}, ensure_ascii=False, indent=2) + "\n"
         if agent == "claude" and config.team.enabled:
             text = with_team_hooks(text, values["projinit"])

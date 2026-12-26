@@ -1,0 +1,81 @@
+# The upgrade PR of section 12 of knowledge/procedural/VerificationTools.md. To turn it off: projinit workflow --upgrade-pr off.
+name: projinit-upgrade
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - name: Find a new ProjInit version
+        id: latest
+        env:
+          SOURCE: {{source}}
+        run: |
+          url="${SOURCE#git+}"
+          tag=$(git ls-remote --tags --refs "$url" 'v*' | sed 's|.*refs/tags/||' | sort -V | tail -1)
+          current="v$(sed -n 's/^version = "\(.*\)"/\1/p' projinit.toml | head -1)"
+          newest=$(printf '%s\n%s\n' "$current" "$tag" | sort -V | tail -1)
+          if [ -z "$tag" ] || [ "$newest" = "$current" ]; then
+            echo "No new version to upgrade to (now $current, newest ${tag:-none})" >> "$GITHUB_STEP_SUMMARY"
+            echo "new=" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=$tag" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Upgrade and open a PR
+        if: steps.latest.outputs.new != ''
+        env:
+          SOURCE: {{source}}
+          TAG: ${{ steps.latest.outputs.new }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title_part="Upgrade ProjInit to $TAG"
+          if [ "$(gh pr list --state open --search "\"$title_part\" in:title" --json number --jq length)" != "0" ]; then
+            echo "A $title_part PR is already open" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          run_projinit() { uvx --from "$SOURCE@$TAG" projinit "$@"; }
+          run_projinit upgrade > "$RUNNER_TEMP/upgrade.txt"
+          run_projinit issue add "Upgrade ProjInit to ${TAG}" --json > "$RUNNER_TEMP/issue.json"
+          issue=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["result"]["id"])' "$RUNNER_TEMP/issue.json")
+          branch="$(echo "$issue" | tr 'IH' 'ih')-projinit-upgrade"
+          git switch -q -c "$branch"
+          git add -A
+          # The upgrade issue is still [ ], so this skips the commit-time checks (CI has no hooks). The cleanup is a person's commit, as section 4.9 says.
+          git -c core.hooksPath=/dev/null commit -q -m "$issue: $title_part"
+          git push -q origin "$branch"
+          {
+            echo "Upgraded ProjInit to ${TAG}. Release notes: ${SOURCE#git+}/releases/tag/$TAG"
+            echo
+            echo "## Next steps"
+            echo "Open this branch in Claude Code and ask \"Clean up this upgrade PR\" (task management rules 4.9)."
+            echo "If there are questions about user changes (.projinit/questions.md), verification fails. Answer each question to finish the cleanup."
+            echo
+            echo "## Upgrade output"
+            echo '```'
+            cat "$RUNNER_TEMP/upgrade.txt"
+            echo '```'
+          } > "$RUNNER_TEMP/body.md"
+          if ! gh pr create --head "$branch" --title "$issue: $title_part" --body-file "$RUNNER_TEMP/body.md"; then
+            {
+              echo "Pushed the branch ${branch} but could not open a PR."
+              echo "Turn on 'Allow GitHub Actions to create and approve pull requests' in the repository Settings → Actions → General, or open a PR from this branch yourself."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh workflow run verify.yml --ref "$branch" || echo "Could not start verification. Run it again from the PR." >> "$GITHUB_STEP_SUMMARY"

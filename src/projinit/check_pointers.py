@@ -22,15 +22,15 @@ from projinit.doclib import (
     find_doc_files,
     heading_anchors,
     is_external,
+    problem_count,
     resolve_link,
     section_anchor,
 )
 from projinit.check_tasks import ONGOING_DOC, WorkItem, read_work_items
+from projinit.lang import t, words
 from projinit.languages import DEFINITION
 
 _LINE_ANCHOR_RE = re.compile(r"L\d+(-L?\d+)?")
-# @doc: knowledge/semantic/design/Checkers.md#4-포인터-검사기
-CONFIRM_PREFIX = "- 포인터 확인: "
 
 
 @dataclass(frozen=True)
@@ -72,15 +72,15 @@ def collect_code_pointers(
             if path.suffix not in CODE_SUFFIXES or project.in_materials(path):
                 continue
             if not path.is_file():
-                problems.append(Problem(doc, link.line, f"코드 포인터 대상 파일 없음: {link.target}"))
+                problems.append(Problem(doc, link.line, t("코드 포인터 대상 파일 없음: {target}", target=link.target)))
                 continue
             if _LINE_ANCHOR_RE.fullmatch(anchor):
-                problems.append(Problem(doc, link.line, f"줄 번호 포인터는 금지됨: {link.target}"))
+                problems.append(Problem(doc, link.line, t("줄 번호 포인터는 금지됨: {target}", target=link.target)))
                 continue
             if path not in modules:
                 modules[path] = index_module(path, root)
             if anchor not in modules[path].symbols:
-                problems.append(Problem(doc, link.line, f"구문 트리에 심볼 없음: {link.target}"))
+                problems.append(Problem(doc, link.line, t("구문 트리에 심볼 없음: {target}", target=link.target)))
                 continue
             pointers.append(CodePointer(doc, link.line, SymbolRef(path, anchor)))
     return pointers, problems
@@ -97,11 +97,11 @@ def check_doc_pointers(root: Path, modules: dict[Path, ModuleIndex]) -> list[Pro
         for pointer in module.doc_pointers:
             target = display_path(pointer.doc, root)
             if pointer.doc.suffix != ".md" or not pointer.doc.is_file():
-                problems.append(Problem(module.path, pointer.line, f"근거 문서 없음: {target}"))
+                problems.append(Problem(module.path, pointer.line, t("근거 문서 없음: {target}", target=target)))
                 continue
             actual = actual_case(pointer.written, root)
             if actual is not None:
-                problems.append(Problem(module.path, pointer.line, f"근거 문서의 대소문자가 다름: {display_path(pointer.written, root)} (실제: {actual})"))
+                problems.append(Problem(module.path, pointer.line, t("근거 문서의 대소문자가 다름: {written} (실제: {actual})", written=display_path(pointer.written, root), actual=actual)))
                 continue
             if not pointer.anchor:
                 continue
@@ -109,7 +109,7 @@ def check_doc_pointers(root: Path, modules: dict[Path, ModuleIndex]) -> list[Pro
                 anchor_cache[pointer.doc] = heading_anchors(pointer.doc.read_text(encoding="utf-8"))
             if pointer.anchor not in anchor_cache[pointer.doc]:
                 problems.append(
-                    Problem(module.path, pointer.line, f"앵커 없음: {target}#{pointer.anchor}")
+                    Problem(module.path, pointer.line, t("앵커 없음: {target}#{anchor}", target=target, anchor=pointer.anchor))
                 )
     return problems
 
@@ -126,14 +126,14 @@ def check_coverage(project: Project, modules: dict[Path, ModuleIndex]) -> list[P
             continue
         owners = {pointer.symbol.qualname for pointer in module.doc_pointers}
         if "" not in owners:
-            problems.append(Problem(module.path, 1, "파일에 @doc 포인터 없음"))
+            problems.append(Problem(module.path, 1, t("파일에 @doc 포인터 없음")))
         for qualname, definitions in module.symbols.items():
             if qualname in owners:
                 continue
             for definition in definitions:
                 if definition.kind == DEFINITION and definition.top_level and definition.public:
                     problems.append(
-                        Problem(module.path, definition.line, f"공개 심볼 {qualname}에 @doc 포인터 없음")
+                        Problem(module.path, definition.line, t("공개 심볼 {qualname}에 @doc 포인터 없음", qualname=qualname))
                     )
                     break
     return problems
@@ -167,13 +167,12 @@ def check_reciprocity(
         doc = display_path(code_pointer.doc, root)
         symbol = code_pointer.symbol
         definitions = modules[symbol.file].symbols.get(symbol.qualname) or []
-        where = symbol.qualname or "파일 머리"
+        where = symbol.qualname or t("파일 머리")
         problems.append(
             Problem(
                 symbol.file,
                 definitions[0].line if definitions else 1,
-                f"역방향 포인터 없음: {doc}:{code_pointer.line}이 {_describe(symbol, root)}을 가리킴. "
-                f"{where}에 @doc: {doc}{'#' + anchor if anchor else ''}를 단다",
+                t("역방향 포인터 없음: {doc}:{line}이 {pair}을 가리킴. {where}에 @doc: {doc}{anchor}를 단다", doc=doc, line=code_pointer.line, pair=_describe(symbol, root), where=where, anchor=f"#{anchor}" if anchor else ""),
             )
         )
     for doc_pointer in doc_pointers:
@@ -187,9 +186,7 @@ def check_reciprocity(
                 Problem(
                     doc_pointer.symbol.file,
                     doc_pointer.line,
-                    f"받아 주는 문서 포인터 없음: {display_path(doc_pointer.doc, root)}가 "
-                    f"{_describe(doc_pointer.symbol, root)} 또는 관련 심볼을 가리키지 않음. "
-                    "문서가 이 심볼을 뜻하는지 문서에서 판단한다",
+                    t("받아 주는 문서 포인터 없음: {doc}가 {pair} 또는 관련 심볼을 가리키지 않음. 문서가 이 심볼을 뜻하는지 문서에서 판단한다", doc=display_path(doc_pointer.doc, root), pair=_describe(doc_pointer.symbol, root)),
                 )
             )
     return problems
@@ -217,9 +214,10 @@ def _head_code_links(root: Path, doc: Path) -> set[tuple[Path, str]]:
 
 
 def _confirmed(lines: list[str], expected: str) -> bool:
+    start = words().pointer_check + expected
     for line in lines:
         line = line.strip()
-        if line.startswith(CONFIRM_PREFIX + expected) and line[len(CONFIRM_PREFIX + expected) :].strip():
+        if line.startswith(start) and line[len(start) :].strip():
             return True
     return False
 
@@ -266,8 +264,7 @@ def check_confirmations(
                 Problem(
                     pointer.doc,
                     pointer.line,
-                    f"포인터 확인 필요: {_describe(symbol, root)}의 @doc이 이 문서 포인터보다 먼저 있었음. "
-                    f"문서를 다시 읽고 진행 중 기록에 `{CONFIRM_PREFIX}{expected} <이유>`를 남긴다",
+                    t("포인터 확인 필요: {pair}의 @doc이 이 문서 포인터보다 먼저 있었음. 문서를 다시 읽고 진행 중 기록에 `{pointer_check}{expected} <이유>`를 남긴다", pair=_describe(symbol, root), pointer_check=words().pointer_check, expected=expected),
                 )
             )
     return problems
@@ -285,11 +282,11 @@ def check_stubs(project: Project, modules: dict[Path, ModuleIndex]) -> list[Prob
         for line, task_id in module.stubs:
             item = items.get(task_id)
             if item is None:
-                problems.append(Problem(module.path, line, f"목업의 작업 {task_id}가 로드맵·이슈에 없음"))
+                problems.append(Problem(module.path, line, t("목업의 작업 {task_id}가 로드맵·이슈에 없음", task_id=task_id)))
                 continue
             status = items[item.link].status if item.link in items else item.status
             if status != "~":
-                problems.append(Problem(module.path, line, f"작업 {task_id}가 진행 중([~])이 아닌데 목업이 남아 있음"))
+                problems.append(Problem(module.path, line, t("작업 {task_id}가 진행 중([~])이 아닌데 목업이 남아 있음", task_id=task_id)))
     return problems
 
 
@@ -315,7 +312,10 @@ def main(argv: list[str] | None = None) -> int:
     if pointer_problems:
         for problem in problems:
             print(problem.format(root))
-        print(f"check_pointers: 문서→코드 포인터 문제 {len(pointer_problems)}건을 먼저 고친다. 코드 쪽 검사는 그 뒤에 한다")
+        if len(pointer_problems) == 1:
+            print(t("check_pointers: 문서→코드 포인터 문제 1건을 먼저 고친다. 코드 쪽 검사는 그 뒤에 한다"))
+        else:
+            print(t("check_pointers: 문서→코드 포인터 문제 {count}건을 먼저 고친다. 코드 쪽 검사는 그 뒤에 한다", count=len(pointer_problems)))
         return 1
     problems += (
         check_doc_pointers(root, modules)
@@ -326,13 +326,12 @@ def main(argv: list[str] | None = None) -> int:
     for problem in problems:
         print(problem.format(root))
     if problems:
-        print(f"check_pointers: 문제 {len(problems)}건")
+        print(problem_count("check_pointers", len(problems)))
         return 1
     doc_pointer_count = sum(len(module.doc_pointers) for module in modules.values())
     stub_count = sum(len(module.stubs) for module in modules.values())
     print(
-        f"check_pointers: 통과 (문서→코드 {len(code_pointers)}개, 코드→문서 {doc_pointer_count}개, "
-        f"목업 {stub_count}개)"
+        t("check_pointers: 통과 (문서→코드 {doc_to_code}개, 코드→문서 {code_to_doc}개, 목업 {stubs}개)", doc_to_code=len(code_pointers), code_to_doc=doc_pointer_count, stubs=stub_count)
     )
     return 0
 

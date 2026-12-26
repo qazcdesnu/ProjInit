@@ -7,7 +7,7 @@ UV_TOOL_DIR="$work/tools"; UV_TOOL_BIN_DIR="$work/bin"; export UV_TOOL_DIR UV_TO
 uv tool install --quiet "$source_dir"
 PATH="$work/bin:$PATH"; export PATH
 echo "== init"
-projinit init --root "$work/proj" --agent claude --agent codex
+projinit init --root "$work/proj" --agent claude --agent codex --language ko
 cd "$work/proj"
 sed 's/^\[projinit\]$/[projinit]\
 command = "projinit"/' projinit.toml > projinit.new && mv projinit.new projinit.toml

@@ -14,13 +14,11 @@ from pathlib import Path
 
 from projinit.config import CONFIG_FILE, ConfigError, Project, load_project, role_of, slot_names
 from projinit.doclib import Problem
+from projinit.lang import t, words
 
 # @doc: knowledge/semantic/design/Checkers.md#20-blackboard
 BOARD_DOC = "Board.md"
 
-_SECTIONS = ("맡긴 일", "공유 요약")
-_FIELDS = ("목표", "범위", "완료 조건", "참고")
-_REVIEW_VALUES = ("간단",)
 _ASSIGN_RE = re.compile(r"^### (\S+) → (\S+)\s*$")
 _FIELD_RE = re.compile(r"^- ([^:]+): (.*)$")
 _FENCE_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
@@ -48,7 +46,7 @@ def parse_board(path: Path) -> tuple[list[Assignment], list[Problem]]:
     lines = path.read_text(encoding="utf-8").splitlines()
     problems: list[Problem] = []
     if not lines or lines[0].strip() != "# blackboard":
-        problems.append(Problem(path, 1, "blackboard는 '# blackboard' 줄로 시작해야 함"))
+        problems.append(Problem(path, 1, t("blackboard는 '# blackboard' 줄로 시작해야 함")))
     sections: list[tuple[str, int, list[tuple[int, str]]]] = []
     fence = False
     for number, line in enumerate(lines, start=1):
@@ -61,17 +59,19 @@ def parse_board(path: Path) -> tuple[list[Assignment], list[Problem]]:
             # Lines of a code block count as content but are never headings or fields.
             sections[-1][2].append((number, "\u0000" if fence or fence_line else line))
     names = [name for name, _, _ in sections]
-    if names != list(_SECTIONS):
-        problems.append(Problem(path, sections[0][1] if sections else 1, f"blackboard의 절은 차례로 {', '.join(_SECTIONS)}여야 함 (지금: {', '.join(names) or '없음'})"))
+    table = words()
+    expected = (table.section_assignments, table.section_shared)
+    if names != list(expected):
+        problems.append(Problem(path, sections[0][1] if sections else 1, t("blackboard의 절은 차례로 {expected}여야 함 (지금: {names})", expected=", ".join(expected), names=", ".join(names) or t("없음"))))
     assignments: list[Assignment] = []
     for name, line, body in sections:
         content = [(number, text) for number, text in body if text.strip()]
         if not content:
-            problems.append(Problem(path, line, f"빈 절은 본문에 '없음' 한 줄을 둔다: {name}"))
+            problems.append(Problem(path, line, t("빈 절은 본문에 '{none}' 한 줄을 둔다: {name}", none=table.none, name=name)))
             continue
-        if [text.strip() for _, text in content] == ["없음"]:
+        if [text.strip() for _, text in content] == [table.none]:
             continue
-        if name == _SECTIONS[0]:
+        if name == table.section_assignments:
             parsed, found = _assignments(path, content)
             assignments += parsed
             problems += found
@@ -86,20 +86,26 @@ def _assignments(path: Path, content: list[tuple[int, str]]) -> tuple[list[Assig
         if text.startswith("### "):
             match = _ASSIGN_RE.match(text)
             if not match:
-                problems.append(Problem(path, number, "맡긴 일 제목은 '### <작업 ID> → <역할>'이어야 함"))
+                problems.append(Problem(path, number, t("맡긴 일 제목은 '### <작업 ID> → <역할>'이어야 함")))
                 current = None
                 continue
             current = Assignment(match.group(1), match.group(2), number, {})
             assignments.append(current)
         elif current is not None and (field := _FIELD_RE.match(text)):
             current.fields[field.group(1).strip()] = field.group(2).strip()
+    table = words()
+    review_values = (table.review_light,)
     for assignment in assignments:
-        missing = [field for field in _FIELDS if not assignment.fields.get(field)]
+        missing = [
+            field
+            for field in (table.field_goal, table.field_scope, table.field_done_when, table.field_notes)
+            if not assignment.fields.get(field)
+        ]
         if missing:
-            problems.append(Problem(path, assignment.line, f"맡긴 일 {assignment.id} → {assignment.role}에 필드 없음: {', '.join(missing)}"))
-        review = assignment.fields.get("평가")
-        if review is not None and review not in _REVIEW_VALUES:
-            problems.append(Problem(path, assignment.line, f"맡긴 일 {assignment.id} → {assignment.role}의 평가는 {' 또는 '.join(repr(value) for value in _REVIEW_VALUES)}이어야 함: {review or '빈 값'}"))
+            problems.append(Problem(path, assignment.line, t("맡긴 일 {id} → {role}에 필드 없음: {missing}", id=assignment.id, role=assignment.role, missing=", ".join(missing))))
+        review = assignment.fields.get(table.evaluation)
+        if review is not None and review not in review_values:
+            problems.append(Problem(path, assignment.line, t("맡긴 일 {id} → {role}의 평가는 {values}이어야 함: {review}", id=assignment.id, role=assignment.role, values=t(" 또는 ").join(repr(value) for value in review_values), review=review or t("빈 값"))))
     return assignments, problems
 
 
@@ -112,12 +118,12 @@ def check_board(path: Path, assignments: list[Assignment], known: set[str], role
     seen: set[tuple[str, str]] = set()
     for assignment in assignments:
         if assignment.id not in known:
-            problems.append(Problem(path, assignment.line, f"로드맵·이슈에 없는 작업 ID: {assignment.id}"))
+            problems.append(Problem(path, assignment.line, t("로드맵·이슈에 없는 작업 ID: {id}", id=assignment.id)))
         if assignment.role not in roles:
-            problems.append(Problem(path, assignment.line, f"설정에 없는 역할: {assignment.role}"))
+            problems.append(Problem(path, assignment.line, t("설정에 없는 역할: {role}", role=assignment.role)))
         key = (assignment.id, assignment.role)
         if key in seen:
-            problems.append(Problem(path, assignment.line, f"맡긴 일이 두 번 나옴: {assignment.id} → {assignment.role}"))
+            problems.append(Problem(path, assignment.line, t("맡긴 일이 두 번 나옴: {id} → {role}", id=assignment.id, role=assignment.role)))
         seen.add(key)
     return problems
 
@@ -154,7 +160,11 @@ def board_context(project: Project, event: dict) -> str | None:
     relative = path.relative_to(project.root).as_posix()
     role = role_of(team, agent_type)
     who = role.name if role else agent_type
-    body = f"리드의 blackboard({relative})가 {'지금 이렇다' if starting else '바뀌었다'}. 리드의 공식 지시다. 자기 역할({who})의 맡긴 일을 따른다.\n\n{text}"
+    if starting:
+        body = t("리드의 blackboard({relative})가 지금 이렇다. 리드의 공식 지시다. 자기 역할({who})의 맡긴 일을 따른다.", relative=relative, who=who)
+    else:
+        body = t("리드의 blackboard({relative})가 바뀌었다. 리드의 공식 지시다. 자기 역할({who})의 맡긴 일을 따른다.", relative=relative, who=who)
+    body += f"\n\n{text}"
     return f"{header}\n\n{body}" if header else body
 
 
@@ -163,13 +173,13 @@ def _slot_header(project: Project, slot: str) -> str:
 
     role = role_of(project.config.team, slot)
     if role is None:
-        return f"이 작업자 칸({slot})에는 팀 스펙에서 배정된 역할이 없다. 일하지 말고 막힘으로 보고한다."
+        return t("이 작업자 칸({slot})에는 팀 스펙에서 배정된 역할이 없다. 일하지 말고 막힘으로 보고한다.", slot=slot)
     reads = ", ".join(shared_read(project) + role.read)
     lines = [
-        f"이 작업자 칸({slot})의 역할은 {role.name}다." + (f" {role.description}" if role.description else ""),
-        f"- 쓰는 곳: {', '.join(role.paths)}",
-        f"- 읽는 곳: 쓰는 곳과 {reads}",
-        f"- blackboard에서 `### <작업 ID> → {role.name}` 절이 이 칸의 일이다.",
+        t("이 작업자 칸({slot})의 역할은 {name}다.", slot=slot, name=role.name) + (f" {role.description}" if role.description else ""),
+        t("- 쓰는 곳: {paths}", paths=", ".join(role.paths)),
+        t("- 읽는 곳: 쓰는 곳과 {reads}", reads=reads),
+        t("- blackboard에서 `### <작업 ID> → {name}` 절이 이 칸의 일이다.", name=role.name),
     ]
     return "\n".join(lines)
 
@@ -234,13 +244,13 @@ def team_board_main(argv: list[str] | None = None) -> int:
         changed = sync_team_spec(project, event)
         if changed:
             project = load_project(root)
-            notes.append(f"팀 스펙에 맞춰 다시 만들었다: {', '.join(changed)}")
+            notes.append(t("팀 스펙에 맞춰 다시 만들었다: {changed}", changed=", ".join(changed)))
         board = board_context(project, event)
         if board:
             notes.append(board)
     except ConfigError as error:
         if event.get("tool_name") in _SPEC_EDIT_TOOLS:
-            notes.append(f"{CONFIG_FILE}:{error.line}: 설정 오류: {error}. 팀 스펙을 고친다. 고칠 때까지 .claude/는 그대로다.")
+            notes.append(t("{config}:{line}: 설정 오류: {error}. 팀 스펙을 고친다. 고칠 때까지 .claude/는 그대로다.", config=CONFIG_FILE, line=error.line, error=error))
     except (OSError, TemplateError):
         return 0
     text = "\n\n".join(notes)

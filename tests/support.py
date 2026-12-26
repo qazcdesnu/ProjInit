@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from projinit import lang
+
 
 class RepoTestCase(unittest.TestCase):
     """A test case with a fresh temporary repository root per test.
@@ -18,6 +20,9 @@ class RepoTestCase(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name).resolve()
+        # Reading the settings of a project changes the current language; each test starts from the fixed one.
+        lang.use(None)
+        self.addCleanup(lang.use, None)
 
     def write(self, relative: str, text: str) -> Path:
         path = self.root / relative

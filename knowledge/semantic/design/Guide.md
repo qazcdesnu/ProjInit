@@ -17,7 +17,7 @@
 
 ### 2.1 위치와 주제
 
-원본은 패키지 안의 `src/projinit/help/ko/<열쇠>.md`다. 주제마다 파일 하나다. `ko`는 언어 폴더이고 M21이 다른 언어를 옆에 더한다.
+원본은 패키지 안의 `src/projinit/help/ko/<열쇠>.md`다. 주제마다 파일 하나다. `ko`는 언어 폴더다. 다른 언어는 옆 폴더에 둔다([언어 선택 설계 5.4절](Language.md#54-도움말과-readme)).
 
 | 열쇠 | 제목 | 담는 것 |
 | --- | --- | --- |
@@ -145,7 +145,7 @@ Claude Code의 `/guide`, Codex의 `$guide`다. 이름이 `help`가 아닌 것은
 
 에이전트가 `<projinit> help setup`을 실행해 표와 절차를 읽고 따른다.
 
-1. 표를 보인다. 열은 설정, 쉬운 설명, 기본, 지금 값이다. 표의 줄은 비전 5.9.1절의 여덟 줄이다.
+1. 표를 보인다. 열은 설정, 쉬운 설명, 기본, 지금 값이다. 표의 줄은 비전 5.9.1절의 여덟 줄과 언어(M21) 한 줄이다. 언어는 초기화할 때 정해지므로 알리기만 한다([언어 선택 설계 2.4절](Language.md#24-언어를-바꾸려-할-때)).
 2. **한 가지만** 묻는다: 모두 기본으로 둘지, 골라서 볼지. 고르겠다고 하면 볼 설정을 고르게 한다(여럿 고르기).
 3. 고른 설정만 한 번에 하나씩 묻는다. 설정마다 쉬운 설명, 고를 수 있는 값, 권장을 보인다.
 4. 답을 명령으로 적용한다.
@@ -158,6 +158,7 @@ Claude Code의 `/guide`, Codex의 `$guide`다. 이름이 `help`가 아닌 것은
    | 지원 에이전트 | `<projinit> init --refresh-common --agent claude --agent codex` |
    | 자료 폴더 | 넣을 자료가 있으면 어느 폴더에 넣는지 알리고, 넣은 뒤 [자료 폴더 규칙](../../procedural/MaterialRule.md)대로 읽고 목록 문서에 올린다 |
    | 갱신 | 묻지 않고 알리기만 한다 |
+   | 언어 | 묻지 않고 알리기만 한다 |
 
 5. 끝에 고른 값과, 설정마다 "나중에 바꾸려면"을 명령과 말 두 방법으로 보인다. 이 글은 주제의 `## 바꾸는 법`에서 온다.
 6. 사건 기록에 `사용자 결정` 사건 하나로 고른 값을 적는다. 모두 기본이면 "설정 안내: 모두 기본"이다.
@@ -178,7 +179,7 @@ Claude Code의 `/guide`, Codex의 `$guide`다. 이름이 `help`가 아닌 것은
 1. 명령 표(`cli.py`의 하위 명령)의 이름마다 `COMMANDS`에 줄이 있고, 그 반대도 같다.
 2. 종류가 사람인 명령마다 한 줄 설명과 주제가 있고, 그 주제 파일이 있다.
 3. 설정 표(`config.py`의 키)의 키마다 그것을 안내하는 주제가 있다. 안내하지 않는 키(`projinit.source`처럼 사람이 바꾸지 않는 것)는 `UNGUIDED`에 까닭과 함께 적는다.
-4. 주제 파일마다 2.2절의 형식을 지킨다. `TOPICS`의 열쇠와 `help/ko/`의 파일이 같다.
+4. 주제 파일마다 2.2절의 형식을 지킨다. `TOPICS`의 열쇠와 언어마다의 도움말 폴더(`help/ko/`, `help/en/`)의 파일이 같다. 영어 주제의 절 이름은 `When to use`, `Default`, `How to change`, `How to use`, `More`, `Checkers`이고 줄 머리는 `- Command:`, `- Say:`다.
 5. 일괄 실행이 돌리는 검사기마다 `checks` 주제에 절이 있다.
 6. 템플릿의 skill마다(`template.py`의 skill 목록) `COMMANDS`나 주제 글 어딘가에서 이름이 나온다.
 7. README의 도움말 구역이 원본과 같다(8.3절).
@@ -231,7 +232,7 @@ README의 맨 앞쪽에 Claude Code 웹에 붙여 넣을 문장 하나를 둔다
 
 - 내용은 빈 폴더에 `projinit init`을 한 결과 그대로와, 다음 할 일을 적은 README다: Claude Code(웹이나 터미널)에서 이 저장소를 열고 `/start`라고 한다.
 - 커밋은 하나다. 템플릿에서 만든 저장소는 그 커밋 하나가 있는 `main`에서 시작하므로, 첫 작업은 다른 작업처럼 작업 브랜치와 PR로 한다. 이것이 되는지 M20-T6이 확인한다.
-- 릴리스마다 리드가 새 버전으로 다시 만들어 올린다([패키지 설계의 릴리스 절차](Package.md#11-릴리스-절차)). [`.github/template.sh`](../../../.github/template.sh)가 그 버전으로 빈 폴더를 초기화하고 [`.github/template/README.md`](../../../.github/template/README.md)를 넣어 커밋 하나로 만든다. 템플릿은 새 프로젝트의 작업이 아니므로 그 커밋은 hook을 건너뛴다.
+- 릴리스마다 리드가 새 버전으로 다시 만들어 올린다([패키지 설계의 릴리스 절차](Package.md#11-릴리스-절차)). [`.github/template.sh`](../../../.github/template.sh)가 그 버전과 언어로 빈 폴더를 초기화하고 [`.github/template/README.ko.md`](../../../.github/template/README.ko.md)나 [`.github/template/README.en.md`](../../../.github/template/README.en.md)를 넣어 커밋 하나로 만든다. 영어 템플릿 저장소는 `qazcdesnu/projinit-template-en`이다([언어 선택 설계 5.5절](Language.md#55-템플릿-저장소)). 템플릿은 새 프로젝트의 작업이 아니므로 그 커밋은 hook을 건너뛴다.
 - 저장소는 M20의 릴리스(0.14.0) 때 처음 만든다. 그 전의 버전으로 만들면 도움말과 설정 안내가 없는 템플릿이 되기 때문이다.
 - 갱신 PR을 여는 CI는 `workflow --upgrade-pr`이 이미 한다. 템플릿 저장소도 이를 켠 채로 둔다.
 
@@ -270,10 +271,10 @@ T3과 T4는 T2에 기댄다. T3과 T4는 서로 기대지 않는다. T5는 T2~T4
 
 ### 12.1 도움말 원본과 `projinit help` (M20-T2)
 
-[src/projinit/help.py](../../../src/projinit/help.py)가 2절과 3.1절을 구현한다. 주제 글은 `src/projinit/help/ko/`에 있다.
+[src/projinit/help.py](../../../src/projinit/help.py)가 2절과 3.1절을 구현한다. 주제 글은 `src/projinit/help/ko/`와 `src/projinit/help/en/`에 있다.
 
-- [HELP_DIR](../../../src/projinit/help.py#HELP_DIR), [LANGUAGE](../../../src/projinit/help.py#LANGUAGE): 원본 폴더와 언어 폴더의 이름. [topic_path](../../../src/projinit/help.py#topic_path)가 주제의 파일을 돌려준다.
-- [TOPICS](../../../src/projinit/help.py#TOPICS): 주제 열쇠에서 그 주제가 안내하는 설정 키로 가는 표. 차례가 주제 목록의 차례다. `setup`은 설정 안내의 표에 지금 값을 채울 수 있게, 묻는 설정의 키를 가진다. 그래서 한 키를 여러 주제가 안내할 수 있다.
+- [HELP_DIR](../../../src/projinit/help.py#HELP_DIR): 원본 폴더. 언어 폴더는 [help_dir](../../../src/projinit/help.py#help_dir)가 지금 언어로 정한다([언어 선택 설계](Language.md#93-언어별-템플릿-폴더)). [topic_path](../../../src/projinit/help.py#topic_path)가 주제의 파일을 돌려준다.
+- [TOPICS](../../../src/projinit/help.py#TOPICS): 주제 열쇠에서 그 주제가 안내하는 설정 키로 가는 표. 차례가 주제 목록의 차례다. `setup`은 설정 안내의 표에 지금 값을 채울 수 있게, 묻는 설정의 키와 알리기만 하는 언어(`projinit.language`)를 가진다. 그래서 한 키를 여러 주제가 안내할 수 있다.
 - [Command](../../../src/projinit/help.py#Command), [COMMANDS](../../../src/projinit/help.py#COMMANDS): 명령의 이름, 종류([HUMAN](../../../src/projinit/help.py#HUMAN), [RECORD](../../../src/projinit/help.py#RECORD), [HOOK](../../../src/projinit/help.py#HOOK)), 한 줄 설명, 주제. 종류가 사람이 아닌 명령에도 주제를 두어 `help <명령>`이 늘 답한다.
 - [UNGUIDED](../../../src/projinit/help.py#UNGUIDED): 어느 주제도 안내하지 않는 설정 키와 까닭.
 - [COMMAND_MARK](../../../src/projinit/help.py#COMMAND_MARK): 주제 글에 적는 실행 명령 `<projinit>`. [run_command](../../../src/projinit/help.py#run_command)가 바꿀 말을 정한다. 프로젝트 안이면 강제 장치 검사기가 hook의 명령을 만들 때 쓰는 `check_hooks.projinit_command`의 값이고, 밖이거나 설정에서 만들 수 없으면 `projinit`이다.
@@ -283,7 +284,7 @@ T3과 T4는 T2에 기댄다. T3과 T4는 서로 기대지 않는다. T5는 T2~T4
 - [render_topic](../../../src/projinit/help.py#render_topic): 주제 글의 실행 명령을 바꾸고, 프로젝트 안이며 주제에 설정 키가 있으면 `## 지금 값` 절을 더한다. 값은 [setting_value](../../../src/projinit/help.py#setting_value)가 글로 바꾼다. 참과 거짓은 `true`와 `false`, 목록은 쉼표로 잇고 여덟을 넘으면 개수만, 빈 값은 `(비어 있음)`이다.
 - [main](../../../src/projinit/help.py#main): `--root`(기본은 지금 폴더)에 설정 파일이 있고 읽히면 프로젝트 안으로 본다. 위 폴더는 찾지 않는다. 다른 명령과 같다.
 
-[tests/unit/test_help.py](../../../tests/unit/test_help.py)가 7절의 1~6과 3.1절의 동작을 검사한다. 설정 표의 키는 `config.py`의 `_KEYS`와 `workflow.stop_limit`, `[team]`의 키, `integrations.orca.enabled`다. `[template]`은 프로젝트가 키를 정하는 표라 넣지 않는다.
+[tests/unit/test_help.py](../../../tests/unit/test_help.py)가 7절의 1~6과 3.1절의 동작을 검사한다. 주제 글을 보는 검사(4~6과 2의 주제 파일)는 언어마다 그 언어를 지금 언어로 하고 돈다. 영어 절 이름과 줄 머리는 낱말 표의 `help_section_*`, `help_command_line`, `help_say_line`에서 읽는다([언어 선택 설계 9.9절](Language.md#99-도움말과-readme의-두-언어)). 설정 표의 키는 `config.py`의 `_KEYS`와 `workflow.stop_limit`, `[team]`의 키, `integrations.orca.enabled`다. `[template]`은 프로젝트가 키를 정하는 표라 넣지 않는다.
 
 ### 12.2 상태 보기와 명령 목록 (M20-T3)
 
@@ -292,7 +293,7 @@ T3과 T4는 T2에 기댄다. T3과 T4는 서로 기대지 않는다. T5는 T2~T4
 - [cli.main](../../../src/projinit/cli.py#main): 인자가 없거나 `-h`, `--help`면 `usage()`를 출력하고 종료 코드 0이다. 모르는 명령이면 `unknown_command()`를 표준 오류에 적고 종료 코드 2다. 그 밖에는 남은 인자를 하위 명령에 그대로 넘긴다. argparse를 쓰지 않아 하위 명령의 `--help`는 하위 명령이 받는다.
 
 - [StatusLine](../../../src/projinit/status.py#StatusLine): 줄 하나. 열쇠, 이름, 보일 글, `--json`의 값, 도움말 주제. 검토 대기와 진행 중의 주제는 `workflow`다.
-- [read_status](../../../src/projinit/status.py#read_status): 여덟 줄을 차례로 읽는다. 한 줄을 읽다 어떤 예외가 나도 그 줄만 [UNKNOWN](../../../src/projinit/status.py#UNKNOWN)(`확인하지 못함`)이고 값은 `null`이다.
+- [read_status](../../../src/projinit/status.py#read_status): 여덟 줄을 차례로 읽는다. 한 줄을 읽다 어떤 예외가 나도 그 줄만 [unknown](../../../src/projinit/status.py#unknown)의 글(`확인하지 못함`)이고 값은 `null`이다.
   - 버전: 설정에 버전이 없으면(실행 명령을 지정한 프로젝트) 실행 중인 패키지의 버전이다. 새 버전은 `최신`, `새 버전 <x.y.z>이 있음`, `새 버전 확인하지 못함`, `--offline`이면 `새 버전은 묻지 않음`이다.
   - 팀: 끄면 `끔`, 켜면 역할 수와 작업자 칸 수.
   - 자료 폴더: 폴더마다 파일 수(`.git` 안은 빼고).
@@ -317,9 +318,9 @@ T3과 T4는 T2에 기댄다. T3과 T4는 서로 기대지 않는다. T5는 T2~T4
 [src/projinit/help.py](../../../src/projinit/help.py)가 8.3절과 7절의 7을 구현한다.
 
 - [README_REGIONS](../../../src/projinit/help.py#README_REGIONS): 구역 이름에서 그 글을 만드는 함수로 가는 표. `commands`는 사람 명령의 표(열: 명령, 하는 일), `topics`는 주제 목록의 표(`projinit help`가 보이는 것과 같은 표), `setup`은 `setup` 주제의 `## 설정` 절에 있는 표다.
-- [readme_region](../../../src/projinit/help.py#readme_region): 구역 하나의 글. `<projinit>` 자리에는 `projinit`을 쓴다. 모르는 이름이면 [ReadmeError](../../../src/projinit/help.py#ReadmeError)다.
-- [rewrite_readme](../../../src/projinit/help.py#rewrite_readme): 글을 받아 구역마다 여는 표시 줄과 닫는 표시 줄 사이를 원본의 글로 바꾼 글과, 달랐던 구역의 이름을 돌려준다. 표시는 줄 하나를 다 차지해야 한다. 표시 줄과 구역 밖은 그대로 둔다. 구역 안의 글은 줄 끝을 LF로 맞춘 뒤 원본과 견준다. Windows의 git이 README를 CRLF로 꺼내도 글이 같으면 같은 구역이고 그 구역은 고치지 않는다(I70). 다른 구역만 LF로 다시 쓴다. 닫기 전에 다른 구역이 열리거나 끝까지 닫지 않으면 `ReadmeError`다.
-- [readme_main](../../../src/projinit/help.py#readme_main): `--readme <파일> [--check]`. 다른 구역이 없으면 쓰지 않고 0이다. `--check`면 쓰지 않고 다른 구역의 이름을 표준 오류에 적으며 1이다. 아니면 LF로 쓰고 0이다. 읽지 못하거나 `ReadmeError`면 쓰지 않고 1이다.
+- [readme_region](../../../src/projinit/help.py#readme_region): 구역 하나의 글. 언어를 받아 그 언어의 원본으로 만든다(주지 않으면 지금 언어). `<projinit>` 자리에는 `projinit`을 쓴다. 모르는 이름이면 [ReadmeError](../../../src/projinit/help.py#ReadmeError)다.
+- [rewrite_readme](../../../src/projinit/help.py#rewrite_readme): 글과 언어를 받아 구역마다 여는 표시 줄과 닫는 표시 줄 사이를 원본의 글로 바꾼 글과, 달랐던 구역의 이름을 돌려준다. 표시는 줄 하나를 다 차지해야 한다. 표시 줄과 구역 밖은 그대로 둔다. 구역 안의 글은 줄 끝을 LF로 맞춘 뒤 원본과 견준다. Windows의 git이 README를 CRLF로 꺼내도 글이 같으면 같은 구역이고 그 구역은 고치지 않는다(I70). 다른 구역만 LF로 다시 쓴다. 닫기 전에 다른 구역이 열리거나 끝까지 닫지 않으면 `ReadmeError`다.
+- [readme_main](../../../src/projinit/help.py#readme_main): `--readme <파일> [--check] [--language ko|en]`. 언어의 기본은 `ko`다. 다른 구역이 없으면 쓰지 않고 0이다. `--check`면 쓰지 않고 다른 구역의 이름을 표준 오류에 적으며 1이다. 아니면 LF로 쓰고 0이다. 읽지 못하거나 `ReadmeError`면 쓰지 않고 1이다.
 - `--readme`는 `python -m projinit.help`로 부를 때만 받는다. `projinit help`가 부르는 `main`은 받지 않는다.
 
-`tests/unit/test_help.py`가 위와, 저장소의 README.md에 구역이 있으면 원본과 같은지(7절의 7)를 검사한다. 표시가 없으면 통과한다.
+`tests/unit/test_help.py`가 위와, 저장소의 README의 구역이 원본과 같은지(7절의 7)를 검사한다. `README.md`는 영어, `README.ko.md`는 한국어 원본과 견준다([언어 선택 설계 5.4절](Language.md#54-도움말과-readme)). 표시가 없으면 통과한다.

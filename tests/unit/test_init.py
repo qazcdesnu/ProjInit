@@ -11,9 +11,12 @@ from contextlib import redirect_stdout
 from tests.support import RepoTestCase
 from projinit.run_checks import run_all
 from projinit.config import load_config, load_project
-from projinit.init import CODEX_START_HINT, NO_REPOSITORY, START_HINT, ensure_ignored, init_project, main, package_version, refresh_common, repository_url
+from projinit.init import codex_start_hint, ensure_ignored, init_project, main, package_version, refresh_common, repository_url, start_hint
 from projinit.config import Config
+from projinit.lang import ko
 from projinit.template import COMMON_FILES, EXECUTABLE_FILES, INITIAL_FILES, common_files
+
+NO_REPOSITORY = ko.WORDS.not_yet
 
 
 class InitTest(RepoTestCase):
@@ -47,7 +50,7 @@ class InitTest(RepoTestCase):
         self.assertEqual(load_config(self.root).agents, ("claude", "codex"))
         for relative in ("AGENTS.md", ".agents/skills/start/SKILL.md", ".claude/settings.json"):
             self.assertTrue((self.root / relative).is_file(), relative)
-        self.assertEqual(output.splitlines()[-2:], [START_HINT, CODEX_START_HINT])
+        self.assertEqual(output.splitlines()[-2:], [start_hint(), codex_start_hint()])
         results = run_all(load_project(self.root))
         self.assertEqual([(r.name, r.returncode) for r in results if r.returncode], [], [r.output for r in results])
 
@@ -57,7 +60,7 @@ class InitTest(RepoTestCase):
         self.assertFalse((self.root / ".claude").exists())
         self.assertFalse((self.root / "CLAUDE.md").exists())
         self.assertTrue((self.root / "AGENTS.md").is_file())
-        self.assertEqual(output.splitlines()[-1], CODEX_START_HINT)
+        self.assertEqual(output.splitlines()[-1], codex_start_hint())
 
     def test_hooks_folder_is_pinned_to_lf_in_new_and_older_projects(self) -> None:
         self.run_main()
@@ -151,7 +154,7 @@ class InitTest(RepoTestCase):
 
     def test_refresh_common_restores_missing_files_and_keeps_user_changes(self) -> None:
         code, output = self.run_main()
-        self.assertEqual((code, output.splitlines()[-1]), (0, START_HINT))
+        self.assertEqual((code, output.splitlines()[-1]), (0, start_hint()))
         self.write("knowledge/procedural/CodeRule.md", "손으로 고침\n")
         (self.root / ".githooks/pre-commit").unlink()
         self.write("knowledge/prospective/Roadmap.md", self.root.joinpath("knowledge/prospective/Roadmap.md").read_text(encoding="utf-8") + "- [ ] M0-T2 더함\n")

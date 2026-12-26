@@ -1,20 +1,22 @@
 ---
 name: projinit-upgrade
-description: ProjInit으로 초기화한 프로젝트를 최신 ProjInit 버전으로 올린다. 바뀔 것을 먼저 보여 주고, 사용자 수정은 지키며, 남은 질문은 사용자에게 묻는다. 사용자가 "ProjInit 새 버전으로 올려 줘"처럼 말하거나 /projinit-upgrade(Codex는 $projinit-upgrade)로 부를 때 쓴다.
+description: Upgrades a project initialized with ProjInit to the latest ProjInit version. Shows what will change first, keeps the user's edits, and asks the user the remaining questions. Use when the user says things like "upgrade to the new ProjInit version", or calls /projinit-upgrade (in Codex, $projinit-upgrade).
 ---
 
-# ProjInit 갱신
+# ProjInit upgrade
 
-1. `projinit.toml`이 있는지 본다. 없으면 `projinit-init`을 안내하고 끝낸다. 설정의 `projinit.version`이 지금 버전이다.
-2. 최신 릴리스 태그를 찾는다.
+Answer in the language the user writes in.
+
+1. Check that `projinit.toml` exists. If not, point to `projinit-init` and stop. The setting `projinit.version` is the current version.
+2. Find the latest release tag.
    ```sh
    git ls-remote --tags --refs https://github.com/qazcdesnu/ProjInit 'v*' | sed 's|.*refs/tags/||' | sort -V | tail -1
    ```
-   지금 버전과 같으면 이미 최신이라고 알리고 끝낸다.
-3. 커밋하지 않은 변경이 있으면 먼저 커밋하거나 `git stash -u`로 치워 두자고 사용자에게 묻는다.
-4. 미리 보기를 돌려 바뀔 것을 사용자에게 요약해 보인다.
+   If it is the same as the current version, say it is already the latest and stop.
+3. If there are uncommitted changes, ask the user to commit them first or set them aside with `git stash -u`.
+4. Run the preview and show the user a summary of what will change.
    ```sh
-   uvx --from git+https://github.com/qazcdesnu/ProjInit@<태그> projinit upgrade --dry-run
+   uvx --from git+https://github.com/qazcdesnu/ProjInit@<tag> projinit upgrade --dry-run
    ```
-5. 사용자가 확인하면 `--dry-run` 없이 실행한다.
-6. 그 다음은 프로젝트의 작업 관리 규칙 4.9절을 따른다: 갱신 이슈 등록, 바뀐 규칙 요약, `.projinit/questions.md`의 질문을 하나씩 사용자에게 묻고 답대로 정리, 검사 통과, 커밋.
+5. When the user agrees, run it without `--dry-run`.
+6. After that, follow section 4.9 of the project's task management rules: register the upgrade issue, summarize the changed rules, ask the user each question in `.projinit/questions.md` one at a time and settle it as answered, pass the checks, commit.

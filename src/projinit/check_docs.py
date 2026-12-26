@@ -21,10 +21,12 @@ from projinit.doclib import (
     heading_anchors,
     is_external,
     iter_prose_lines,
+    problem_count,
     resolve_link,
     strip_inline_code,
     written_path,
 )
+from projinit.lang import t
 
 
 def check_links(project: Project) -> list[Problem]:
@@ -41,27 +43,27 @@ def check_links(project: Project) -> list[Problem]:
                 continue
             path, anchor = resolve_link(link)
             if project.in_private(path):
-                problems.append(Problem(doc, link.line, f"로컬 자료로 링크할 수 없음: {link.target}. 경로는 인라인 코드로 적는다"))
+                problems.append(Problem(doc, link.line, t("로컬 자료로 링크할 수 없음: {target}. 경로는 인라인 코드로 적는다", target=link.target)))
                 continue
             if doc in references and project.in_materials(path):
                 # Links between materials may come from outside the project.
                 continue
             actual = actual_case(written_path(doc.parent, link.target), project.root)
             if actual is not None:
-                problems.append(Problem(doc, link.line, f"링크 대상의 대소문자가 다름: {link.target} (실제: {actual})"))
+                problems.append(Problem(doc, link.line, t("링크 대상의 대소문자가 다름: {target} (실제: {actual})", target=link.target, actual=actual)))
                 continue
             if path.suffix in CODE_SUFFIXES and not project.in_materials(path):
                 continue
             if not path.exists():
                 if link.optional:
                     continue
-                problems.append(Problem(doc, link.line, f"링크 대상 없음: {link.target}"))
+                problems.append(Problem(doc, link.line, t("링크 대상 없음: {target}", target=link.target)))
                 continue
             if anchor and path.suffix == ".md":
                 if path not in anchor_cache:
                     anchor_cache[path] = heading_anchors(path.read_text(encoding="utf-8"))
                 if anchor not in anchor_cache[path]:
-                    problems.append(Problem(doc, link.line, f"앵커 없음: {link.target}"))
+                    problems.append(Problem(doc, link.line, t("앵커 없음: {target}", target=link.target)))
     return problems
 
 
@@ -74,11 +76,11 @@ def check_entry(project: Project) -> list[Problem]:
     problems = []
     for entry in project.entry_docs:
         if not entry.is_file():
-            problems.append(Problem(entry, 1, "진입 문서 없음"))
+            problems.append(Problem(entry, 1, t("진입 문서 없음")))
             continue
         links = extract_links(entry, entry.read_text(encoding="utf-8"))
         if not any(not is_external(link.target) and resolve_link(link)[0] == index for link in links):
-            problems.append(Problem(entry, 1, f"진입 문서에 {display_path(index, project.root)} 링크 없음"))
+            problems.append(Problem(entry, 1, t("진입 문서에 {index} 링크 없음", index=display_path(index, project.root))))
     return problems
 
 
@@ -93,11 +95,11 @@ def check_claude_import(project: Project) -> list[Problem]:
     if path == project.entry_doc:
         return []
     if not path.is_file():
-        return [Problem(path, 1, "CLAUDE.md 없음")]
+        return [Problem(path, 1, t("CLAUDE.md 없음"))]
     wanted = f"@{project.config.entry}"
     if any(line.strip() == wanted for _, line in iter_prose_lines(path.read_text(encoding="utf-8"))):
         return []
-    return [Problem(path, 1, f"진입 문서를 가져오는 줄 없음: {wanted}")]
+    return [Problem(path, 1, t("진입 문서를 가져오는 줄 없음: {wanted}", wanted=wanted))]
 
 
 def check_entry_format(project: Project) -> list[Problem]:
@@ -120,14 +122,14 @@ def _entry_format_problems(project: Project, entry: Path) -> list[Problem]:
     body_start = _purpose_end(lines)
     problems = []
     if not lines or not lines[0].startswith("# "):
-        problems.append(Problem(entry, 1, "진입 문서는 '# ' 제목으로 시작해야 함"))
+        problems.append(Problem(entry, 1, t("진입 문서는 '# ' 제목으로 시작해야 함")))
     for number, line in enumerate(lines, start=1):
         if number not in prose:
-            problems.append(Problem(entry, number, "진입 문서에 코드 블록을 쓸 수 없음"))
+            problems.append(Problem(entry, number, t("진입 문서에 코드 블록을 쓸 수 없음")))
         elif strip_inline_code(line) != line:
-            problems.append(Problem(entry, number, "진입 문서에 인라인 코드를 쓸 수 없음"))
+            problems.append(Problem(entry, number, t("진입 문서에 인라인 코드를 쓸 수 없음")))
         elif number > body_start and line.strip() and not _is_entry_item(entry, docs_dir, line):
-            problems.append(Problem(entry, number, "진입 문서에는 '## ' 제목과 하위 문서 링크 목록 줄만 쓸 수 있음"))
+            problems.append(Problem(entry, number, t("진입 문서에는 '## ' 제목과 하위 문서 링크 목록 줄만 쓸 수 있음")))
     return problems
 
 
@@ -163,7 +165,7 @@ def find_orphans(project: Project) -> list[Problem]:
     """
     index = project.index_doc.resolve()
     if not index.is_file():
-        return [Problem(index, 1, "인덱스 문서 없음")]
+        return [Problem(index, 1, t("인덱스 문서 없음"))]
     reachable = {index}
     queue = deque([index])
     while queue:
@@ -179,7 +181,7 @@ def find_orphans(project: Project) -> list[Problem]:
     # Fragments are folded into the records and removed, so the index never links them.
     fragments = fragments_dir(project).resolve()
     return [
-        Problem(doc, 1, f"고아 문서: {display_path(index, project.root)}에서 도달할 수 없음")
+        Problem(doc, 1, t("고아 문서: {index}에서 도달할 수 없음", index=display_path(index, project.root)))
         for doc in find_doc_files(project)
         if doc.resolve() not in entries and doc.resolve() not in reachable and fragments not in doc.resolve().parents
     ]
@@ -201,9 +203,9 @@ def main(argv: list[str] | None = None) -> int:
     for problem in problems:
         print(problem.format(root))
     if problems:
-        print(f"check_docs: 문제 {len(problems)}건")
+        print(problem_count("check_docs", len(problems)))
         return 1
-    print(f"check_docs: 통과 (문서 {len(find_doc_files(project))}개)")
+    print(t("check_docs: 통과 (문서 {count}개)", count=len(find_doc_files(project))))
     return 0
 
 

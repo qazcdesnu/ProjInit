@@ -110,7 +110,7 @@ class UpgradePrTest(RepoTestCase):
         self.assertNotRegex(text, r"\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7f]")
 
     def test_turning_off_and_on_removes_and_writes_the_workflow(self) -> None:
-        from projinit.workflow import UPGRADE_PR_HINT
+        from projinit.workflow import upgrade_pr_hint
 
         code, output = self.run_main("--upgrade-pr", "off")
         self.assertEqual(code, 0, output)
@@ -119,7 +119,7 @@ class UpgradePrTest(RepoTestCase):
         self.assertFalse((self.root / self._FILE).exists())
         code, output = self.run_main("--upgrade-pr", "on")
         self.assertIn(f"쓰기: {self._FILE}", output)
-        self.assertIn(UPGRADE_PR_HINT, output)
+        self.assertIn(upgrade_pr_hint(), output)
         self.assertTrue((self.root / self._FILE).is_file())
 
     def test_upgrade_pr_must_be_a_boolean(self) -> None:

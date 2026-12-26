@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from projinit.config import CONFIG_FILE, Project
+from projinit.lang import t, words
 from projinit.template import AGENTS_DIR, common_files, render_common, render_values, team_agent_files
 
 # @doc: knowledge/semantic/design/Templates.md#103-관리-파일과-기준본
@@ -23,12 +24,6 @@ FIXED_FILES = (".githooks/.gitattributes", ".githooks/pre-commit", ".githooks/co
 
 _CONFLICT_RE = re.compile(r"^(<{7} |={7}$|>{7} )", re.MULTILINE)
 _QUESTION_RE = re.compile(r"^- `([^`]+)`: ([^.]+)\. (.+)$")
-_QUESTIONS_HEAD = (
-    "# 갱신 질문\n\n"
-    "ProjInit 갱신이 사용자 수정을 다시 고치거나 지우기 전에 묻는 것이다. "
-    "질문마다 사용자에게 묻고, 답을 사건 기록에 `사용자 결정`으로 적고, 답대로 파일을 고친 뒤 그 질문 줄을 지운다. "
-    "새 템플릿은 `.projinit/base/<경로>`에 있다. 질문이 남아 있으면 검사가 막는다.\n\n"
-)
 
 
 def git_env() -> dict[str, str]:
@@ -138,12 +133,12 @@ def merge_texts(user: str, base: str, new: str, relative: str) -> tuple[str, boo
             path.write_text(text, encoding="utf-8", newline="\n")
             paths.append(str(path))
         merged = subprocess.run(
-            ["git", "merge-file", "-p", "-L", "프로젝트", "-L", "기준본", "-L", "새 템플릿", *paths],
+            ["git", "merge-file", "-p", "-L", words().merge_label_project, "-L", words().merge_label_base, "-L", words().merge_label_new, *paths],
             capture_output=True,
             encoding="utf-8",
         )
     if merged.returncode < 0 or merged.returncode > 127:
-        raise RuntimeError(f"git merge-file 실패: {merged.stderr.strip()}")
+        raise RuntimeError(t("git merge-file 실패: {detail}", detail=merged.stderr.strip()))
     result, conflict = merged.stdout, merged.returncode > 0
     if not conflict and relative.endswith(".json"):
         try:
@@ -195,4 +190,5 @@ def add_questions(root: Path, questions: list[Question]) -> None:
     lines = [f"- `{question.path}`: {question.kind}. {question.choices}" for question in kept.values()]
     path = root / QUESTIONS_DOC
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(_QUESTIONS_HEAD + "\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    head = f"{words().questions_title}\n\n{words().questions_intro}\n\n"
+    path.write_text(head + "\n".join(lines) + "\n", encoding="utf-8", newline="\n")

@@ -86,7 +86,7 @@
 ```
 
 - `## ` 제목은 하나이고, 그 ID가 파일 이름과 같아야 한다.
-- 첫 필드는 `상태`이고 값은 `진행`([IN_PROGRESS](../../../src/projinit/fragments.py#IN_PROGRESS))이나 `완료`([FINISHED](../../../src/projinit/fragments.py#FINISHED))다.
+- 첫 필드는 `상태`이고 값은 `진행`이나 `완료`다([낱말 표](Language.md#97-낱말-표)의 `fragment_states`).
 - 나머지 필드와 절은 진행 중·완료 기록과 같다. 필드와 절이 빠졌는지는 작업 관리 검사기가 기록과 같은 규칙으로 본다.
 - 메모리에서는 [Fragment](../../../src/projinit/fragments.py#Fragment)다. `block`은 `상태` 줄을 뺀 기록의 줄들이라, 진행 중·완료 기록에 그대로 넣을 수 있다.
 - **링크**: 조각은 기록 문서보다 한 단계 아래에 있어 같은 상대 링크가 깨진다. `block`의 링크는 늘 기록 문서 위치(`knowledge/episodic/`) 기준이고, [render_fragment](../../../src/projinit/fragments.py#render_fragment)가 조각 위치 기준으로 바꿔 쓰고 [parse_fragment](../../../src/projinit/fragments.py#parse_fragment)가 되돌린다. 바깥 주소, `#`으로 시작하는 링크, 코드 안의 링크는 바꾸지 않는다. 기록 보존 검사는 링크 대상을 비교하지 않으므로 합친 뒤에도 통과한다.

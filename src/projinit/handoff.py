@@ -15,7 +15,6 @@ from pathlib import Path
 
 from projinit.check_tasks import (
     ONGOING_DOC,
-    PLACEHOLDER_LINES,
     REVIEW_DOC,
     RUN_LOG_DOC,
     AutonomousRun,
@@ -26,7 +25,8 @@ from projinit.check_tasks import (
     parse_run_log,
 )
 from projinit.config import ConfigError, Project, load_project, report_config_error
-from projinit.fragments import IN_PROGRESS, list_fragments
+from projinit.fragments import list_fragments
+from projinit.lang import t, words
 from projinit.run_checks import run_progress
 
 # @doc: knowledge/semantic/design/LongRun.md#93-구현
@@ -36,7 +36,6 @@ _MAX_ITEMS = 8
 _MAX_DECISIONS = 3
 _MAX_TEXT = 200
 _MAX_TITLE = 60
-_CUT = "- … 길어서 줄였다. 나머지는 `projinit task show <작업 ID>`와 기록 문서로 본다."
 _LINK_RE = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 
 
@@ -46,7 +45,7 @@ def _clip(text: str, limit: int = _MAX_TEXT) -> str:
 
 
 def _listed(items: list[str]) -> str:
-    more = f" 외 {len(items) - _MAX_ITEMS}개" if len(items) > _MAX_ITEMS else ""
+    more = t(" 외 {count}개", count=len(items) - _MAX_ITEMS) if len(items) > _MAX_ITEMS else ""
     return ", ".join(items[:_MAX_ITEMS]) + more
 
 
@@ -54,7 +53,7 @@ def _entries(record: Record, section: str) -> list[str]:
     """Return the entries of a record section, with their indented lines joined to them."""
     entries: list[str] = []
     for name, line in record.lines:
-        if name != section or line.startswith("#") or line in PLACEHOLDER_LINES:
+        if name != section or line.startswith("#") or line in words().placeholder_lines:
             continue
         if line.startswith("- ") or not entries:
             entries.append(line.removeprefix("- "))
@@ -73,7 +72,7 @@ def ongoing_records(project: Project) -> list[Record]:
     records = parse_records(path)[0] if path.is_file() else []
     known = {record.id for record in records}
     for fragment in list_fragments(project)[0]:
-        if fragment.state == IN_PROGRESS and fragment.id not in known:
+        if fragment.state == words().running and fragment.id not in known:
             records.append(fragment_record(project, fragment))
     return records
 
@@ -95,26 +94,27 @@ def _branch(root: Path) -> str:
         except OSError:
             return ""
         if done.returncode == 0 and done.stdout.strip():
-            return done.stdout.strip() if args[0] == "branch" else f"없음(분리된 HEAD {done.stdout.strip()})"
+            return done.stdout.strip() if args[0] == "branch" else t("없음(분리된 HEAD {commit})", commit=done.stdout.strip())
     return ""
 
 
 def _run_line(project: Project, run: AutonomousRun) -> str:
-    line = f"- 자율 실행: {run.fields.get('범위', '범위 없음')}, 상태 {run.fields.get('상태', '없음')}"
-    if run.fields.get("멈춘 이유"):
-        line += f", 멈춘 이유: {_clip(run.fields['멈춘 이유'])}"
+    table = words()
+    line = t("- 자율 실행: {scope}, 상태 {state}", scope=run.fields.get(table.field_scope, t("범위 없음")), state=run.fields.get(table.field_state, t("없음")))
+    if run.fields.get(table.field_stop_reason):
+        line += t(", 멈춘 이유: {text}", text=_clip(run.fields[table.field_stop_reason]))
     progress = run_progress(project)
     if progress is not None:
-        line += f", 남은 태스크 {_listed(list(progress.left))}" if progress.left else ", 남은 태스크 없음(마무리할 것)"
+        line += t(", 남은 태스크 {listed}", listed=_listed(list(progress.left))) if progress.left else t(", 남은 태스크 없음(마무리할 것)")
     return line
 
 
 def _work_lines(record: Record) -> list[str]:
-    lines = [f"- 진행 중: {_clip(record.lines[0][1].removeprefix('## '))}"]
-    progress = _entries(record, "진행 기록")
+    lines = [t("- 진행 중: {text}", text=_clip(record.lines[0][1].removeprefix('## ')))]
+    progress = _entries(record, words().section_progress)
     if progress:
-        lines.append(f"  - 마지막 진행 기록: {_clip(progress[-1])}")
-    lines += [f"  - 결정: {_clip(entry)}" for entry in _entries(record, "결정 사항")[-_MAX_DECISIONS:]]
+        lines.append(t("  - 마지막 진행 기록: {text}", text=_clip(progress[-1])))
+    lines += [t("  - 결정: {text}", text=_clip(entry)) for entry in _entries(record, words().section_decisions)[-_MAX_DECISIONS:]]
     return lines
 
 
@@ -129,8 +129,8 @@ def _open_reviews(project: Project) -> list[str]:
         if item.status == "x":
             continue
         title = _clip(source[item.line - 1].removeprefix("- [ ] "), _MAX_TITLE)
-        stopped = ", 멈춤" if item.fields.get("멈춤") else ""
-        found.append(f"{title}({item.fields.get('작업', '작업 없음')}{stopped})")
+        stopped = f", {words().stopped}" if item.fields.get(words().stopped) else ""
+        found.append(f"{title}({item.fields.get(words().field_task, t('작업 없음'))}{stopped})")
     return found
 
 
@@ -156,10 +156,10 @@ def handoff_text(project: Project) -> str:
 
     @doc: knowledge/semantic/design/LongRun.md#91-내용
     """
-    lines = ["맥락 인계(기록에서 계산함):"]
+    lines = [t("맥락 인계(기록에서 계산함):")]
     branch = _branch(project.root)
     if branch:
-        lines.append(f"- 브랜치: {branch}")
+        lines.append(t("- 브랜치: {branch}", branch=branch))
     run = current_run(project)
     if run is not None:
         lines.append(_run_line(project, run))
@@ -167,10 +167,10 @@ def handoff_text(project: Project) -> str:
     for record in records[:_MAX_WORKS]:
         lines += _work_lines(record)
     if len(records) > _MAX_WORKS:
-        lines.append(f"- 진행 중인 다른 작업: {_listed([record.id for record in records[_MAX_WORKS:]])}")
+        lines.append(t("- 진행 중인 다른 작업: {listed}", listed=_listed([record.id for record in records[_MAX_WORKS:]])))
     if not records:
-        lines.append("- 진행 중: 없음")
-    for label, items in (("미검토 항목", _open_reviews(project)), ("다음에 시작할 수 있는 작업", ready_tasks(project))):
+        lines.append(t("- 진행 중: 없음"))
+    for label, items in ((t("미검토 항목"), _open_reviews(project)), (t("다음에 시작할 수 있는 작업"), ready_tasks(project))):
         if items:
             lines.append(f"- {label}: {_listed(items)}")
     return _fit(lines)
@@ -181,14 +181,15 @@ def _fit(lines: list[str]) -> str:
     text = "\n".join(lines)
     if len(text) <= MAX_CHARS:
         return text
+    cut = t("- … 길어서 줄였다. 나머지는 `projinit task show <작업 ID>`와 기록 문서로 본다.")
     kept: list[str] = []
-    size = len(_CUT)
+    size = len(cut)
     for line in lines:
         size += len(line) + 1
         if size > MAX_CHARS:
             break
         kept.append(line)
-    return "\n".join([*kept, _CUT])
+    return "\n".join([*kept, cut])
 
 
 def handoff_context(project: Project) -> str:
@@ -204,7 +205,7 @@ def main(argv: list[str] | None = None) -> int:
 
     @doc: knowledge/semantic/design/LongRun.md#93-구현
     """
-    parser = argparse.ArgumentParser(prog="projinit handoff", description="기록에서 계산한 맥락 인계를 출력한다")
+    parser = argparse.ArgumentParser(prog="projinit handoff", description=t("기록에서 계산한 맥락 인계를 출력한다"))
     parser.add_argument("--root", type=Path, default=Path("."))
     args = parser.parse_args(argv)
     try:

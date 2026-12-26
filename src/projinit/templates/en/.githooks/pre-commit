@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs every check before a commit. See section 9 of knowledge/procedural/VerificationTools.md.
+exec {{projinit}} check --hook pre-commit

@@ -16,12 +16,14 @@ from projinit.init import MIGRATE, WRITE, question_notes, FileAction, InitError,
 from projinit.migrations import pending_migrations
 from projinit.doclib import extract_links, is_external, resolve_link
 from projinit.template import TemplateError, render, render_values
+from projinit.lang import t
 
 # @doc: knowledge/semantic/design/Templates.md#10-갱신-명령
-NEXT_STEP = (
-    "바뀐 파일은 아직 커밋하지 않았습니다. Claude Code에서 "
-    "\"ProjInit 업데이트를 작업으로 등록해 커밋해 줘\"라고 맡기세요(작업 관리 규칙 4.9절)."
-)
+# @doc: knowledge/semantic/design/Language.md#98-메시지-표
+def next_step() -> str:
+    """Return what to do after an upgrade: have the agent register it as a task and commit it."""
+    return t('바뀐 파일은 아직 커밋하지 않았습니다. Claude Code에서 "ProjInit 업데이트를 작업으로 등록해 커밋해 줘"라고 맡기세요(작업 관리 규칙 4.9절).')
+
 
 INDEX_TEMPLATE = "knowledge/index.md"
 
@@ -30,7 +32,10 @@ _TABLE_RE = re.compile(r"^\[(.+)\]\s*$")
 
 
 # @doc: knowledge/semantic/design/Templates.md#10-갱신-명령
-DRY_RUN_NOTE = "미리 보기만 했다. 아무것도 바꾸지 않았다. --dry-run 없이 실행하면 위대로 바뀐다."
+# @doc: knowledge/semantic/design/Language.md#98-메시지-표
+def dry_run_note() -> str:
+    """Return the line that ends a preview: nothing was changed."""
+    return t("미리 보기만 했다. 아무것도 바꾸지 않았다. --dry-run 없이 실행하면 위대로 바뀐다.")
 
 
 @dataclass(frozen=True)
@@ -115,14 +120,13 @@ def upgrade_project(root: Path, dry_run: bool = False) -> UpgradeReport:
     settings = root / CONFIG_FILE
     raw = tomllib.loads(settings.read_text(encoding="utf-8")) if settings.is_file() else {}
     if raw.get("projinit", {}).get("command"):
-        raise UpgradeError("설정에 실행 명령(projinit.command)이 있어 버전을 고정하지 않는 프로젝트다. init --refresh-common을 쓴다.")
+        raise UpgradeError(t("설정에 실행 명령(projinit.command)이 있어 버전을 고정하지 않는 프로젝트다. init --refresh-common을 쓴다."))
     if dry_run:
         return in_scratch_copy(root, _upgrade)
     status = subprocess.run(["git", "status", "--porcelain"], cwd=root, capture_output=True, encoding="utf-8")
     if status.returncode == 0 and status.stdout.strip():
         raise UpgradeError(
-            "커밋하지 않은 변경이 있다. 진행 중인 작업과 섞이지 않도록 먼저 커밋하거나 정리한다. "
-            "검사 때문에 커밋할 수 없으면 git stash -u로 치워 두고 갱신한 뒤, 갱신을 커밋하고 git stash pop으로 되돌린다."
+            t("커밋하지 않은 변경이 있다. 진행 중인 작업과 섞이지 않도록 먼저 커밋하거나 정리한다. 검사 때문에 커밋할 수 없으면 git stash -u로 치워 두고 갱신한 뒤, 갱신을 커밋하고 git stash pop으로 되돌린다.")
         )
     return _upgrade(root)
 
@@ -151,7 +155,7 @@ def _upgrade(root: Path) -> UpgradeReport:
     rows = missing_index_lines(refreshed)
     if rows:
         index = refreshed.index_doc.relative_to(refreshed.root).as_posix()
-        notes += [f"{index}에 링크가 없는 문서가 있다. 고치지 않았다. 필요한 줄을 알맞은 표에 붙인다:", *rows]
+        notes += [t("{index}에 링크가 없는 문서가 있다. 고치지 않았다. 필요한 줄을 알맞은 표에 붙인다:", index=index), *rows]
     notes += question_notes(files)
     unique: dict[str, FileAction] = {}
     for action in files:
@@ -167,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
     """
     parser = argparse.ArgumentParser(prog="projinit upgrade", description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))
-    parser.add_argument("--dry-run", action="store_true", help="바뀔 것만 보여 주고 아무것도 바꾸지 않는다")
+    parser.add_argument("--dry-run", action="store_true", help=t("바뀔 것만 보여 주고 아무것도 바꾸지 않는다"))
     args = parser.parse_args(argv)
     try:
         report = upgrade_project(args.root, args.dry_run)
@@ -178,16 +182,17 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if not args.dry_run:
         note_refresh(args.root.resolve(), report.files)
-    print(f"upgrade: {report.old or '(없음)'} → {report.new}" + (" (미리 보기)" if args.dry_run else ""))
+    old = report.old or t("(없음)")
+    print(t("upgrade: {old} → {new} (미리 보기)", old=old, new=report.new) if args.dry_run else f"upgrade: {old} → {report.new}")
     for name, lines in report.migrations:
-        print(f"이전: {name}")
+        print(t("이전: {name}", name=name))
         for line in lines:
             print(f"  {line}")
     for action in report.files:
-        print(f"{action.action}: {action.path}")
+        print(f"{action.label}: {action.path}")
     for note in report.notes:
         print(note)
-    print(DRY_RUN_NOTE if args.dry_run else NEXT_STEP)
+    print(dry_run_note() if args.dry_run else next_step())
     return 0
 
 

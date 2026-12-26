@@ -15,7 +15,7 @@ from pathlib import Path
 
 from projinit.board import BOARD_DOC, check_board, parse_board
 from projinit.config import ConfigError, Project, load_project, report_config_error
-from projinit.doclib import Problem, iter_prose_lines, strip_inline_code
+from projinit.doclib import Problem, iter_prose_lines, strip_inline_code, problem_count
 from projinit.events import (
     EVENTS_GLOB,
     Event,
@@ -25,8 +25,9 @@ from projinit.events import (
     find_event_files,
     parse_events,
 )
-from projinit.fragments import FINISHED, IN_PROGRESS, Fragment, fragment_path, fragments_dir, list_fragments, parse_fragment
+from projinit.fragments import Fragment, fragment_path, fragments_dir, list_fragments, parse_fragment
 from projinit.facts import check_fact_citations, FACTS_DOC, check_fact_preservation, check_facts, parse_facts
+from projinit.lang import t, words
 from projinit.migrate import OLD_DOCS, old_doc_path
 from projinit.rule_ids import rule_sections
 
@@ -57,24 +58,31 @@ _RECORD_RE = re.compile(rf"^## ({_ID}) \S")
 _FIELD_RE = re.compile(r"^- ([^:]+): (.*)$")
 _SECTION_RE = re.compile(r"^### (.+?)\s*$")
 _CODE_SPAN_RE = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
-# Field name -> WorkItem attribute, for the fields whose values are inline code.
-_CODE_FIELDS = {"쓰기 범위": "write_scope", "완료 조건": "done_criteria"}
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
-_DONE_SECTIONS = ("계획", "진행 기록", "결정 사항", "변경 파일", "결과", "검증")
-# @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
-PLACEHOLDER_LINES = ("- 아직 없음", "- 없음")
-_APPEND_ONLY_SECTIONS = ("진행 기록", "결정 사항")
 _ARCHIVE_NAME_RE = re.compile(r"Done-M(\d+)\.md")
 _TASK_ID_RE = re.compile(r"M(\d+)-T\d+")
 # Link targets may follow a reorganized document; the text around them is what a record preserves.
 _LINK_TARGET_RE = re.compile(r"(?<!!)(\[[^\]]*\])\([^)\s]+(?:\s+\"[^\"]*\")?\)")
 _REVIEW_RE = re.compile(r"^- \[([ x])\] R(\d+) \S")
 _REVIEW_REF_RE = re.compile(r"(?<![0-9A-Za-z-])(R\d+)(?![0-9A-Za-z-])")
-_REVIEW_RESULT_RE = re.compile(rf"^(\d{{4}}-\d{{2}}-\d{{2}}) (승인|결정|변경, ({_ID}))$")
 _EVENT_REF_RE = re.compile(r"(?<![0-9A-Za-z-])(E\d+)(?![0-9A-Za-z-])")
 _RUN_RANGE_RE = re.compile(r"^(M\d+-T\d+) ~ (M\d+-T\d+|M\d+)$")
-RUN_STATES = ("진행", "멈춤")
 _STATUS_LABELS = {" ": "[ ]", "~": "[~]", "x": "[x]"}
+
+
+def _code_fields() -> dict[str, str]:
+    """Return the WorkItem attribute by field name, for the fields whose values are inline code."""
+    return {words().field_write_scope: "write_scope", words().field_done_when: "done_criteria"}
+
+
+def _append_only_sections() -> tuple[str, str]:
+    return (words().section_progress, words().section_decisions)
+
+
+def _review_result_re() -> re.Pattern[str]:
+    table = words()
+    results = "|".join(re.escape(word) for word in (table.review_approved, table.decision))
+    return re.compile(rf"^(\d{{4}}-\d{{2}}-\d{{2}}) ({results}|{re.escape(table.review_changed)}, ({_ID}))$")
 
 
 @dataclass(frozen=True)
@@ -139,12 +147,12 @@ def parse_reviews(path: Path, text: str | None = None) -> tuple[list[ReviewItem]
         if line.startswith("- ["):
             match = _REVIEW_RE.match(line)
             if not match:
-                problems.append(Problem(path, number, "검토 항목 줄 형식 오류: '- [ ] R<n> <제목>' 또는 '- [x] R<n> <제목>'이어야 함"))
+                problems.append(Problem(path, number, t("검토 항목 줄 형식 오류: '- [ ] R<n> <제목>' 또는 '- [x] R<n> <제목>'이어야 함")))
                 continue
             items.append(ReviewItem(f"R{match.group(2)}", match.group(1), path, number))
             expected = _expect_next(numbers, "R", int(match.group(2)), first=1)
             if expected is not None:
-                problems.append(Problem(path, number, f"검토 항목 번호 차례 오류: R{expected}이어야 함"))
+                problems.append(Problem(path, number, t("검토 항목 번호 차례 오류: R{expected}이어야 함", expected=expected)))
             continue
         match = _DETAIL_RE.match(line)
         if match and items:
@@ -158,40 +166,50 @@ def check_reviews(reviews: list[ReviewItem], statuses: dict[str, str]) -> list[P
     @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
     problems = []
+    table = words()
+    result_re = _review_result_re()
     for item in reviews:
         def report(text: str) -> None:
             problems.append(Problem(item.path, item.line, f"{item.id}: {text}"))
 
-        work = item.fields.get("작업", "")
+        work = item.fields.get(table.field_task, "")
         if not work:
-            report("작업 필드 없음")
+            report(t("{field} 필드 없음", field=table.field_task))
         elif work not in statuses:
-            report(f"로드맵·이슈에 없는 작업: {work}")
-        registered = item.fields.get("등록일", "")
+            report(t("로드맵·이슈에 없는 작업: {work}", work=work))
+        registered = item.fields.get(table.field_registered, "")
         if not registered:
-            report("등록일 필드 없음")
+            report(t("{field} 필드 없음", field=table.field_registered))
         elif _parse_date(registered) is None:
-            report(f"등록일 형식 오류: {registered}")
-        has_decision, has_stop = bool(item.fields.get("잠정 결정")), bool(item.fields.get("멈춤"))
+            report(t("{field} 형식 오류: {value}", field=table.field_registered, value=registered))
+        has_decision, has_stop = bool(item.fields.get(table.field_provisional)), bool(item.fields.get(table.stopped))
         if has_decision == has_stop:
-            report("잠정 결정과 멈춤 중 하나만 있어야 함")
-        result = item.fields.get("검토")
-        decided = item.fields.get("결정")
+            report(t("{provisional}과 {stopped} 중 하나만 있어야 함", provisional=table.field_provisional, stopped=table.stopped))
+        result = item.fields.get(table.field_review)
+        decided = item.fields.get(table.decision)
         if item.status == "x":
-            match = _REVIEW_RESULT_RE.match(result or "")
+            match = result_re.match(result or "")
             if not match or _parse_date(match.group(1)) is None:
-                report("검토됨([x])이면 '검토: <날짜> 승인', '검토: <날짜> 변경, <이슈 ID>', '검토: <날짜> 결정' 중 하나가 있어야 함")
-            elif has_stop and not has_decision and (match.group(2) != "결정" or not decided):
-                report("멈춤 항목의 검토는 '검토: <날짜> 결정'과 고른 안을 적은 결정 필드여야 함")
-            elif has_decision and not has_stop and match.group(2) == "결정":
-                report("잠정 결정 항목의 검토는 승인이나 변경이어야 함")
+                report(
+                    t(
+                        "검토됨([x])이면 '{review}: <날짜> {approved}', '{review}: <날짜> {changed}, <이슈 ID>', '{review}: <날짜> {decision}' 중 하나가 있어야 함",
+                        review=table.field_review,
+                        approved=table.review_approved,
+                        changed=table.review_changed,
+                        decision=table.decision,
+                    )
+                )
+            elif has_stop and not has_decision and (match.group(2) != table.decision or not decided):
+                report(t("{stopped} 항목의 {review}는 '{review}: <날짜> {decision}'과 고른 안을 적은 {decision} 필드여야 함", stopped=table.stopped, review=table.field_review, decision=table.decision))
+            elif has_decision and not has_stop and match.group(2) == table.decision:
+                report(t("{provisional} 항목의 {review}는 {approved}이나 {changed}이어야 함", provisional=table.field_provisional, review=table.field_review, approved=table.review_approved, changed=table.review_changed))
             elif match.group(3) and match.group(3) not in statuses:
-                report(f"로드맵·이슈에 없는 작업: {match.group(3)}")
+                report(t("로드맵·이슈에 없는 작업: {id}", id=match.group(3)))
         else:
             if result is not None or decided is not None:
-                report("검토 대기([ ])인데 검토나 결정 필드가 있음")
+                report(t("검토 대기([ ])인데 {review}나 {decision} 필드가 있음", review=table.field_review, decision=table.decision))
             if has_stop and not has_decision and statuses.get(work) in ("~", "x"):
-                report(f"멈춘 결정을 검토하기 전에 작업 {work}을(를) 시작함")
+                report(t("멈춘 결정을 검토하기 전에 작업 {work}을(를) 시작함", work=work))
     return problems
 
 
@@ -205,7 +223,7 @@ def check_review_preservation(project: Project, path: Path, reviews: list[Review
         return []
     current = {item.id for item in reviews}
     return [
-        Problem(path, 1, f"마지막 커밋에 있던 검토 항목이 사라짐: {item.id}")
+        Problem(path, 1, t("마지막 커밋에 있던 검토 항목이 사라짐: {id}", id=item.id))
         for item in parse_reviews(path, text)[0]
         if item.id not in current
     ]
@@ -237,7 +255,7 @@ def parse_run_log(path: Path) -> tuple[AutonomousRun | None, list[Problem]]:
         if line.startswith("## "):
             if heading is not None:
                 break
-            if line.strip() == "## 지금 실행":
+            if line.strip() == f"## {words().section_current_run}":
                 heading = number
             continue
         if heading is None or not line.strip():
@@ -247,10 +265,10 @@ def parse_run_log(path: Path) -> tuple[AutonomousRun | None, list[Problem]]:
         if match and line.startswith("- "):
             fields[match.group(1).strip()] = match.group(2).strip()
     if heading is None:
-        return None, [Problem(path, 1, "'## 지금 실행' 절 없음")]
-    if body == ["없음"]:
+        return None, [Problem(path, 1, t("'## {section}' 절 없음", section=words().section_current_run))]
+    if body == [words().none]:
         return None, []
-    match = _RUN_RANGE_RE.match(fields.get("범위", ""))
+    match = _RUN_RANGE_RE.match(fields.get(words().field_scope, ""))
     start, end = (match.group(1), match.group(2)) if match else ("", "")
     return AutonomousRun(path, heading, start, end, fields), []
 
@@ -284,25 +302,26 @@ def check_run(run: AutonomousRun, tasks: list[WorkItem]) -> list[Problem]:
     problems = []
 
     def report(text: str) -> None:
-        problems.append(Problem(run.path, run.line, f"지금 실행: {text}"))
+        problems.append(Problem(run.path, run.line, f"{words().section_current_run}: {text}"))
 
-    span = run.fields.get("범위")
+    table = words()
+    span = run.fields.get(table.field_scope)
     if not span:
-        report("범위 필드 없음")
+        report(t("{field} 필드 없음", field=table.field_scope))
     elif not run.start:
-        report(f"범위 형식 오류: '<시작 태스크 ID> ~ <끝 태스크 ID 또는 마일스톤 ID>'이어야 함: {span}")
+        report(t("{field} 형식 오류: '<시작 태스크 ID> ~ <끝 태스크 ID 또는 마일스톤 ID>'이어야 함: {span}", field=table.field_scope, span=span))
     elif run_tasks(run, tasks) is None:
-        report(f"범위가 로드맵에 없거나 시작이 끝보다 뒤임: {span}")
-    started = run.fields.get("시작일")
+        report(t("{field}가 로드맵에 없거나 시작이 끝보다 뒤임: {span}", field=table.field_scope, span=span))
+    started = run.fields.get(table.field_started)
     if not started:
-        report("시작일 필드 없음")
+        report(t("{field} 필드 없음", field=table.field_started))
     elif _parse_date(started) is None:
-        report(f"시작일 형식 오류: {started}")
-    state = run.fields.get("상태")
-    if state not in RUN_STATES:
-        report(f"상태는 {', '.join(RUN_STATES)} 중 하나여야 함: {state or '없음'}")
-    elif state == "멈춤" and not run.fields.get("멈춘 이유"):
-        report("상태가 멈춤이면 멈춘 이유 필드가 있어야 함")
+        report(t("{field} 형식 오류: {value}", field=table.field_started, value=started))
+    state = run.fields.get(table.field_state)
+    if state not in table.run_states:
+        report(t("{field}는 {states} 중 하나여야 함: {value}", field=table.field_state, states=", ".join(table.run_states), value=state or t("없음")))
+    elif state == table.stopped and not run.fields.get(table.field_stop_reason):
+        report(t("{field}가 {stopped}이면 {reason} 필드가 있어야 함", field=table.field_state, stopped=table.stopped, reason=table.field_stop_reason))
     return problems
 
 
@@ -328,17 +347,18 @@ def _split_codes(value: str) -> tuple[str, ...] | None:
 
 def _read_work_field(item: WorkItem, name: str, value: str, number: int) -> tuple[WorkItem, list[Problem]]:
     """Add a dependency, write scope or done criterion line to an item; other fields leave it as it is."""
-    if name == "의존":
+    if name == words().field_depends:
         ids = tuple(part.strip() for part in value.split(","))
         wrong = [part for part in ids if not _ID_RE.fullmatch(part)]
         if wrong:
-            return item, [Problem(item.path, number, f"{item.id}: 의존은 쉼표로 나눈 작업 ID여야 함: {value or '(빈 값)'}")]
+            return item, [Problem(item.path, number, t("{id}: {field}은 쉼표로 나눈 작업 ID여야 함: {value}", id=item.id, field=name, value=value or t("(빈 값)")))]
         return replace(item, depends_on=tuple(dict.fromkeys(item.depends_on + ids))), []
-    if name in _CODE_FIELDS:
+    code_fields = _code_fields()
+    if name in code_fields:
         codes = _split_codes(value)
         if codes is None:
-            return item, [Problem(item.path, number, f"{item.id}: {name} 값은 쉼표로 나눈 인라인 코드여야 함: {value or '(빈 값)'}")]
-        attribute = _CODE_FIELDS[name]
+            return item, [Problem(item.path, number, t("{id}: {name} 값은 쉼표로 나눈 인라인 코드여야 함: {value}", id=item.id, name=name, value=value or t("(빈 값)")))]
+        attribute = code_fields[name]
         return replace(item, **{attribute: tuple(dict.fromkeys(getattr(item, attribute) + codes))}), []
     return item, []
 
@@ -354,9 +374,9 @@ def check_dependencies(items: list[WorkItem]) -> list[Problem]:
     for item in by_id.values():
         for target in item.depends_on:
             if target == item.id:
-                problems.append(Problem(item.path, item.line, f"{item.id}: 자기 자신에 의존함"))
+                problems.append(Problem(item.path, item.line, t("{id}: 자기 자신에 의존함", id=item.id)))
             elif target not in by_id:
-                problems.append(Problem(item.path, item.line, f"{item.id}: 로드맵·이슈에 없는 의존 작업: {target}"))
+                problems.append(Problem(item.path, item.line, t("{id}: 로드맵·이슈에 없는 의존 작업: {target}", id=item.id, target=target)))
         # A linked issue closes with its task, so it waits for that task too.
         targets = dict.fromkeys([*item.depends_on, *([item.link] if item.link else [])])
         edges[item.id] = [target for target in targets if target != item.id and target in by_id]
@@ -366,7 +386,7 @@ def check_dependencies(items: list[WorkItem]) -> list[Problem]:
         if cycle is None or not any(target in by_id[source].depends_on for source, target in zip(cycle, cycle[1:])):
             continue
         reported.update(cycle)
-        problems.append(Problem(item.path, item.line, f"{item.id}: 순환 의존: {' → '.join(cycle)}"))
+        problems.append(Problem(item.path, item.line, t("{id}: 순환 의존: {cycle}", id=item.id, cycle=" → ".join(cycle))))
     return problems
 
 
@@ -403,28 +423,28 @@ def parse_roadmap(path: Path) -> tuple[list[WorkItem], list[Problem]]:
             in_task = False
             match = _MILESTONE_RE.match(line)
             if not match:
-                problems.append(Problem(path, number, "마일스톤 제목 형식 오류: '## M<n> <이름>'이어야 함"))
+                problems.append(Problem(path, number, t("마일스톤 제목 형식 오류: '## M<n> <이름>'이어야 함")))
                 continue
             milestone = int(match.group(1))
             expected = _expect_next(numbers, "M", milestone, first=0)
             if expected is not None:
-                problems.append(Problem(path, number, f"마일스톤 번호 차례 오류: M{expected}이어야 함"))
+                problems.append(Problem(path, number, t("마일스톤 번호 차례 오류: M{expected}이어야 함", expected=expected)))
         elif line.startswith("- ["):
             match = _TASK_RE.match(line)
             in_task = match is not None
             if not match:
-                problems.append(Problem(path, number, "태스크 줄 형식 오류: '- [ ] M<n>-T<m> <설명>'이어야 함"))
+                problems.append(Problem(path, number, t("태스크 줄 형식 오류: '- [ ] M<n>-T<m> <설명>'이어야 함")))
                 continue
             status, task_id = match.group(1), match.group(2)
             task_milestone, task_number = int(match.group(3)), int(match.group(4))
             items.append(WorkItem(task_id, status, path, number, title=line[match.end() - 1 :].strip()))
             if task_milestone != milestone:
-                problems.append(Problem(path, number, f"{task_id}가 M{task_milestone} 마일스톤 아래에 있지 않음"))
+                problems.append(Problem(path, number, t("{task_id}가 M{task_milestone} 마일스톤 아래에 있지 않음", task_id=task_id, task_milestone=task_milestone)))
                 continue
             expected = _expect_next(numbers, f"M{milestone}", task_number, first=1)
             if expected is not None:
                 problems.append(
-                    Problem(path, number, f"태스크 번호 차례 오류: M{milestone}-T{expected}이어야 함")
+                    Problem(path, number, t("태스크 번호 차례 오류: M{milestone}-T{expected}이어야 함", milestone=milestone, expected=expected))
                 )
         elif in_task and (match := _DETAIL_RE.match(line)):
             items[-1], field_problems = _read_work_field(items[-1], match.group(1).strip(), match.group(2).strip(), number)
@@ -440,30 +460,31 @@ def parse_issues(path: Path) -> tuple[list[WorkItem], list[Problem]]:
     """
     items, problems = [], []
     numbers: dict[str, int] = {}
+    table = words()
     for number, line in _read_lines(path):
         if line.startswith("- ["):
             match = _ISSUE_RE.match(line)
             if not match:
-                problems.append(Problem(path, number, "이슈 줄 형식 오류: '- [ ] I<n> <제목>' 또는 H<n>이어야 함"))
+                problems.append(Problem(path, number, t("이슈 줄 형식 오류: '- [ ] I<n> <제목>' 또는 H<n>이어야 함")))
                 continue
             prefix, issue_number = match.group(3), int(match.group(4))
             items.append(WorkItem(match.group(2), match.group(1), path, number, title=line[match.end() - 1 :].strip()))
             expected = _expect_next(numbers, prefix, issue_number, first=1)
             if expected is not None:
-                problems.append(Problem(path, number, f"이슈 번호 차례 오류: {prefix}{expected}이어야 함"))
+                problems.append(Problem(path, number, t("이슈 번호 차례 오류: {prefix}{expected}이어야 함", prefix=prefix, expected=expected)))
             continue
         match = _DETAIL_RE.match(line)
         if not match or not items:
             continue
         name, value = match.group(1).strip(), match.group(2).strip()
-        if name == "연결 작업":
+        if name == table.field_linked_task:
             if not _ID_RE.fullmatch(value):
-                problems.append(Problem(path, number, f"연결 작업이 작업 ID가 아님: {value}"))
+                problems.append(Problem(path, number, t("연결 작업이 작업 ID가 아님: {value}", value=value)))
                 continue
             items[-1] = replace(items[-1], link=value)
-        elif name == "경량":
+        elif name == table.field_light:
             items[-1] = replace(items[-1], light=value)
-        elif name == "완료일":
+        elif name == table.field_finished:
             items[-1] = replace(items[-1], finished=value)
         else:
             items[-1], field_problems = _read_work_field(items[-1], name, value, number)
@@ -486,10 +507,10 @@ def parse_records(path: Path, text: str | None = None) -> tuple[list[Record], li
             match = _RECORD_RE.match(line)
             current = None
             if not match:
-                problems.append(Problem(path, number, "기록 제목 형식 오류: '## <작업 ID> <제목>'이어야 함"))
+                problems.append(Problem(path, number, t("기록 제목 형식 오류: '## <작업 ID> <제목>'이어야 함")))
                 continue
             if match.group(1) in seen:
-                problems.append(Problem(path, number, f"중복 기록: {match.group(1)}"))
+                problems.append(Problem(path, number, t("중복 기록: {id}", id=match.group(1))))
                 continue
             seen.add(match.group(1))
             current = Record(match.group(1), path, number)
@@ -519,7 +540,7 @@ def check_states(items: list[WorkItem], ongoing: list[Record], done: list[Record
     by_id: dict[str, WorkItem] = {}
     for item in items:
         if item.id in by_id:
-            problems.append(Problem(item.path, item.line, f"중복 작업 ID: {item.id}"))
+            problems.append(Problem(item.path, item.line, t("중복 작업 ID: {id}", id=item.id)))
         else:
             by_id[item.id] = item
     ongoing_ids = {record.id for record in ongoing}
@@ -534,52 +555,57 @@ def check_states(items: list[WorkItem], ongoing: list[Record], done: list[Record
             continue
         label = _STATUS_LABELS[item.status]
         if has_ongoing != (item.status == "~"):
-            state = "있음" if has_ongoing else "없음"
-            problems.append(Problem(item.path, item.line, f"{item.id}: 상태 {label}인데 진행 중 기록 {state}"))
+            if has_ongoing:
+                message = t("{id}: 상태 {label}인데 진행 중 기록 있음", id=item.id, label=label)
+            else:
+                message = t("{id}: 상태 {label}인데 진행 중 기록 없음", id=item.id, label=label)
+            problems.append(Problem(item.path, item.line, message))
         if has_done != (item.status == "x"):
-            state = "있음" if has_done else "없음"
-            problems.append(Problem(item.path, item.line, f"{item.id}: 상태 {label}인데 완료 기록 {state}"))
+            if has_done:
+                message = t("{id}: 상태 {label}인데 완료 기록 있음", id=item.id, label=label)
+            else:
+                message = t("{id}: 상태 {label}인데 완료 기록 없음", id=item.id, label=label)
+            problems.append(Problem(item.path, item.line, message))
     for record in ongoing + done:
         if record.id not in by_id:
-            problems.append(Problem(record.path, record.line, f"로드맵·이슈에 없는 작업의 기록: {record.id}"))
+            problems.append(Problem(record.path, record.line, t("로드맵·이슈에 없는 작업의 기록: {id}", id=record.id)))
     return problems
 
 
 def _check_light(item: WorkItem, has_record: bool) -> list[Problem]:
     problems = []
     if not item.light:
-        problems.append(Problem(item.path, item.line, f"{item.id}: 경량 결과가 비어 있음"))
+        problems.append(Problem(item.path, item.line, t("{id}: 경량 결과가 비어 있음", id=item.id)))
     if item.status == "~":
-        problems.append(Problem(item.path, item.line, f"{item.id}: 경량 이슈는 [~] 상태를 쓰지 않음"))
+        problems.append(Problem(item.path, item.line, t("{id}: 경량 이슈는 [~] 상태를 쓰지 않음", id=item.id)))
     if has_record:
-        problems.append(Problem(item.path, item.line, f"{item.id}: 경량 이슈는 진행 중·완료 기록을 두지 않음"))
+        problems.append(Problem(item.path, item.line, t("{id}: 경량 이슈는 진행 중·완료 기록을 두지 않음", id=item.id)))
     if item.link is not None:
-        problems.append(Problem(item.path, item.line, f"{item.id}: 경량 이슈는 연결 작업을 두지 않음"))
+        problems.append(Problem(item.path, item.line, t("{id}: 경량 이슈는 연결 작업을 두지 않음", id=item.id)))
     if item.status == "x" and item.finished is None:
-        problems.append(Problem(item.path, item.line, f"{item.id}: 완료한 경량 이슈에 '완료일' 없음"))
+        problems.append(Problem(item.path, item.line, t("{id}: 완료한 경량 이슈에 '{field}' 없음", id=item.id, field=words().field_finished)))
     elif item.finished is not None and _parse_date(item.finished) is None:
-        problems.append(Problem(item.path, item.line, f"{item.id}: '완료일' 날짜 형식 오류: {item.finished}"))
+        problems.append(Problem(item.path, item.line, t("{id}: '{field}' 날짜 형식 오류: {value}", id=item.id, field=words().field_finished, value=item.finished)))
     return problems
 
 
 def _check_linked(item: WorkItem, by_id: dict[str, WorkItem], has_record: bool) -> list[Problem]:
     target = by_id.get(item.link)
     if target is None:
-        return [Problem(item.path, item.line, f"{item.id}: 연결 작업 {item.link}가 없음")]
+        return [Problem(item.path, item.line, t("{id}: 연결 작업 {link}가 없음", id=item.id, link=item.link))]
     problems = []
     if target.link is not None:
-        problems.append(Problem(item.path, item.line, f"{item.id}: 연결 작업 {item.link}가 다시 다른 작업에 연결됨"))
+        problems.append(Problem(item.path, item.line, t("{id}: 연결 작업 {link}가 다시 다른 작업에 연결됨", id=item.id, link=item.link)))
     if target.status != item.status:
         problems.append(
             Problem(
                 item.path,
                 item.line,
-                f"{item.id}: 상태 {_STATUS_LABELS[item.status]}가 연결 작업 {item.link}의 "
-                f"{_STATUS_LABELS[target.status]}와 다름",
+                t("{id}: 상태 {status}가 연결 작업 {link}의 {linked}와 다름", id=item.id, status=_STATUS_LABELS[item.status], link=item.link, linked=_STATUS_LABELS[target.status]),
             )
         )
     if has_record:
-        problems.append(Problem(item.path, item.line, f"{item.id}: 연결 작업이 있는 이슈는 자체 기록을 두지 않음"))
+        problems.append(Problem(item.path, item.line, t("{id}: 연결 작업이 있는 이슈는 자체 기록을 두지 않음", id=item.id)))
     return problems
 
 
@@ -592,27 +618,28 @@ def check_records(
     """
     problems = []
     for record in ongoing:
-        problems.extend(_check_record(record, ("시작일",), ("계획",)))
+        problems.extend(_check_record(record, (words().field_started,), (words().section_plan,)))
     problems.extend(_check_done(done, frozen or {}))
-    placeholders = [number for number, line in _read_lines(ongoing_path) if line.strip() == "없음"]
+    placeholders = [number for number, line in _read_lines(ongoing_path) if line.strip() == words().none]
     if not ongoing and not placeholders:
-        problems.append(Problem(ongoing_path, 1, "진행 중 기록이 없으면 '없음'을 적어야 함"))
+        problems.append(Problem(ongoing_path, 1, t("진행 중 기록이 없으면 '{none}'을 적어야 함", none=words().none)))
     for number in placeholders if ongoing else []:
-        problems.append(Problem(ongoing_path, number, "진행 중 기록이 있는데 '없음'이 남아 있음"))
+        problems.append(Problem(ongoing_path, number, t("진행 중 기록이 있는데 '{none}'이 남아 있음", none=words().none)))
     return problems
 
 
 def _check_done(done: list[Record], frozen: dict[Path, set[str]]) -> list[Problem]:
     problems = []
     previous: date | None = None
+    table = words()
     for record in done:
         if not record.lines or record.lines[0][1] not in frozen.get(record.path, set()):
-            problems.extend(_check_record(record, ("시작일", "완료일"), _DONE_SECTIONS))
-        finished = _parse_date(record.fields.get("완료일", ""))
+            problems.extend(_check_record(record, (table.field_started, table.field_finished), table.record_sections))
+        finished = _parse_date(record.fields.get(table.field_finished, ""))
         if finished is None:
             continue
         if previous is not None and finished > previous:
-            problems.append(Problem(record.path, record.line, f"{record.id}: 완료 기록은 완료일이 늦은 것부터 놓아야 함"))
+            problems.append(Problem(record.path, record.line, t("{id}: 완료 기록은 완료일이 늦은 것부터 놓아야 함", id=record.id)))
         previous = finished
     return problems
 
@@ -622,12 +649,12 @@ def _check_record(record: Record, fields: tuple[str, ...], sections: tuple[str, 
     for name in fields:
         value = record.fields.get(name)
         if value is None:
-            problems.append(Problem(record.path, record.line, f"{record.id}: '{name}' 필드 없음"))
+            problems.append(Problem(record.path, record.line, t("{id}: '{name}' 필드 없음", id=record.id, name=name)))
         elif _parse_date(value) is None:
-            problems.append(Problem(record.path, record.line, f"{record.id}: '{name}' 날짜 형식 오류: {value}"))
+            problems.append(Problem(record.path, record.line, t("{id}: '{name}' 날짜 형식 오류: {value}", id=record.id, name=name, value=value)))
     for name in sections:
         if name not in record.sections:
-            problems.append(Problem(record.path, record.line, f"{record.id}: '{name}' 절 없음"))
+            problems.append(Problem(record.path, record.line, t("{id}: '{name}' 절 없음", id=record.id, name=name)))
     return problems
 
 
@@ -657,18 +684,18 @@ def check_preservation(
     ]
     for old in head_ongoing:
         if old.id in current_ongoing:
-            kept = [line for section, line in old.lines if section in _APPEND_ONLY_SECTIONS]
-            problems += _missing_lines(old, kept, current_ongoing[old.id], "진행 중 기록에서 지워진 줄")
+            kept = [line for section, line in old.lines if section in _append_only_sections()]
+            problems += _missing_lines(old, kept, current_ongoing[old.id], t("진행 중 기록에서 지워진 줄"))
         elif old.id in current_done:
             kept = [line for _, line in old.lines]
-            problems += _missing_lines(old, kept, current_done[old.id], "완료로 옮기며 빠진 줄")
+            problems += _missing_lines(old, kept, current_done[old.id], t("완료로 옮기며 빠진 줄"))
         else:
-            problems.append(Problem(ongoing_path, 1, f"{old.id}: 진행 중 기록이 완료로 옮겨지지 않고 사라짐"))
+            problems.append(Problem(ongoing_path, 1, t("{id}: 진행 중 기록이 완료로 옮겨지지 않고 사라짐", id=old.id)))
     for old in head_done:
         if old.id not in current_done:
-            problems.append(Problem(done_path, 1, f"{old.id}: 완료 기록이 사라짐"))
+            problems.append(Problem(done_path, 1, t("{id}: 완료 기록이 사라짐", id=old.id)))
             continue
-        problems += _missing_lines(old, [line for _, line in old.lines], current_done[old.id], "완료 기록에서 지워진 줄")
+        problems += _missing_lines(old, [line for _, line in old.lines], current_done[old.id], t("완료 기록에서 지워진 줄"))
     return problems
 
 
@@ -760,11 +787,11 @@ def _head_event_paths(project: Project) -> list[Path]:
 def _missing_lines(old: Record, required: list[str], current: Record, label: str) -> list[Problem]:
     present = {_without_link_targets(line) for _, line in current.lines}
     missing = [
-        line for line in required if line.rstrip() not in PLACEHOLDER_LINES and _without_link_targets(line) not in present
+        line for line in required if line.rstrip() not in words().placeholder_lines and _without_link_targets(line) not in present
     ]
     if not missing:
         return []
-    return [Problem(current.path, current.line, f"{old.id}: {label} {len(missing)}개, 예: {missing[0]}")]
+    return [Problem(current.path, current.line, t("{id}: {label} {count}개, 예: {missing}", id=old.id, label=label, count=len(missing), missing=missing[0]))]
 
 
 def find_done_archives(project: Project) -> list[Path]:
@@ -792,17 +819,17 @@ def check_archives(
         name = _ARCHIVE_NAME_RE.fullmatch(path.name)
         milestone = int(name.group(1)) if name else None
         if milestone is None:
-            problems.append(Problem(path, 1, "보관 문서 이름은 'Done-M<n>.md'여야 함"))
+            problems.append(Problem(path, 1, t("보관 문서 이름은 'Done-M<n>.md'여야 함")))
         elif milestone not in closed:
-            problems.append(Problem(path, 1, f"닫히지 않은 마일스톤 M{milestone}의 보관 문서"))
+            problems.append(Problem(path, 1, t("닫히지 않은 마일스톤 M{milestone}의 보관 문서", milestone=milestone)))
         problems.extend(_check_done(records, frozen or {}))
         for record in records:
             if record.id in placed:
-                problems.append(Problem(path, record.line, f"{record.id}: 완료 기록이 두 곳 이상에 있음"))
+                problems.append(Problem(path, record.line, t("{id}: 완료 기록이 두 곳 이상에 있음", id=record.id)))
             placed.add(record.id)
             task = _TASK_ID_RE.fullmatch(record.id)
             if task and milestone is not None and int(task.group(1)) != milestone:
-                problems.append(Problem(path, record.line, f"{record.id}: M{milestone} 보관 문서에 다른 마일스톤의 태스크 기록"))
+                problems.append(Problem(path, record.line, t("{id}: M{milestone} 보관 문서에 다른 마일스톤의 태스크 기록", id=record.id, milestone=milestone)))
     for record in done:
         task = _TASK_ID_RE.fullmatch(record.id)
         if task and int(task.group(1)) in closed:
@@ -810,7 +837,7 @@ def check_archives(
                 Problem(
                     record.path,
                     record.line,
-                    f"{record.id}: 닫힌 마일스톤의 기록은 {DONE_ARCHIVE_GLOB.replace('*', task.group(1))}(같은 디렉터리)로 옮겨야 함",
+                    t("{id}: 닫힌 마일스톤의 기록은 {archive}(같은 디렉터리)로 옮겨야 함", id=record.id, archive=DONE_ARCHIVE_GLOB.replace("*", task.group(1))),
                 )
             )
     return problems
@@ -841,12 +868,12 @@ def check_references(
             prose = strip_inline_code(line)
             for match in _ID_REF_RE.finditer(prose):
                 if match.group(1) not in known:
-                    problems.append(Problem(path, number, f"알 수 없는 작업 ID 참조: {match.group(1)}"))
+                    problems.append(Problem(path, number, t("알 수 없는 작업 ID 참조: {id}", id=match.group(1))))
             if line.rstrip() in kept:
                 continue
             for match in _REVIEW_REF_RE.finditer(prose):
                 if match.group(1) not in reviews:
-                    problems.append(Problem(path, number, f"알 수 없는 검토 항목 참조: {match.group(1)}"))
+                    problems.append(Problem(path, number, t("알 수 없는 검토 항목 참조: {id}", id=match.group(1))))
     return problems
 
 
@@ -862,7 +889,7 @@ def current_milestones(tasks: list[WorkItem], records: list[Record]) -> set[int]
     started_by_milestone: list[tuple[date, int]] = []
     for record in records:
         match = _TASK_ID_RE.fullmatch(record.id)
-        started = _parse_date(record.fields.get("시작일", ""))
+        started = _parse_date(record.fields.get(words().field_started, ""))
         if match and started:
             started_by_milestone.append((started, int(match.group(1))))
     if not started_by_milestone:
@@ -876,7 +903,7 @@ def apply_fragments(items: list[WorkItem], fragments: list[Fragment]) -> list[Wo
 
     @doc: knowledge/semantic/design/Records.md#92-검사기가-보는-상태
     """
-    states = {fragment.id: "~" if fragment.state == IN_PROGRESS else "x" for fragment in fragments}
+    states = {fragment.id: "~" if fragment.state == words().running else "x" for fragment in fragments}
     items = [replace(item, status=states[item.id]) if item.id in states else item for item in items]
     return [
         replace(item, status=states[item.link]) if item.link in states and item.id not in states and item.status == " " else item
@@ -924,17 +951,18 @@ def check_fragments(
     problems = []
     statuses = {item.id: item.status for item in items}
     recorded = {record.id for record in records}
+    table = words()
     for fragment in fragments:
         record = fragment_record(project, fragment)
         path = record.path
         if statuses.get(fragment.id, " ") != " ":
-            problems.append(Problem(path, 1, f"{fragment.id}: 기록 조각이 있는데 로드맵·이슈 줄이 [ ]가 아님([{statuses[fragment.id]}]). task fold로 합친다"))
+            problems.append(Problem(path, 1, t("{id}: 기록 조각이 있는데 로드맵·이슈 줄이 [ ]가 아님([{statuses}]). task fold로 합친다", id=fragment.id, statuses=statuses[fragment.id])))
         if fragment.id in recorded:
-            problems.append(Problem(path, 1, f"{fragment.id}: 기록 조각과 진행 중·완료 기록에 함께 있음"))
-        if fragment.state == FINISHED:
-            problems.extend(_check_record(record, ("시작일", "완료일"), _DONE_SECTIONS))
+            problems.append(Problem(path, 1, t("{id}: 기록 조각과 진행 중·완료 기록에 함께 있음", id=fragment.id)))
+        if fragment.state == table.done:
+            problems.extend(_check_record(record, (table.field_started, table.field_finished), table.record_sections))
         else:
-            problems.extend(_check_record(record, ("시작일",), ("계획",)))
+            problems.extend(_check_record(record, (table.field_started,), (table.section_plan,)))
     return problems
 
 
@@ -971,12 +999,12 @@ def check_fragment_preservation(project: Project, fragments: list[Fragment], rec
         old = fragment_record(project, old_fragment)
         everything = [line for _, line in old.lines]
         if old_fragment.id in current:
-            kept = everything if old_fragment.state == FINISHED else [line for section, line in old.lines if section in _APPEND_ONLY_SECTIONS]
-            problems += _missing_lines(old, kept, fragment_record(project, current[old_fragment.id]), "기록 조각에서 지워진 줄")
+            kept = everything if old_fragment.state == words().done else [line for section, line in old.lines if section in _append_only_sections()]
+            problems += _missing_lines(old, kept, fragment_record(project, current[old_fragment.id]), t("기록 조각에서 지워진 줄"))
         elif old_fragment.id in by_id:
-            problems += _missing_lines(old, everything, by_id[old_fragment.id], "기록 조각을 합치며 빠진 줄")
+            problems += _missing_lines(old, everything, by_id[old_fragment.id], t("기록 조각을 합치며 빠진 줄"))
         else:
-            problems.append(Problem(old.path, 1, f"{old_fragment.id}: 기록 조각이 진행 중·완료 기록에 합쳐지지 않고 사라짐"))
+            problems.append(Problem(old.path, 1, t("{id}: 기록 조각이 진행 중·완료 기록에 합쳐지지 않고 사라짐", id=old_fragment.id)))
     return problems
 
 
@@ -992,14 +1020,14 @@ def check_decision_events(
     for record in current:
         before = old_lines.get(record.id, set())
         for section, line in record.lines:
-            if section != "결정 사항" or "사용자 결정" not in line or _without_link_targets(line) in before:
+            if section != words().section_decisions or words().kind_user_decision not in line or _without_link_targets(line) in before:
                 continue
             named = _EVENT_REF_RE.findall(strip_inline_code(line))
             if not named:
-                problems.append(Problem(record.path, record.line, f"{record.id}: 사용자 결정에 사건 ID(E<n>)가 없음: {line}"))
+                problems.append(Problem(record.path, record.line, t("{id}: {kind}에 사건 ID(E<n>)가 없음: {line}", id=record.id, kind=words().kind_user_decision, line=line)))
             for event in named:
                 if event not in event_ids:
-                    problems.append(Problem(record.path, record.line, f"{record.id}: 없는 사건 ID: {event}"))
+                    problems.append(Problem(record.path, record.line, t("{id}: 없는 사건 ID: {event}", id=record.id, event=event)))
     return problems
 
 def collect_problems(project: Project) -> list[Problem]:
@@ -1009,7 +1037,7 @@ def collect_problems(project: Project) -> list[Problem]:
     @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
     """
     paths = [project.doc_path(doc) for doc in (ROADMAP_DOC, ISSUE_DOC, ONGOING_DOC, DONE_DOC)]
-    missing = [Problem(path, 1, "작업 관리 문서 없음") for path in paths if not path.is_file()]
+    missing = [Problem(path, 1, t("작업 관리 문서 없음")) for path in paths if not path.is_file()]
     if missing:
         problems = missing
     else:
@@ -1024,8 +1052,8 @@ def collect_problems(project: Project) -> list[Problem]:
             done_problems += archive_problems
         all_done = done + [record for records in archives.values() for record in records]
         fragments, fragment_problems = list_fragments(project)
-        fragment_ongoing = [fragment_record(project, fragment) for fragment in fragments if fragment.state == IN_PROGRESS]
-        fragment_done = [fragment_record(project, fragment) for fragment in fragments if fragment.state == FINISHED]
+        fragment_ongoing = [fragment_record(project, fragment) for fragment in fragments if fragment.state == words().running]
+        fragment_done = [fragment_record(project, fragment) for fragment in fragments if fragment.state == words().done]
         fragment_problems += check_fragments(project, fragments, tasks + issues, ongoing + all_done)
         fragment_problems += check_fragment_preservation(project, fragments, ongoing + all_done)
         items = apply_fragments(tasks + issues, fragments)
@@ -1113,12 +1141,12 @@ def main(argv: list[str] | None = None) -> int:
     for problem in problems:
         print(problem.format(root))
     if problems:
-        print(f"check_tasks: 문제 {len(problems)}건")
+        print(problem_count("check_tasks", len(problems)))
         return 1
     items = parse_roadmap(project.doc_path(ROADMAP_DOC))[0] + parse_issues(project.doc_path(ISSUE_DOC))[0]
     ongoing = parse_records(project.doc_path(ONGOING_DOC))[0]
     done = parse_records(project.doc_path(DONE_DOC))[0]
-    print(f"check_tasks: 통과 (작업 {len(items)}개, 진행 중 {len(ongoing)}개, 완료 {len(done)}개)")
+    print(t("check_tasks: 통과 (작업 {count}개, 진행 중 {ongoing}개, 완료 {done}개)", count=len(items), ongoing=len(ongoing), done=len(done)))
     return 0
 
 if __name__ == "__main__":

@@ -78,7 +78,7 @@ projinit trace --all --json
 
 [src/projinit/trace.py](../../../src/projinit/trace.py)가 포인터 쌍과 의심 포인터를 계산한다.
 
-- [PointerPair](../../../src/projinit/trace.py#PointerPair): 문서, 앵커, 심볼, 방향([DOC_TO_CODE](../../../src/projinit/trace.py#DOC_TO_CODE), [CODE_TO_DOC](../../../src/projinit/trace.py#CODE_TO_DOC), [BOTH](../../../src/projinit/trace.py#BOTH)). `describe`는 `문서#앵커 ↔ 파일#심볼`이다.
+- [PointerPair](../../../src/projinit/trace.py#PointerPair): 문서, 앵커, 심볼, 방향([DOC_TO_CODE](../../../src/projinit/trace.py#DOC_TO_CODE), [CODE_TO_DOC](../../../src/projinit/trace.py#CODE_TO_DOC), [BOTH](../../../src/projinit/trace.py#BOTH)). 출력과 JSON에는 방향을 `direction_label`(지금 언어의 이름, 한국어 `문서→코드`, `코드→문서`, `양쪽`)로 보인다. `describe`는 `문서#앵커 ↔ 파일#심볼`이다.
 - [pointer_pairs](../../../src/projinit/trace.py#pointer_pairs): 문서 → 코드 포인터(포인터 검사기의 `collect_code_pointers`)는 링크 줄이 속한 절([section_of_line](../../../src/projinit/trace.py#section_of_line))로, 코드 → 문서 포인터는 `@doc:`의 앵커로 쌍을 만들고 합친다.
 - [section_text](../../../src/projinit/trace.py#section_text): 앵커의 절(제목부터 같거나 높은 단계의 다음 제목 앞까지). 빈 앵커는 첫 제목 앞이다.
 - [symbol_text](../../../src/projinit/trace.py#symbol_text): 정의의 시작 줄부터 끝 줄까지(언어 모듈 `Definition`의 `end`). 빈 이름은 파일 전체다.

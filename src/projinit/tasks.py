@@ -26,8 +26,9 @@ from projinit.check_tasks import (
     parse_roadmap,
 )
 from projinit.config import ConfigError, Project, load_project, report_config_error
-from projinit.doclib import Problem, display_path
+from projinit.doclib import Problem, display_path, problem_count
 from projinit.fragments import list_fragments
+from projinit.lang import t, words
 from projinit.system import end_process_tree, shell_arguments
 
 # @doc: knowledge/semantic/design/Tasks.md#5-완료-조건-실행
@@ -87,13 +88,13 @@ class TaskView:
     def describe(self) -> str:
         notes = []
         if self.waiting_for:
-            notes.append(f"기다리는 의존 {', '.join(self.waiting_for)}")
+            notes.append(t("기다리는 의존 {ids}", ids=", ".join(self.waiting_for)))
         if self.stopped_by:
-            notes.append(f"멈춤 {', '.join(self.stopped_by)}")
+            notes.append(f"{words().stopped} {', '.join(self.stopped_by)}")
         if self.conflicts_with:
-            notes.append(f"쓰기 범위 겹침 {', '.join(self.conflicts_with)}")
+            notes.append(t("쓰기 범위 겹침 {ids}", ids=", ".join(self.conflicts_with)))
         if self.item.status != "x" and not self.scope_known:
-            notes.append("쓰기 범위 모름")
+            notes.append(t("쓰기 범위 모름"))
         return f"- [{self.item.status}] {self.item.id} {self.item.title}" + (f" ({'; '.join(notes)})" if notes else "")
 
 
@@ -103,7 +104,7 @@ def _read_items(project: Project) -> tuple[list[WorkItem], list[Problem]]:
     for name, parse in ((ROADMAP_DOC, parse_roadmap), (ISSUE_DOC, parse_issues)):
         path = project.doc_path(name)
         if not path.is_file():
-            problems.append(Problem(path, 1, "작업 관리 문서 없음"))
+            problems.append(Problem(path, 1, t("작업 관리 문서 없음")))
             continue
         found, found_problems = parse(path)
         items += found
@@ -120,8 +121,8 @@ def _stopped_work(project: Project) -> tuple[dict[str, list[str]], list[Problem]
     reviews, problems = parse_reviews(path)
     stopped: dict[str, list[str]] = {}
     for review in reviews:
-        if review.status == " " and review.fields.get("멈춤"):
-            stopped.setdefault(review.fields.get("작업", ""), []).append(review.id)
+        if review.status == " " and review.fields.get(words().stopped):
+            stopped.setdefault(review.fields.get(words().field_task, ""), []).append(review.id)
     return stopped, problems
 
 
@@ -136,7 +137,7 @@ def unfinished_dependencies(project: Project, item: WorkItem) -> list[tuple[str,
 
 
 def _unfinished(item: WorkItem, statuses: dict[str, str]) -> list[tuple[str, str]]:
-    return [(target, statuses.get(target, "없음")) for target in item.depends_on if statuses.get(target) != "x"]
+    return [(target, statuses.get(target, t("없음"))) for target in item.depends_on if statuses.get(target) != "x"]
 
 
 def load_tasks(project: Project) -> list[TaskView]:
@@ -274,9 +275,9 @@ class CriterionResult:
         return self.returncode == 0 and not self.timed_out
 
     def describe(self) -> str:
-        reason = "시간 초과" if self.timed_out else f"종료 코드 {self.returncode}"
+        reason = t("시간 초과") if self.timed_out else t("종료 코드 {returncode}", returncode=self.returncode)
         tail = "\n".join(self.output.rstrip().splitlines()[-_OUTPUT_LINES:])
-        return f"완료 조건 실패({reason}): {self.command}" + (f"\n{tail}" if tail else "")
+        return t("완료 조건 실패({reason}): {command}", reason=reason, command=self.command) + (f"\n{tail}" if tail else "")
 
 
 def work_criteria(project: Project, work_id: str) -> list[str]:
@@ -287,7 +288,7 @@ def work_criteria(project: Project, work_id: str) -> list[str]:
     items = _read_items(project)[0]
     own = [item for item in items if item.id == work_id]
     if not own:
-        raise ValueError(f"로드맵이나 이슈에 없는 작업 ID: {work_id}")
+        raise ValueError(t("로드맵이나 이슈에 없는 작업 ID: {work_id}", work_id=work_id))
     linked = [item for item in items if item.link == work_id and item.status != "x"]
     return list(dict.fromkeys(command for item in own + linked for command in item.done_criteria))
 
@@ -333,10 +334,10 @@ def main(argv: list[str] | None = None) -> int:
 
     @doc: knowledge/semantic/design/Tasks.md#4-projinit-tasks
     """
-    parser = argparse.ArgumentParser(prog="projinit tasks", description="작업의 상태, 의존, 쓰기 범위, 완료 조건을 보여 준다")
+    parser = argparse.ArgumentParser(prog="projinit tasks", description=t("작업의 상태, 의존, 쓰기 범위, 완료 조건을 보여 준다"))
     parser.add_argument("--root", type=Path, default=Path("."))
-    parser.add_argument("--ready", action="store_true", help="지금 시작할 수 있는 작업만")
-    parser.add_argument("--json", action="store_true", help="기계가 읽는 JSON으로 출력")
+    parser.add_argument("--ready", action="store_true", help=t("지금 시작할 수 있는 작업만"))
+    parser.add_argument("--json", action="store_true", help=t("기계가 읽는 JSON으로 출력"))
     args = parser.parse_args(argv)
     root = args.root.resolve()
     try:
@@ -352,7 +353,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             for problem in error.problems:
                 print(problem.format(root))
-            print(f"tasks: 문제 {len(error.problems)}건")
+            print(problem_count("tasks", len(error.problems)))
         return 1
     unknown = [view.item.id for view in views if view.item.status == "~" and view.item.link is None and not view.scope_known]
     shown = [view for view in views if view.ready] if args.ready else views
@@ -361,9 +362,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     for view in shown:
         print(view.describe())
-    print(f"tasks: {'시작할 수 있는 ' if args.ready else ''}작업 {len(shown)}개")
+    print(t("tasks: 시작할 수 있는 작업 {count}개", count=len(shown)) if args.ready else t("tasks: 작업 {count}개", count=len(shown)))
     if unknown:
-        print(f"tasks: 쓰기 범위를 모르는 진행 중 작업: {', '.join(unknown)}. 다른 작업과 겹칠 수 있다")
+        print(t("tasks: 쓰기 범위를 모르는 진행 중 작업: {unknown}. 다른 작업과 겹칠 수 있다", unknown=", ".join(unknown)))
     return 0
 
 

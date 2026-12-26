@@ -1,0 +1,42 @@
+name: Feedback
+description: Report a problem with ProjInit itself that you ran into while using it. You can paste the text that projinit feedback made.
+title: "[Feedback] "
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include project code, paths, names, email addresses or secrets. This issue is public.
+  - type: input
+    id: version
+    attributes:
+      label: ProjInit version
+      description: The version value in projinit.toml
+      placeholder: 0.15.0
+    validations:
+      required: true
+  - type: textarea
+    id: symptom
+    attributes:
+      label: Symptom
+      description: What was blocked or went wrong
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction
+      description: Steps to make it happen again
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Basis
+      description: Signal kinds and counts, problem sentences (filtered)

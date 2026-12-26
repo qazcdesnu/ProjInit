@@ -22,6 +22,7 @@ from projinit.check_rules import SOURCE_ENV
 from projinit.check_tasks import BASE_ENV, ROADMAP_DOC, RUN_LOG_DOC, parse_roadmap, parse_run_log, run_tasks
 from projinit.config import AGENTS, ConfigError, Project, load_project, report_config_error
 from projinit.help import run_command
+from projinit.lang import MessageTable, t, words
 from projinit.report import running_agents
 from projinit.signals import check_fail_entries, report_signals, upgrade_fix_entries
 from projinit.system import shell_arguments, utf8_env
@@ -44,19 +45,7 @@ _STOP_SESSIONS = 20
 
 # @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
 # @doc: knowledge/semantic/design/Learning.md#122-이어-붙인-곳
-FIX_HINTS = {
-    "check_docs": "깨진 링크는 대상 경로나 앵커를 고치고, 고아 문서는 인덱스(knowledge/index.md)나 상위 문서에서 링크한다.",
-    "check_pointers": "줄마다 적힌 대로 문서 링크나 @doc 포인터를 고친다. 문서가 기준이다(포인터 규약 9절).",
-    "check_tasks": "기록은 projinit task, issue, event, fact, run 명령으로 쓰면 형식이 맞는다. 커밋된 기록 줄은 고치거나 지우지 않는다.",
-    "check_hooks": "projinit init --refresh-common으로 hook을 다시 만들고, 클론한 저장소면 git config core.hooksPath .githooks를 실행한다.",
-    "check_commits": "커밋 제목은 '<작업 ID>[(진행 중)]: 요약'이다(커밋 규칙 3절). push한 커밋은 고치지 말고 사용자에게 알린다.",
-    "check_template": "공통 파일은 손으로 고치지 않는다. projinit init --refresh-common으로 다시 만든다.",
-    "check_materials": "legacy/는 고치지 않고 private/는 커밋하지 않는다(자료 폴더 규칙).",
-    "check_rules": "규칙 문서는 작게 고치고 검사 설정과 따로 커밋한다. 규칙을 지우거나 보호된 절을 바꾸려면 사용자가 결정한 규칙 후보를 커밋 메시지에 '규칙 후보: R<n>'으로 적는다.",
-}
-_COMMAND_HINT = "출력을 보고 코드나 테스트를 고친다."
-_DELEGATE = "사람이 커밋하다 막혔으면 Claude에게 \"검사 실패를 고쳐 줘\"라고 맡길 수 있다."
-_HELP_HINT = "검사기마다 무엇을 보고 어떻게 고치는지는 `{command} help checks`로 본다."
+FIX_HINTS: Mapping[str, str] = MessageTable(lambda: _fix_hints())
 _POST_EDIT_CHECKS = ("check_docs", "check_tasks")
 _PATCH_PATH_RE = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$", re.MULTILINE)
 
@@ -178,6 +167,20 @@ def run_staged(project: Project) -> list[CheckResult] | None:
         return results
 
 
+
+def _fix_hints() -> dict[str, str]:
+    return {
+        "check_docs": t("깨진 링크는 대상 경로나 앵커를 고치고, 고아 문서는 인덱스(knowledge/index.md)나 상위 문서에서 링크한다."),
+        "check_pointers": t("줄마다 적힌 대로 문서 링크나 @doc 포인터를 고친다. 문서가 기준이다(포인터 규약 9절)."),
+        "check_tasks": t("기록은 projinit task, issue, event, fact, run 명령으로 쓰면 형식이 맞는다. 커밋된 기록 줄은 고치거나 지우지 않는다."),
+        "check_hooks": t("projinit init --refresh-common으로 hook을 다시 만들고, 클론한 저장소면 git config core.hooksPath .githooks를 실행한다."),
+        "check_commits": t("커밋 제목은 '<작업 ID>[{in_progress}]: 요약'이다(커밋 규칙 3절). push한 커밋은 고치지 말고 사용자에게 알린다.", in_progress=words().in_progress_mark),
+        "check_template": t("공통 파일은 손으로 고치지 않는다. projinit init --refresh-common으로 다시 만든다."),
+        "check_materials": t("legacy/는 고치지 않고 private/는 커밋하지 않는다(자료 폴더 규칙)."),
+        "check_rules": t("규칙 문서는 작게 고치고 검사 설정과 따로 커밋한다. 규칙을 지우거나 보호된 절을 바꾸려면 사용자가 결정한 규칙 후보를 커밋 메시지에 '{rule_candidate}: R<n>'으로 적는다.", rule_candidate=words().rule_candidate),
+    }
+
+
 def summarize(results: list[CheckResult], command: str = "projinit") -> str:
     """Describe the failed checks with the tail of their output, then where the help on the checkers is.
 
@@ -189,10 +192,13 @@ def summarize(results: list[CheckResult], command: str = "projinit") -> str:
         if result.returncode == 0:
             continue
         tail = "\n".join(result.output.rstrip().splitlines()[-_SUMMARY_LINES:])
-        hint = FIX_HINTS.get(result.name, _COMMAND_HINT)
-        sections.append(f"[{result.name}] 실패 (종료 코드 {result.returncode})\n{tail}\n고치는 법: {hint}")
+        hint = FIX_HINTS.get(result.name) or t("출력을 보고 코드나 테스트를 고친다.")
+        sections.append(t("[{name}] 실패 (종료 코드 {returncode})\n{tail}\n고치는 법: {hint}", name=result.name, returncode=result.returncode, tail=tail, hint=hint))
     if sections:
-        sections += [_HELP_HINT.format(command=command), _DELEGATE]
+        sections += [
+            t("검사기마다 무엇을 보고 어떻게 고치는지는 `{command} help checks`로 본다.", command=command),
+            t('사람이 커밋하다 막혔으면 Claude에게 "검사 실패를 고쳐 줘"라고 맡길 수 있다.'),
+        ]
     return "\n\n".join(sections)
 
 
@@ -255,7 +261,7 @@ def post_edit_response(project: Project, payload: object, agent: str = "claude")
     if all(result.returncode == 0 for result in results):
         return quiet
     notice = report_signals(project, failure_entries(results))
-    return HookResponse(2, stderr=_with_notice(f"편집 뒤 빠른 검사가 실패했다. 편집 중이면 계속해도 된다.\n\n{summarize(results, run_command(project.config))}", notice))
+    return HookResponse(2, stderr=_with_notice(t("편집 뒤 빠른 검사가 실패했다. 편집 중이면 계속해도 된다.\n\n{summarize}", summarize=summarize(results, run_command(project.config))), notice))
 
 
 @dataclass(frozen=True)
@@ -279,12 +285,12 @@ def run_progress(project: Project) -> RunProgress | None:
     if not log.is_file() or not roadmap.is_file():
         return None
     run, _ = parse_run_log(log)
-    if run is None or run.fields.get("상태") != "진행":
+    if run is None or run.fields.get(words().field_state) != words().running:
         return None
     tasks = run_tasks(run, parse_roadmap(roadmap)[0])
     if tasks is None:
         return None
-    return RunProgress(run.fields["범위"], tuple(task.id for task in tasks if task.status != "x"))
+    return RunProgress(run.fields[words().field_scope], tuple(task.id for task in tasks if task.status != "x"))
 
 
 def autonomous_run_reminder(project: Project) -> str | None:
@@ -298,14 +304,11 @@ def autonomous_run_reminder(project: Project) -> str | None:
         return None
     if progress.left:
         return (
-            f"자율 실행 범위({progress.span}) 안에 끝나지 않은 태스크가 남았습니다: {', '.join(progress.left)}. "
-            "사용자에게 묻지 말고 다음 태스크를 이어 가세요. 정말 멈춰야 하면 자율 실행 기록의 상태를 "
-            "'멈춤'으로 바꾸고 멈춘 이유를 적은 뒤 사용자에게 보고하세요."
+            t("자율 실행 범위({span}) 안에 끝나지 않은 태스크가 남았습니다: {left}. 사용자에게 묻지 말고 다음 태스크를 이어 가세요. 정말 멈춰야 하면 자율 실행 기록의 상태를 '{stopped}'으로 바꾸고 멈춘 이유를 적은 뒤 사용자에게 보고하세요.", span=progress.span, left=", ".join(progress.left), stopped=words().stopped)
         )
-    batch = " 모아 둔 검토 대기 항목을 작업 관리 규칙의 4.13 모아서 검토대로 하나씩 물으세요." if project.config.questions == "batch" else ""
+    batch = t(" 모아 둔 검토 대기 항목을 작업 관리 규칙의 4.13 모아서 검토대로 하나씩 물으세요.") if project.config.questions == "batch" else ""
     return (
-        f"자율 실행 범위({progress.span})의 태스크를 모두 마쳤습니다. 지금 실행을 지난 실행의 한 줄로 옮기고, "
-        f"PR 규칙대로 PR을 연 뒤 사용자에게 보고하세요.{batch}"
+        t("자율 실행 범위({span})의 태스크를 모두 마쳤습니다. 지금 실행을 지난 실행의 한 줄로 옮기고, PR 규칙대로 PR을 연 뒤 사용자에게 보고하세요.{batch}", span=progress.span, batch=batch)
     )
 
 
@@ -403,16 +406,13 @@ def autonomous_run_response(project: Project, session_id: str, stop_hook_active:
     if count <= limit:
         if progress.left and count == limit:
             reminder += (
-                f" 진척 없이 멈추려 한 것이 {count}번째라 다음에는 막지 않습니다. 더 나아갈 수 없으면 "
-                "지금 상태를 '멈춤'으로 바꾸고 이유를 적으세요(projinit run stop --reason <이유>)."
+                t(" 진척 없이 멈추려 한 것이 {count}번째라 다음에는 막지 않습니다. 더 나아갈 수 없으면 지금 상태를 '{stopped}'으로 바꾸고 이유를 적으세요(projinit run stop --reason <이유>).", count=count, stopped=words().stopped)
             )
         return HookResponse(2, stderr=reminder)
     if not progress.left:
         return None
     message = (
-        f"자율 실행({progress.span})이 진척 없이 {limit}번 막혀 턴 종료를 허용했습니다. "
-        f"남은 태스크: {', '.join(progress.left)}. 자율 실행 기록의 상태를 '멈춤'으로 바꾸고 멈춘 이유를 "
-        "적으세요(projinit run stop --reason <이유>)."
+        t("자율 실행({span})이 진척 없이 {limit}번 막혀 턴 종료를 허용했습니다. 남은 태스크: {left}. 자율 실행 기록의 상태를 '{stopped}'으로 바꾸고 멈춘 이유를 적으세요(projinit run stop --reason <이유>).", span=progress.span, limit=limit, left=", ".join(progress.left), stopped=words().stopped)
     )
     notice = report_signals(project, [("stop-limit", "stop-limit", message)])
     return _system_message(f"{message} {notice}" if notice else message)
@@ -430,10 +430,9 @@ def stop_hook_response(
         # Codex reads stdout as JSON when a Stop hook exits with 0.
         return HookResponse(0, stdout="{}" if agent == "codex" else "")
     if stop_hook_active:
-        return _system_message(f"검사 실패가 남은 채 턴이 끝났습니다: {', '.join(failed)}")
+        return _system_message(t("검사 실패가 남은 채 턴이 끝났습니다: {failed}", failed=", ".join(failed)))
     guide = (
-        "검증 검사가 실패했습니다. 실패를 고치거나, 진행 중인 작업이라 일부러 남기는 실패면 "
-        "그 이유를 사용자에게 보고하세요."
+        t("검증 검사가 실패했습니다. 실패를 고치거나, 진행 중인 작업이라 일부러 남기는 실패면 그 이유를 사용자에게 보고하세요.")
     )
     return HookResponse(2, stderr=f"{guide}\n\n{summarize(results, command)}")
 
@@ -461,8 +460,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--hook", choices=("stop", "pre-commit", "post-edit"))
     parser.add_argument("--agent", choices=AGENTS, default="claude")
-    parser.add_argument("--staged", action="store_true", help="스테이징한 내용의 스냅숏을 검사한다(프로젝트 명령 제외)")
-    parser.add_argument("--base", help="고정된 기록의 기준 ref(CI의 PR에서는 대상 브랜치)")
+    parser.add_argument("--staged", action="store_true", help=t("스테이징한 내용의 스냅숏을 검사한다(프로젝트 명령 제외)"))
+    parser.add_argument("--base", help=t("고정된 기록의 기준 ref(CI의 PR에서는 대상 브랜치)"))
     args = parser.parse_args(argv)
     if args.base:
         # The checkers run as child processes and read the frozen base from their environment.
@@ -507,13 +506,13 @@ def main(argv: list[str] | None = None) -> int:
     if staged:
         results = run_staged(project)
         if results is None:
-            print("스테이징한 내용의 스냅숏을 만들 수 없어 작업 트리를 검사한다")
+            print(t("스테이징한 내용의 스냅숏을 만들 수 없어 작업 트리를 검사한다"))
         else:
-            print("스테이징한 내용을 검사한다 (프로젝트 명령 제외)")
+            print(t("스테이징한 내용을 검사한다 (프로젝트 명령 제외)"))
     if results is None:
         results = run_all(project)
     for result in results:
-        print(f"{result.name}: {'통과' if result.returncode == 0 else '실패'}")
+        print(f"{result.name}: {t('통과') if result.returncode == 0 else t('실패')}")
     failed = any(result.returncode != 0 for result in results)
     if args.hook == "pre-commit":
         notice = report_signals(project, upgrade_fix_entries(project.root) + (failure_entries(results) if failed else []))

@@ -66,3 +66,7 @@
   - 등록일: 2026-12-24
   - 근거: E213, E214, knowledge/semantic/design/Guide.md
   - 상태: 유효
+- S17 결정: 언어는 projinit.toml의 [projinit] language(ko, en)로 정하고 없으면 ko다. 초기화할 때만 고르고 나중에 바꾸지 않는다. 영어 프로젝트는 기록 형식의 낱말과 메시지까지 영어다. 메시지는 한국어 글을 열쇠로 쓰는 표(t)로, 낱말은 이름 붙인 낱말 표(words)로 나눈다
+  - 등록일: 2026-12-26
+  - 근거: E244, knowledge/semantic/design/Language.md
+  - 상태: 유효

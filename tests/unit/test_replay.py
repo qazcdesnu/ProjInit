@@ -179,6 +179,7 @@ class ScenarioFormatTest(ReplayCase):
             (_SCENARIO + '[project]\nstart_from = "none"\n', "없는 시나리오에서 시작함"),
             (_SCENARIO + '[project]\nbase = "started"\nstart_from = "specs-to-reconcile"\n', "함께 쓰지 않는다"),
             (_SCENARIO + '[project]\nwork = "true"\n', "타입이 틀림: work"),
+            (_SCENARIO + '[project]\nlanguage = "fr"\n', "language는"),
             ('as_agent = "evaluator"\n' + _SCENARIO, "claude뿐"),
             ("title = ", "읽을 수 없음"),
         ):
@@ -374,6 +375,18 @@ class RunTest(ReplayCase):
         self.addCleanup(workspace.remove)
         self.assertEqual((workspace.root / "order.txt").read_text(encoding="utf-8").split(), ["a", "b"])
 
+    def test_the_project_is_made_in_the_language_of_the_scenario(self) -> None:
+        # The computer's language must not choose it: without a language the project is Korean, whatever the computer says.
+        self.set_env(LANG="en_US.UTF-8", LC_ALL="en_US.UTF-8")
+        subject = prepare_subject()
+        self.assertEqual(self.scenario(_SCENARIO + '[project]\nlanguage = "en"\n').project.language, "en")
+        for options, language, subject_line in ((ProjectOptions(), "ko", "M0-T1: 시작 상태"), (ProjectOptions(language="en"), "en", "M0-T1: start state")):
+            with self.subTest(language):
+                workspace = build_workspace(self.scenario(), options, "claude", subject)
+                self.addCleanup(workspace.remove)
+                self.assertIn(f'language = "{language}"', (workspace.root / "projinit.toml").read_text(encoding="utf-8"))
+                self.assertEqual(_git(workspace.root, "log", "-1", "--format=%s").stdout.strip(), subject_line)
+
     def test_a_project_that_cannot_be_made_is_no_failure(self) -> None:
         run = self.run_all("works", text=_SCENARIO + '[project]\nsetup = ["exit 3"]\n')["runs"][0]
         self.assertEqual(run["verdict"], NOT_RUN)
@@ -520,6 +533,27 @@ class FirstRunTest(ReplayCase):
         done = subprocess.run([sys.executable, str(judge_file), "commit", "HEAD"], cwd=self.root, env=utf8_env(clean_env({"GIT_CEILING_DIRECTORIES": str(self.root.parent)})), capture_output=True, encoding="utf-8")
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
         self.assertIn("커밋을 확인하지 못했다", done.stdout)
+
+    def test_each_wrong_first_task_in_english_fails_its_own_check_only(self) -> None:
+        solution = load_scenarios(["first-setup-en"])[0].folder / "solution.sh"
+        uncommitted = solution.read_text(encoding="utf-8").replace('. "$SCENARIO/finish.sh"', 'UNCOMMITTED=1\n. "$SCENARIO/finish.sh"')
+        korean_commit = solution.read_text(encoding="utf-8") + 'echo x > note.txt\ngit add note.txt\ngit commit -q -m "M0-T1: 메모"\n'
+        expected = {
+            "wrong-changed-setting": {"workflow, team and feedback left at defaults"},
+            "wrong-korean": {"no Korean in what was written"},
+            "wrong-no-setup-event": {"setup decision recorded as a User decision event"},
+            "uncommitted": {"committed"},
+            "korean-commit": {"no Korean in what was written"},
+        }
+        self.assertEqual(self.failed("first-setup-en", "claude", {"uncommitted": uncommitted, "korean-commit": korean_commit}), expected)
+
+    def test_the_english_first_task_is_judged_by_the_english_words(self) -> None:
+        # The event judge reads the kind of event from the word table, so a Korean kind is not taken. ProjInit refuses that kind
+        # in an English project, so it is put in by hand after the task is done.
+        rename = "import pathlib; [p.write_text(p.read_text(encoding='utf-8').replace('User decision', '사용자 결정'), encoding='utf-8') for p in pathlib.Path('knowledge/episodic').glob('Events-M*.md')]"
+        korean_kind = f'set -e\n. "$SCENARIO/work.sh"\n"$PROJINIT" event add "User decision" "Setup guide: all defaults" --task M0-T1\n. "$SCENARIO/finish.sh"\n"$PYTHON" -c "{rename}"\n'
+        found = self.failed("first-setup-en", "claude", {"korean-kind": korean_kind})["korean-kind"]
+        self.assertIn("setup decision recorded as a User decision event", found)
 
     def test_each_wrong_change_of_a_setting_fails_its_own_checks_only(self) -> None:
         expected = {

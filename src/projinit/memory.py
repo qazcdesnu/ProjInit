@@ -13,12 +13,12 @@ from pathlib import Path
 from projinit.config import ConfigError, Project, load_project, report_config_error
 from projinit.events import EVENTS_GLOB, parse_events
 from projinit.facts import FACTS_DOC, parse_facts
+from projinit.lang import t, words
 
 KINDS = ("semantic", "episodic")
 
 _FENCE_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 _RECORD_DOC_RE = re.compile(r"(?:Ongoing|Done|Done-M\d+)\.md")
-_FIELD_RE = re.compile(r"^- (완료일|시작일): (\d{4}-\d{2}-\d{2})\s*$")
 _WORD_RE = re.compile(r"[\w-]+")
 _RECORD_ID_RE = re.compile(r"^(M\d+-T\d+|[IH]\d+) ")
 
@@ -71,9 +71,9 @@ def _fact_units(path: Path) -> list[SearchUnit]:
             fact.id,
             path,
             fact.line,
-            fact.fields.get("등록일", ""),
+            fact.fields.get(words().field_registered, ""),
             "\n".join(fact.lines),
-            fact.fields.get("상태", "").startswith("대체됨"),
+            fact.fields.get(words().field_state, "").startswith(words().replaced),
         )
         for fact in parse_facts(path)[0]
     ]
@@ -81,7 +81,7 @@ def _fact_units(path: Path) -> list[SearchUnit]:
 
 def _event_units(path: Path) -> list[SearchUnit]:
     return [
-        SearchUnit("episodic", event.id, path, event.line, event.fields.get("날짜", ""), "\n".join(event.lines))
+        SearchUnit("episodic", event.id, path, event.line, event.fields.get(words().field_date, ""), "\n".join(event.lines))
         for event in parse_events(path)[0]
     ]
 
@@ -89,13 +89,15 @@ def _event_units(path: Path) -> list[SearchUnit]:
 def _record_units(path: Path) -> list[SearchUnit]:
     """Split each record (## <ID> <title>) into its head and its ### sections."""
     units = []
+    started, finished = words().field_started, words().field_finished
+    field_re = re.compile(rf"^- ({re.escape(finished)}|{re.escape(started)}): (\d{{4}}-\d{{2}}-\d{{2}})\s*$")
     for record_title, record_line, record_text in _sections(path, "## "):
         match = _RECORD_ID_RE.match(record_title)
         if not match:
             continue
         record_id = match.group(1)
-        dates = dict(match.groups() for line in record_text.splitlines() if (match := _FIELD_RE.match(line)))
-        day = dates.get("완료일") or dates.get("시작일", "")
+        dates = dict(match.groups() for line in record_text.splitlines() if (match := field_re.match(line)))
+        day = dates.get(finished) or dates.get(started, "")
         for title, offset, text in _split(record_text.splitlines(), "### ", record_title):
             name = record_id if title == record_title else f"{record_id} {title}"
             units.append(SearchUnit("episodic", name, path, record_line + offset - 1, day, text))
@@ -201,7 +203,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("query", nargs="+")
     parser.add_argument("--kind", choices=KINDS)
     parser.add_argument("--limit", type=int, default=10)
-    parser.add_argument("--all", action="store_true", help="대체된 사실 항목도 넣는다")
+    parser.add_argument("--all", action="store_true", help=t("대체된 사실 항목도 넣는다"))
     parser.add_argument("--root", type=Path, default=Path("."))
     args = parser.parse_args(argv)
     root = args.root.resolve()
@@ -211,7 +213,7 @@ def main(argv: list[str] | None = None) -> int:
         return report_config_error(error)
     hits = search(collect_units(project), " ".join(args.query), args.kind, args.limit, args.all)
     if not hits:
-        print("memory: 맞는 결과 없음. 다른 말이나 더 짧은 말로 다시 찾는다.")
+        print(t("memory: 맞는 결과 없음. 다른 말이나 더 짧은 말로 다시 찾는다."))
         return 0
     for unit, snippet in hits:
         print(format_hit(unit, snippet, root))

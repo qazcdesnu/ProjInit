@@ -1,0 +1,41 @@
+# The CI of section 12 of knowledge/procedural/VerificationTools.md.
+name: verify
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - name: Set the git hook path (for the enforcement checker)
+        run: git config core.hooksPath .githooks
+      - name: All checks (documents, pointers, task management, enforcement, commit history, tests)
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        run: {{projinit}} check ${BASE:+--base "$BASE"}
+      - name: PR title and branch name
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BRANCH: ${{ github.head_ref }}
+        run: {{projinit}} commits --subject "$PR_TITLE" --branch "$BRANCH"
+      - name: Earlier open PRs included
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh pr list --repo "$GITHUB_REPOSITORY" --state open --json number,headRefName,headRefOid > "$RUNNER_TEMP/open-prs.json"
+          {{projinit}} pr-order --pr "$PR_NUMBER" --open-prs "$RUNNER_TEMP/open-prs.json"

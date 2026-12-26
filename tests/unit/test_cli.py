@@ -8,7 +8,8 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
-from projinit import cli
+from projinit import cli, lang
+from tests.support import RepoTestCase
 
 
 class CliTest(unittest.TestCase):
@@ -46,6 +47,30 @@ class CliTest(unittest.TestCase):
         with mock.patch.dict(cli._SUBCOMMANDS, {"team": mock.Mock(return_value=0)}):
             self.assertEqual(cli.main(["team", "--help"]), 0)
             cli._SUBCOMMANDS["team"].assert_called_once_with(["--help"])
+
+
+class ProjectLanguageTest(RepoTestCase):
+    """The command reads the language of the project before it hands over to the subcommand.
+
+    @doc: knowledge/semantic/design/Language.md#98-메시지-표
+    """
+
+    def _language_seen(self, *arguments: str) -> str:
+        seen: list[str] = []
+        with mock.patch.dict(cli._SUBCOMMANDS, {"tasks": lambda args: seen.append(lang.current()) or 0}):
+            self.assertEqual(cli.main(["tasks", *arguments]), 0)
+        lang.use(None)
+        return seen[0]
+
+    def test_both_forms_of_root_give_the_project_language(self) -> None:
+        self.write("projinit.toml", '[projinit]\nlanguage = "en"\n')
+        self.assertEqual(self._language_seen("--root", str(self.root)), "en")
+        self.assertEqual(self._language_seen(f"--root={self.root}"), "en")
+        self.assertEqual(self._language_seen("--json", f"--root={self.root}"), "en")
+
+    def test_no_root_or_a_root_without_settings_keeps_the_language(self) -> None:
+        self.assertEqual(self._language_seen(f"--root={self.root}"), "ko")
+        self.assertEqual(self._language_seen("--root"), "ko")
 
 
 if __name__ == "__main__":

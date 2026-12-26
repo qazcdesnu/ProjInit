@@ -41,7 +41,7 @@ ProjInit 자신도 같은 경계를 따른다. 이 저장소의 `knowledge/seman
 
 [자기 적용 원칙](../ProductVision.md#3-핵심-요구사항)대로 원본은 하나다.
 
-- 원본은 패키지 안의 `src/projinit/templates/`다. 패키지와 함께 배포되므로 `uvx`로 받은 어느 버전에서든 그 버전의 템플릿을 쓴다.
+- 원본은 패키지 안의 `src/projinit/templates/<언어>/`다. 언어마다 폴더 하나이고 지금은 `ko`가 있다([언어 선택 설계 3절](Language.md#3-폴더-구조)). 패키지와 함께 배포되므로 `uvx`로 받은 어느 버전에서든 그 버전의 템플릿을 쓴다.
 - 이 저장소의 공통 문서(`AGENTS.md`, `CLAUDE.md`, 위 1절의 공통 규칙 문서)는 템플릿을 이 저장소의 값으로 채운 결과와 **같아야 한다**. 다르면 검사기가 잡는다(5절). 그래서 공통 규칙을 고칠 때는 템플릿을 고치고 다시 만든다.
 - 다시 만드는 명령은 `projinit init --refresh-common`이다. 공통 문서만 템플릿에서 다시 쓰고 다른 파일은 건드리지 않는다. 이전에 미룬 갱신 기능(`upgrade`) 전체가 아니라, 공통 문서를 다시 쓰는 일만 한다.
 
@@ -85,9 +85,9 @@ ProjInit 자신도 같은 경계를 따른다. 이 저장소의 `knowledge/seman
 
 ## 8. 구현
 
-[src/projinit/template.py](../../../src/projinit/template.py)가 템플릿을 읽고 빈 자리를 채운다. 템플릿 파일은 `src/projinit/templates/` 아래에 초기화한 프로젝트와 같은 상대 경로로 둔다.
+[src/projinit/template.py](../../../src/projinit/template.py)가 템플릿을 읽고 빈 자리를 채운다. 템플릿 파일은 `src/projinit/templates/<언어>/` 아래에 초기화한 프로젝트와 같은 상대 경로로 둔다.
 
-- [TEMPLATE_DIR](../../../src/projinit/template.py#TEMPLATE_DIR): 템플릿 디렉터리.
+- [template_dir](../../../src/projinit/template.py#template_dir): 지금 언어의 템플릿 디렉터리([언어 선택 설계](Language.md#93-언어별-템플릿-폴더)).
 - [COMMON_FILES](../../../src/projinit/template.py#COMMON_FILES): 에이전트와 무관한 공통 파일의 상대 경로. `AGENTS.md`, 1절의 공통 규칙 문서 아홉 개, git hook 두 개, CI와 PR 템플릿이다.
 - [AGENT_FILES](../../../src/projinit/template.py#AGENT_FILES): 에이전트 이름 → 그 에이전트를 켰을 때만 만드는 공통 파일([에이전트 지원 설계](Agents.md#4-에이전트별-공통-파일)). `claude`는 `.claude/settings.json`, `.claude/commands/start.md`, `.claude/commands/workflow.md`, `.claude/commands/review.md`, `codex`는 `AGENTS.md`, `.codex/hooks.json`, `.agents/skills/start/SKILL.md`, `.agents/skills/start/agents/openai.yaml`, `.agents/skills/workflow/SKILL.md`, `.agents/skills/review/SKILL.md`이다.
 - [TEAM_FILES](../../../src/projinit/template.py#TEAM_FILES): 팀을 켠 프로젝트에만 있는 공통 파일. 리드의 팀 skill이다([팀 운영 설계 8절](Team.md#8-켜고-끄기와-명령)).
@@ -115,23 +115,23 @@ ProjInit 자신도 같은 경계를 따른다. 이 저장소의 `knowledge/seman
 [src/projinit/init.py](../../../src/projinit/init.py)가 `projinit init`을 구현한다.
 
 ```sh
-projinit init [--root <폴더>] [--repository <원격 저장소 주소>] [--agent <claude|codex>]…
+projinit init [--root <폴더>] [--repository <원격 저장소 주소>] [--agent <claude|codex>]… [--language ko|en]
 projinit init --refresh-common [--root <폴더>] [--dry-run] [--agent claude|codex]…
 ```
 
-- 설정 파일도 템플릿(`src/projinit/templates/projinit.toml`)이며 처음 만드는 파일에 들어간다. 빈 자리는 `version`(실행 중인 ProjInit 버전), `source`(설치 출처), `agents`(쓸 에이전트의 TOML 목록), `repository`(원격 저장소 주소)다. 설정 파일을 먼저 채운 뒤, 그 설정으로 `render_values`를 만들어 나머지 파일을 채운다.
+- 설정 파일도 템플릿(`src/projinit/templates/<언어>/projinit.toml`)이며 처음 만드는 파일에 들어간다. 빈 자리는 `version`(실행 중인 ProjInit 버전), `source`(설치 출처), `agents`(쓸 에이전트의 TOML 목록), `language`(프로젝트의 언어), `repository`(원격 저장소 주소)다. 설정 파일을 먼저 채운 뒤, 그 설정으로 `render_values`를 만들어 나머지 파일을 채운다.
 - [DEFAULT_SOURCE](../../../src/projinit/init.py#DEFAULT_SOURCE): 설치 출처의 기본값 `git+https://github.com/qazcdesnu/ProjInit`.
-- [NO_REPOSITORY](../../../src/projinit/init.py#NO_REPOSITORY): 원격 저장소가 아직 없을 때 쓰는 값 `아직 없음`. 원격 저장소를 만들면 설정의 `template.repository`를 고치고 `--refresh-common`으로 공통 문서를 다시 만든다.
+- [낱말 표](Language.md#97-낱말-표)의 `not_yet`: 원격 저장소가 아직 없을 때 쓰는 값. 한국어로 `아직 없음`이다. 원격 저장소를 만들면 설정의 `template.repository`를 고치고 `--refresh-common`으로 공통 문서를 다시 만든다.
 - [package_version](../../../src/projinit/init.py#package_version): 실행 중인 `projinit` 패키지의 버전.
-- [repository_url](../../../src/projinit/init.py#repository_url): 원격 저장소 주소를 정한다. 인자로 받은 값, git `origin` 주소, `NO_REPOSITORY` 순서다.
+- [repository_url](../../../src/projinit/init.py#repository_url): 원격 저장소 주소를 정한다. 인자로 받은 값, git `origin` 주소, 낱말 표의 `not_yet` 순서다.
 - [init_project](../../../src/projinit/init.py#init_project): 폴더, 원격 주소, 쓸 에이전트(기본 `("claude",)`)를 받아 `common_files`의 공통 파일과 처음 만드는 파일(설정 파일 포함)을 채워 쓰고, 만든 파일의 상대 경로 목록을 돌려준다. 하나라도 이미 있으면 아무것도 쓰지 않고 그 목록을 담아 `InitError`를 낸다. 폴더가 git 저장소가 아니면 `git init`을 하고, `core.hooksPath`를 `.githooks`로 설정한다. `EXECUTABLE_FILES`에는 실행 권한을 준다. 폴더가 없으면 만든다.
 - [refresh_common](../../../src/projinit/init.py#refresh_common): [refresh_actions](../../../src/projinit/init.py#refresh_actions)를 부르고 경로만 돌려준다. 하는 일은 다음과 같다. `Project`를 받아 `common_files`의 공통 파일을 `render_values`의 값으로 다시 채워 쓰고(실행 권한 포함), `ensure_ignored`를 부른 뒤, 내용이 바뀐 파일의 상대 경로 목록을 돌려준다(`.gitignore`를 고쳤으면 포함). 다른 파일은 건드리지 않는다.
 - [GITIGNORE](../../../src/projinit/init.py#GITIGNORE): `.gitignore`.
 - [ensure_ignored](../../../src/projinit/init.py#ensure_ignored): `Project`를 받아 루트의 `GITIGNORE`에 로컬 자료 폴더를 빼는 줄 `/<private>/`가 있게 하고, 고쳤으면 참을 돌려준다(I26). 앞뒤 공백을 지운 줄 중 `/<private>/`, `<private>/`, `/<private>`, `<private>`가 있으면 이미 있는 것으로 본다. 없으면 파일 끝에 그 줄을 더하고(파일이 줄바꿈으로 끝나지 않으면 줄바꿈을 먼저 넣는다), 파일이 없으면 그 한 줄로 만든다. 다른 줄은 그대로 둔다. `.gitignore`는 공통 파일이 아니다. 파일 전체가 아니라 이 줄 하나만 보장하므로, 이미 있는 저장소에서도 초기화를 막지 않는다.
 - [InitError](../../../src/projinit/init.py#InitError): 초기화할 수 없을 때의 오류.
-- [START_HINT](../../../src/projinit/init.py#START_HINT): 초기화를 마친 뒤 출력하는 사용법. Claude Code를 열고 `/start`를 입력하라는 안내다.
-- [CODEX_START_HINT](../../../src/projinit/init.py#CODEX_START_HINT): Codex를 켰을 때의 사용법. 프로젝트와 `/hooks`의 hook을 신뢰한 뒤 Codex에서 `$start`를 입력하라는 안내다. 초기화는 Claude를 켰으면 `START_HINT`를, Codex를 켰으면 이 안내를(둘 다 켰으면 둘 다) 마지막에 출력한다.
-- [main](../../../src/projinit/init.py#main): 위 두 동작을 실행한다. 초기화는 `--agent <이름>`을 여러 번 받는다(`claude`, `codex`, 없으면 `claude`). 그리고 만들거나 바꾼 파일을 한 줄씩 출력한다. 초기화한 경우 마지막에 `START_HINT`를 출력한다. 오류는 `init: <메시지>`로 출력하고 종료 코드 1로 끝난다.
+- [start_hint](../../../src/projinit/init.py#start_hint): 초기화를 마친 뒤 출력하는 사용법. Claude Code를 열고 `/start`를 입력하라는 안내다.
+- [codex_start_hint](../../../src/projinit/init.py#codex_start_hint): Codex를 켰을 때의 사용법. 프로젝트와 `/hooks`의 hook을 신뢰한 뒤 Codex에서 `$start`를 입력하라는 안내다. 초기화는 Claude를 켰으면 `start_hint`의 글을, Codex를 켰으면 이 안내를(둘 다 켰으면 둘 다) 마지막에 출력한다.
+- [main](../../../src/projinit/init.py#main): 위 두 동작을 실행한다. 초기화는 `--agent <이름>`을 여러 번 받는다(`claude`, `codex`, 없으면 `claude`). `--language`로 프로젝트의 언어를 받고 없으면 컴퓨터의 언어를 따른다([언어 선택 설계 2.2절](Language.md#22-초기화할-때-고르기)). 그리고 만들거나 바꾼 파일을 한 줄씩 출력한다. 초기화한 경우 마지막에 `start_hint`의 글을 출력한다. 오류는 `init: <메시지>`로 출력하고 종료 코드 1로 끝난다.
 - `projinit` 명령의 하위 명령 `init`이 이 `main`을 부른다.
 
 테스트는 [tests/unit/test_init.py](../../../tests/unit/test_init.py)다. 빈 폴더 초기화 결과의 파일 목록과 검증 전체(`check`의 모든 검사기) 통과, hook 실행 권한과 `core.hooksPath`, git 저장소 생성, 원격 주소 결정 순서, 이미 있는 파일 때문에 실패하면 아무것도 쓰지 않음, `--refresh-common`이 고친 공통 문서를 되돌리고 다른 파일은 그대로 둠, `.gitignore`가 없을 때·다른 줄만 있을 때·이미 줄이 있을 때·폴더 위치를 바꿨을 때를 검사한다.
@@ -156,9 +156,9 @@ projinit upgrade [--root <폴더>] [--dry-run]
   4. 설정의 옛 버전으로 [pending_migrations](../../../src/projinit/migrations.py#pending_migrations)가 고른 이전 항목을 차례로 적용한다. 이전이 바꾼 파일의 동작은 `이전`이다.
   5. 설정의 `version`을 실행 중인 버전으로 바꾸고, [refresh_actions](../../../src/projinit/init.py#refresh_actions)로 관리 파일을 다시 만든다. 그리고 알릴 것으로 `missing_index_lines`의 줄을 더한다(I50). 사용자 문서는 고치지 않는다.
 - [missing_index_lines](../../../src/projinit/upgrade.py#missing_index_lines): `Project`를 받아, 템플릿 인덱스(`knowledge/index.md`)의 표 줄 가운데 링크한 문서를 프로젝트 인덱스가 링크하지 않는 줄을 돌려준다. 링크 대상은 지식 저장소 기준 경로로 비교한다. 프로젝트 인덱스는 처음 만든 뒤 프로젝트 파일이라 갱신이 고치지 않으므로, 새 버전에 생긴 문서를 붙일 수 있게 줄을 그대로 알려 준다.
-- [NEXT_STEP](../../../src/projinit/upgrade.py#NEXT_STEP): 갱신을 마친 뒤 출력하는 다음 할 일. 바뀐 파일을 Claude Code에서 작업으로 등록해 커밋하게 하라는 안내다.
-- [DRY_RUN_NOTE](../../../src/projinit/upgrade.py#DRY_RUN_NOTE): 미리 보기 뒤에 출력하는 안내. 아무것도 바꾸지 않았고, `--dry-run` 없이 실행하면 위대로 바뀐다는 것이다.
-- [main](../../../src/projinit/upgrade.py#main): 갱신하고 `upgrade: <옛 버전> → <새 버전>`(미리 보기면 끝에 `(미리 보기)`), 이전 항목(`이전: <id>`와 설명 줄), 파일마다 `<동작>: <경로>`, 알릴 것, 그리고 `NEXT_STEP`이나 `DRY_RUN_NOTE`를 출력한다. 오류는 `upgrade: <메시지>`로 출력하고 종료 코드 1로 끝난다. `projinit` 명령의 하위 명령 `upgrade`가 이 `main`을 부른다. 미리 보기가 아니면 쓰거나 병합한 파일을 적어 두어, 다음 커밋의 pre-commit이 그 파일을 다시 고쳤을 때 `upgrade-fix` 신호를 적게 한다([배우는 고리 설계 10.2절](Learning.md#102-신호를-적는-곳)).
+- [next_step](../../../src/projinit/upgrade.py#next_step): 갱신을 마친 뒤 출력하는 다음 할 일. 바뀐 파일을 Claude Code에서 작업으로 등록해 커밋하게 하라는 안내다.
+- [dry_run_note](../../../src/projinit/upgrade.py#dry_run_note): 미리 보기 뒤에 출력하는 안내. 아무것도 바꾸지 않았고, `--dry-run` 없이 실행하면 위대로 바뀐다는 것이다.
+- [main](../../../src/projinit/upgrade.py#main): 갱신하고 `upgrade: <옛 버전> → <새 버전>`(미리 보기면 끝에 `(미리 보기)`), 이전 항목(`이전: <id>`와 설명 줄), 파일마다 `<동작>: <경로>`, 알릴 것, 그리고 `next_step`이나 `dry_run_note`의 글을 출력한다. 오류는 `upgrade: <메시지>`로 출력하고 종료 코드 1로 끝난다. `projinit` 명령의 하위 명령 `upgrade`가 이 `main`을 부른다. 미리 보기가 아니면 쓰거나 병합한 파일을 적어 두어, 다음 커밋의 pre-commit이 그 파일을 다시 고쳤을 때 `upgrade-fix` 신호를 적게 한다([배우는 고리 설계 10.2절](Learning.md#102-신호를-적는-곳)).
 
 ### 10.1 이전 목록
 
@@ -171,7 +171,7 @@ projinit upgrade [--root <폴더>] [--dry-run]
 
 ### 10.2 미리 보기
 
-- [FileAction](../../../src/projinit/init.py#FileAction): 파일 하나의 동작. 경로와 동작 이름(`쓰기`, `병합`, `질문`, `지움`, `이전`)이다.
+- [FileAction](../../../src/projinit/init.py#FileAction): 파일 하나의 동작. 경로와 동작(`write`, `merge`, `question`, `delete`, `migrate`)이다. 미리 보기에 보일 때는 `label`이 지금 언어의 동작 이름(한국어 `쓰기`, `병합`, `질문`, `지움`, `이전`)을 돌려준다.
 - [refresh_actions](../../../src/projinit/init.py#refresh_actions): `refresh_common`과 같은 일을 하고 파일마다의 동작을 돌려준다. `refresh_common`은 이것의 경로만 돌려준다.
 - [in_scratch_copy](../../../src/projinit/init.py#in_scratch_copy): 루트와 함수를 받아, 임시 폴더에 `HEAD`의 git worktree를 만들고 git이 추적하거나 무시하지 않는 작업 파일을 그 위에 덮어쓴 뒤(작업 트리에서 지운 추적 파일은 지운다), 사본 경로로 함수를 불러 결과를 돌려준다. worktree라 이력이 있어 [written_by_projinit](../../../src/projinit/managed.py#written_by_projinit)이 실제 갱신과 같게 판단한다. 커밋이 없는 저장소면 빈 git 저장소에 복사한다. 끝나면 worktree를 지운다. 미리 보기가 실제 갱신과 같은 코드를 쓰게 한다.
 - `init --refresh-common --dry-run`도 같은 방법으로 사본에서 `refresh_actions`를 돌려 동작만 출력한다.
@@ -195,7 +195,7 @@ projinit upgrade [--root <폴더>] [--dry-run]
 
 테스트는 [tests/unit/test_managed.py](../../../tests/unit/test_managed.py)다.
 
-[refresh_actions](../../../src/projinit/init.py#refresh_actions)는 관리 파일마다 사용자 판(P), 기준본(B), 새 판(N)으로 [안전한 갱신 설계 5절](Upgrade.md#5-갱신-계획)의 표대로 동작하고, 모든 관리 파일의 기준본을 N으로 쓴다. 동작 이름은 `쓰기`, `병합`, `질문`, `지움`, `이전`이다. 질문이 생기면 `add_questions`로 적는다. `upgrade`는 `strict_origin`을 참으로, 이전 항목이 옮긴 파일을 `trusted`로 넘긴다(기준본이 없어도 ProjInit이 쓴 것으로 본다).
+[refresh_actions](../../../src/projinit/init.py#refresh_actions)는 관리 파일마다 사용자 판(P), 기준본(B), 새 판(N)으로 [안전한 갱신 설계 5절](Upgrade.md#5-갱신-계획)의 표대로 동작하고, 모든 관리 파일의 기준본을 N으로 쓴다. 동작은 `write`, `merge`, `question`, `delete`, `migrate`이고 출력에는 그 이름(`쓰기`, `병합`, `질문`, `지움`, `이전`)으로 보인다. 질문이 생기면 `add_questions`로 적는다. `upgrade`는 `strict_origin`을 참으로, 이전 항목이 옮긴 파일을 `trusted`로 넘긴다(기준본이 없어도 ProjInit이 쓴 것으로 본다).
 
 테스트는 [tests/unit/test_upgrade.py](../../../tests/unit/test_upgrade.py)와 [tests/unit/test_migrations.py](../../../tests/unit/test_migrations.py)다. 이전 버전 프로젝트의 갱신(버전, 공통 파일, 설정의 다른 줄 유지), 커밋하지 않은 변경이 있을 때와 실행 명령이 있을 때의 거부, `version` 줄이 없는 설정, 미리 보기가 아무것도 바꾸지 않고 실제 갱신과 같은 동작을 보고함, 커밋하지 않은 변경이 있어도 미리 보기는 됨, 버전 비교와 이전 항목 고르기를 검사한다.
 
@@ -218,4 +218,6 @@ projinit upgrade [--root <폴더>] [--dry-run]
 - M20-T2에서 절차 skill 표에 `guide`를 더해 161,133바이트로 올렸다.
 - I68에서 조사한 결과를 시키지 않아도 조사 메모로 저장하는 자료 폴더 규칙을 더해 161,914바이트로 올렸다.
 - M20-T4에서 첫 작업에 설정 안내 단계를 더해 162,455바이트로 올렸다.
+- M21-T5부터 예산은 언어마다 따로 둔다([언어 선택 설계 5.3절](Language.md#53-영어-규칙-문서를-쓰는-기준)). 한국어는 문서와 기록을 프로젝트의 언어로 쓰는 문장을 더해 162,584바이트로 올렸다. 영어의 첫 값은 영어 템플릿을 다 쓴 합계(154,793바이트)에 같은 문장을 고칠 여지를 둔 155,000바이트다.
+- M21-T6에서 검증 도구의 설정 예에 `language` 키를 더해 한국어를 162,705바이트로 올렸다. 영어는 154,903바이트로 예산 안이다.
 - 예산은 내릴 수만 있게 쓰는 것이 목표다. 규칙 문서를 줄인 작업은 예산도 그만큼 내린다.

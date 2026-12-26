@@ -13,6 +13,7 @@ from projinit.check_materials import REFERENCE_DOC, material_files, unlisted_fil
 from projinit.config import Project, load_project
 from projinit.doclib import display_path, iter_prose_lines
 from projinit.handoff import handoff_context
+from projinit.lang import t, words
 
 _MATERIAL_RULE = "MaterialRule.md"
 
@@ -33,18 +34,17 @@ def reference_context(project: Project) -> str:
     list_doc = project.doc_path(REFERENCE_DOC)
     list_name = display_path(list_doc, project.root)
     lines = [
-        f"참고 자료: {folder}/에 자료 {len(files)}개가 있다. 작업을 시작할 때 이 중 관련 자료를 찾아 읽고 "
-        f"진행 중 기록의 참고 자료 줄에 적는다({rule}의 3.4 쓰는 방법)."
+        t("참고 자료: {folder}/에 자료 {count}개가 있다. 작업을 시작할 때 이 중 관련 자료를 찾아 읽고 진행 중 기록의 {field} 줄에 적는다({rule}의 3.4 쓰는 방법).", field=words().field_references, folder=folder, count=len(files), rule=rule)
     ]
     if list_doc.is_file():
         items = [line for _, line in iter_prose_lines(list_doc.read_text(encoding="utf-8")) if line.startswith("- ")]
-        lines.append(f"목록 문서 {list_name}의 항목:")
+        lines.append(t("목록 문서 {list_name}의 항목:", list_name=list_name))
         lines += _capped(items)
     else:
-        lines.append(f"목록 문서 {list_name} 없음.")
+        lines.append(t("목록 문서 {list_name} 없음.", list_name=list_name))
     unlisted = unlisted_files(project.reference_dir, list_doc)
     if unlisted:
-        lines.append("목록에 없는 자료:")
+        lines.append(t("목록에 없는 자료:"))
         lines += _capped([f"- {display_path(path, project.root)}" for path in unlisted])
     return "\n".join(lines)
 
@@ -52,7 +52,7 @@ def reference_context(project: Project) -> str:
 def _capped(items: list[str]) -> list[str]:
     if len(items) <= MAX_ITEMS:
         return items
-    return items[:MAX_ITEMS] + [f"- … 외 {len(items) - MAX_ITEMS}개"]
+    return items[:MAX_ITEMS] + [t("- … 외 {count}개", count=len(items) - MAX_ITEMS)]
 
 
 def private_context(project: Project) -> str:
@@ -66,8 +66,7 @@ def private_context(project: Project) -> str:
     rule = display_path(project.doc_path(_MATERIAL_RULE), project.root)
     folder = project.config.private.strip("/")
     lines = [
-        f"로컬 자료: {folder}/에 자료 {len(files)}개가 있다. 이 컴퓨터에만 있다. 커밋하지 않고 문서에서 링크하지 않으며, "
-        f"문서에는 공개해도 되는 결정만 옮긴다({rule}의 5 로컬 자료 폴더)."
+        t("로컬 자료: {folder}/에 자료 {count}개가 있다. 이 컴퓨터에만 있다. 커밋하지 않고 문서에서 링크하지 않으며, 문서에는 공개해도 되는 결정만 옮긴다({rule}의 5 로컬 자료 폴더).", folder=folder, count=len(files), rule=rule)
     ]
     return "\n".join(lines + _capped([f"- {display_path(path, project.root)}" for path in files]))
 
@@ -89,7 +88,7 @@ def ensure_hooks_path(root: Path) -> str:
         return ""
     if done.returncode != 0:
         return ""
-    return f"git hook: core.hooksPath가 비어 있어 {HOOKS_PATH}로 설정했다. 저장소를 새로 클론하면 이 설정이 없어 커밋 검사가 돌지 않기 때문이다."
+    return t("git hook: core.hooksPath가 비어 있어 {hooks_path}로 설정했다. 저장소를 새로 클론하면 이 설정이 없어 커밋 검사가 돌지 않기 때문이다.", hooks_path=HOOKS_PATH)
 
 
 def main(argv: list[str] | None = None) -> int:

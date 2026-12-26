@@ -1,0 +1,29 @@
+# ProjInit checker settings. The format is in section 11 of knowledge/procedural/VerificationTools.md.
+
+[projinit]
+version = "{{version}}"
+source = "{{source}}"
+# The coding agents in use: claude (Claude Code), codex (Codex). After a change, run init --refresh-common.
+agents = {{agents}}
+# The project language: ko (Korean), en (English). Chosen at init and not changed afterwards.
+language = "{{language}}"
+
+[paths]
+knowledge = "knowledge"
+entry = "AGENTS.md"
+code_roots = ["src", "tests"]
+
+[check]
+# Write the project's test commands (for example "cargo test"). The architecture document decides them.
+commands = []
+
+[workflow]
+# PR unit: task (one per task) or milestone (one per milestone). knowledge/procedural/PullRequestRule.md section 6.
+pr_unit = "task"
+# When to ask: now (stop and ask each time) or batch (ask together when a PR unit ends). knowledge/procedural/TaskRule.md 4.10.
+questions = "now"
+# The workflow that opens an upgrade PR when a new ProjInit version comes out (.github/workflows/projinit-upgrade.yml). knowledge/procedural/VerificationTools.md section 12.
+upgrade_pr = true
+
+[template]
+repository = "{{repository}}"

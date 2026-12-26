@@ -295,7 +295,7 @@ v0.6.1까지는 작업자를 동시에 띄우는 장치(작업자 칸, 백그라
 
 | 드러난 것 | 원인 | 고친 것 |
 | --- | --- | --- |
-| 덜 된 보고를 "수락 + 보완"으로 처리해 반려가 0건으로 남음 | 반려 기준에 완료 조건을 채우지 못한 경우가 없었다 | 반려 기준 `완료 조건 미달`([REJECT_CRITERIA](../../../src/projinit/events.py#REJECT_CRITERIA)). 평가자는 완료 조건을 하나씩 대어 보고, 리드는 덜 된 보고를 수락하지 않고 반려한다 |
+| 덜 된 보고를 "수락 + 보완"으로 처리해 반려가 0건으로 남음 | 반려 기준에 완료 조건을 채우지 못한 경우가 없었다 | 반려 기준 `완료 조건 미달`([낱말 표](Language.md#97-낱말-표)의 `reject_unmet`). 평가자는 완료 조건을 하나씩 대어 보고, 리드는 덜 된 보고를 수락하지 않고 반려한다 |
 | 맡긴 범위에 파일 하나만 적어 작업자가 필요한 파일을 고치지 못하고 헛돎 | blackboard 형식의 `범위` 설명이 "바꿀 파일이나 폴더"였다 | `범위`는 역할의 쓰는 곳 안에서 할 일로 적고 파일은 예로만 적는다. 범위 밖이 필요하면 작업자는 막힘으로 올린다 |
 | 다른 작업자가 고치는 중인 파일 때문에 리드 커밋이 막혀 별도 작업 폴더로 우회하다 파일이 어긋남, 수락한 결과가 커밋되지 않고 남음 | pre-commit이 작업 트리 전체를 검사하고, 규칙은 "그 작업자의 보고를 기다린다"였다. 병렬로 일하면 늘 누군가 일하는 중이다 | 작업자나 평가자가 일하는 중이면 pre-commit이 스테이징한 내용의 스냅숏을 검사한다([검사기 설계 9절](Checkers.md#9-일괄-실행과-자동-실행)). 리드는 수락하면 곧바로 커밋한다 |
 | 한 줄 링크 수정도 큰 평가와 같은 품이 듦 | 평가 절차가 하나뿐이었다 | 맡긴 일의 선택 필드 `평가: 간단`. 평가자는 바뀐 줄, 완료 조건, 검사만 본다 |
@@ -325,7 +325,7 @@ v0.6.1까지는 작업자를 동시에 띄우는 장치(작업자 칸, 백그라
 ### 16.1 실험 기능
 
 - 팀은 실험 기능이다(S10). 1.0 호환성 약속에서 빠지므로 `[team]` 설정, 팀 hook, 역할 본문, 보고·평가 형식은 1.x 안에서 바뀔 수 있다.
-- 알리는 곳: `team` 명령의 출력 첫 줄([EXPERIMENTAL_NOTICE](../../../src/projinit/team.py#EXPERIMENTAL_NOTICE), `team on`과 값 없는 `team`이 모두 출력한다)과 팀 skill 셋(`team-setup`, `team-assign`, `team-review`)의 첫 문단. README와 팀 규칙은 리드가 고친다.
+- 알리는 곳: `team` 명령의 출력 첫 줄([experimental_notice](../../../src/projinit/team.py#experimental_notice), `team on`과 값 없는 `team`이 모두 출력한다)과 팀 skill 셋(`team-setup`, `team-assign`, `team-review`)의 첫 문단. README와 팀 규칙은 리드가 고친다.
 
 ### 16.2 worktree 격리
 
@@ -373,7 +373,7 @@ v0.6.1까지는 작업자를 동시에 띄우는 장치(작업자 칸, 백그라
 
 ### 16.4 구현
 
-- [EXPERIMENTAL_NOTICE](../../../src/projinit/team.py#EXPERIMENTAL_NOTICE): `team` 명령이 처음에 출력하는 실험 기능 알림. [main](../../../src/projinit/team.py#main)은 `team set --isolation`을 받고 지금 설정에 `isolation`을 출력하며, [render_team_section](../../../src/projinit/team.py#render_team_section)은 `isolation`을 적는다. 명령이 `[team]`을 다시 쓸 때 격리 설정을 잃지 않게 하기 위해서다.
+- [experimental_notice](../../../src/projinit/team.py#experimental_notice): `team` 명령이 처음에 출력하는 실험 기능 알림. [main](../../../src/projinit/team.py#main)은 `team set --isolation`을 받고 지금 설정에 `isolation`을 출력하며, [render_team_section](../../../src/projinit/team.py#render_team_section)은 `isolation`을 적는다. 명령이 `[team]`을 다시 쓸 때 격리 설정을 잃지 않게 하기 위해서다.
 - [linked_worktrees](../../../src/projinit/guard.py#linked_worktrees): 이 저장소의 연결된 worktree 루트를 깊은 것부터 돌려준다. 프로젝트 루트 자신은 뺀다.
 - [locate](../../../src/projinit/guard.py#locate): 절대 경로 하나를 받아 그 경로를 담는 연결된 worktree와 그 기준 상대 경로를 돌려준다. `isolation = "worktree"`일 때만 worktree를 본다.
 - [agent_worktree](../../../src/projinit/guard.py#agent_worktree): hook 입력으로 그 작업자의 worktree를 돌려준다. 입력의 `cwd`, 그다음 범위 hook이 적은 기록 순서다.

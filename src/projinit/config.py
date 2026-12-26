@@ -8,6 +8,9 @@ import tomllib
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from projinit import lang
+from projinit.lang import t
+
 # @doc: knowledge/semantic/design/Checkers.md#11-설정
 CONFIG_FILE = "projinit.toml"
 # @doc: knowledge/semantic/design/Checkers.md#11-설정
@@ -57,6 +60,7 @@ _KEYS = {
     ("projinit", "source"): ("source", False),
     ("projinit", "command"): ("command", False),
     ("projinit", "agents"): ("agents", True),
+    ("projinit", "language"): ("language", False),
     ("paths", "knowledge"): ("knowledge", False),
     ("paths", "entry"): ("entry", False),
     ("paths", "code_roots"): ("code_roots", True),
@@ -145,12 +149,14 @@ class Config:
 
     @doc: knowledge/semantic/design/Checkers.md#11-설정
     @doc: knowledge/semantic/design/Learning.md#122-이어-붙인-곳
+    @doc: knowledge/semantic/design/Language.md#21-설정-키
     """
 
     version: str = ""
     source: str = ""
     command: str = ""
     agents: tuple[str, ...] = ("claude",)
+    language: str = lang.DEFAULT
     knowledge: str = "knowledge"
     entry: str = "AGENTS.md"
     code_roots: tuple[str, ...] = ("src", "tests")
@@ -265,7 +271,10 @@ class ConfigError(Exception):
 def load_config(root: Path) -> Config:
     """Read the settings file of a project, or return the defaults when there is none.
 
+    The language of a settings file that was read becomes the current language.
+
     @doc: knowledge/semantic/design/Checkers.md#11-설정
+    @doc: knowledge/semantic/design/Language.md#23-지금-언어
     """
     path = root / CONFIG_FILE
     if not path.is_file():
@@ -274,11 +283,11 @@ def load_config(root: Path) -> Config:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except tomllib.TOMLDecodeError as error:
         match = _TOML_LINE_RE.search(str(error))
-        raise ConfigError(f"TOML 형식 오류: {error}", int(match.group(1)) if match else 1) from error
+        raise ConfigError(t("TOML 형식 오류: {error}", error=error), int(match.group(1)) if match else 1) from error
     values: dict[str, object] = {}
     for table, entries in data.items():
         if not isinstance(entries, dict):
-            raise ConfigError(f"모르는 키: {table}")
+            raise ConfigError(t("모르는 키: {table}", table=table))
         if table == "team":
             values["team"] = _load_team(entries)
             continue
@@ -290,29 +299,33 @@ def load_config(root: Path) -> Config:
             continue
         for key, value in entries.items():
             if (table, key) == ("paths", "docs"):
-                raise ConfigError("paths.docs는 paths.knowledge로 바뀜: upgrade로 지식 저장소로 옮긴다")
+                raise ConfigError(t("paths.docs는 paths.knowledge로 바뀜: upgrade로 지식 저장소로 옮긴다"))
             if (table, key) == ("workflow", "stop_limit"):
                 values["stop_limit"] = _positive("workflow.stop_limit", value)
                 continue
             if (table, key) not in _KEYS:
-                raise ConfigError(f"모르는 키: {table}.{key}")
+                raise ConfigError(t("모르는 키: {table}.{key}", table=table, key=key))
             name, is_list = _KEYS[(table, key)]
             values[name] = _checked(f"{table}.{key}", value, is_list)
     unknown = [agent for agent in values.get("agents", ()) if agent not in AGENTS]
     if unknown:
-        raise ConfigError(f"모르는 에이전트: {', '.join(unknown)} ({', '.join(AGENTS)} 중에서 고른다)")
+        raise ConfigError(t("모르는 에이전트: {unknown} ({agents} 중에서 고른다)", unknown=', '.join(unknown), agents=', '.join(AGENTS)))
+    language = values.get("language", lang.DEFAULT)
+    if language not in lang.LANGUAGES:
+        raise ConfigError(t("모르는 언어: {language} ({languages} 중에서 고른다)", language=language, languages=', '.join(lang.LANGUAGES)))
     pr_unit = values.get("pr_unit", "task")
     if pr_unit not in PR_UNITS:
-        raise ConfigError(f"모르는 PR 단위: {pr_unit} ({', '.join(PR_UNITS)} 중에서 고른다)")
+        raise ConfigError(t("모르는 PR 단위: {pr_unit} ({pr_units} 중에서 고른다)", pr_unit=pr_unit, pr_units=', '.join(PR_UNITS)))
     questions = values.get("questions", "now")
     if questions not in QUESTION_MODES:
-        raise ConfigError(f"모르는 질문 시점: {questions} ({', '.join(QUESTION_MODES)} 중에서 고른다)")
+        raise ConfigError(t("모르는 질문 시점: {questions} ({question_modes} 중에서 고른다)", questions=questions, question_modes=', '.join(QUESTION_MODES)))
     feedback = values.get("feedback", "off")
     if feedback not in FEEDBACK_MODES:
-        raise ConfigError(f"모르는 개선 보고 모드: {feedback} ({', '.join(FEEDBACK_MODES)} 중에서 고른다)")
+        raise ConfigError(t("모르는 개선 보고 모드: {feedback} ({feedback_modes} 중에서 고른다)", feedback=feedback, feedback_modes=', '.join(FEEDBACK_MODES)))
     team = values.get("team")
     if isinstance(team, TeamConfig) and team.enabled and "claude" not in values.get("agents", ("claude",)):
-        raise ConfigError("팀은 Claude Code에서만 쓴다: projinit.agents에 claude가 있어야 함")
+        raise ConfigError(t("팀은 Claude Code에서만 쓴다: projinit.agents에 claude가 있어야 함"))
+    lang.use(language)
     return Config(**values)
 
 
@@ -324,23 +337,23 @@ _ROLE_NAME_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
 
 def _positive(key: str, value: object) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-        raise ConfigError(f"{key}는 1 이상의 정수여야 함")
+        raise ConfigError(t("{key}는 1 이상의 정수여야 함", key=key))
     return value
 
 
 def _load_integrations(entries: dict) -> bool:
     unknown = sorted(set(entries) - {"orca"})
     if unknown:
-        raise ConfigError(f"모르는 키: integrations.{unknown[0]}")
+        raise ConfigError(t("모르는 키: integrations.{unknown}", unknown=unknown[0]))
     orca = entries.get("orca", {})
     if not isinstance(orca, dict):
-        raise ConfigError("integrations.orca는 표여야 함")
+        raise ConfigError(t("integrations.orca는 표여야 함"))
     unknown = sorted(set(orca) - {"enabled"})
     if unknown:
-        raise ConfigError(f"모르는 키: integrations.orca.{unknown[0]}")
+        raise ConfigError(t("모르는 키: integrations.orca.{unknown}", unknown=unknown[0]))
     enabled = orca.get("enabled", False)
     if not isinstance(enabled, bool):
-        raise ConfigError("integrations.orca.enabled는 true나 false여야 함")
+        raise ConfigError(t("integrations.orca.enabled는 true나 false여야 함"))
     return enabled
 
 
@@ -350,22 +363,22 @@ def _load_team(entries: dict) -> TeamConfig:
     for key, value in entries.items():
         if key == "enabled":
             if not isinstance(value, bool):
-                raise ConfigError("team.enabled는 true나 false여야 함")
+                raise ConfigError(t("team.enabled는 true나 false여야 함"))
             values["enabled"] = value
         elif key == "roles":
             if not isinstance(value, dict):
-                raise ConfigError("team.roles는 역할 표여야 함")
+                raise ConfigError(t("team.roles는 역할 표여야 함"))
             roles = [_load_role(name, fields) for name, fields in value.items()]
         elif key == "slots":
             values["slots"] = _positive("team.slots", value)
         elif key == "isolation":
             if value not in TEAM_ISOLATIONS:
-                raise ConfigError(f"모르는 팀 격리 방식: {value} ({', '.join(TEAM_ISOLATIONS)} 중에서 고른다)")
+                raise ConfigError(t("모르는 팀 격리 방식: {value} ({team_isolations} 중에서 고른다)", value=value, team_isolations=', '.join(TEAM_ISOLATIONS)))
             values["isolation"] = value
         elif key in _TEAM_KEYS:
             values[key] = _checked(f"team.{key}", value, _TEAM_KEYS[key])
         else:
-            raise ConfigError(f"모르는 키: team.{key}")
+            raise ConfigError(t("모르는 키: team.{key}", key=key))
     team = TeamConfig(**values)
     return replace(team, roles=_assign_slots(team, roles))
 
@@ -377,13 +390,13 @@ def _assign_slots(team: TeamConfig, roles: list[Role]) -> tuple[Role, ...]:
         if not role.slot:
             continue
         if role.slot not in names:
-            raise ConfigError(f"역할 {role.name}의 slot {role.slot}은 작업자 칸({names[0]} ~ {names[-1]})이 아님")
+            raise ConfigError(t("역할 {name}의 slot {slot}은 작업자 칸({first} ~ {last})이 아님", name=role.name, slot=role.slot, first=names[0], last=names[-1]))
         if role.slot in used:
-            raise ConfigError(f"작업자 칸 {role.slot}을 두 역할이 씀")
+            raise ConfigError(t("작업자 칸 {slot}을 두 역할이 씀", slot=role.slot))
         used.add(role.slot)
     free = [name for name in names if name not in used]
     if sum(1 for role in roles if not role.slot) > len(free):
-        raise ConfigError(f"역할 {len(roles)}개가 작업자 칸 {len(names)}개보다 많음. team.slots를 늘린다")
+        raise ConfigError(t("역할 {count}개가 작업자 칸 {slots}개보다 많음. team.slots를 늘린다", count=len(roles), slots=len(names)))
     assigned = []
     for role in roles:
         if not role.slot:
@@ -394,34 +407,34 @@ def _assign_slots(team: TeamConfig, roles: list[Role]) -> tuple[Role, ...]:
 
 def _load_role(name: str, fields: object) -> Role:
     if not _ROLE_NAME_RE.fullmatch(name):
-        raise ConfigError(f"역할 이름 형식 오류: {name} (영문 소문자·숫자·-)")
+        raise ConfigError(t("역할 이름 형식 오류: {name} (영문 소문자·숫자·-)", name=name))
     if name == "evaluator":
-        raise ConfigError("evaluator는 평가자의 고정 이름이라 역할 이름으로 쓸 수 없음")
+        raise ConfigError(t("evaluator는 평가자의 고정 이름이라 역할 이름으로 쓸 수 없음"))
     if _SLOT_RE.fullmatch(name):
-        raise ConfigError(f"{name}은 작업자 칸의 이름이라 역할 이름으로 쓸 수 없음")
+        raise ConfigError(t("{name}은 작업자 칸의 이름이라 역할 이름으로 쓸 수 없음", name=name))
     if not isinstance(fields, dict):
-        raise ConfigError(f"team.roles.{name}는 표여야 함")
+        raise ConfigError(t("team.roles.{name}는 표여야 함", name=name))
     values: dict[str, object] = {}
     for key, value in fields.items():
         if key not in _ROLE_KEYS:
-            raise ConfigError(f"모르는 키: team.roles.{name}.{key}")
+            raise ConfigError(t("모르는 키: team.roles.{name}.{key}", name=name, key=key))
         values[key] = _checked(f"team.roles.{name}.{key}", value, _ROLE_KEYS[key])
     if not values.get("paths"):
-        raise ConfigError(f"역할 {name}의 paths가 비었음")
+        raise ConfigError(t("역할 {name}의 paths가 비었음", name=name))
     return Role(name, **values)
 
 
 def _checked(key: str, value: object, is_list: bool | None) -> object:
     if is_list is None:
         if not isinstance(value, bool):
-            raise ConfigError(f"{key}는 true나 false여야 함")
+            raise ConfigError(t("{key}는 true나 false여야 함", key=key))
         return value
     if is_list:
         if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-            raise ConfigError(f"{key}는 문자열 목록이어야 함")
+            raise ConfigError(t("{key}는 문자열 목록이어야 함", key=key))
         return tuple(value)
     if not isinstance(value, str):
-        raise ConfigError(f"{key}는 문자열이어야 함")
+        raise ConfigError(t("{key}는 문자열이어야 함", key=key))
     return value
 
 
@@ -439,5 +452,5 @@ def report_config_error(error: ConfigError) -> int:
 
     @doc: knowledge/semantic/design/Checkers.md#11-설정
     """
-    print(f"{CONFIG_FILE}:{error.line}: 설정 오류: {error}")
+    print(t("{config}:{line}: 설정 오류: {error}", config=CONFIG_FILE, line=error.line, error=error))
     return 1

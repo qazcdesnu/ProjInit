@@ -16,39 +16,27 @@ from pathlib import Path
 from urllib.parse import quote, urlencode, urlsplit
 
 from projinit.config import CONFIG_FILE, FEEDBACK_MODES, ConfigError, Project, load_project, report_config_error
+from projinit import lang
+from projinit.lang import t, words
 from projinit.signals import KEEP_DAYS, REPEAT, local_folder, read_signals
 
 # @doc: knowledge/semantic/design/Learning.md#141-설정과-명령
 FEEDBACK_REPO = "qazcdesnu/ProjInit"
 # @doc: knowledge/semantic/design/Learning.md#142-초안-거리
 FEEDBACK_KINDS = ("check-fail", "upgrade-fix", "stop-limit")
-# @doc: knowledge/semantic/design/Learning.md#142-초안-거리
-RULE_KIND = "규칙"
 # @doc: knowledge/semantic/design/Learning.md#143-초안-파일
-FIELDS = {
-    "version": "ProjInit 버전",
-    "symptom": "증상",
-    "reproduce": "재현",
-    "expected": "기대 동작",
-    "proposal": "제안",
-    "evidence": "근거",
-}
+FIELDS = ("version", "symptom", "reproduce", "expected", "proposal", "evidence")
 # @doc: knowledge/semantic/design/Learning.md#143-초안-파일
 REQUIRED_FIELDS = ("version", "symptom")
-# @doc: knowledge/semantic/design/Learning.md#146-보내기
-TITLE_PREFIX = "[개선 보고] "
 
 _TITLE = "title"
-_DRAFT = "초안"
-_SENT = "보냄"
-_LINK = "링크"
-_DISCARDED = "버림"
 _FOLDER = "feedback"
 _NAME_RE = re.compile(r"F(\d+)\.md")
 _ID_RE = re.compile(r"F(\d+)")
-_META_RE = re.compile(r"^- (상태|종류|열쇠|횟수): (.*)$")
 _FIELD_MARK_RE = re.compile(r"^<!-- field: ([a-z]+) -->$")
 _EMPTY = "_No response_"
+# The issue form of each language in the ProjInit repository; the field ids are the same in both.
+_ISSUE_FORMS = {"ko": "feedback.yml", "en": "feedback-en.yml"}
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _KEY_PREFIXES = (
     "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "glpat-", "sk-", "sk_live_", "sk_test_", "rk_live_",
@@ -102,18 +90,19 @@ class Draft:
 
     @property
     def open(self) -> bool:
-        return self.state in (_DRAFT, _LINK)
+        return self.state in (words().feedback_draft, words().feedback_link)
 
     @property
     def title(self) -> str:
-        return TITLE_PREFIX + _bare_title(self.fields.get(_TITLE, ""))
+        return words().feedback_title_prefix + _bare_title(self.fields.get(_TITLE, ""))
 
 
 def _bare_title(text: str) -> str:
     # An agent may write the prefix into the title field itself; it must not end up twice in the issue title.
     text = text.strip()
-    while text.startswith(TITLE_PREFIX.strip()):
-        text = text.removeprefix(TITLE_PREFIX.strip()).strip()
+    prefix = words().feedback_title_prefix.strip()
+    while text.startswith(prefix):
+        text = text.removeprefix(prefix).strip()
     return text
 
 
@@ -140,7 +129,7 @@ def set_feedback_mode(root: Path, mode: str) -> None:
     from projinit.workflow import set_table_value
 
     if mode not in FEEDBACK_MODES:
-        raise FeedbackError(f"모르는 개선 보고 모드: {mode} ({', '.join(FEEDBACK_MODES)} 중에서 고른다)")
+        raise FeedbackError(t("모르는 개선 보고 모드: {mode} ({modes} 중에서 고른다)", mode=mode, modes=", ".join(FEEDBACK_MODES)))
     path = root / CONFIG_FILE
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
     path.write_text(set_table_value(text, "feedback", "mode", mode), encoding="utf-8", newline="\n")
@@ -172,23 +161,23 @@ def feedback_candidates(project: Project, now: datetime | None = None) -> list[F
 
 
 def _rule_candidates(project: Project) -> list[FeedbackCandidate]:
-    from projinit.events import RULE_FIELD, find_event_files, parse_events
+    from projinit.events import find_event_files, parse_events
 
     common = _common_rule_docs()
     found: dict[str, list[str]] = {}
     for path in find_event_files(project):
         for event in parse_events(path)[0]:
-            rule = event.fields.get(RULE_FIELD, "").strip()
+            rule = event.fields.get(words().field_rule, "").strip()
             if rule.partition("#")[0] in common:
                 first = event.lines[0].strip() if event.lines else event.id
                 found.setdefault(rule, []).append(first.removeprefix("- "))
-    return [FeedbackCandidate(RULE_KIND, rule, len(lines), lines[0]) for rule, lines in sorted(found.items())]
+    return [FeedbackCandidate(words().kind_rule, rule, len(lines), lines[0]) for rule, lines in sorted(found.items())]
 
 
 def _drafts_folder(root: Path) -> Path:
     folder = local_folder(root)
     if folder is None:
-        raise FeedbackError("git 저장소가 아니라 초안을 둘 곳이 없다")
+        raise FeedbackError(t("git 저장소가 아니라 초안을 둘 곳이 없다"))
     return folder / _FOLDER
 
 
@@ -200,6 +189,9 @@ def read_draft(path: Path) -> Draft:
     meta: dict[str, str] = {}
     fields: dict[str, list[str]] = {}
     current: str | None = None
+    table = words()
+    names = (table.field_state, table.field_kind, table.field_key, table.field_count)
+    meta_re = re.compile(rf"^- ({'|'.join(re.escape(name) for name in names)}): (.*)$")
     for line in path.read_text(encoding="utf-8").splitlines():
         mark = _FIELD_MARK_RE.match(line)
         if mark:
@@ -208,15 +200,15 @@ def read_draft(path: Path) -> Draft:
         elif current is not None:
             # write_draft put a backslash before lines that could pass for a mark line.
             fields[current].append(line[1:] if line.startswith("\\") else line)
-        elif match := _META_RE.match(line):
+        elif match := meta_re.match(line):
             meta[match.group(1)] = match.group(2).strip()
-    count = meta.get("횟수", "0")
+    count = meta.get(table.field_count, "0")
     return Draft(
         path.stem,
         path,
-        meta.get("상태", _DRAFT),
-        meta.get("종류", ""),
-        meta.get("열쇠", ""),
+        meta.get(table.field_state, table.feedback_draft),
+        meta.get(table.field_kind, ""),
+        meta.get(table.field_key, ""),
         int(count) if count.isdigit() else 0,
         {name: "\n".join(lines).strip() for name, lines in fields.items()},
     )
@@ -227,15 +219,16 @@ def write_draft(draft: Draft) -> None:
 
     @doc: knowledge/semantic/design/Learning.md#143-초안-파일
     """
+    table = words()
     lines = [
-        f"# {draft.id} 개선 보고 초안",
+        table.feedback_draft_title.format(id=draft.id),
         "",
-        "이 파일은 projinit feedback 명령으로만 고친다. 머리 줄은 보내지 않는다.",
+        table.feedback_draft_intro,
         "",
-        f"- 상태: {draft.state}",
-        f"- 종류: {draft.kind}",
-        f"- 열쇠: {draft.key}",
-        f"- 횟수: {draft.count}",
+        f"- {table.field_state}: {draft.state}",
+        f"- {table.field_kind}: {draft.kind}",
+        f"- {table.field_key}: {draft.key}",
+        f"- {table.field_count}: {draft.count}",
     ]
     for name in (_TITLE, *FIELDS):
         text = draft.fields.get(name, "").strip()
@@ -272,14 +265,14 @@ def make_draft(project: Project, candidate: FeedbackCandidate) -> tuple[Draft, b
     """
     drafts = list_drafts(project.root)
     for draft in drafts:
-        if (draft.kind, draft.key) == (candidate.kind, candidate.key) and draft.state != _DISCARDED:
+        if (draft.kind, draft.key) == (candidate.kind, candidate.key) and draft.state != words().feedback_discarded:
             return draft, False
     number = max((int(draft.id[1:]) for draft in drafts), default=0) + 1
-    evidence = f"신호: {candidate.kind} '{candidate.key}' {candidate.count}번\n처음 문제 문장: {candidate.detail}"
+    evidence = words().feedback_evidence_text.format(kind=candidate.kind, key=candidate.key, count=candidate.count, detail=candidate.detail)
     draft = Draft(
         f"F{number}",
         _drafts_folder(project.root) / f"F{number}.md",
-        _DRAFT,
+        words().feedback_draft,
         candidate.kind,
         candidate.key,
         candidate.count,
@@ -310,11 +303,16 @@ def feedback_notice(project: Project, reached: list[tuple[str, str, int]]) -> st
     if mode != "now" or not made:
         return ""
     ids = ", ".join(made)
+    table = words()
     return (
-        f"ProjInit 개선 보고 초안 {ids}을(를) 만들었습니다. `projinit feedback show <번호>`로 읽고, "
-        "증상·재현·기대 동작·제안을 `projinit feedback edit <번호> --field <칸>`(표준 입력)으로 채운 뒤 "
-        "`projinit feedback check <번호>`를 통과시키세요. 보낼 글 전체를 사용자에게 그대로 보여 승인받았을 때만 "
-        "`projinit feedback send <번호>`로 보내고, 원하지 않으면 `projinit feedback discard <번호>`로 버리세요."
+        t(
+            "ProjInit 개선 보고 초안 {ids}을(를) 만들었습니다. `projinit feedback show <번호>`로 읽고, {symptom}·{reproduce}·{expected}·{proposal}을 `projinit feedback edit <번호> --field <칸>`(표준 입력)으로 채운 뒤 `projinit feedback check <번호>`를 통과시키세요. 보낼 글 전체를 사용자에게 그대로 보여 승인받았을 때만 `projinit feedback send <번호>`로 보내고, 원하지 않으면 `projinit feedback discard <번호>`로 버리세요.",
+            ids=ids,
+            symptom=table.feedback_symptom,
+            reproduce=table.feedback_reproduce,
+            expected=table.feedback_expected,
+            proposal=table.feedback_proposal,
+        )
     )
 
 
@@ -377,16 +375,16 @@ def find_problems(project: Project, draft: Draft) -> list[tuple[str, int, str, s
     problems: list[tuple[str, int, str, str]] = []
     for name, text in _texts(draft):
         if name in REQUIRED_FIELDS and not text.strip():
-            problems.append((name, 1, "필수 칸이 비었음", name))
+            problems.append((name, 1, t("필수 칸이 비었음"), name))
         for number, line in enumerate(text.splitlines(), start=1):
-            found = [("이메일", match.group(0)) for match in _EMAIL_RE.finditer(line)]
-            found += [("git 설정의 이름·이메일", value) for value in identity if _mentions(value, line)]
-            found += [("키 모양 문자열", match.group(0)) for match in _KEY_RE.finditer(line)]
-            found += [("키 모양 문자열", match.group(0)) for match in _BASE64_RE.finditer(line) if _looks_random(match.group(0))]
-            found += [("절대 경로", match.group(0)) for match in _ABSOLUTE_RE.finditer(line)]
-            found += [("private/ 경로", match.group(0)) for match in private.finditer(line)]
+            found = [(t("이메일"), match.group(0)) for match in _EMAIL_RE.finditer(line)]
+            found += [(t("git 설정의 이름·이메일"), value) for value in identity if _mentions(value, line)]
+            found += [(t("키 모양 문자열"), match.group(0)) for match in _KEY_RE.finditer(line)]
+            found += [(t("키 모양 문자열"), match.group(0)) for match in _BASE64_RE.finditer(line) if _looks_random(match.group(0))]
+            found += [(t("절대 경로"), match.group(0)) for match in _ABSOLUTE_RE.finditer(line)]
+            found += [(t("private/ 경로"), match.group(0)) for match in private.finditer(line)]
             found += [
-                ("프로젝트 이름", value)
+                (t("프로젝트 이름"), value)
                 for value in names
                 if _mentions(value, line)
             ]
@@ -404,7 +402,7 @@ def issue_body(draft: Draft) -> str:
 
     @doc: knowledge/semantic/design/Learning.md#146-보내기
     """
-    sections = [f"### {label}\n\n{draft.fields.get(name, '').strip() or _EMPTY}" for name, label in FIELDS.items()]
+    sections = [f"### {label}\n\n{draft.fields.get(name, '').strip() or _EMPTY}" for name, label in words().feedback_fields.items()]
     return "\n\n".join(sections) + "\n"
 
 
@@ -412,8 +410,9 @@ def issue_link(draft: Draft) -> str:
     """Return the link that opens the issue form with every field filled.
 
     @doc: knowledge/semantic/design/Learning.md#146-보내기
+    @doc: knowledge/semantic/design/Language.md#98-메시지-표
     """
-    values = {"template": "feedback.yml", "title": draft.title}
+    values = {"template": _ISSUE_FORMS[lang.current()], "title": draft.title}
     values.update({name: text for name in FIELDS if (text := draft.fields.get(name, "").strip())})
     return f"https://github.com/{FEEDBACK_REPO}/issues/new?{urlencode(values, quote_via=quote)}"
 
@@ -436,10 +435,10 @@ def send_draft(project: Project, draft: Draft, comment: int | None = None, new: 
     """
     problems = find_problems(project, draft)
     if problems:
-        return 1, [_problem_line(problem) for problem in problems] + [f"feedback: {draft.id}을(를) 보내지 않았다. 걸린 곳을 고친다"]
+        return 1, [_problem_line(problem) for problem in problems] + [t("feedback: {id}을(를) 보내지 않았다. 걸린 곳을 고친다", id=draft.id)]
     if shutil.which("gh") is None:
-        _set_state(draft, _LINK)
-        return 0, ["gh가 없어 이슈 작성 링크를 만들었다. 열어서 직접 제출한다:", issue_link(draft)]
+        _set_state(draft, words().feedback_link)
+        return 0, [t("gh가 없어 이슈 작성 링크를 만들었다. 열어서 직접 제출한다:"), issue_link(draft)]
     body = issue_body(draft)
     if comment is not None:
         done = run_command(["gh", "issue", "comment", str(comment), "--repo", FEEDBACK_REPO, "--body-file", "-"], body)
@@ -449,19 +448,19 @@ def send_draft(project: Project, draft: Draft, comment: int | None = None, new: 
             if found:
                 lines = [f"#{issue.get('number')} {issue.get('title')} {issue.get('url')}" for issue in found]
                 return 1, [
-                    "같은 문제로 보이는 이슈가 있다. 보내지 않았다:",
+                    t("같은 문제로 보이는 이슈가 있다. 보내지 않았다:"),
                     *lines,
-                    "사용자에게 물어 댓글로 붙이려면 --comment <번호>, 새로 만들려면 --new로 다시 보낸다.",
+                    t("사용자에게 물어 댓글로 붙이려면 --comment <번호>, 새로 만들려면 --new로 다시 보낸다."),
                 ]
         done = run_command(
             ["gh", "issue", "create", "--repo", FEEDBACK_REPO, "--title", draft.title, "--label", "feedback", "--body-file", "-"],
             body,
         )
     if done.returncode != 0:
-        return 1, [f"gh 실패: {(done.stderr or done.stdout).strip()}", f"feedback: {draft.id}을(를) 보내지 않았다"]
+        return 1, [t("gh 실패: {detail}", detail=(done.stderr or done.stdout).strip()), t("feedback: {id}을(를) 보내지 않았다", id=draft.id)]
     address = (done.stdout.strip().splitlines() or [""])[-1].strip()
-    _set_state(draft, f"{_SENT} {address}".strip())
-    return 0, [f"feedback: {draft.id}을(를) 보냈다: {address}"]
+    _set_state(draft, f"{words().feedback_sent} {address}".strip())
+    return 0, [t("feedback: {id}을(를) 보냈다: {address}", id=draft.id, address=address)]
 
 
 def _similar_issues(draft: Draft) -> list[dict]:
@@ -487,41 +486,41 @@ def _problem_line(problem: tuple[str, int, str, str]) -> str:
 
 def _find_draft(root: Path, draft_id: str) -> Draft:
     if not _ID_RE.fullmatch(draft_id):
-        raise FeedbackError(f"초안 번호 형식 오류: F<n>이어야 함: {draft_id}")
+        raise FeedbackError(t("초안 번호 형식 오류: F<n>이어야 함: {draft_id}", draft_id=draft_id))
     path = _drafts_folder(root) / f"{draft_id}.md"
     if not path.is_file():
-        raise FeedbackError(f"없는 초안: {draft_id}")
+        raise FeedbackError(t("없는 초안: {draft_id}", draft_id=draft_id))
     return read_draft(path)
 
 
 def _require_open(draft: Draft) -> None:
     if not draft.open:
-        raise FeedbackError(f"{draft.id}은(는) 이미 '{draft.state}' 상태라 고치거나 보낼 수 없다")
+        raise FeedbackError(t("{id}은(는) 이미 '{state}' 상태라 고치거나 보낼 수 없다", id=draft.id, state=draft.state))
 
 
 def _require_on(project: Project) -> None:
     if project.config.feedback == "off":
-        raise FeedbackError("개선 보고가 꺼져 있다([feedback] mode = off). 켜려면 projinit feedback --mode batch 또는 now")
+        raise FeedbackError(t("개선 보고가 꺼져 있다([feedback] mode = off). 켜려면 projinit feedback --mode batch 또는 now"))
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="projinit feedback", description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))
-    parser.add_argument("--mode", choices=FEEDBACK_MODES, help="개선 보고 모드를 바꾼다")
+    parser.add_argument("--mode", choices=FEEDBACK_MODES, help=t("개선 보고 모드를 바꾼다"))
     actions = parser.add_subparsers(dest="action")
-    actions.add_parser("list", help="초안 거리와 초안을 보인다")
-    draft = actions.add_parser("draft", help="초안 거리의 뼈대를 만든다")
-    draft.add_argument("--signal", required=True, help="신호의 열쇠(사건이면 규칙 ID)")
-    for name, help_text in (("show", "보낼 글 전체를 보인다"), ("check", "거르기 검사를 한다"), ("discard", "초안을 버린다")):
+    actions.add_parser("list", help=t("초안 거리와 초안을 보인다"))
+    draft = actions.add_parser("draft", help=t("초안 거리의 뼈대를 만든다"))
+    draft.add_argument("--signal", required=True, help=t("신호의 열쇠(사건이면 규칙 ID)"))
+    for name, help_text in (("show", t("보낼 글 전체를 보인다")), ("check", t("거르기 검사를 한다")), ("discard", t("초안을 버린다"))):
         actions.add_parser(name, help=help_text).add_argument("draft")
-    edit = actions.add_parser("edit", help="표준 입력을 한 칸의 글로 쓴다")
+    edit = actions.add_parser("edit", help=t("표준 입력을 한 칸의 글로 쓴다"))
     edit.add_argument("draft")
     edit.add_argument("--field", required=True, choices=(_TITLE, *FIELDS))
-    send = actions.add_parser("send", help="거르기 검사를 다시 하고 보낸다")
+    send = actions.add_parser("send", help=t("거르기 검사를 다시 하고 보낸다"))
     send.add_argument("draft")
     choice = send.add_mutually_exclusive_group()
-    choice.add_argument("--comment", type=int, help="같은 문제의 이슈 번호에 댓글로 붙인다")
-    choice.add_argument("--new", action="store_true", help="같은 문제의 이슈가 있어도 새로 만든다")
+    choice.add_argument("--comment", type=int, help=t("같은 문제의 이슈 번호에 댓글로 붙인다"))
+    choice.add_argument("--new", action="store_true", help=t("같은 문제의 이슈가 있어도 새로 만든다"))
     return parser
 
 
@@ -530,13 +529,13 @@ def _run(project: Project, args: argparse.Namespace) -> tuple[int, list[str]]:
     if args.action is None:
         if args.mode:
             set_feedback_mode(root, args.mode)
-            return 0, [f"feedback: 모드를 {args.mode}(으)로 바꿨다"]
+            return 0, [t("feedback: 모드를 {mode}(으)로 바꿨다", mode=args.mode)]
         return 0, [f"mode = {project.config.feedback} ({', '.join(FEEDBACK_MODES)})"]
     if args.action == "list":
-        drafted = {(draft.kind, draft.key) for draft in list_drafts(root) if draft.state != _DISCARDED}
+        drafted = {(draft.kind, draft.key) for draft in list_drafts(root) if draft.state != words().feedback_discarded}
         lines = [f"mode = {project.config.feedback}"]
         lines += [
-            f"초안 거리: {candidate.kind} '{candidate.key}' {candidate.count}번"
+            t("초안 거리: {kind} '{key}' {count}번", kind=candidate.kind, key=candidate.key, count=candidate.count)
             for candidate in feedback_candidates(project)
             if (candidate.kind, candidate.key) not in drafted
         ]
@@ -546,26 +545,32 @@ def _run(project: Project, args: argparse.Namespace) -> tuple[int, list[str]]:
         _require_on(project)
         matching = [candidate for candidate in feedback_candidates(project) if candidate.key == args.signal]
         if not matching:
-            raise FeedbackError(f"초안 거리가 아님: {args.signal} (projinit feedback list로 본다)")
+            raise FeedbackError(t("초안 거리가 아님: {signal} (projinit feedback list로 본다)", signal=args.signal))
         draft, created = make_draft(project, matching[0])
-        return 0, [f"feedback: {draft.id}을(를) {'만들었다' if created else '이미 만들어 두었다'}"]
+        if created:
+            return 0, [t("feedback: {id}을(를) 만들었다", id=draft.id)]
+        return 0, [t("feedback: {id}을(를) 이미 만들어 두었다", id=draft.id)]
     draft = _find_draft(root, args.draft)
     if args.action == "show":
-        return 0, [f"제목: {draft.title}", "", issue_body(draft).rstrip()]
+        return 0, [t("제목: {title}", title=draft.title), "", issue_body(draft).rstrip()]
     if args.action == "check":
         problems = find_problems(project, draft)
         if problems:
-            return 1, [_problem_line(problem) for problem in problems] + [f"feedback: {draft.id} 문제 {len(problems)}건"]
-        return 0, [f"feedback: {draft.id} 거르기 검사 통과"]
+            if len(problems) == 1:
+                summary = t("feedback: {id} 문제 1건", id=draft.id)
+            else:
+                summary = t("feedback: {id} 문제 {count}건", id=draft.id, count=len(problems))
+            return 1, [_problem_line(problem) for problem in problems] + [summary]
+        return 0, [t("feedback: {id} 거르기 검사 통과", id=draft.id)]
     if args.action == "discard":
         _require_open(draft)
-        _set_state(draft, _DISCARDED)
-        return 0, [f"feedback: {draft.id}을(를) 버렸다"]
+        _set_state(draft, words().feedback_discarded)
+        return 0, [t("feedback: {id}을(를) 버렸다", id=draft.id)]
     _require_open(draft)
     if args.action == "edit":
         text = sys.stdin.read()
         write_draft(replace(draft, fields={**draft.fields, args.field: text.strip()}))
-        return 0, [f"feedback: {draft.id}의 {args.field} 칸을 썼다"]
+        return 0, [t("feedback: {id}의 {field} 칸을 썼다", id=draft.id, field=args.field)]
     _require_on(project)
     return send_draft(project, draft, args.comment, args.new)
 

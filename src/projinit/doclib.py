@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from projinit.config import Project
+from projinit.lang import t, words
 
 # @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
 README_DOC = "README.md"
@@ -45,8 +46,6 @@ _FENCE_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 # A backreference so that ``` `` `x` `` ``` style spans close on the same run length.
 _INLINE_CODE_RE = re.compile(r"(`+)(.+?)\1")
 _LINK_RE = re.compile(r"(?<!!)\[([^\]]*)\]\(([^)\s]+)(?:\s+\"([^\"]*)\")?\)")
-# @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
-OPTIONAL_TITLE = "선택"
 _HEADING_RE = re.compile(r"^\s{0,3}(#{1,6})\s+(.+?)(?:\s+#+)?\s*$")
 
 
@@ -63,6 +62,16 @@ class Problem:
 
     def format(self, root: Path) -> str:
         return f"{display_path(self.path, root)}:{self.line}: {self.message}"
+
+
+def problem_count(name: str, count: int) -> str:
+    """Return the line a checker ends with when it found problems: its name and how many, singular in English for one.
+
+    @doc: knowledge/semantic/design/Language.md#98-메시지-표
+    """
+    if count == 1:
+        return t("{name}: 문제 1건", name=name)
+    return t("{name}: 문제 {count}건", name=name, count=count)
 
 
 def actual_case(path: Path, root: Path) -> str | None:
@@ -189,9 +198,10 @@ def extract_links(source: Path, text: str) -> list[Link]:
     @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
     """
     links = []
+    optional = words().optional_title
     for number, line in iter_prose_lines(text):
         for match in _LINK_RE.finditer(strip_inline_code(line)):
-            links.append(Link(source, number, match.group(1), match.group(2), match.group(3) == OPTIONAL_TITLE))
+            links.append(Link(source, number, match.group(1), match.group(2), match.group(3) == optional))
     return links
 
 

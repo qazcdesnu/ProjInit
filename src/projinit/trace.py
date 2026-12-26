@@ -12,13 +12,14 @@ from projinit.check_pointers import collect_code_pointers
 from projinit.code_index import ModuleIndex, SymbolRef, index_module
 from projinit.config import Project
 from projinit.doclib import _heading_lines, display_path, find_code_files
+from projinit.lang import t
 
 # @doc: knowledge/semantic/design/Trace.md#8-구현
-DOC_TO_CODE = "문서→코드"
+DOC_TO_CODE = "doc-to-code"
 # @doc: knowledge/semantic/design/Trace.md#8-구현
-CODE_TO_DOC = "코드→문서"
+CODE_TO_DOC = "code-to-doc"
 # @doc: knowledge/semantic/design/Trace.md#8-구현
-BOTH = "양쪽"
+BOTH = "both"
 _MARK_RE = re.compile(r"@(?:doc|stub):")
 
 
@@ -33,6 +34,11 @@ class PointerPair:
     anchor: str
     symbol: SymbolRef
     direction: str
+
+    @property
+    def direction_label(self) -> str:
+        """The direction as the output shows it, in the current language."""
+        return {DOC_TO_CODE: t("문서→코드"), CODE_TO_DOC: t("코드→문서"), BOTH: t("양쪽")}[self.direction]
 
     def describe(self, root: Path) -> str:
         section = display_path(self.doc, root) + (f"#{self.anchor}" if self.anchor else "")
@@ -52,8 +58,8 @@ class Suspect:
 
     def describe(self, root: Path) -> str:
         if self.changed == "code":
-            return f"{self.pair.describe(root)}: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다"
-        return f"{self.pair.describe(root)}: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다"
+            return t("{pair}: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다", pair=self.pair.describe(root))
+        return t("{pair}: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다", pair=self.pair.describe(root))
 
 
 def section_of_line(text: str, line: int) -> str:
@@ -235,7 +241,7 @@ def pair_json(pair: PointerPair, root: Path) -> dict[str, str]:
         "anchor": pair.anchor,
         "file": display_path(pair.symbol.file, root),
         "symbol": pair.symbol.qualname,
-        "direction": pair.direction,
+        "direction": pair.direction_label,
     }
 
 
@@ -269,17 +275,17 @@ def main(argv: list[str] | None = None) -> int:
     from projinit.check_tasks import BASE_ENV, frozen_ref
     from projinit.config import ConfigError, load_project, report_config_error
 
-    parser = argparse.ArgumentParser(prog="projinit trace", description="문서 절과 심볼 사이의 포인터를 묻는다")
-    parser.add_argument("target", nargs="?", help="파일#심볼, 파일, 문서#앵커, 문서")
+    parser = argparse.ArgumentParser(prog="projinit trace", description=t("문서 절과 심볼 사이의 포인터를 묻는다"))
+    parser.add_argument("target", nargs="?", help=t("파일#심볼, 파일, 문서#앵커, 문서"))
     parser.add_argument("--root", type=Path, default=Path("."))
-    parser.add_argument("--json", action="store_true", help="기계가 읽는 JSON으로 출력")
-    parser.add_argument("--all", action="store_true", help="모든 포인터 쌍")
-    parser.add_argument("--suspects", action="store_true", help="한쪽만 바뀐 포인터")
-    parser.add_argument("--base", help="--suspects의 비교 기준 ref(기본 HEAD)")
+    parser.add_argument("--json", action="store_true", help=t("기계가 읽는 JSON으로 출력"))
+    parser.add_argument("--all", action="store_true", help=t("모든 포인터 쌍"))
+    parser.add_argument("--suspects", action="store_true", help=t("한쪽만 바뀐 포인터"))
+    parser.add_argument("--base", help=t("--suspects의 비교 기준 ref(기본 HEAD)"))
     args = parser.parse_args(argv)
     if sum(bool(value) for value in (args.target, args.all, args.suspects)) != 1:
         parser.print_usage(sys.stderr)
-        print("projinit trace: 대상 하나, --all, --suspects 가운데 하나만 준다", file=sys.stderr)
+        print(t("projinit trace: 대상 하나, --all, --suspects 가운데 하나만 준다"), file=sys.stderr)
         return 2
     try:
         project = load_project(args.root.resolve())
@@ -296,14 +302,14 @@ def main(argv: list[str] | None = None) -> int:
         else:
             for item in found:
                 print(item.describe(root))
-            print(f"trace: 의심 포인터 {len(found)}개")
+            print(t("trace: 의심 포인터 {count}개", count=len(found)))
         return 0
     selected = pairs if args.all else query(project, args.target, pairs)
     if args.json:
         print(json.dumps({"ok": bool(selected), "result": [pair_json(pair, root) for pair in selected]}, ensure_ascii=False))
     else:
         for pair in selected:
-            print(f"{pair.describe(root)} ({pair.direction})")
+            print(f"{pair.describe(root)} ({pair.direction_label})")
         if not selected:
-            print(f"trace: {args.target}에 이어진 포인터가 없다")
+            print(t("trace: {target}에 이어진 포인터가 없다", target=args.target))
     return 0 if selected else 1

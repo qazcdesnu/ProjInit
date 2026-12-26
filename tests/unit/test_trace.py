@@ -135,7 +135,7 @@ class TraceCommandTest(TraceTest):
     def test_command_json_and_exit_codes(self) -> None:
         code, output = self.run_main("src/calc.py#mul", "--json")
         self.assertEqual(code, 0)
-        self.assertEqual(json.loads(output)["result"], [{"doc": "knowledge/semantic/Design.md", "anchor": "2-다른-절", "file": "src/calc.py", "symbol": "mul", "direction": CODE_TO_DOC}])
+        self.assertEqual(json.loads(output)["result"], [{"doc": "knowledge/semantic/Design.md", "anchor": "2-다른-절", "file": "src/calc.py", "symbol": "mul", "direction": "코드→문서"}])
         self.assertEqual(self.run_main("src/none.py")[0], 1)
         self.assertEqual(self.run_main()[0], 2)
         self.assertEqual(self.run_main("src/calc.py", "--all")[0], 2)

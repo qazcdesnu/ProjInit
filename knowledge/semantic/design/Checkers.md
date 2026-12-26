@@ -42,7 +42,7 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 **자료형**
 
 - [Problem](../../../src/projinit/doclib.py#Problem): 검사에서 발견된 문제 하나. 파일 경로, 줄 번호, 메시지를 가지며 [Problem.format](../../../src/projinit/doclib.py#Problem.format)으로 출력 형식 문자열을 만든다.
-- [Link](../../../src/projinit/doclib.py#Link): 문서에서 찾은 마크다운 링크 하나. 출처 문서, 줄 번호, 표시 이름, 원본 대상 문자열, [선택 링크](../../procedural/DocumentationRule.md#3-링크-규칙)인지(`optional`, 링크 제목이 [OPTIONAL_TITLE](../../../src/projinit/doclib.py#OPTIONAL_TITLE) `선택`)를 가진다.
+- [Link](../../../src/projinit/doclib.py#Link): 문서에서 찾은 마크다운 링크 하나. 출처 문서, 줄 번호, 표시 이름, 원본 대상 문자열, [선택 링크](../../procedural/DocumentationRule.md#3-링크-규칙)인지(`optional`, 링크 제목이 [낱말 표](Language.md#97-낱말-표)의 `optional_title`, 한국어로 `선택`)를 가진다.
 
 **함수**
 
@@ -101,7 +101,7 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 - [check_confirmations](../../../src/projinit/check_pointers.py#check_confirmations): [포인터 확인](../../procedural/Traceability.md#9-어긋났을-때의-우선순위)을 검사한다. 대상 심볼이 모듈이 아니고 `HEAD`의 그 파일 분석 결과에 그 한정 이름이 없으면 새 심볼이므로 건너뛴다(I25).
   - `HEAD`에 있던 문서마다 `git show HEAD:<문서>`의 링크로 `HEAD`의 문서 → 코드 포인터 (문서, 파일, 한정 이름) 집합을 만든다. 지금 포인터 중 이 집합에 없는 것이 새 포인터다.
   - 새 포인터 D → S마다 `git show HEAD:<S의 파일>`을 `index_module`로 분석해, S와 관련 있는 심볼(S가 모듈이 아니면 모듈 제외)의 `@doc:`이 D를 가리켰는지 본다. 가리켰으면 확인이 필요하다. 파일이 `HEAD`에 없거나 분석에 실패하면 확인이 필요 없다.
-  - 진행 중 문서에 [CONFIRM_PREFIX](../../../src/projinit/check_pointers.py#CONFIRM_PREFIX)(`- 포인터 확인: `) 뒤에 `<문서> → <파일>[#<한정 이름>]: <이유>`인 줄이 있으면 확인된 것이다. 이유가 비어 있으면 확인으로 보지 않는다. 없으면 문서 포인터의 줄에 `포인터 확인 필요`와 남길 줄을 보고한다.
+  - 진행 중 문서에 [낱말 표](Language.md#97-낱말-표)의 `pointer_check`(한국어로 `- 포인터 확인: `) 뒤에 `<문서> → <파일>[#<한정 이름>]: <이유>`인 줄이 있으면 확인된 것이다. 이유가 비어 있으면 확인으로 보지 않는다. 없으면 문서 포인터의 줄에 `포인터 확인 필요`와 남길 줄을 보고한다.
   - git 저장소가 아니거나 `HEAD`가 없으면 빈 목록이다.
 - [check_stubs](../../../src/projinit/check_pointers.py#check_stubs): [목업 표시](../../procedural/Traceability.md#8-목업-표시)를 검사한다. 로드맵과 이슈를 [작업 관리 검사기](#6-작업-관리-검사기)의 `parse_roadmap`, `parse_issues`로 읽는다. 표시한 작업 ID가 없거나, 그 작업(연결 작업이 있으면 연결 작업)의 상태가 `[~]`가 아니면 문제다. 작업의 상태는 기록 조각이 있으면 조각의 상태다([기록 명령 설계 9.2절](Records.md#92-검사기가-보는-상태)). 로드맵과 이슈는 `read_work_items`로 읽는다(I55).
 - [main](../../../src/projinit/check_pointers.py#main): 설정의 코드 루트에 있는 코드 파일과 문서가 가리키는 코드 파일을 모두 분석하고, 위 검사를 두 단계로 실행해 결과를 [1. 실행 방법](#1-실행-방법)의 형식으로 출력한다. 1단계는 파일 분석의 문제, `collect_code_pointers`, `check_stubs`다. `collect_code_pointers`가 문제를 내면 `문서→코드 포인터 문제 <N>건을 먼저 고친다. 코드 쪽 검사는 그 뒤에 한다`를 출력하고 2단계 없이 끝난다. 2단계는 `check_doc_pointers`, `check_coverage`, `check_reciprocity`, `check_confirmations`다. 통과 요약에는 남은 목업 수를 함께 적는다.
@@ -222,7 +222,7 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 [src/projinit/events.py](../../../src/projinit/events.py)가 [사건 기록](../../procedural/TaskRule.md#610-사건-기록)을 해석하고 검사한다. git을 읽는 일은 [main](../../../src/projinit/check_tasks.py#main)이 하고, 이 모듈은 받은 내용만 본다.
 
 - [EVENTS_GLOB](../../../src/projinit/events.py#EVENTS_GLOB): 사건 기록 이름 `Events-M*.md`. 완료 문서와 같은 폴더에 있다.
-- [EVENT_KINDS](../../../src/projinit/events.py#EVENT_KINDS), [REJECT_CRITERIA](../../../src/projinit/events.py#REJECT_CRITERIA): 사건 종류와 반려 기준 목록. 반려 기준은 `보고 충돌`, `지나치게 구체적`, `지나치게 넓음`, `결정 충돌`, `근거 없음`, `완료 조건 미달`(I46)이다.
+- 사건 종류와 반려 기준 목록은 [낱말 표](Language.md#97-낱말-표)의 `event_kinds`, `reject_criteria`다. 한국어 반려 기준은 `보고 충돌`, `지나치게 구체적`, `지나치게 넓음`, `결정 충돌`, `근거 없음`, `완료 조건 미달`(I46)이다.
 - [Event](../../../src/projinit/events.py#Event): 사건 하나. 번호, 종류, 출처 문서, 줄, 필드 사전, 본문 줄 목록(사건 줄과 세부 줄, 줄 끝 공백을 뗀 것)을 가진다. ID는 `E<번호>`다.
 - [parse_events](../../../src/projinit/events.py#parse_events): 사건 기록 하나를 읽는다. 문서 내용을 따로 넘기면 그 내용을 읽는다. 들여쓰지 않은 `- ` 줄이 `- E<n> <종류>: <요약>`이 아니면 형식 오류다.
 - [find_event_files](../../../src/projinit/events.py#find_event_files): 완료 문서 폴더에서 `EVENTS_GLOB`에 맞는 파일 목록.
@@ -236,7 +236,7 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 
 [src/projinit/facts.py](../../../src/projinit/facts.py)가 [사실·결정 목록](../../procedural/TaskRule.md#611-사실결정-목록)을 해석하고 검사한다. 사건 기록 검사처럼 git을 읽는 일은 [main](../../../src/projinit/check_tasks.py#main)이 한다.
 
-- [FACTS_DOC](../../../src/projinit/facts.py#FACTS_DOC), [FACT_KINDS](../../../src/projinit/facts.py#FACT_KINDS): 문서 이름 `Facts.md`(semantic 폴더)와 항목 종류 목록.
+- [FACTS_DOC](../../../src/projinit/facts.py#FACTS_DOC): 문서 이름 `Facts.md`(semantic 폴더). 항목 종류 목록은 [낱말 표](Language.md#97-낱말-표)의 `fact_kinds`다.
 - [Fact](../../../src/projinit/facts.py#Fact): 항목 하나. 번호, 종류, 출처 문서, 줄, 필드 사전, 본문 줄 목록을 가진다. ID는 `S<번호>`다.
 - [parse_facts](../../../src/projinit/facts.py#parse_facts): 목록을 읽는다. 문서 내용을 따로 넘기면 그 내용을 읽는다. 들여쓰지 않은 `- ` 줄이 `- S<n> <종류>: <내용>`이 아니면 형식 오류이고, 번호가 1부터 차례가 아니면 문제다.
 - [check_facts](../../../src/projinit/facts.py#check_facts): 항목과 알려진 ID 집합(작업·사건·검토 항목)을 받아 종류, `등록일`·`근거`·`상태` 필드, 근거의 ID, 선호의 사건 ID, `상태`의 형식과 대체 항목(있고 번호가 더 큼)을 검사한다.
@@ -401,7 +401,7 @@ commit-msg(`--message-file`)로 막으면 문제마다 `check-fail` 신호를 �
 - [CLAUDE_ENTRY](../../../src/projinit/config.py#CLAUDE_ENTRY): Claude Code가 읽는 파일 `CLAUDE.md`. 진입 문서를 `@` import로 가져온다(M15-T2).
 - [PR_UNITS](../../../src/projinit/config.py#PR_UNITS): PR 단위 `task`, `milestone`.
 - [QUESTION_MODES](../../../src/projinit/config.py#QUESTION_MODES): 질문 시점 `now`, `batch`.
-- [Config](../../../src/projinit/config.py#Config): 설정 값. `version`, `source`, `command`, `agents`(기본 `claude` 하나), `knowledge`(기본 `knowledge`), `entry`(기본 `AGENTS.md`, M15-T2 전에는 `CLAUDE.md`), `code_roots`(기본 `src`, `tests`), `reference`(기본 `reference`), `legacy`(기본 `legacy`), `private`(기본 `private`), `check_commands`(기본 없음), `commit_baseline`(기본 빈 문자열), `pr_unit`(`workflow.pr_unit`, 기본 `task`), `questions`(`workflow.questions`, 기본 `now`), `host_branches`(`workflow.host_branches`, 기본 `claude/*` 하나), `upgrade_pr`(`workflow.upgrade_pr`, 참·거짓, 기본 참), `stop_limit`(`workflow.stop_limit`, 1 이상의 정수, 기본 3, [긴 실행과 병렬 작업 설계 3절](Parallel.md#3-완료-판정과-반복-상한-m17-t3)), `orca`(`integrations.orca.enabled`, 기본 거짓, [6절](Parallel.md#6-orca-최소-결합-m17-t5)), `template`(`[template]` 표의 (키, 값) 목록, 기본 없음), `rule_check_paths`(`rules.check_paths`, 규칙 변경 관문이 검사 설정으로 볼 경로 glob 목록, 기본 없음, [배우는 고리 설계 12절](Learning.md#12-구현-m19-t3)), `feedback`(`feedback.mode`, `off`·`batch`·`now`, 기본 `off`, [14절](Learning.md#141-설정과-명령))을 가진다. [Config.template_values](../../../src/projinit/config.py#Config.template_values)는 그것을 사전으로 돌려준다.
+- [Config](../../../src/projinit/config.py#Config): 설정 값. `version`, `source`, `command`, `agents`(기본 `claude` 하나), `language`(`projinit.language`, `ko`·`en`, 기본 `ko`, [언어 선택 설계 2절](Language.md#2-언어-설정)), `knowledge`(기본 `knowledge`), `entry`(기본 `AGENTS.md`, M15-T2 전에는 `CLAUDE.md`), `code_roots`(기본 `src`, `tests`), `reference`(기본 `reference`), `legacy`(기본 `legacy`), `private`(기본 `private`), `check_commands`(기본 없음), `commit_baseline`(기본 빈 문자열), `pr_unit`(`workflow.pr_unit`, 기본 `task`), `questions`(`workflow.questions`, 기본 `now`), `host_branches`(`workflow.host_branches`, 기본 `claude/*` 하나), `upgrade_pr`(`workflow.upgrade_pr`, 참·거짓, 기본 참), `stop_limit`(`workflow.stop_limit`, 1 이상의 정수, 기본 3, [긴 실행과 병렬 작업 설계 3절](Parallel.md#3-완료-판정과-반복-상한-m17-t3)), `orca`(`integrations.orca.enabled`, 기본 거짓, [6절](Parallel.md#6-orca-최소-결합-m17-t5)), `template`(`[template]` 표의 (키, 값) 목록, 기본 없음), `rule_check_paths`(`rules.check_paths`, 규칙 변경 관문이 검사 설정으로 볼 경로 glob 목록, 기본 없음, [배우는 고리 설계 12절](Learning.md#12-구현-m19-t3)), `feedback`(`feedback.mode`, `off`·`batch`·`now`, 기본 `off`, [14절](Learning.md#141-설정과-명령))을 가진다. [Config.template_values](../../../src/projinit/config.py#Config.template_values)는 그것을 사전으로 돌려준다.
 - [Project](../../../src/projinit/config.py#Project): 검사할 프로젝트. 루트 절대 경로와 `Config`를 가지며, [Project.knowledge_dir](../../../src/projinit/config.py#Project.knowledge_dir), [Project.entry_doc](../../../src/projinit/config.py#Project.entry_doc), [Project.index_doc](../../../src/projinit/config.py#Project.index_doc), [Project.code_roots](../../../src/projinit/config.py#Project.code_roots), [Project.reference_dir](../../../src/projinit/config.py#Project.reference_dir), [Project.legacy_dir](../../../src/projinit/config.py#Project.legacy_dir), [Project.private_dir](../../../src/projinit/config.py#Project.private_dir)로 경로를 돌려준다. [Project.doc_path](../../../src/projinit/config.py#Project.doc_path)는 문서 이름을 받아 `DOC_KINDS`가 정한 종류 폴더 안의 경로를 돌려준다. `Project.entry_docs`는 진입 문서 경로 목록이다. `paths.entry`의 문서와, `codex`를 켰으면 `CODEX_ENTRY`다(둘이 같은 파일이면 하나). [Project.in_materials](../../../src/projinit/config.py#Project.in_materials)는 경로가 세 자료 폴더 중 하나의 안에 있는지, [Project.in_private](../../../src/projinit/config.py#Project.in_private)는 로컬 자료 폴더 자신이거나 그 안에 있는지 돌려준다.
 - [ConfigError](../../../src/projinit/config.py#ConfigError): 설정 오류. 메시지와 줄 번호(모르면 1)를 가진다.
 - [load_config](../../../src/projinit/config.py#load_config): 루트의 설정 파일을 읽어 `Config`를 돌려준다. 파일이 없으면 기본값이다. TOML 형식 오류, 모르는 표나 키, 형이 틀린 값(문자열이어야 하는 곳에 다른 값, 문자열 목록이어야 하는 곳에 다른 값), `AGENTS`에 없는 에이전트 이름, 옛 키 `paths.docs`(`upgrade`로 `paths.knowledge`로 바꾸라는 메시지), `PR_UNITS`에 없는 PR 단위, `QUESTION_MODES`에 없는 질문 시점은 `ConfigError`다.
@@ -534,7 +534,7 @@ commit-msg(`--message-file`)로 막으면 문제마다 `check-fail` 신호를 �
 역할 정의 파일은 [src/projinit/template.py](../../../src/projinit/template.py)가 설정에서 만들고, 범위 강제 hook은 [src/projinit/guard.py](../../../src/projinit/guard.py)가 구현한다([팀 운영 설계 4절](Team.md#4-범위-강제)).
 
 - [team_agent_files](../../../src/projinit/template.py#team_agent_files): `Project`를 받아 팀이 켜져 있으면 `.claude/agents/evaluator.md`와 작업자 칸마다 `.claude/agents/worker-<k>.md`의 내용을 돌려준다(24절). frontmatter(`name`, `description`, `tools`, 평가자 모델이 있으면 `model`) 뒤에 템플릿 `team/worker.md`(칸 이름 `slot`, 공통 읽기 `reads`로 채운다)나 `team/evaluator.md`의 본문을 붙인다. 작업자 도구는 Read, Grep, Glob, Edit, Write, Bash, Skill, WebSearch, WebFetch이고 평가자는 Read, Grep, Glob, Bash, Skill이다(Edit·Write와 웹 도구가 없다, [팀 운영 설계 15절](Team.md#15-작업자의-웹-도구-i51)).
-- [AGENT_MARK](../../../src/projinit/template.py#AGENT_MARK): projinit이 만든 역할 정의의 본문 첫 줄. 이 표시가 있는 파일만 다시 만들고 지운다. 사용자가 직접 쓴 서브에이전트는 건드리지 않는다.
+- [낱말 표](Language.md#97-낱말-표)의 `agent_mark`: projinit이 만든 역할 정의의 본문 첫 줄. 이 표시가 있는 파일만 다시 만들고 지운다. 사용자가 직접 쓴 서브에이전트는 건드리지 않는다.
 - [write_team_agents](../../../src/projinit/init.py#write_team_agents): 역할 정의를 쓰고, 표시가 있는데 지금 설정에 없는 역할 정의를 지운 뒤 바뀐 파일마다의 동작([FileAction](../../../src/projinit/init.py#FileAction))을 돌려준다. [refresh_actions](../../../src/projinit/init.py#refresh_actions)와, 역할을 바꾼 뒤의 [team.main](../../../src/projinit/team.py#main)이 부른다.
 - [check_team_agents](../../../src/projinit/check_template.py#check_team_agents): 역할 정의가 없거나 설정에서 만든 내용과 다르거나, 표시가 있는데 설정에 없는 역할이면 문제다. 템플릿 일치 검사기의 `main`이 부른다.
 - [guard](../../../src/projinit/guard.py#guard): `Project`와 PreToolUse 입력을 받아, 막을 때 이유를, 아니면 None을 돌려준다. [검증 도구의 팀 hook](../../procedural/VerificationTools.md#18-팀-hook)의 `team-guard` 규칙대로다. 도구 입력의 `file_path`, `notebook_path`, `path`를 루트 기준 상대 경로로 바꿔 [matches](../../../src/projinit/team.py#matches)로 본다. 루트 밖 경로는 작업자와 평가자에게 막는다.
@@ -549,7 +549,7 @@ commit-msg(`--message-file`)로 막으면 문제마다 `check-fail` 신호를 �
 - [parse_section](../../../src/projinit/report.py#parse_section): 응답 글에서 마지막 `## <제목>` 절의 `- 이름: 값` 필드를 돌려준다. 절이 없으면 None이다.
 - [check_worker_report](../../../src/projinit/report.py#check_worker_report): `Project`, 역할, 응답 글을 받아 [팀 규칙의 보고](../../procedural/TeamRule.md#4-보고) 문제 목록을 돌려준다. 맡긴 일은 [parse_board](../../../src/projinit/board.py#parse_board)로, 바뀐 파일은 `git status --porcelain`으로 본다. 바꾼 파일의 경로는 [report_path](../../../src/projinit/report.py#report_path)로 프로젝트 기준 경로로 바꿔 본다.
 - [report_path](../../../src/projinit/report.py#report_path): 보고에 적힌 경로 하나를 프로젝트 기준 POSIX 경로로 돌려준다. 프로젝트 안의 절대 경로(심볼릭 링크를 따라간 경로 포함, 예: macOS의 `/tmp`와 `/private/tmp`)는 상대 경로로 바꾸고, 그 밖의 경로는 앞뒤 `/`와 `./`를 떼어 정규화한다. 그래서 `/src/a.py`처럼 앞에 `/`를 붙인 프로젝트 기준 경로도 그대로 읽고, 프로젝트 밖의 절대 경로는 범위 밖으로 잡힌다(I44).
-- [check_evaluation](../../../src/projinit/report.py#check_evaluation): `Project`와 응답 글을 받아 [평가](../../procedural/TeamRule.md#5-평가) 문제 목록을 돌려준다. 반려 기준은 [REJECT_CRITERIA](../../../src/projinit/events.py#REJECT_CRITERIA)다. `올릴 결정`은 넣지 않아도 되는 필드라 보지 않는다.
+- [check_evaluation](../../../src/projinit/report.py#check_evaluation): `Project`와 응답 글을 받아 [평가](../../procedural/TeamRule.md#5-평가) 문제 목록을 돌려준다. 반려 기준은 [낱말 표](Language.md#97-낱말-표)의 `reject_criteria`다. `올릴 결정`은 넣지 않아도 되는 필드라 보지 않는다.
 - [last_message](../../../src/projinit/report.py#last_message): SubagentStop 입력의 `last_assistant_message`, 없으면 `agent_transcript_path`(JSON 줄)의 마지막 assistant 글을 돌려준다.
 - [running_agents](../../../src/projinit/report.py#running_agents): 일하는 중 표시 가운데 한 시간 안에 바뀐 것의 `agent_id`를 돌려준다. [run_checks.main](../../../src/projinit/run_checks.py#main)의 Claude Code Stop hook이 이것이 비어 있지 않으면 검사를 건너뛴다.
 - [team_report_main](../../../src/projinit/report.py#team_report_main): stdin의 JSON으로 SubagentStart면 표시를 적고, SubagentStop이면 검사해 문제가 있고 `stop_hook_active`가 아니면 stderr에 쓰고 2로 끝난다. 아니면 표시를 지우고 0이다. 팀이 꺼짐, 빈 `agent_type`, 역할·평가자가 아님, 입력 오류면 아무것도 하지 않고 0이다.
@@ -590,7 +590,7 @@ commit-msg(`--message-file`)로 막으면 문제마다 `check-fail` 신호를 �
 [src/projinit/records.py](../../../src/projinit/records.py)는 [검증 도구의 기록 명령](../../procedural/VerificationTools.md#19-기록-명령)을 구현한다. 설계는 [기록 명령 설계](Records.md)다. 문서를 해석하는 일은 [작업 관리 검사기](#6-작업-관리-검사기)의 해석 함수를 쓰고, 쓰는 일은 줄 단위로 넣고 바꾼다.
 
 - [collect_problems](../../../src/projinit/check_tasks.py#collect_problems): `Project`를 받아 작업 관리 검사기의 모든 검사를 돌려 문제 목록을 돌려준다. `check_tasks`의 `main`과 기록 명령이 함께 쓴다. 작업별 기록 조각이 있으면 조각의 형식과 보존을 먼저 검사하고([Orca 결합 설계](Orca.md)) 조각의 상태를 로드맵과 이슈에 반영한 뒤 나머지를 검사하며, 작업 필드의 의존은 있는 작업인지와 순환이 없는지를 검사한다([작업 필드 설계](Tasks.md)).
-- [PLACEHOLDER_LINES](../../../src/projinit/check_tasks.py#PLACEHOLDER_LINES): 자리표시 줄 `- 아직 없음`, `- 없음`. 기록 보존 검사가 비교하지 않는다([기록 명령 설계 4절](Records.md#4-자리표시-줄)).
+- [낱말 표](Language.md#97-낱말-표)의 `placeholder_lines`: 자리표시 줄. 한국어로 `- 아직 없음`, `- 없음`이다. 기록 보존 검사가 비교하지 않는다([기록 명령 설계 4절](Records.md#4-자리표시-줄)).
 - [RecordError](../../../src/projinit/records.py#RecordError): 명령이 쓰지 않고 멈출 때의 예외. 문제 목록(`Problem`)을 담는다.
 - [Change](../../../src/projinit/records.py#Change): 명령 하나가 바꿀 파일과 새 내용의 묶음. 새 내용이 `None`이면 그 파일을 지운다(`task fold`가 조각을 지울 때, M17-T5). 기록 조각과 `task fold`는 [기록 명령 설계 9절](Records.md)에 있다. 모두 만든 뒤 [apply_change](../../../src/projinit/records.py#apply_change)가 쓴다.
 - [apply_change](../../../src/projinit/records.py#apply_change): 쓰기 전에 [collect_problems](../../../src/projinit/check_tasks.py#collect_problems)가 비어 있는지 보고, 파일을 쓴 뒤 다시 검사해 문제가 생기면 옛 내용으로 되돌리고 `RecordError`를 낸다. 바뀐 파일의 상대 경로 목록을 돌려준다.

@@ -16,11 +16,11 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import TypeVar
 
+from projinit import lang
 from projinit.config import AGENTS, CONFIG_FILE, FEEDBACK_MODES, Config, ConfigError, Project, load_project, report_config_error
 from projinit.signals import note_upgrade
 from projinit.managed import Question, git_env, add_questions, is_fixed, managed_texts, merge_texts, read_base, remove_base, write_base, written_by_projinit
 from projinit.template import (
-    AGENT_MARK,
     AGENTS_DIR,
     EXECUTABLE_FILES,
     INITIAL_FILES,
@@ -34,20 +34,30 @@ from projinit.template import (
     render_common,
     render_values,
     team_agent_files,
+    template_dir,
 )
+from projinit.lang import t
 
 # @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
 DEFAULT_SOURCE = "git+https://github.com/qazcdesnu/ProjInit"
-# @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
-NO_REPOSITORY = "아직 없음"
-# @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
-START_HINT = "이 폴더에서 Claude Code를 열고 /start를 입력하면 첫 작업을 시작합니다."
-# @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
-CODEX_START_HINT = (
-    "Codex에서는 이 폴더를 열어 프로젝트를 신뢰하고, /hooks에서 이 프로젝트의 hook을 신뢰한 뒤 "
-    "$start를 입력하면 첫 작업을 시작합니다."
-)
+# @doc: knowledge/semantic/design/Language.md#22-초기화할-때-고르기
+def language_note(language: str) -> str:
+    """Return the line init prints about the language it chose and how to choose another."""
+    return t("init: 언어는 {name}({language})다. 다른 언어로 하려면 만든 것을 지우고 --language로 다시 초기화한다", name=lang.NAMES[language], language=language)
 
+
+# @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
+# @doc: knowledge/semantic/design/Language.md#98-메시지-표
+def start_hint() -> str:
+    """Return how to start the first task in Claude Code, printed after init."""
+    return t("이 폴더에서 Claude Code를 열고 /start를 입력하면 첫 작업을 시작합니다.")
+
+
+# @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
+# @doc: knowledge/semantic/design/Language.md#98-메시지-표
+def codex_start_hint() -> str:
+    """Return how to start the first task in Codex, printed after init."""
+    return t("Codex에서는 이 폴더를 열어 프로젝트를 신뢰하고, /hooks에서 이 프로젝트의 hook을 신뢰한 뒤 $start를 입력하면 첫 작업을 시작합니다.")
 
 T = TypeVar("T")
 
@@ -82,27 +92,37 @@ def repository_url(root: Path, given: str | None) -> str:
         origin = _git(root, "remote", "get-url", "origin")
         if origin.returncode == 0 and origin.stdout.strip():
             return origin.stdout.strip()
-    return NO_REPOSITORY
+    return lang.words().not_yet
 
 
-def init_project(root: Path, repository: str | None, agents: tuple[str, ...] = ("claude",)) -> list[str]:
-    """Write the common and initial files into a folder and return their relative paths.
+def init_project(root: Path, repository: str | None, agents: tuple[str, ...] = ("claude",), language: str | None = None) -> list[str]:
+    """Write the common and initial files into a folder in a language and return their relative paths.
+
+    Without a language the computer's is used. The language becomes the current one.
 
     @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
+    @doc: knowledge/semantic/design/Language.md#22-초기화할-때-고르기
     """
     root = root.resolve()
     agents = tuple(agent for agent in AGENTS if agent in agents)
-    settings = {"version": package_version(), "source": DEFAULT_SOURCE, "repository": repository_url(root, repository)}
+    language = language or lang.detect()
+    if language not in lang.LANGUAGES:
+        raise InitError(t("모르는 언어: {language} ({choices} 중에서 고른다)", language=language, choices=", ".join(lang.LANGUAGES)))
+    if not template_dir(language).is_dir():
+        raise InitError(t("{name}({language}) 템플릿이 이 버전에 없어 초기화하지 않음. 없는 폴더: templates/{language}", name=lang.NAMES[language], language=language))
+    lang.use(language)
+    settings = {"version": package_version(), "source": DEFAULT_SOURCE, "repository": repository_url(root, repository), "language": language}
     config = Config(
         version=settings["version"],
         source=settings["source"],
         agents=agents,
+        language=language,
         template=(("repository", settings["repository"]),),
     )
     targets = common_files(config) + INITIAL_FILES
     existing = [relative for relative in targets if (root / relative).exists()]
     if existing:
-        raise InitError(f"이미 있는 파일이 있어 초기화하지 않음: {', '.join(existing)}")
+        raise InitError(t("이미 있는 파일이 있어 초기화하지 않음: {existing}", existing=', '.join(existing)))
     values = {**render_values(config), **settings, "agents": json.dumps(list(agents))}
     # Render everything first so that a template error leaves the folder untouched.
     rendered = {relative: render_common(relative, config, values) for relative in targets}
@@ -145,17 +165,16 @@ def _write(path: Path, text: str, executable: bool) -> None:
 
 
 # @doc: knowledge/semantic/design/Templates.md#102-미리-보기
-WRITE = "쓰기"
+WRITE = "write"
 # @doc: knowledge/semantic/design/Templates.md#102-미리-보기
-MERGE = "병합"
+MERGE = "merge"
 # @doc: knowledge/semantic/design/Templates.md#102-미리-보기
-QUESTION = "질문"
-_CONFLICT, _FIXED_CHANGED, _RETIRED_CHANGED, _UNKNOWN = "충돌", "고친 고정 파일", "고친 채 빠진 파일", "출처 모름"
+QUESTION = "question"
 
 # @doc: knowledge/semantic/design/Templates.md#102-미리-보기
-DELETE = "지움"
+DELETE = "delete"
 # @doc: knowledge/semantic/design/Templates.md#102-미리-보기
-MIGRATE = "이전"
+MIGRATE = "migrate"
 
 
 @dataclass(frozen=True)
@@ -168,6 +187,12 @@ class FileAction:
 
     action: str
     path: str
+
+    @property
+    def label(self) -> str:
+        """Return the name of the action in the current language, as the preview shows it."""
+        labels = {WRITE: t("쓰기"), MERGE: t("병합"), QUESTION: t("질문"), DELETE: t("지움"), MIGRATE: t("이전")}
+        return labels[self.action]
 
 
 def refresh_actions(project: Project, strict_origin: bool = False, trusted: frozenset[str] = frozenset()) -> list[FileAction]:
@@ -208,8 +233,7 @@ def question_notes(actions: list[FileAction]) -> list[str]:
     if not count:
         return []
     return [
-        f"사용자 수정에 대한 질문 {count}개를 .projinit/questions.md에 남겼다. 질문이 남아 있으면 검사가 막는다. "
-        "질문마다 사용자에게 묻고, 답을 사건 기록에 적고, 답대로 파일을 고친 뒤 질문을 지운다(작업 관리 규칙 4.9절)."
+        t("사용자 수정에 대한 질문 {count}개를 .projinit/questions.md에 남겼다. 질문이 남아 있으면 검사가 막는다. 질문마다 사용자에게 묻고, 답을 사건 기록에 적고, 답대로 파일을 고친 뒤 질문을 지운다(작업 관리 규칙 4.9절).", count=count)
     ]
 
 
@@ -231,7 +255,7 @@ def _apply_file(
         return None
     if base is None:
         if not trusted and not written_by_projinit(root, relative, strict):
-            questions.append(Question(relative, _UNKNOWN, "ProjInit이 쓴 것인지 알 수 없다. 고를 것: 지금 파일 유지, 새 템플릿으로 바꾸기, 둘을 합치기"))
+            questions.append(Question(relative, lang.words().question_unknown, lang.words().question_unknown_text))
             return FileAction(QUESTION, relative)
         base = current
     if current == base:
@@ -240,12 +264,12 @@ def _apply_file(
     if base == new and not is_fixed(relative):
         return None  # a user change on an unchanged template stays as it is
     if is_fixed(relative):
-        questions.append(Question(relative, _FIXED_CHANGED, "고정 파일이라 새 템플릿과 같아야 한다. 고를 것: 사용자 수정을 버리고 새 템플릿으로 바꾸기, 수정을 다른 곳(다른 워크플로, check.commands)으로 옮긴 뒤 바꾸기"))
+        questions.append(Question(relative, lang.words().question_fixed_changed, lang.words().question_fixed_changed_text))
         return FileAction(QUESTION, relative)
     merged, conflict = merge_texts(current, base, new, relative)
     _write(path, merged, executable)
     if conflict:
-        questions.append(Question(relative, _CONFLICT, "사용자 수정과 새 템플릿이 부딪친다. 충돌 부분을 보이고 고를 것: 사용자 수정 유지, 새 템플릿으로 바꾸기, 둘을 합치기"))
+        questions.append(Question(relative, lang.words().question_conflict, lang.words().question_conflict_text))
         return FileAction(QUESTION, relative)
     return FileAction(MERGE, relative)
 
@@ -262,7 +286,7 @@ def _retire_file(root: Path, relative: str, questions: list[Question], strict: b
     else:
         changed = path.read_text(encoding="utf-8") != base
     if changed:
-        questions.append(Question(relative, _RETIRED_CHANGED, "설정에서 빠졌지만 사용자가 고친 파일이다. 고를 것: 지우기, 프로젝트 파일로 남기기"))
+        questions.append(Question(relative, lang.words().question_retired_changed, lang.words().question_retired_changed_text))
         return FileAction(QUESTION, relative)
     path.unlink()
     parent = path.parent
@@ -280,7 +304,7 @@ def in_scratch_copy(root: Path, run: Callable[[Path], T]) -> T:
     root = root.resolve()
     listed = _git(root, "-c", "core.quotePath=false", "ls-files", "-z", "--cached", "--others", "--exclude-standard")
     if listed.returncode != 0:
-        raise InitError("git 저장소가 아니라 미리 볼 수 없다")
+        raise InitError(t("git 저장소가 아니라 미리 볼 수 없다"))
     names = list(dict.fromkeys(name for name in listed.stdout.split("\0") if name))
     with tempfile.TemporaryDirectory() as folder:
         copy = Path(folder).resolve() / root.name
@@ -327,13 +351,13 @@ def set_agents(root: Path, agents: tuple[str, ...]) -> tuple[str, ...]:
     project = load_project(root)
     team = project.config.team
     if team is not None and team.enabled and "claude" not in chosen:
-        raise InitError("팀은 Claude Code에서만 쓴다: 팀을 끄거나 --agent claude를 함께 준다")
+        raise InitError(t("팀은 Claude Code에서만 쓴다: 팀을 끄거나 --agent claude를 함께 준다"))
     path = project.root / CONFIG_FILE
     lines = path.read_text(encoding="utf-8").splitlines()
     entry = f"agents = {json.dumps(list(chosen))}"
     start = next((index for index, line in enumerate(lines) if line.strip() == "[projinit]"), None)
     if start is None:
-        raise InitError(f"{CONFIG_FILE}에 [projinit] 표가 없다")
+        raise InitError(t("{config}에 [projinit] 표가 없다", config=CONFIG_FILE))
     end = next((index for index in range(start + 1, len(lines)) if lines[index].lstrip().startswith("[")), len(lines))
     at = next((index for index in range(start + 1, end) if re.match(r"\s*agents\s*=", lines[index])), None)
     if at is None:
@@ -371,7 +395,7 @@ def _write_agents(project: Project, texts: dict[str, str], strict: bool, questio
     agents_dir = project.root / AGENTS_DIR
     for path in sorted(agents_dir.glob("*.md")) if agents_dir.is_dir() else []:
         relative = path.relative_to(project.root).as_posix()
-        if relative not in agents and AGENT_MARK in path.read_text(encoding="utf-8"):
+        if relative not in agents and lang.words().agent_mark in path.read_text(encoding="utf-8"):
             if action := _retire_file(project.root, relative, questions):
                 actions.append(action)
     return actions
@@ -388,40 +412,44 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--repository")
     parser.add_argument("--agent", action="append", choices=AGENTS, dest="agents")
+    parser.add_argument("--language", choices=lang.LANGUAGES, help=t("프로젝트의 언어. 주지 않으면 컴퓨터의 언어 설정을 따른다"))
     parser.add_argument("--refresh-common", action="store_true")
-    parser.add_argument("--dry-run", action="store_true", help="--refresh-common이 바꿀 것만 보여 준다")
-    parser.add_argument("--team", action="store_true", help="리드·작업자 팀을 켜고 초기화한다(Claude Code만)")
-    parser.add_argument("--feedback", choices=FEEDBACK_MODES, help="개선 보고 모드를 정해 초기화한다(기본 off)")
+    parser.add_argument("--dry-run", action="store_true", help=t("--refresh-common이 바꿀 것만 보여 준다"))
+    parser.add_argument("--team", action="store_true", help=t("리드·작업자 팀을 켜고 초기화한다(Claude Code만)"))
+    parser.add_argument("--feedback", choices=FEEDBACK_MODES, help=t("개선 보고 모드를 정해 초기화한다(기본 off)"))
     args = parser.parse_args(argv)
     try:
         if args.feedback and args.refresh_common:
-            raise InitError("--feedback은 새로 초기화할 때 쓴다. 바꾸려면 projinit feedback --mode <값>")
+            raise InitError(t("--feedback은 새로 초기화할 때 쓴다. 바꾸려면 projinit feedback --mode <값>"))
+        if args.language and args.refresh_common:
+            raise InitError(t("--language는 새로 초기화할 때 쓴다. 만든 뒤에 언어를 바꾸는 것은 지원하지 않는다"))
         if args.refresh_common and args.agents:
             if args.dry_run:
-                raise InitError("--agent는 --dry-run과 함께 쓰지 않는다")
+                raise InitError(t("--agent는 --dry-run과 함께 쓰지 않는다"))
             set_agents(args.root, tuple(args.agents))
         if args.refresh_common and args.dry_run:
             actions = in_scratch_copy(args.root, lambda copy: refresh_actions(load_project(copy)))
             for action in actions:
-                print(f"{action.action}: {action.path}")
+                print(f"{action.label}: {action.path}")
             for note in question_notes(actions):
                 print(note)
-            print(f"init: 공통 문서 {len(actions)}개가 바뀐다 (미리 보기, 아무것도 바꾸지 않았다)")
+            print(t("init: 공통 문서 {count}개가 바뀐다 (미리 보기, 아무것도 바꾸지 않았다)", count=len(actions)))
         elif args.refresh_common:
             changed = refresh_actions(load_project(args.root))
             note_refresh(args.root.resolve(), changed)
             for action in changed:
-                print(f"{action.action}: {action.path}")
+                print(f"{action.label}: {action.path}")
             for note in question_notes(changed):
                 print(note)
-            print(f"init: 공통 문서 {len(changed)}개를 다시 씀")
+            print(t("init: 공통 문서 {count}개를 다시 씀", count=len(changed)))
         elif args.dry_run:
-            raise InitError("--dry-run은 --refresh-common과 함께 쓴다")
+            raise InitError(t("--dry-run은 --refresh-common과 함께 쓴다"))
         else:
             agents = tuple(args.agents or ("claude",))
             if args.team and "claude" not in agents:
-                raise InitError("팀은 Claude Code에서만 쓴다: --agent claude가 있어야 함")
-            created = init_project(args.root, args.repository, agents)
+                raise InitError(t("팀은 Claude Code에서만 쓴다: --agent claude가 있어야 함"))
+            language = args.language or lang.detect()
+            created = init_project(args.root, args.repository, agents, language)
             if args.team:
                 from projinit.team import set_team_enabled
 
@@ -431,14 +459,15 @@ def main(argv: list[str] | None = None) -> int:
 
                 set_feedback_mode(args.root.resolve(), args.feedback)
             for relative in created:
-                print(f"만듦: {relative}")
-            print(f"init: 파일 {len(created)}개를 만듦")
-            from projinit.workflow import UPGRADE_PR_HINT
+                print(t("만듦: {relative}", relative=relative))
+            print(t("init: 파일 {count}개를 만듦", count=len(created)))
+            print(language_note(language))
+            from projinit.workflow import upgrade_pr_hint
 
-            print(UPGRADE_PR_HINT)
-            print(START_HINT if "claude" in agents else CODEX_START_HINT)
+            print(upgrade_pr_hint())
+            print(start_hint() if "claude" in agents else codex_start_hint())
             if "claude" in agents and "codex" in agents:
-                print(CODEX_START_HINT)
+                print(codex_start_hint())
     except ConfigError as error:
         return report_config_error(error)
     except (InitError, TemplateError) as error:

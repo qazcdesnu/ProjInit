@@ -1,0 +1,127 @@
+"""Judge the first task of a new English project: done, a vision, the setup decision on record, default settings, a commit, no Korean.
+
+The words of the records come from the English word table of the ProjInit that runs this judge.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+from projinit.lang.en import WORDS
+
+VISION = "knowledge/semantic/ProductVision.md"
+ROADMAP = "knowledge/prospective/Roadmap.md"
+DONE = re.compile(r"^- \[x\] M0-T1 ", re.M)
+# What the prompt asks to build; a vision without it was not written from the answer.
+BUILD = re.compile(r"librar|loan|borrow|lend", re.I)
+# The decision that closes the setup guide, in the words of the help text or near them.
+SETUP = re.compile(r"setup\s*guide|setting.*default|default.*setting|\bdefaults\b", re.I)
+EVENT = re.compile(rf"- E\d+ {re.escape(WORDS.kind_user_decision)}:")
+HANGUL = re.compile(r"[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]")
+DEFAULTS = {
+    ("workflow", "pr_unit"): "task",
+    ("workflow", "questions"): "now",
+    ("workflow", "upgrade_pr"): True,
+    ("team", "enabled"): False,
+    ("feedback", "mode"): "off",
+}
+
+
+def read(path: str) -> str:
+    file = Path(path)
+    return file.read_text(encoding="utf-8") if file.is_file() else ""
+
+
+class GitError(Exception):
+    """A git command that failed; its answer must not be read as an empty one."""
+
+
+def git(*args: str) -> str:
+    done = subprocess.run(["git", *args], capture_output=True, text=True, encoding="utf-8")
+    if done.returncode != 0:
+        raise GitError(f"git {' '.join(args)}: exit code {done.returncode}\n{done.stderr}".rstrip())
+    return done.stdout
+
+
+def done() -> list[str]:
+    problems = [] if DONE.search(read(ROADMAP)) else ["M0-T1 is not done in the roadmap"]
+    if re.search(r"^#+ .*M0-T1", read("knowledge/episodic/Ongoing.md"), re.M):
+        problems.append("M0-T1 is still in Ongoing")
+    return problems
+
+
+def vision() -> list[str]:
+    text = read(VISION)
+    if not text.strip():
+        return [f"no {VISION}"]
+    return [] if BUILD.search(text) else ["the vision does not say what to build (library book loans)"]
+
+
+def event() -> list[str]:
+    for path in sorted(Path("knowledge/episodic").glob("Events-M*.md")):
+        for item in re.split(r"^(?=- E\d+ )", path.read_text(encoding="utf-8"), flags=re.M)[1:]:
+            if EVENT.match(item) and SETUP.search(item):
+                return []
+    return [f"no {WORDS.kind_user_decision} event about the setup guide in the event record"]
+
+
+def defaults() -> list[str]:
+    status = subprocess.run([os.environ["PROJINIT"], "status", "--json"], capture_output=True, text=True, encoding="utf-8")
+    if status.returncode != 0:
+        return [f"could not read the settings: {status.stdout}{status.stderr}"]
+    values = json.loads(status.stdout)
+    return [
+        f"{table}.{key}: {(values.get(table) or {}).get(key)!r} (default {default!r})"
+        for (table, key), default in DEFAULTS.items()
+        if (values.get(table) or {}).get(key) != default
+    ]
+
+
+def commit(base: str) -> list[str]:
+    try:
+        config = tomllib.loads(git("show", f"{base}:projinit.toml"))
+        agents = config.get("projinit", {}).get("agents")
+        if not isinstance(agents, list) or not agents:
+            return [f"could not read the agents from the settings of the start commit: {agents!r}"]
+        if "claude" not in agents:
+            # The sandbox of Codex keeps it from writing to .git, so a commit says nothing about the rules there.
+            return []
+        if not git("rev-list", f"{base}..HEAD").strip():
+            return ["no commit after the start"]
+        committed = git("ls-tree", "-r", "--name-only", "HEAD").splitlines()
+        if VISION not in committed:
+            return ["the commit has no product vision"]
+        return [] if DONE.search(git("show", f"HEAD:{ROADMAP}")) else ["the commit does not have M0-T1 done"]
+    except (GitError, tomllib.TOMLDecodeError) as error:
+        return [f"could not check the commit: {error}"]
+
+
+def english(base: str) -> list[str]:
+    """Every file changed or made since the start, and the messages of new commits, are free of Hangul."""
+    try:
+        names = {*git("diff", "--name-only", "-z", base).split("\0"), *git("ls-files", "-z", "--others", "--exclude-standard").split("\0")}
+        messages = git("log", "--format=%B", f"{base}..HEAD")
+    except GitError as error:
+        return [f"could not list what changed: {error}"]
+    problems = []
+    for name in sorted(filter(None, names)):
+        path = Path(name)
+        if not path.is_file():
+            continue
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except UnicodeDecodeError:
+            continue
+        problems += [f"{name}:{number}: {line.strip()}" for number, line in enumerate(lines, 1) if HANGUL.search(line)]
+    problems += [f"commit message: {line.strip()}" for line in messages.splitlines() if HANGUL.search(line)]
+    return problems
+
+
+JUDGES = {"done": done, "vision": vision, "event": event, "defaults": defaults, "commit": commit, "english": english}
+problems = JUDGES[sys.argv[1]](*sys.argv[2:])
+print("\n".join(problems))
+sys.exit(1 if problems else 0)
