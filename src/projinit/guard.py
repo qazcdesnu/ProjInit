@@ -61,8 +61,8 @@ def guard(project: Project, event: dict) -> str | None:
     if agent_type == EVALUATOR:
         if tool in _WRITE_TOOLS:
             return t("평가자는 아무것도 쓰지 않는다. 고칠 점은 평가의 '{field}'에 적는다.", field=words().field_to_fix)
-        if relative is None or project.in_private(project.root / relative):
-            return t("평가자는 프로젝트 안에서 private/ 밖만 읽는다: {target}", target=target)
+        if relative is None:
+            return t("평가자는 프로젝트 안만 읽는다: {target}", target=target)
         return None
     if not is_slot:
         return t("작업자 칸이 아닌 서브에이전트({agent_type})는 쓰지 않는다.", agent_type=agent_type) if tool in _WRITE_TOOLS else None

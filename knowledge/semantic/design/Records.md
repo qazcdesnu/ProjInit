@@ -146,6 +146,7 @@ Orca 결합을 켠 프로젝트의 딸린 worktree에서는 기록 명령이 공
 조각이 있는 작업은 로드맵·이슈 줄이 아니라 조각의 상태가 그 작업의 상태다. `진행`은 `[~]`, `완료`는 `[x]`로 본다. [apply_fragments](../../../src/projinit/check_tasks.py#apply_fragments)가 작업 목록의 상태를 이렇게 바꿔 돌려주고, 작업 관리 검사기와 `projinit tasks`(의존, `--ready`, 완료 조건의 연결 이슈)가 이 상태를 쓴다. 로드맵·이슈를 읽어 이 상태로 바꾼 작업 목록은 [read_work_items](../../../src/projinit/check_tasks.py#read_work_items)가 돌려주며, 포인터 검사기의 목업 표시 검사([check_stubs](../../../src/projinit/check_pointers.py#check_stubs))와 커밋 메시지 검사기의 작업 상태([work_statuses](../../../src/projinit/check_commits.py#work_statuses))가 쓴다. 그래서 조각으로 시작한 작업의 `@stub:` 표시는 막히지 않고, 그 작업 ID로 `(진행 중)` 커밋을 할 수 있다. 문서가 없거나 형식이 틀린 줄은 건너뛴다. 그 문제는 작업 관리 검사기가 알린다.
 
 - 연결 작업에 조각이 있고 그 이슈의 줄이 `[ ]`면, 이슈의 상태도 연결 작업을 따른다. 조각을 합칠 때 함께 바꾸기 때문이다.
+- 사건 기록 명령([event_add](../../../src/projinit/records.py#event_add))도 이 상태와 조각의 기록으로 진행 중인 마일스톤을 고른다. 조각만 있는 worktree에서 조각으로 시작한 새 마일스톤 작업의 사건이 지난 마일스톤의 사건 기록에 들어가지 않게 하기 위해서다(I73).
 - 마일스톤이 닫혔는지는 로드맵 줄로만 본다. 보관은 합칠 때 하므로, 조각으로 끝낸 작업이 있다고 보관 문서를 요구하지 않는다.
 - 조각은 진행 중·완료 기록과 같은 규칙으로 필드와 절을 검사한다(`진행`은 진행 중, `완료`는 완료 기록의 규칙). 사용자 결정 줄의 사건 ID와 본문의 작업 ID 참조도 같다.
 - 조각 안의 기록은 [fragment_record](../../../src/projinit/check_tasks.py#fragment_record)가 진행 중·완료 기록과 같은 모양으로 읽는다.
@@ -167,11 +168,12 @@ Orca 결합을 켠 프로젝트의 딸린 worktree에서는 기록 명령이 공
 3. `완료` 조각: 로드맵·이슈 줄을 `[x]`로 바꾸고(취소면 `(취소)`를 붙인다), 연결된 끝나지 않은 이슈도 `[x]`로 바꾸며, 기록을 완료 문서에 넣는다. 완료 문서는 완료일이 늦은 것부터이므로, 완료일이 이 기록보다 이르거나 같은 첫 기록 앞에 넣는다.
 4. 조각을 지운다.
 5. 합친 뒤 로드맵에서 새로 닫힌 마일스톤은 [보관](../../procedural/TaskRule.md#47-완료-기록-보관)한다(`archive_milestone`).
+6. 지식 저장소의 문서(조각 폴더 밖)에서 합친 조각을 가리키는 링크(`tasks/<ID>.md`, 앵커가 있어도)를 합친 기록의 자리로 고쳐 쓴다([relink_fragments](../../../src/projinit/records.py#relink_fragments)). 새 대상은 그 기록이 들어간 문서(진행 중, 완료, 보관 문서)와 그 기록 제목의 앵커다. 링크 글과 제목(`"선택"` 등)은 그대로 둔다. 조각 안의 앵커(예: `#계획`)는 합친 문서에서 다른 기록의 같은 절과 겹치므로 기록 제목의 앵커로 바꾼다(I74). 처음부터 조각을 가리키지 못하게 하는 방법은 고르지 않았다. 사건의 근거로 작업 기록을 가리키는 것은 자연스럽고, worktree에서는 그 기록이 조각에만 있기 때문이다. 사건 기록의 기록 보존 검사는 링크 대상을 비교하지 않으므로 이 고쳐 쓰기를 막지 않는다.
 
 여러 파일을 바꾸므로 모두 되거나 하나도 안 된다. 합친 뒤의 작업 관리 검사(기록 보존 검사 포함)가 실패하면 되돌린다.
 
 ### 9.4 테스트
 
-- [FragmentRecordsTest](../../../tests/unit/test_records.py#FragmentRecordsTest): 실제 git worktree에서 조각 모드의 명령, 거부, 검사기의 문제, `task fold`와 보관, 합치지 않고 지운 조각, 주 작업 트리의 기존 동작.
+- [FragmentRecordsTest](../../../tests/unit/test_records.py#FragmentRecordsTest): 실제 git worktree에서 조각 모드의 명령, 거부, 검사기의 문제, `task fold`와 보관, 접은 뒤 사건 기록의 조각 링크, 합치지 않고 지운 조각, 주 작업 트리의 기존 동작.
 - [FragmentStatusTest](../../../tests/unit/test_check_pointers.py#FragmentStatusTest): 조각으로 시작한 작업의 목업 표시와 커밋 메시지 검사.
 - [test_record_fragments_are_not_orphans](../../../tests/unit/test_check_docs.py#CheckDocsTest.test_record_fragments_are_not_orphans): 조각 폴더의 문서는 고아 문서가 아니다.

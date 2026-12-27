@@ -1,4 +1,4 @@
-"""Measure what the rules cost: their size, the record lines per task and the time of the checkers.
+"""Measure what the rules cost: their size, the record lines per task, the time of the checkers and the record errors.
 
 @doc: knowledge/semantic/design/Metrics.md#1-지표
 """
@@ -7,18 +7,22 @@ import argparse
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
 import time
 import tomllib
 from dataclasses import dataclass, replace
+from datetime import datetime, tzinfo
 from fnmatch import fnmatchcase
 from pathlib import Path
 from statistics import median
 
-from projinit.check_tasks import DONE_ARCHIVE_GLOB, parse_records
+from projinit.check_tasks import DONE_ARCHIVE_GLOB, DONE_DOC, ONGOING_DOC, parse_records
 from projinit.config import load_project
+from projinit.lang import LANGUAGES, t, using, words
 from projinit.run_checks import run_all
+from projinit.signals import Signal, normalize, read_signals
 from projinit.system import is_windows, use_utf8_streams
 from tests.scenario.project import baseline
 
@@ -30,6 +34,11 @@ _ENTRIES = ("AGENTS.md", "CLAUDE.md")
 _RECORDS = "knowledge/episodic"
 _RUNS = 3
 _GIT_ENV = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
+_TASK_RE = re.compile(r"M(\d+)-T\d+")
+# The record checker: every problem it finds is a record error.
+_RECORD_CHECKER = "check_tasks"
+# The problems of check_commits that compare a commit with the state of the records.
+_COMMIT_RECORD_MESSAGES = ("로드맵·이슈에 없는 작업 ID: {work_id}", "시작하지 않은 작업([ ])의 ID: {work_id}")
 
 
 class MetricsError(Exception):
@@ -96,6 +105,23 @@ class CheckTime:
 
 
 @dataclass(frozen=True)
+class RecordErrors:
+    """The record errors among the checker failures of the signal file, by milestone number and signal key.
+
+    Every milestone from the one of the oldest signal on is present, with no keys if it had no record error.
+
+    @doc: knowledge/semantic/design/Metrics.md#1-지표
+    """
+
+    milestones: dict[int, dict[str, int]]
+    since: str | None = None
+
+    @property
+    def counts(self) -> dict[int, int]:
+        return {number: sum(keys.values()) for number, keys in self.milestones.items()}
+
+
+@dataclass(frozen=True)
 class Metrics:
     """Everything measured at one version; the check times and the environment are None for a past commit.
 
@@ -108,6 +134,7 @@ class Metrics:
     new_project: CheckTime | None = None
     repository: CheckTime | None = None
     environment: str | None = None
+    errors: RecordErrors | None = None
 
 
 def _git(root: Path, *args: str) -> str:
@@ -172,6 +199,85 @@ def record_lines(root: Path, ref: str | None = None) -> RecordLines:
     return RecordLines(dict(sorted(milestones.items())))
 
 
+def record_error_keys() -> frozenset[str]:
+    """Return the signal keys of the check_commits problems about the state of the records, in every language.
+
+    @doc: knowledge/semantic/design/Metrics.md#1-지표
+    """
+    keys = set()
+    for language in LANGUAGES:
+        with using(language):
+            keys |= {f"check_commits: {normalize(t(message, work_id='M1-T1'))}" for message in _COMMIT_RECORD_MESSAGES}
+    return frozenset(keys)
+
+
+def is_record_error(signal: Signal, keys: frozenset[str] | None = None) -> bool:
+    """Tell whether a signal is a record error: any check_tasks failure or a record state failure of check_commits.
+
+    @doc: knowledge/semantic/design/Metrics.md#1-지표
+    """
+    if signal.kind != "check-fail":
+        return False
+    return signal.key.startswith(f"{_RECORD_CHECKER}:") or signal.key in (record_error_keys() if keys is None else keys)
+
+
+def milestone_starts(root: Path) -> dict[int, str]:
+    """Return the first start day of the tasks of every milestone in the ongoing, done and archived records.
+
+    @doc: knowledge/semantic/design/Metrics.md#1-지표
+    """
+    folder = root / _RECORDS
+    paths = [folder / ONGOING_DOC, folder / DONE_DOC, *sorted(folder.glob(DONE_ARCHIVE_GLOB))]
+    field = words().field_started
+    starts: dict[int, str] = {}
+    for path in paths:
+        if not path.is_file():
+            continue
+        for record in parse_records(path)[0]:
+            day = record.fields.get(field, "")[:10]
+            if (match := _TASK_RE.fullmatch(record.id)) and day:
+                number = int(match.group(1))
+                starts[number] = min(starts.get(number, day), day)
+    return dict(sorted(starts.items()))
+
+
+def _local_day(signal: Signal, zone: tzinfo | None) -> str:
+    moment = datetime.fromisoformat(signal.time)
+    return moment.astimezone(zone).date().isoformat()
+
+
+def _milestone_of(day: str, starts: dict[int, str]) -> int | None:
+    begun = [(start, number) for number, start in starts.items() if start <= day]
+    return max(begun)[1] if begun else None
+
+
+def record_errors(
+    root: Path, signals: list[Signal] | None = None, starts: dict[int, str] | None = None, zone: tzinfo | None = None
+) -> RecordErrors:
+    """Count the record errors of the signal file by the milestone whose tasks had started on the day of each signal.
+
+    The day of a signal is taken in the given time zone, the local one by default, as the start days are written.
+
+    @doc: knowledge/semantic/design/Metrics.md#1-지표
+    """
+    signals = read_signals(root) if signals is None else signals
+    starts = milestone_starts(root) if starts is None else starts
+    days = sorted(_local_day(signal, zone) for signal in signals)
+    if not days:
+        return RecordErrors({})
+    first = _milestone_of(days[0], starts)
+    milestones: dict[int, dict[str, int]] = {
+        number: {} for number, start in starts.items() if first is None or start >= starts[first]
+    }
+    keys = record_error_keys()
+    for signal in signals:
+        number = _milestone_of(_local_day(signal, zone), starts)
+        if number is not None and is_record_error(signal, keys):
+            counted = milestones.setdefault(number, {})
+            counted[signal.key] = counted.get(signal.key, 0) + 1
+    return RecordErrors(dict(sorted(milestones.items())), days[0])
+
+
 def check_time(root: Path, runs: int = _RUNS) -> CheckTime:
     """Time every checker on a project, without the project's own commands.
 
@@ -232,6 +338,7 @@ def measure(root: Path, ref: str | None = None) -> Metrics:
         check_time(baseline()),
         check_time(root),
         environment(),
+        record_errors(root),
     )
 
 
@@ -308,6 +415,16 @@ def details(metrics: Metrics) -> dict[str, object]:
         },
         "check_seconds": {"new_project": taken(metrics.new_project), "repository": taken(metrics.repository)},
         "environment": metrics.environment,
+        "record_errors": _errors_details(metrics.errors),
+    }
+
+
+def _errors_details(errors: RecordErrors | None) -> dict[str, object] | None:
+    if errors is None:
+        return None
+    return {
+        "since": errors.since,
+        "milestones": {f"M{number}": {"count": sum(keys.values()), "keys": keys} for number, keys in errors.milestones.items()},
     }
 
 
@@ -320,6 +437,11 @@ def _describe(metrics: Metrics) -> str:
     for name, taken in (("새 프로젝트", metrics.new_project), ("이 저장소", metrics.repository)):
         if taken is not None:
             lines += ["", f"검사 시간({name}): {', '.join(f'{seconds:.2f}초' for seconds in taken.runs)}"]
+    if metrics.errors is not None:
+        lines += ["", f"마일스톤마다의 기록 형식 오류(신호 파일, {metrics.errors.since or '신호 없음'}부터)"]
+        for number, keys in metrics.errors.milestones.items():
+            found = "; ".join(f"{key} {count}건" for key, count in keys.items())
+            lines.append(f"- M{number}: {sum(keys.values())}건" + (f" ({found})" if found else ""))
     return "\n".join(lines)
 
 

@@ -67,6 +67,7 @@ _KEYS = {
     ("paths", "reference"): ("reference", False),
     ("paths", "legacy"): ("legacy", False),
     ("paths", "private"): ("private", False),
+    ("paths", "data"): ("data", False),
     ("check", "commands"): ("check_commands", True),
     ("check", "commit_baseline"): ("commit_baseline", False),
     ("workflow", "pr_unit"): ("pr_unit", False),
@@ -76,6 +77,8 @@ _KEYS = {
     ("rules", "check_paths"): ("rule_check_paths", True),
     ("feedback", "mode"): ("feedback", False),
 }
+# (table, key) in the settings file -> Config field that holds a whole number of 1 or more.
+_POSITIVE_KEYS = {("workflow", "stop_limit"): "stop_limit"}
 _TOML_LINE_RE = re.compile(r"line (\d+)")
 _ARCHIVE_RE = re.compile(r"(?:Done|Events)-M\d+\.md")
 
@@ -163,6 +166,7 @@ class Config:
     reference: str = "reference"
     legacy: str = "legacy"
     private: str = "private"
+    data: str = "localdata"
     check_commands: tuple[str, ...] = ()
     commit_baseline: str = ""
     pr_unit: str = "task"
@@ -240,6 +244,15 @@ class Project:
     def private_dir(self) -> Path:
         return self.root / self.config.private
 
+    @property
+    def data_dir(self) -> Path | None:
+        """The data folder, where the program keeps the data it makes; kept out of git but not material. None when it is off.
+
+        @doc: knowledge/semantic/design/Checkers.md#11-설정
+        """
+        name = self.config.data.strip("/")
+        return self.root / name if name else None
+
     def in_materials(self, path: Path) -> bool:
         """Whether a path lies in the reference, legacy or private folder.
 
@@ -266,6 +279,21 @@ class ConfigError(Exception):
     def __init__(self, message: str, line: int = 1) -> None:
         super().__init__(message)
         self.line = line
+
+
+def settings_keys() -> tuple[str, ...]:
+    """Return every key the settings file may hold, as dotted names, in the order the reader knows them.
+
+    The keys come from the same tables load_config reads with, so a key it starts to read is listed here too.
+    The free tables are left out: the keys of `[template]` and the fields of each role under `team.roles`.
+
+    @doc: knowledge/semantic/design/Checkers.md#11-설정
+    @doc: knowledge/semantic/design/Guide.md#7-빠진-도움말-검사
+    """
+    keys = [f"{table}.{key}" for table, key in (*_KEYS, *_POSITIVE_KEYS)]
+    keys += [f"team.{key}" for key in (*_TEAM_OWN_KEYS, *_TEAM_KEYS)]
+    keys += [f"integrations.{name}.{key}" for name, names in _INTEGRATION_KEYS.items() for key in names]
+    return tuple(keys)
 
 
 def load_config(root: Path) -> Config:
@@ -300,8 +328,8 @@ def load_config(root: Path) -> Config:
         for key, value in entries.items():
             if (table, key) == ("paths", "docs"):
                 raise ConfigError(t("paths.docs는 paths.knowledge로 바뀜: upgrade로 지식 저장소로 옮긴다"))
-            if (table, key) == ("workflow", "stop_limit"):
-                values["stop_limit"] = _positive("workflow.stop_limit", value)
+            if (table, key) in _POSITIVE_KEYS:
+                values[_POSITIVE_KEYS[(table, key)]] = _positive(f"{table}.{key}", value)
                 continue
             if (table, key) not in _KEYS:
                 raise ConfigError(t("모르는 키: {table}.{key}", table=table, key=key))
@@ -329,7 +357,11 @@ def load_config(root: Path) -> Config:
     return Config(**values)
 
 
+# Keys of the team table that _load_team reads itself; the rest of the table is _TEAM_KEYS.
+_TEAM_OWN_KEYS = ("enabled", "roles", "slots", "isolation")
 _TEAM_KEYS = {"lead_paths": True, "shared_read": True, "evaluator_model": False}
+# Integration -> its keys, all booleans.
+_INTEGRATION_KEYS = {"orca": ("enabled",)}
 _ROLE_KEYS = {"description": False, "paths": True, "read": True, "model": False, "slot": False}
 _SLOT_RE = re.compile(r"worker-[0-9]+")
 _ROLE_NAME_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
@@ -342,13 +374,13 @@ def _positive(key: str, value: object) -> int:
 
 
 def _load_integrations(entries: dict) -> bool:
-    unknown = sorted(set(entries) - {"orca"})
+    unknown = sorted(set(entries) - set(_INTEGRATION_KEYS))
     if unknown:
         raise ConfigError(t("모르는 키: integrations.{unknown}", unknown=unknown[0]))
     orca = entries.get("orca", {})
     if not isinstance(orca, dict):
         raise ConfigError(t("integrations.orca는 표여야 함"))
-    unknown = sorted(set(orca) - {"enabled"})
+    unknown = sorted(set(orca) - set(_INTEGRATION_KEYS["orca"]))
     if unknown:
         raise ConfigError(t("모르는 키: integrations.orca.{unknown}", unknown=unknown[0]))
     enabled = orca.get("enabled", False)
@@ -361,6 +393,8 @@ def _load_team(entries: dict) -> TeamConfig:
     values: dict[str, object] = {}
     roles: list[Role] = []
     for key, value in entries.items():
+        if key not in _TEAM_OWN_KEYS and key not in _TEAM_KEYS:
+            raise ConfigError(t("모르는 키: team.{key}", key=key))
         if key == "enabled":
             if not isinstance(value, bool):
                 raise ConfigError(t("team.enabled는 true나 false여야 함"))
@@ -375,10 +409,8 @@ def _load_team(entries: dict) -> TeamConfig:
             if value not in TEAM_ISOLATIONS:
                 raise ConfigError(t("모르는 팀 격리 방식: {value} ({team_isolations} 중에서 고른다)", value=value, team_isolations=', '.join(TEAM_ISOLATIONS)))
             values["isolation"] = value
-        elif key in _TEAM_KEYS:
-            values[key] = _checked(f"team.{key}", value, _TEAM_KEYS[key])
         else:
-            raise ConfigError(t("모르는 키: team.{key}", key=key))
+            values[key] = _checked(f"team.{key}", value, _TEAM_KEYS[key])
     team = TeamConfig(**values)
     return replace(team, roles=_assign_slots(team, roles))
 

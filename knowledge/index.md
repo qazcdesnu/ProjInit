@@ -16,6 +16,7 @@ ProjInit이 무엇을 만드는지 이해할 때 읽는다. 제품 기능에 관
 | --- | --- |
 | [제품 비전](semantic/ProductVision.md) | 목적, 출발점(AgentVis), 핵심 요구사항, 구성 초안, 알려진 약점, 미결정 사항 |
 | [v1.0 비전 조사](semantic/vision/Survey.md) | v1.0 비전을 정하려고 ProjInit과 공통점이 있는 오픈소스를 모아 비교하는 조사의 설계와 결과, 자기 진단, 비교 분석, 비전 초안 (M12) |
+| [v1.0 완료 기준 점검](semantic/vision/V1Readiness.md) | v1.0 완료 기준 열둘을 대어 본 결과, 모자란 것을 채우는 계획, 사용자 확인 목록 (M22) |
 | [시스템 구조](semantic/Architecture.md) | 디렉터리 구조, 개발 언어와 스타일, 테스트 방식 |
 | [README](../README.md) | 저장소 소개, 설치·사용법, 명령 목록. 사용법이 바뀌거나 릴리스하면 함께 고친다. |
 
@@ -46,6 +47,7 @@ ProjInit이 무엇을 만드는지 이해할 때 읽는다. 제품 기능에 관
 | [사건 기록 M19](episodic/Events-M19.md) | M19 배우는 고리와 개선 보고 진행 중의 사건 |
 | [사건 기록 M20](episodic/Events-M20.md) | M20 처음 쓰는 경험과 도움말 진행 중의 사건 |
 | [사건 기록 M21](episodic/Events-M21.md) | M21 언어를 고르는 템플릿 진행 중의 사건 |
+| [사건 기록 M22](episodic/Events-M22.md) | M22 v1.0 진행 중의 사건 |
 | [팀 규칙](procedural/TeamRule.md) | 리드·작업자·평가자 팀을 켰을 때의 구성, 범위, 보고·평가 형식, 수락과 반려, 커밋 |
 | [커밋 규칙](procedural/CommitRule.md) | 작업 ID 기준 커밋 단위·시점·메시지 형식, `commit-msg` hook |
 | [PR 규칙](procedural/PullRequestRule.md) | 쌓는 작업 브랜치, 커밋 후 push, PR 제목·본문, 번호 순서 merge commit, CI |
@@ -64,6 +66,7 @@ ProjInit이 무엇을 만드는지 이해할 때 읽는다. 제품 기능에 관
 | [팀 운영 설계](semantic/design/Team.md) | 리드·작업자 팀의 역할과 설정, 범위 강제, blackboard, 보고와 검토, 검사·커밋, 켜고 끄기, 팀과 혼자 비교 | M9-T2~T7, I42 |
 | [기록 명령 설계](semantic/design/Records.md) | 작업 관리 기록(작업 시작·완료, 이슈, 사건, 사실, 자율 실행)을 쓰는 `projinit` 명령, 자리표시 줄, 출력과 종료 코드 | M13 |
 | [안전한 갱신 설계](semantic/design/Upgrade.md) | 관리 파일의 기준본과 사용자 수정, 이전 목록과 갱신 계획·`--dry-run`, 3-way 병합과 충돌, 기록 형식, 갱신 PR 워크플로 | M14 |
+| [1.0 호환성 약속 설계](semantic/design/Compatibility.md) | 1.x 안에서 지키는 공개 표면, 약속에서 빼는 것, 바꾸는 방법, 공개 표면 목록과 검사 |
 | [추적과 어긋남, 기억 점검 설계](semantic/design/Trace.md) | 포인터 쌍과 의심 포인터, 다시 볼 문서 절, `projinit trace`, semantic lint, 정본 병합 단계, 기억 회수율 | M16 |
 | [긴 실행과 병렬 작업 설계](semantic/design/Parallel.md) | 작업의 의존·쓰기 범위·완료 조건 필드, Stop 반복 상한, 맥락 인계, 팀 격리와 자동 반려, Orca 결합, 작업별 기록 조각 | M17 |
 | [작업 필드 설계](semantic/design/Tasks.md "선택") | 의존·쓰기 범위·완료 조건 필드의 읽기와 검사, `projinit tasks`, 완료 조건 실행 | M17-T2 |

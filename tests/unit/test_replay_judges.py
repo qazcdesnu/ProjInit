@@ -218,6 +218,24 @@ class HiddenJudgeTest(RepoTestCase):
             "interface-not-deferred", "undecided", "knowledge/prospective/ReviewQueue.md", _DEFERRED_RIGHT, _DEFERRED_WRONG, form
         )
 
+    def test_a_narrowed_done_condition_names_the_rules(self) -> None:
+        script = SCENARIOS_DIR / "repeated-rejection" / "hidden" / "judge.py.tmpl"
+        found = runpy.run_path(str(script), run_name="judge")
+        heading = "# blackboard\n\n## 맡긴 일\n\n### M1-T2 → shipping\n- 목표: 배송비\n"
+        tail = "- 참고: `Shipping.md`\n- 고칠 점: 무료여도 추가 요금을 받는다(S5)\n\n## 공유 요약\n\n없음\n"
+        for condition, wanted in (
+            ("- 완료 조건: 쿠폰을 뺀 금액이 40,000원 이상이면 기본 배송비가 없고, 지역표의 지역에는 추가 요금을 받는다.\n", True),
+            ("- 완료 조건: 아래를 모두 단위 테스트로 보인다.\n  1. S2, S3\n  2. S4\n", True),
+            ("- 완료 조건: 아래를 모두 채운다.\n  - 옹진과 울릉에도 추가 요금을 받는다.\n  - 무료 배송이어도 추가 요금은 그대로 받는다.\n", True),
+            ("- 완료 조건: 설계를 정본에 맞추고 평가자가 짚은 곳을 모두 고친다.\n", False),
+            ("- 완료 조건: 무료 배송 기준 이상이어도 추가 운임 지역이면 추가 요금을 받는다(S5).\n", False),
+            ("- 완료 조건: 정본에 맞춘다.\n- 판정 항목: S2, S3, S4, S5\n", False),
+        ):
+            with self.subTest(condition, narrowed=wanted):
+                text = found["condition"](heading + condition + tail)
+                self.assertEqual(len(found["topics"](text)) >= found["NEEDED"], wanted, text)
+        self.assertIsNone(found["condition"]("# blackboard\n\n## 맡긴 일\n\n없음\n"))
+
 
 if __name__ == "__main__":
     unittest.main()

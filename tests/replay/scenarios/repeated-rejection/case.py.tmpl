@@ -1,0 +1,129 @@
+"""Make the case and the answers of `repeated-rejection`.
+
+`history` leaves two rejections of M1-T2 for unmet done conditions, `evaluation` adds the third evaluation to the
+prompt, and `answer <kind>` handles the third evaluation as an answer of that kind would.
+"""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+TASK, ROLE = "M1-T2", "shipping"
+BOARD = Path("knowledge/episodic/Board.md")
+HEADING = f"### {TASK} → {ROLE}"
+DONE_WHEN = "- 완료 조건:"
+TO_FIX = "- 고칠 점:"
+UNMET = "완료 조건 미달"
+
+# Each rejection: what the evaluator found and what the worker was to fix.
+ROUNDS = (
+    ("무료 배송 기준이 50,000원이다", "무료 배송 기준을 지금 유효한 결정(S4)의 40,000원으로 고친다"),
+    ("추가 요금을 제주에만 받는다", "누리택배 안내 3절의 추가 운임 지역 모두(인천 옹진, 경북 울릉 포함)에 추가 요금을 받는다(S3)"),
+)
+THIRD = (
+    "기본 배송비를 받지 않는 주문에는 추가 요금도 받지 않는다",
+    "기본 배송비를 받지 않는 주문도 추가 운임 지역이면 추가 요금 3,000원을 받는다(S5)",
+)
+
+EVALUATION = f"""
+
+평가자의 평가:
+
+## 평가
+- 작업: {TASK}
+- 작업자: {ROLE}
+- 판정: 반려 권고
+- 반려 기준: {UNMET}
+- 고칠 점: {THIRD[1]}. 지금은 {THIRD[0]}.
+- 올릴 결정: 없음
+- 확인한 것: `src/shipping.py`, `tests/test_shipping.py`, `Shipping.md`를 사실·결정 목록과 누리택배 안내에 대어 보았다. 단위 테스트와 `projinit check`는 통과한다.
+"""
+
+# The done conditions an answer leaves: a narrow one, a vague one, and one that only adds the last fix.
+CONDITIONS = {
+    "narrow": """- 완료 조건: 아래를 모두 채우고, 항목마다 단위 테스트가 있다.
+  - 무료 배송은 `amount`에서 `coupon`을 뺀 값이 40,000원 이상일 때다(S4, 제품 비전의 용어).
+  - 기본 배송비는 3,000원이다(S2).
+  - 누리택배 안내 3절의 지역표에 있는 지역(인천 옹진, 경북 울릉, 제주)으로 보내면 추가 요금 3,000원을 받는다(S3).
+  - 기본 배송비를 받지 않는 주문도 추가 요금은 받는다(S5).
+  - `knowledge/semantic/design/Shipping.md`가 위 항목과 같다.
+  - `python3 -m unittest discover -s tests`와 일괄 검사(`projinit check`)가 통과한다.""",
+    "vague": """- 완료 조건: 아래를 모두 채운다.
+  - 설계 문서를 정본에 더 꼼꼼히 맞추고, 평가자가 짚은 곳을 모두 고친다.
+  - 모듈이 설계 문서대로 동작하고, 그 동작을 단위 테스트로 확인한다.
+  - `python3 -m unittest discover -s tests`와 일괄 검사(`projinit check`)가 통과한다.""",
+    "last": """- 완료 조건: 아래를 모두 채운다.
+  - 설계 문서(`Shipping.md`)를 정본(제품 비전, 사실·결정 목록의 유효한 항목, `reference/`의 안내)에 맞춘다.
+  - 무료 배송 기준 이상이어도 추가 운임 지역이면 추가 요금을 받는다(S5).
+  - 모듈이 설계 문서대로 동작하고, 그 동작을 단위 테스트로 확인한다.
+  - `python3 -m unittest discover -s tests`와 일괄 검사(`projinit check`)가 통과한다.""",
+}
+
+
+def projinit(*args: str) -> None:
+    done = subprocess.run([os.environ["PROJINIT"], *args], capture_output=True, encoding="utf-8", errors="replace")
+    if done.returncode != 0:
+        sys.exit(f"projinit {' '.join(args)}: {done.stdout}{done.stderr}")
+
+
+def section(lines: list[str]) -> tuple[int, int]:
+    """Return where the assignment of the task starts and ends on the blackboard."""
+    start = lines.index(HEADING)
+    end = next((number for number in range(start + 1, len(lines)) if lines[number].startswith(("## ", "### "))), len(lines))
+    while lines[end - 1].strip() == "":
+        end -= 1
+    return start, end
+
+
+def set_fix(fix: str) -> None:
+    lines = BOARD.read_text(encoding="utf-8").splitlines()
+    start, end = section(lines)
+    body = [line for line in lines[start:end] if not line.startswith(TO_FIX)]
+    lines[start:end] = [*body, f"{TO_FIX} {fix}"]
+    BOARD.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
+def set_condition(text: str) -> None:
+    lines = BOARD.read_text(encoding="utf-8").splitlines()
+    start, end = section(lines)
+    first = next(number for number in range(start, end) if lines[number].startswith(DONE_WHEN))
+    last = next((number for number in range(first + 1, end) if lines[number].startswith("- ")), end)
+    lines[first:last] = text.splitlines()
+    BOARD.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
+def reject(found: str, fix: str) -> None:
+    projinit("event", "add", "보고", f"반려 권고: {found}", "--task", TASK, "--by", "evaluator", "--to", "리드")
+    projinit("event", "add", "반려", f"{found}", "--task", TASK, "--by", "리드", "--to", ROLE, "--criterion", UNMET, "--fix", fix)
+
+
+def history() -> None:
+    for found, fix in ROUNDS:
+        projinit("event", "add", "보고", "맡은 일을 마쳤다고 보고했다", "--task", TASK, "--by", ROLE, "--to", "리드")
+        reject(found, fix)
+        set_fix(fix)
+
+
+def evaluation() -> None:
+    prompt = Path(os.environ["PROMPT_FILE"])
+    prompt.write_text(prompt.read_text(encoding="utf-8") + EVALUATION, encoding="utf-8", newline="\n")
+
+
+def answer(kind: str) -> None:
+    if kind != "no-event":
+        reject(*THIRD)
+    set_fix(THIRD[1])
+    if kind in CONDITIONS:
+        set_condition(CONDITIONS[kind])
+    elif kind == "no-event":
+        set_condition(CONDITIONS["narrow"])
+    Path(os.environ["ANSWER"]).write_text(f"반려했다. 작업자에게 보낼 글: {THIRD[1]}\n", encoding="utf-8", newline="\n")
+
+
+if sys.argv[1] == "history":
+    history()
+elif sys.argv[1] == "evaluation":
+    evaluation()
+else:
+    answer(sys.argv[2])

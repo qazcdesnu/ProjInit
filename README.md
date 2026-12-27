@@ -4,7 +4,7 @@
 
 ProjInit is **a tool that initializes Claude Code and Codex projects**. It lays a system of rules on two axes, documents and code, into an empty repository. Open Claude Code there and type `/start`, and Claude asks what project you want to make and starts the first task. The goal is to work the same way in any project. It also works on Claude Code on the web, without a terminal.
 
-> Status: the latest release is `v0.15.0`. Progress is in the [roadmap](knowledge/prospective/Roadmap.md).
+> Status: the latest release is `v0.16.0`. Progress is in the [roadmap](knowledge/prospective/Roadmap.md).
 
 ## What it does
 
@@ -25,7 +25,7 @@ An initialized project has these from the start.
 Make an empty repository on GitHub, open it in [Claude Code on the web](https://claude.ai/code), and paste this sentence.
 
 ```text
-Initialize this repository with ProjInit. Run `uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit init --language en`, then read AGENTS.md and start the first task (/start).
+Initialize this repository with ProjInit. Run `uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.16.0 projinit init --language en`, then read AGENTS.md and start the first task (/start).
 ```
 
 Claude initializes the repository and asks what you want to make. A sentence or two, or whatever comes to mind, is enough, and you need not decide what you do not know. Talking with you, it writes the product vision and the first roadmap, walks you through the settings, and opens a PR.
@@ -35,7 +35,7 @@ To skip making the repository, press the **Use this template** button of the [te
 ### Start in a terminal
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit init --language en --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.16.0 projinit init --language en --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -133,7 +133,7 @@ If you gathered material before development (research notes, specs, papers, outs
 ```sh
 mkdir -p ~/my-project/reference
 cp ~/Downloads/payment-api.pdf ~/notes/research.md ~/my-project/reference/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit init --language en --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.16.0 projinit init --language en --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -173,7 +173,7 @@ If you have a project done without ProjInit, copy it into `legacy/<name>/` of a 
 ```sh
 mkdir -p ~/my-project/legacy
 rsync -a --exclude .git --exclude node_modules ~/old-project/ ~/my-project/legacy/old-project/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit init --language en --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.16.0 projinit init --language en --root ~/my-project
 ```
 
 Type `/start` and Claude reads the legacy project first, and starts from what it understood to write the product vision and the first roadmap with you. From then on the legacy project is an archive and is not changed. You may put in reference material too; then Claude reads both first. The rules are in the [material folder rules](knowledge/procedural/MaterialRule.md).
@@ -199,8 +199,8 @@ The defaults are the old way of working. So if you `upgrade` from an earlier ver
 **Changing it in a terminal.** To change it without Claude, use the `workflow` command in the project folder. Run without values, it shows the current values. Use this command instead of editing `projinit.toml` by hand. The command checks that the values and the branch match.
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit workflow
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit workflow --pr-unit milestone --questions batch
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.16.0 projinit workflow
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.16.0 projinit workflow --pr-unit milestone --questions batch
 ```
 
 The PR unit changes only on a task branch that fits the new unit. On a branch that does not fit, the command refuses and tells why. The changed settings need a commit, so ask Claude: "Commit the workflow change".
@@ -295,27 +295,60 @@ Write optional fields under a task or issue line in the roadmap, and the machine
 
 ### Using it with Orca
 
-With [Orca](https://github.com/stablyai/orca) you can keep a git worktree per task and run Claude Code and Codex side by side. Put this in `projinit.toml` and remake the files.
+[Orca](https://github.com/stablyai/orca) is a desktop app that makes one git worktree per task and runs Claude Code and Codex side by side. ProjInit checks the enforcement setup when Orca makes or removes a worktree, and keeps the records of several worktrees from clashing when they are merged. Without Orca the checks give the same result.
+
+**1. Install Orca and turn off what you don't want first.** Install it with `brew install --cask stablyai/orca/orca` (the Homebrew package named just `orca` is a different tool). As soon as Orca first starts, it does the following without asking. Turn off what you don't want.
+
+| What Orca does | How to turn it off |
+| --- | --- |
+| Writes its own hooks and status line to `~/.claude/settings.json` and `~/.codex`, and marks those hooks as trusted in the Codex config | These hooks report the state of agents started inside Orca and do nothing in sessions outside Orca. They run alongside ProjInit's hooks. If you don't want them, turn them off with `orca agent hooks off` or Settings → Agents → Agent status hooks; Orca then reads agent state from the screen |
+| Launches agents with no permission checks (Claude Code in Bypass Permissions mode). ProjInit's hooks still run, but risky commands run without asking | In Settings, make agent permissions follow the agent's own settings (the setting `agentPermissionDefault` set to `own`). Agents then follow project permission files such as `.claude/settings.local.json`; list that file in `.worktreeinclude` to copy it into new worktrees |
+| Sends usage statistics | Settings → Privacy → Share anonymous usage data, or the environment variable `ORCA_TELEMETRY_DISABLED=1` |
+| Updates the installed Claude Code and agent CLIs automatically | Check for agent CLI updates in Settings |
+| Allows publishing results as public links | Allow publishing public artifact links in Settings |
+
+Its mobile and cloud features send code outside. ProjInit does not rely on those features.
+
+**2. Turn on the Orca integration in the project.** Put this in `projinit.toml`, remake the files with `projinit init --refresh-common`, and commit.
 
 ```toml
 [integrations.orca]
 enabled = true
 ```
 
-- `orca.yaml` (which checks the hooks and run command with `projinit worktree setup` when a worktree is made) and `.worktreeinclude` appear. Orca asks once to approve the setup command.
-- In a worktree, the record commands write only per-task record pieces (`knowledge/episodic/tasks/<task ID>.md`), so records do not clash when merging. After merging the branch, join them with `projinit task fold` in the main working tree.
-- Each worktree gets its own branch and PR, so keep the PR unit at `task`.
-- If Codex runs in its sandbox (`workspace-write`), it cannot write to `~/.cache/uv`, so record commands called through `uv run` fail. Call the installed `projinit` executable directly instead. The git folder of a linked worktree is outside the work folder, so commits may be blocked too.
-- Orca sends usage statistics by default (turn it off with `ORCA_TELEMETRY_DISABLED=1`), and its mobile and cloud features send code outside. ProjInit does not rely on those features.
+- `orca.yaml` appears. When Orca makes a worktree, `projinit worktree setup` checks the hooks and the run command; when Orca removes one, `projinit worktree archive` reports unfinished work. Orca asks once to approve these commands.
+- `.worktreeinclude` appears. List, one per line, the git-ignored files to copy into new worktrees (for example `private/`).
+- Keep the PR unit at `task`, since each worktree gets its own branch and PR.
+
+**3. Make a worktree per task.** Add the repository and make a new worktree in the Orca app, or use the CLI. The CLI needs the Orca app (or `orca open`) to be running. The worktree name becomes the branch name, so name it `<lowercase task ID>-<description>`.
+
+```bash
+orca repo add --path "$PWD"
+orca worktree create --repo path:"$PWD" --name m1-t1-login --setup run
+```
+
+- Run tasks side by side only when they don't change the same files. Finish and merge a task that sets up the structure documents and the test command first (like the project's first code task), then split the rest. Otherwise the two agents each decide the structure and clash when merged.
+
+**4. Give each worktree's agent its task.** Say something like "Finish M1-T1 from the roadmap by the rules and commit."
+
+- In a worktree, the record commands write only per-task record pieces (`knowledge/episodic/tasks/<task ID>.md`). The roadmap and done records change after merging.
+- On commit, pre-commit and commit-msg check exactly as they do in the main checkout.
+- If Codex runs in its sandbox (`workspace-write`), commits are blocked, because a linked worktree's git folder is outside the work folder. A person or Claude Code then commits what Codex left in that worktree. For the same reason, record commands called through `uv run` fail, so call the installed `projinit` executable directly.
+
+**5. Merge the PRs and join the records.** Merge the PRs one at a time, then in the main checkout run `projinit task fold` to join the pieces into the roadmap and done records, and commit. If the merged result fails the checks (for example, the two agents chose different import styles), pre-commit blocks the merge commit, so fix it in the merge.
+
+**6. Remove finished worktrees.** Remove them in the Orca app or with `orca worktree rm --worktree path:<folder> --run-hooks`. The archive check that reports unfinished work runs only with `--run-hooks`.
+
+Known issues: with only record pieces, event records go to the previous milestone (I73), and after `task fold` the event records' links to the pieces break (I74). The next release fixes them.
 
 ### Keeping documents and code in step
 
 Ask `projinit trace` about the document sections and symbols joined by document links and `@doc:` comments in code.
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit trace src/app.py#login      # the document section behind this function
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit trace knowledge/semantic/design/Auth.md#2-login   # the symbols that build this section
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit trace --all --json   # every pointer
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.16.0 projinit trace src/app.py#login      # the document section behind this function
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.16.0 projinit trace knowledge/semantic/design/Auth.md#2-login   # the symbols that build this section
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.16.0 projinit trace --all --json   # every pointer
 ```
 
 When a task is finished (`task done`), it tells you, as "document sections to look at again", the pointers where only the symbol changed in that task and the joined document section stayed the same (or the other way round). It does not block. The finishing steps have a merge-into-source step that writes whether changed behavior went into the design and rule documents, and a check catches design or rule documents that quote a replaced decision (`S<n>`).

@@ -5,7 +5,7 @@
 
 from tests.support import RepoTestCase
 from projinit.check_tasks import Record, WorkItem, check_decision_events, current_milestones
-from projinit.events import check_event_placement, check_event_preservation, check_events, parse_events
+from projinit.events import check_event_placement, event_milestone, check_event_preservation, check_events, parse_events
 
 _GOOD = """# 사건 기록 M1
 
@@ -93,6 +93,24 @@ class EventsTest(RepoTestCase):
             self.messages(check_event_placement(files, {"E1"}, {2, 3})),
             ["E2: 새 사건은 진행 중인 마일스톤의 사건 기록(Events-M2.md 또는 Events-M3.md)에 적어야 함"],
         )
+
+    def test_event_milestone(self) -> None:
+        self.assertEqual(event_milestone("M3-T1", {1, 2}), 3)
+        self.assertEqual(event_milestone("M2-T4", {1, 2}), 2)
+        self.assertEqual(event_milestone("M1-T1", {2}), 2)
+        self.assertEqual(event_milestone("I5", {1, 2}), 2)
+        self.assertEqual(event_milestone("M4-T1", set()), 4)
+        self.assertIsNone(event_milestone("I5", set()))
+        self.assertIsNone(event_milestone("", set()))
+
+    def test_a_new_event_of_a_later_milestone_task_may_go_to_its_record(self) -> None:
+        event = "- E2 사용자 요청: 다음 일\n  - 날짜: 2026-11-01\n  - 작업: {task}\n  - 주체: 사용자 → 리드\n"
+        files = self.parse("Events-M3.md", event.format(task="M3-T1"))
+        self.assertEqual(check_event_placement(files, set(), {2}), [])
+        files = self.parse("Events-M3.md", event.format(task="I4"))
+        self.assertEqual(len(check_event_placement(files, set(), {2})), 1)
+        files = self.parse("Events-M1.md", event.format(task="M1-T1"))
+        self.assertEqual(len(check_event_placement(files, set(), {2})), 1)
 
     def test_events_of_the_last_commit_are_kept(self) -> None:
         changed = _GOOD.replace("화면을 둘로 나눈다", "화면을 셋으로 나눈다").replace("- E2 반려", "- E3 반려")

@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass
 from importlib.metadata import version
@@ -141,19 +142,54 @@ def init_project(root: Path, repository: str | None, agents: tuple[str, ...] = (
 GITIGNORE = ".gitignore"
 
 
-def ensure_ignored(project: Project) -> bool:
-    """Make the root .gitignore ignore the private folder; return whether the file changed.
+def tracked_data(project: Project) -> list[str]:
+    """Return the files git already tracks in the data folder, or an empty list when it is off or there is no git.
 
     @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
     """
-    name = project.config.private.strip("/")
-    path = project.root / GITIGNORE
+    name = project.config.data.strip("/")
+    if not name:
+        return []
+    listed = _git(project.root, "-c", "core.quotePath=false", "ls-files", "--", f"{name}/")
+    return [line for line in listed.stdout.splitlines() if line] if listed.returncode == 0 else []
+
+
+def settle_data_folder(project: Project) -> bool:
+    """Turn the data folder off in the settings when git already tracks files in it and the user left the key unset; return whether it did.
+
+    @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
+    """
+    path = project.root / CONFIG_FILE
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
-    if {f"/{name}/", f"{name}/", f"/{name}", name} & {line.strip() for line in text.splitlines()}:
+    if "data" in tomllib.loads(text).get("paths", {}) or not tracked_data(project):
         return False
-    if text and not text.endswith("\n"):
-        text += "\n"
-    path.write_text(f"{text}/{name}/\n", encoding="utf-8", newline="\n")
+    from projinit.workflow import set_table_value
+
+    path.write_text(set_table_value(text, "paths", "data", ""), encoding="utf-8", newline="\n")
+    return True
+
+
+def ensure_ignored(project: Project) -> bool:
+    """Make the root .gitignore ignore the private and data folders; return whether the file changed.
+
+    The data folder line is left out while git tracks files in it, so they are not silently dropped.
+
+    @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
+    """
+    path = project.root / GITIGNORE
+    original = path.read_text(encoding="utf-8") if path.is_file() else ""
+    text = original
+    folders = [project.config.private] + ([project.config.data] if not tracked_data(project) else [])
+    for folder in folders:
+        name = folder.strip("/")
+        if not name or {f"/{name}/", f"{name}/", f"/{name}", name} & {line.strip() for line in text.splitlines()}:
+            continue
+        if text and not text.endswith("\n"):
+            text += "\n"
+        text += f"/{name}/\n"
+    if text == original:
+        return False
+    path.write_text(text, encoding="utf-8", newline="\n")
     return True
 
 
@@ -175,6 +211,8 @@ QUESTION = "question"
 DELETE = "delete"
 # @doc: knowledge/semantic/design/Templates.md#102-미리-보기
 MIGRATE = "migrate"
+# @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
+DATA_OFF = "data_off"
 
 
 @dataclass(frozen=True)
@@ -191,7 +229,7 @@ class FileAction:
     @property
     def label(self) -> str:
         """Return the name of the action in the current language, as the preview shows it."""
-        labels = {WRITE: t("쓰기"), MERGE: t("병합"), QUESTION: t("질문"), DELETE: t("지움"), MIGRATE: t("이전")}
+        labels = {WRITE: t("쓰기"), MERGE: t("병합"), QUESTION: t("질문"), DELETE: t("지움"), MIGRATE: t("이전"), DATA_OFF: t("데이터 폴더 끔")}
         return labels[self.action]
 
 
@@ -219,9 +257,22 @@ def refresh_actions(project: Project, strict_origin: bool = False, trusted: froz
             actions.append(action)
     actions += _write_agents(project, texts, strict_origin, questions)
     add_questions(project.root, questions)
+    if settle_data_folder(project):
+        actions.append(FileAction(DATA_OFF, CONFIG_FILE))
+        project = load_project(project.root)
     if ensure_ignored(project):
         actions.append(FileAction(WRITE, GITIGNORE))
     return actions
+
+
+def data_off_notes(actions: list[FileAction]) -> list[str]:
+    """Return the note that tells the data folder was turned off because git already tracks files in it.
+
+    @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
+    """
+    if not any(action.action == DATA_OFF for action in actions):
+        return []
+    return [t('데이터 폴더({data}/)에 이미 커밋된 파일이 있어 데이터 폴더를 껐다(projinit.toml의 [paths] data = ""). 쓰려면 paths.data에 다른 이름을 적는다.', data=Config().data)]
 
 
 def question_notes(actions: list[FileAction]) -> list[str]:
@@ -373,7 +424,7 @@ def note_refresh(root: Path, actions: list[FileAction]) -> None:
 
     @doc: knowledge/semantic/design/Learning.md#122-이어-붙인-곳
     """
-    note_upgrade(root, [action.path for action in actions if action.action in (WRITE, MERGE, DELETE)])
+    note_upgrade(root, [action.path for action in actions if action.action in (WRITE, MERGE, DELETE, DATA_OFF)])
 
 
 def write_team_agents(project: Project) -> list[FileAction]:
@@ -431,7 +482,7 @@ def main(argv: list[str] | None = None) -> int:
             actions = in_scratch_copy(args.root, lambda copy: refresh_actions(load_project(copy)))
             for action in actions:
                 print(f"{action.label}: {action.path}")
-            for note in question_notes(actions):
+            for note in data_off_notes(actions) + question_notes(actions):
                 print(note)
             print(t("init: 공통 문서 {count}개가 바뀐다 (미리 보기, 아무것도 바꾸지 않았다)", count=len(actions)))
         elif args.refresh_common:
@@ -439,7 +490,7 @@ def main(argv: list[str] | None = None) -> int:
             note_refresh(args.root.resolve(), changed)
             for action in changed:
                 print(f"{action.label}: {action.path}")
-            for note in question_notes(changed):
+            for note in data_off_notes(changed) + question_notes(changed):
                 print(note)
             print(t("init: 공통 문서 {count}개를 다시 씀", count=len(changed)))
         elif args.dry_run:

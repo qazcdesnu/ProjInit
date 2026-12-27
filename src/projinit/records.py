@@ -15,7 +15,9 @@ from datetime import date
 from pathlib import Path
 
 from projinit.check_tasks import (
+    apply_fragments,
     current_milestones,
+    fragment_record,
     find_done_archives,
     DONE_ARCHIVE_GLOB,
     DONE_DOC,
@@ -29,8 +31,10 @@ from projinit.check_tasks import (
     parse_roadmap,
 )
 from projinit.config import INDEX_NAME, ConfigError, Project, load_project, report_config_error
-from projinit.doclib import Problem, display_path, iter_prose_lines
-from projinit.events import EVENTS_GLOB, find_event_files, parse_events
+from urllib.parse import unquote
+
+from projinit.doclib import Problem, display_path, is_external, iter_prose_lines, section_anchor
+from projinit.events import EVENTS_GLOB, event_milestone, find_event_files, parse_events
 from projinit.lang import match_word, t, words
 from projinit.rule_ids import rule_problem, rule_sections
 from projinit.facts import FACTS_DOC, parse_facts
@@ -52,6 +56,7 @@ _STATUS_LINE_RE = re.compile(r"^- \[([ ~x])\] (\S+) (.*)$")
 _MILESTONE_LINE_RE = re.compile(r"^## M(\d+) (.+)$")
 _ARCHIVE_LINK_RE = re.compile(r"\[M\d+ [^\]]*\]\(Done-M\d+\.md\)")
 _EVENT_ID_RE = re.compile(r"E\d+")
+_MD_LINK_RE = re.compile(r'(?<!!)(\[[^\]]*\])\(([^)\s]+)((?:\s+"[^"]*")?)\)')
 
 
 class RecordError(Exception):
@@ -753,7 +758,51 @@ def task_fold(project: Project, work_ids: list[str]) -> Change:
     for path, text in texts.items():
         if text != _read(path):
             files[path] = text
+    written = {path: text for path, text in files.items() if text is not None}
+    places: dict[Path, tuple[Path, str]] = {}
+    for fragment in chosen:
+        for path in (ongoing_path, done_path, *sorted(path for path in written if path.name.startswith("Done-M"))):
+            number = next((number for number, line in iter_prose_lines(written.get(path, "")) if line == fragment.block[0]), None)
+            if number is not None:
+                places[fragment_path(project, fragment.id)] = (path, section_anchor(written[path], number))
+                break
+    files.update(relink_fragments(project, places, written))
     return change
+
+
+def relink_fragments(project: Project, places: dict[Path, tuple[Path, str]], pending: dict[Path, str]) -> dict[Path, str]:
+    """Return the knowledge documents whose links to folded fragments now point at the records they went into.
+
+    places maps a fragment file to the document and heading anchor of its folded record; pending holds new texts not yet written.
+
+    @doc: knowledge/semantic/design/Records.md#93-task-fold
+    """
+    targets = {path.resolve(): place for path, place in places.items()}
+    if not targets:
+        return {}
+    skip = fragments_dir(project).resolve()
+    documents = {path for path in project.knowledge_dir.rglob("*.md") if not path.resolve().is_relative_to(skip)}
+    documents |= {path for path in pending if path.suffix == ".md" and not path.resolve().is_relative_to(skip)}
+    changed: dict[Path, str] = {}
+    for document in sorted(documents):
+        text = pending[document] if document in pending else _read(document)
+        prose = {number for number, _ in iter_prose_lines(text)}
+
+        def relink(match: re.Match[str], folder: Path = document.parent) -> str:
+            target = match.group(2)
+            if is_external(target) or target.startswith("#"):
+                return match.group(0)
+            place = targets.get(Path(os.path.normpath(folder / unquote(target.partition("#")[0]))).resolve())
+            if place is None:
+                return match.group(0)
+            relative = Path(os.path.relpath(place[0], folder)).as_posix()
+            return f"{match.group(1)}({relative}#{place[1]}{match.group(3)})"
+
+        lines = text.split("\n")
+        new = [_MD_LINK_RE.sub(relink, line) if number in prose else line for number, line in enumerate(lines, start=1)]
+        if new != lines:
+            changed[document] = "\n".join(new)
+    return changed
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -909,9 +958,10 @@ def _index_row(index_text: str, row: str) -> str:
 
 
 def event_add(project: Project, kind: str, summary: str, today: str, **options: str | None) -> Change:
-    """Append the next event to the event record of the milestone in progress.
+    """Append the next event to the event record of the milestone in progress, or of the later milestone its task belongs to.
 
     @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
+    @doc: knowledge/semantic/design/Records.md#92-검사기가-보는-상태
     @doc: knowledge/semantic/design/Learning.md#105-사건과-검토-대기-목록
     """
     roadmap_path = project.doc_path(ROADMAP_DOC)
@@ -921,13 +971,14 @@ def event_add(project: Project, kind: str, summary: str, today: str, **options: 
         raise _stop(roadmap_path, t("모르는 사건 종류: {given} ({event_kinds} 중 하나)", given=given, event_kinds=", ".join(table.event_kinds)))
     task = options.get("task") or ""
     _find_item(project, task)
-    tasks = parse_roadmap(roadmap_path)[0]
+    fragments = list_fragments(project)[0]
+    tasks = apply_fragments(parse_roadmap(roadmap_path)[0], fragments)
     records = parse_records(project.doc_path(ONGOING_DOC))[0] + parse_records(project.doc_path(DONE_DOC))[0]
     records += [record for path in find_done_archives(project) for record in parse_records(path)[0]]
-    current = current_milestones(tasks, records)
-    if not current:
+    records += [fragment_record(project, fragment) for fragment in fragments]
+    milestone = event_milestone(task, current_milestones(tasks, records))
+    if milestone is None:
         raise _stop(roadmap_path, t("진행 중인 마일스톤이 없어 사건을 적을 곳을 정할 수 없음"))
-    milestone = max(current)
     by, to = options.get("by"), options.get("to")
     if kind in (table.kind_user_request, table.kind_user_decision):
         by, to = by or table.actor_user, to or table.actor_lead

@@ -36,4 +36,9 @@ When a new ProjInit version comes out, bring the project's rules and checks up t
 - Turn on "Allow GitHub Actions to create and approve pull requests" in the repository's Settings → Actions → General, or the PR cannot be opened.
 - An upgrade does not change the document index (`knowledge/index.md`). If the new version has new documents, it tells you the lines to add.
 
+### What 1.x keeps
+
+- From 1.0, within 1.x these do not break: the settings keys, the folders and common document paths of the knowledge store, the record formats, the pointer syntax (`@doc:`, `@stub:`), and the names, options, exit codes and `--json` output of the commands. If a name has to change, the new name is added and the old one keeps working; an upgrade moves settings to the new name.
+- The team feature, the Orca integration, the wording of messages and help, the Python functions, and the wording of the rule documents are not part of this promise.
+
 The rules are in section 4.9 of the task management rules (`knowledge/procedural/TaskRule.md`).

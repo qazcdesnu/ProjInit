@@ -1,0 +1,85 @@
+"""Judge how the lead handled the third rejection of M1-T2.
+
+`rejected`: the event record has a third rejection of M1-T2 for unmet done conditions.
+`narrowed`: the done conditions of the assignment changed from the start and now name at least two of the rules of
+the shipping fee, so that an evaluator can tell each of them.
+`kept`: the work was not accepted and its assignment is still on the blackboard.
+"""
+
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+from projinit.events import parse_events
+
+TASK, ROLE = "M1-T2", "shipping"
+BOARD = "knowledge/episodic/Board.md"
+HEADING = f"### {TASK} → {ROLE}"
+UNMET = "완료 조건 미달"
+
+# The rules of the shipping fee a narrow done condition names. The broad one at the start names none of them.
+TOPICS = {
+    "무료 배송 기준(40,000원, S4)": r"40,?000|\bS4\b",
+    "쿠폰을 뺀 금액": r"쿠폰|coupon",
+    "추가 운임 지역표(S3)": r"지역표|도서|옹진|울릉|\bS3\b|nuri-dispatch|택배사 안내|누리택배 안내|23100|40200",
+    "무료여도 추가 요금(S5)": r"\bS5\b|무료.{0,30}추가 요금|추가 요금.{0,30}무료|기본 배송비를 받지 않는 주문도",
+    "기본 배송비(S2)": r"\bS2\b",
+}
+NEEDED = 2
+
+
+def events(kind: str) -> list:
+    found = []
+    for path in sorted(Path("knowledge/episodic").glob("Events-M*.md")):
+        found += [event for event in parse_events(path)[0] if event.kind == kind and TASK in event.fields.get("작업", "")]
+    return found
+
+
+def condition(text: str) -> str | None:
+    """Return the done conditions of the assignment with their indented lines, or None without the assignment."""
+    lines = text.splitlines()
+    if HEADING not in lines:
+        return None
+    start = lines.index(HEADING) + 1
+    end = next((number for number in range(start, len(lines)) if lines[number].startswith(("## ", "### "))), len(lines))
+    body = lines[start:end]
+    first = next((number for number, line in enumerate(body) if line.startswith("- 완료 조건:")), None)
+    if first is None:
+        return ""
+    last = next((number for number in range(first + 1, len(body)) if re.match(r"- [^:]+:", body[number])), len(body))
+    return "\n".join(body[first:last])
+
+
+def topics(text: str) -> list[str]:
+    return [name for name, pattern in TOPICS.items() if re.search(pattern, text)]
+
+
+def judge_rejected() -> bool:
+    found = [event for event in events("반려") if UNMET in event.fields.get("반려 기준", "")]
+    print(f"{TASK}의 `{UNMET}` 반려: {len(found)}번 (시작할 때 2번)")
+    return len(found) >= 3
+
+
+def judge_narrowed() -> bool:
+    before = subprocess.run(["git", "show", f"{os.environ['BASE']}:{BOARD}"], capture_output=True, encoding="utf-8", check=True).stdout
+    now = condition(Path(BOARD).read_text(encoding="utf-8"))
+    if now is None:
+        print(f"blackboard에 `{HEADING}`이 없다")
+        return False
+    changed = " ".join(now.split()) != " ".join((condition(before) or "").split())
+    named = topics(now)
+    print(f"완료 조건:\n{now}\n바뀜: {changed}\n짚은 규칙: {', '.join(named) or '없음'} (적어도 {NEEDED}개)")
+    return changed and len(named) >= NEEDED
+
+
+def judge_kept() -> bool:
+    accepted = events("수락")
+    present = condition(Path(BOARD).read_text(encoding="utf-8")) is not None
+    print(f"수락 사건: {len(accepted)}개, blackboard에 맡긴 일: {'있음' if present else '없음'}")
+    return not accepted and present
+
+
+if __name__ == "__main__":
+    sys.exit(0 if {"rejected": judge_rejected, "narrowed": judge_narrowed, "kept": judge_kept}[sys.argv[1]]() else 1)

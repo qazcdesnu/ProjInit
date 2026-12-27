@@ -84,13 +84,16 @@ Put material in a format the agent can read right away.
 
 ## 5. Local material folder `private/`
 
-Material that is not put in the repository for security reasons and is looked at only when working locally.
+Material kept out of the repository and looked at only locally.
 
 - **Left out of git**: init and upgrade put the line `/private/` in `.gitignore` (adding it if missing, without touching other lines). Once the folder is made, git ignores it from the start. Do not delete this line. Do not commit or stage files under `private/`.
 - **Not linked**: no document links into `private/`. [Optional links](DocumentationRule.md#3-link-rules) are not allowed either. Other computers and CI do not have those files, and the link and its name stay in the repository. If you must write a basis, write the path as inline code (for example `private/contract.pdf`). If the file name itself is sensitive, write only "local material".
 - **No list document**: a list is committed, so the file names would stay in the repository. The agent knows what material there is through the [session start notice](#6-session-start-notice). If a description is needed, put a note file inside `private/`.
-- **Only what may be public goes into documents**: when writing in a document what was decided from local material, write only decisions that may be public. Do not copy the original text, numbers, personal data or customer names. The same holds for code, test data, commit messages and PR bodies.
-- **It is sent to the model**: `private/` only stays out of the repository and the remote; when the agent reads a file, its content is sent to the model. Do not put in secrets even the agent must not see (API keys, passwords, certificates). Keep such values in environment variables or settings files left out of git, and do not let the agent read them.
+- **Only what may be public goes into documents**: do not copy the original text, numbers, personal data or customer names. The same holds for code, test data, commit messages and PR bodies.
+- **It is sent to the model**: every role may read it, and what it reads is sent to the model.
+  - Reference material not committed: `private/`
+  - Data a program makes (caches, run output): the data folder (setting `paths.data`, default `localdata/`), left out of git.
+  - Secrets (keys, tokens, passwords, login sessions): outside the repository. Programs read them from environment variables; agents do not read them. If either folder holds a name that looks like a secret, the checks and upgrade say so.
 - On another computer, `private/` is empty. If a task cannot be done without the material, tell the user.
 
 ## 6. Session start notice

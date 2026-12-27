@@ -4,7 +4,7 @@
 
 ProjInit은 **Claude Code와 Codex 프로젝트를 초기화하는 도구**다. 빈 저장소에 문서와 코드 두 축의 규칙 체계를 깔아 주고, 거기서 Claude Code를 열어 `/start`를 입력하면 Claude가 만들 프로젝트를 물어보며 첫 작업을 시작한다. 어떤 프로젝트에서든 같은 방식으로 일하는 것이 목적이다. 터미널 없이 Claude Code 웹에서도 쓴다.
 
-> 상태: 최신 릴리스는 `v0.15.0`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
+> 상태: 최신 릴리스는 `v0.16.0`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
 
 ## 무엇을 해 주나
 
@@ -25,7 +25,7 @@ ProjInit은 **Claude Code와 Codex 프로젝트를 초기화하는 도구**다. 
 GitHub에 빈 저장소를 만들고 [Claude Code 웹](https://claude.ai/code)에서 그 저장소를 연 뒤, 아래 문장을 붙여 넣는다.
 
 ```text
-이 저장소를 ProjInit으로 초기화해 줘. `uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit init`을 실행하고, 끝나면 AGENTS.md를 읽고 첫 작업(/start)을 시작해 줘.
+이 저장소를 ProjInit으로 초기화해 줘. `uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.16.0 projinit init`을 실행하고, 끝나면 AGENTS.md를 읽고 첫 작업(/start)을 시작해 줘.
 ```
 
 Claude가 초기화하고, 어떤 걸 만들고 싶은지 묻는다. 한두 문장이나 떠오르는 생각만 말해도 되고, 모르는 것은 정하지 않아도 된다. 대화하며 제품 비전과 첫 로드맵을 쓰고, 설정을 안내한 뒤 PR을 연다.
@@ -35,7 +35,7 @@ Claude가 초기화하고, 어떤 걸 만들고 싶은지 묻는다. 한두 문�
 ### 터미널에서 시작하기
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.16.0 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -133,7 +133,7 @@ Codex에서는 `codex plugin marketplace add qazcdesnu/ProjInit` 뒤 `codex plug
 ```sh
 mkdir -p ~/my-project/reference
 cp ~/Downloads/payment-api.pdf ~/notes/research.md ~/my-project/reference/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.16.0 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -173,7 +173,7 @@ ProjInit 없이 작업하던 프로젝트가 있으면, 새 폴더의 `legacy/<�
 ```sh
 mkdir -p ~/my-project/legacy
 rsync -a --exclude .git --exclude node_modules ~/old-project/ ~/my-project/legacy/old-project/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.16.0 projinit init --root ~/my-project
 ```
 
 `/start`를 입력하면 Claude가 기존 프로젝트를 먼저 읽고, 이해한 내용에서 출발해 제품 비전과 첫 로드맵을 함께 쓴다. 기존 프로젝트는 그 뒤로 아카이브가 되어 고치지 않는다. 참고 자료와 함께 넣어도 되며, 그러면 둘 다 먼저 읽는다. 규칙은 [자료 폴더 규칙](knowledge/procedural/MaterialRule.md)에 있다.
@@ -199,8 +199,8 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit init --roo
 **터미널에서 바꾸기.** Claude 없이 바꾸려면 프로젝트 폴더에서 `workflow` 명령을 쓴다. 값 없이 실행하면 지금 값을 보여 준다. `projinit.toml`을 손으로 고치지 말고 이 명령을 쓴다. 명령은 값과 브랜치가 맞는지 확인한다.
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit workflow
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit workflow --pr-unit milestone --questions batch
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.16.0 projinit workflow
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.16.0 projinit workflow --pr-unit milestone --questions batch
 ```
 
 PR 단위는 새 단위에 맞는 작업 브랜치에서만 바뀐다. 맞지 않는 브랜치에서는 명령이 거부하고 이유를 알려 준다. 바꾼 설정은 커밋해야 하니 Claude에게 "작업 방식 바꾼 거 커밋해 줘"라고 맡기면 된다.
@@ -295,27 +295,60 @@ semantic(사실·결정, 설계)과 episodic(사건, 작업 기록)을 찾아 �
 
 ### Orca와 함께 쓰기
 
-[Orca](https://github.com/stablyai/orca)로 작업마다 git worktree를 두고 Claude Code·Codex를 나란히 돌릴 수 있다. `projinit.toml`에 다음을 넣고 다시 만든다.
+[Orca](https://github.com/stablyai/orca)는 작업마다 git worktree를 하나씩 만들어 Claude Code와 Codex를 나란히 돌리는 데스크톱 앱이다. ProjInit은 Orca가 worktree를 만들고 지울 때 강제 장치를 점검하고, 여러 worktree의 기록이 병합할 때 부딪치지 않게 한다. Orca가 없어도 검사 결과는 같다.
+
+**1. Orca를 깔고 먼저 끌 것을 끈다.** `brew install --cask stablyai/orca/orca`로 깐다(이름만 `orca`인 Homebrew 패키지는 다른 도구다). Orca는 처음 띄우자마자 묻지 않고 다음을 한다. 원하지 않으면 끈다.
+
+| Orca가 하는 일 | 끄는 법 |
+| --- | --- |
+| `~/.claude/settings.json`과 `~/.codex`에 자기 hook과 상태줄을 쓰고, Codex 설정에는 그 hook을 신뢰한다고 적는다 | Orca 안에서 띄운 에이전트의 상태를 알리는 hook이고, Orca 밖의 세션에서는 아무것도 하지 않는다. ProjInit의 hook과 함께 돈다. 원하지 않으면 `orca agent hooks off` 또는 Settings → Agents → Agent status hooks로 끈다. 끄면 상태 표시가 화면 읽기로 바뀐다 |
+| 에이전트를 권한 확인 없이 띄운다(Claude Code는 Bypass Permissions 모드). ProjInit의 hook은 그대로 돌지만 위험한 명령도 묻지 않고 실행한다 | Settings에서 에이전트 권한을 에이전트 자신의 설정을 따르게 바꾼다(설정 값 `agentPermissionDefault`를 `own`으로). 그러면 `.claude/settings.local.json` 같은 프로젝트 권한 설정을 따르고, 그 파일을 `.worktreeinclude`에 적으면 새 worktree로 복사된다 |
+| 사용 통계를 보낸다 | Settings → Privacy → Share anonymous usage data, 또는 환경 변수 `ORCA_TELEMETRY_DISABLED=1` |
+| 깔린 Claude Code와 에이전트 CLI를 자동으로 업데이트한다 | Settings의 Check for agent CLI updates |
+| 결과물을 공개 링크로 올릴 수 있게 켜 둔다 | Settings의 Allow publishing public artifact links |
+
+모바일·클라우드 기능은 코드를 밖으로 보낸다. ProjInit은 그 기능에 기대지 않는다.
+
+**2. 프로젝트에서 Orca 결합을 켠다.** `projinit.toml`에 다음을 넣고 `projinit init --refresh-common`으로 파일을 다시 만든 뒤 커밋한다.
 
 ```toml
 [integrations.orca]
 enabled = true
 ```
 
-- `orca.yaml`(worktree를 만들 때 `projinit worktree setup`으로 hook과 실행 명령을 점검)과 `.worktreeinclude`가 생긴다. Orca가 처음 한 번 setup 명령 승인을 묻는다.
-- worktree에서는 기록 명령이 작업별 기록 조각(`knowledge/episodic/tasks/<작업 ID>.md`)만 써서 병합할 때 기록이 부딪치지 않는다. 브랜치를 병합한 뒤 주 작업 트리에서 `projinit task fold`로 합친다.
-- worktree마다 브랜치와 PR이 따로 나오므로 PR 단위는 `task`로 둔다.
-- Codex를 샌드박스(`workspace-write`)로 돌리면 `~/.cache/uv`에 쓸 수 없어 `uv run`으로 부르는 기록 명령이 실패한다. 설치된 `projinit` 실행 파일을 직접 부르면 된다. 딸린 worktree의 git 폴더는 작업 폴더 밖에 있으므로 커밋도 막힐 수 있다.
-- Orca는 기본으로 사용 통계를 보내고(`ORCA_TELEMETRY_DISABLED=1`로 끈다), 모바일·클라우드 기능은 코드를 밖으로 보낸다. ProjInit은 그 기능에 기대지 않는다.
+- `orca.yaml`이 생긴다. Orca가 worktree를 만들 때 `projinit worktree setup`이 hook과 실행 명령을 점검하고, 지울 때 `projinit worktree archive`가 끝내지 않은 작업을 알린다. Orca가 처음 한 번 이 명령의 승인을 묻는다.
+- `.worktreeinclude`가 생긴다. git이 무시하는 파일 가운데 새 worktree로 복사할 것(예: `private/`)을 한 줄에 하나씩 적는다.
+- PR 단위는 `task`로 둔다. worktree마다 브랜치와 PR이 따로 나오기 때문이다.
+
+**3. 작업마다 worktree를 만든다.** Orca 앱에서 저장소를 더하고 새 worktree를 만들거나, 명령으로 만든다. 명령은 Orca 앱(또는 `orca open`)이 떠 있어야 돈다. worktree 이름이 브랜치 이름이 되므로 `<작업 ID 소문자>-<설명>`으로 짓는다.
+
+```bash
+orca repo add --path "$PWD"
+orca worktree create --repo path:"$PWD" --name m1-t1-login --setup run
+```
+
+- 서로 같은 파일을 고치지 않는 작업을 나란히 맡긴다. 프로젝트의 첫 코드 작업처럼 구조 문서와 테스트 명령을 정하는 작업은 먼저 끝내고 병합한 뒤 나머지를 나눈다. 아니면 두 에이전트가 구조를 따로 정해 병합에서 부딪친다.
+
+**4. 각 worktree에서 에이전트에게 작업을 맡긴다.** "로드맵의 M1-T1을 규칙대로 끝내고 커밋해 줘"처럼 말한다.
+
+- worktree에서는 기록 명령이 작업별 기록 조각(`knowledge/episodic/tasks/<작업 ID>.md`)만 쓴다. 로드맵과 완료 기록은 병합 뒤에 고친다.
+- 커밋할 때 pre-commit과 commit-msg가 메인 checkout과 똑같이 검사한다.
+- Codex를 샌드박스(`workspace-write`)로 돌리면 딸린 worktree의 git 폴더가 작업 폴더 밖에 있어 커밋이 막힌다. 그때는 Codex가 남긴 변경을 사람이나 Claude Code가 그 worktree에서 커밋한다. 같은 까닭으로 `uv run`으로 부르는 기록 명령도 실패하므로 설치된 `projinit` 실행 파일을 직접 부른다.
+
+**5. PR을 병합하고 기록을 합친다.** PR을 하나씩 병합한 뒤 메인 checkout에서 `projinit task fold`로 조각을 로드맵과 완료 기록에 합치고 커밋한다. 병합한 결과가 검사를 통과하지 못하면(예: 두 에이전트가 다른 import 방식을 골랐다) pre-commit이 병합 커밋을 막으므로 병합에서 맞춘다.
+
+**6. 끝난 worktree를 지운다.** Orca 앱에서 지우거나 `orca worktree rm --worktree path:<폴더> --run-hooks`로 지운다. `--run-hooks`가 있어야 archive 점검이 돌아 끝내지 않은 작업을 알린다.
+
+알려진 문제: 작업 기록 조각만 있을 때 사건 기록이 이전 마일스톤에 적히고(I73), `task fold` 뒤 사건 기록의 조각 링크가 깨진다(I74). 다음 릴리스에서 고친다.
 
 ### 문서와 코드가 어긋나지 않게
 
 문서의 링크와 코드의 `@doc:` 주석으로 이어진 문서 절과 심볼은 `projinit trace`로 물을 수 있다.
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit trace src/app.py#login      # 이 함수의 근거 문서 절
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit trace knowledge/semantic/design/Auth.md#2-로그인   # 이 절을 구현한 심볼
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.15.0 projinit trace --all --json   # 모든 포인터
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.16.0 projinit trace src/app.py#login      # 이 함수의 근거 문서 절
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.16.0 projinit trace knowledge/semantic/design/Auth.md#2-로그인   # 이 절을 구현한 심볼
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.16.0 projinit trace --all --json   # 모든 포인터
 ```
 
 작업을 완료하면(`task done`) 그 작업에서 심볼만 바뀌고 이어진 문서 절은 그대로인 포인터(또는 그 반대)를 "다시 볼 문서 절"로 알려 준다. 막지는 않는다. 완료 절차에는 바뀐 동작을 설계·규칙 문서에 반영했는지 적는 정본 병합 단계가 있고, 설계·규칙 문서가 대체된 결정(`S<n>`)을 인용하면 검사가 잡는다.

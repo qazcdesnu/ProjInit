@@ -21,6 +21,7 @@ _DETAIL_RE = re.compile(r"^\s+- ([^:]+):\s*(.*)$")
 _NAME_RE = re.compile(r"Events-M(\d+)\.md")
 _ACTORS_RE = re.compile(r"^\S.*\S? → \S.*$")
 _LINK_TARGET_RE = re.compile(r"(?<!!)(\[[^\]]*\])\([^)\s]+(?:\s+\"[^\"]*\")?\)")
+_TASK_ID_RE = re.compile(r"M(\d+)-T\d+")
 
 
 @dataclass
@@ -157,6 +158,19 @@ def _check_event(event: Event, known: set[str], rules: dict[str, RuleSection] | 
     return problems
 
 
+def event_milestone(work_id: str, current: set[int]) -> int | None:
+    """Return the milestone whose event record an event of a work item goes in, or None when there is none.
+
+    A roadmap task of a milestone after the ones in progress names its own milestone: its first task has not started yet.
+
+    @doc: knowledge/semantic/design/Checkers.md#61-사건-기록-검사
+    """
+    task = _TASK_ID_RE.fullmatch(work_id.strip())
+    if task and (not current or int(task.group(1)) > max(current)):
+        return int(task.group(1))
+    return max(current) if current else None
+
+
 def check_event_placement(files: dict[Path, list[Event]], head_ids: set[str], current: set[int]) -> list[Problem]:
     """Report new events that are not in the record of a milestone in progress.
 
@@ -171,8 +185,11 @@ def check_event_placement(files: dict[Path, list[Event]], head_ids: set[str], cu
         if name and int(name.group(1)) in current:
             continue
         for event in events:
-            if event.id not in head_ids:
-                problems.append(Problem(path, event.line, t("{id}: 새 사건은 진행 중인 마일스톤의 사건 기록({allowed})에 적어야 함", id=event.id, allowed=allowed)))
+            if event.id in head_ids:
+                continue
+            if name and event_milestone(event.fields.get(words().field_task, ""), current) == int(name.group(1)):
+                continue
+            problems.append(Problem(path, event.line, t("{id}: 새 사건은 진행 중인 마일스톤의 사건 기록({allowed})에 적어야 함", id=event.id, allowed=allowed)))
     return problems
 
 

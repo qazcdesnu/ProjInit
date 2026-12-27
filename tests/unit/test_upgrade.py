@@ -81,6 +81,70 @@ class UpgradeTest(RepoTestCase):
         self.assertEqual(code, 0, output)
         self.assertEqual(preview.splitlines()[1:-1], output.splitlines()[1:-1])
 
+    def test_adds_the_data_folder_line_once(self) -> None:
+        for folder, line in (("localdata", "/localdata/"), ("var/app-data", "/var/app-data/")):
+            with self.subTest(line=line):
+                config = self.root / "projinit.toml"
+                text = config.read_text(encoding="utf-8")
+                if folder != "localdata":
+                    text = text.replace("[paths]\n", f'[paths]\ndata = "{folder}"\n')
+                config.write_text(text.replace(f'version = "{package_version()}"', 'version = "0.0.9"'), encoding="utf-8")
+                self.write(".gitignore", "/private/\n")
+                self.commit_all()
+                code, output = self.run_main()
+                self.assertEqual(code, 0, output)
+                self.assertIn("쓰기: .gitignore", output)
+                self.assertEqual((self.root / ".gitignore").read_text(encoding="utf-8"), f"/private/\n{line}\n")
+                self.assertFalse((self.root / folder).exists())
+                self.commit_all()
+                config.write_text(config.read_text(encoding="utf-8").replace(f'version = "{package_version()}"', 'version = "0.0.9"'), encoding="utf-8")
+                self.commit_all()
+                code, output = self.run_main()
+                self.assertEqual(code, 0, output)
+                self.assertNotIn(".gitignore", output)
+                self.assertEqual((self.root / ".gitignore").read_text(encoding="utf-8").splitlines().count(line), 1)
+                self.commit_all()
+
+    def test_turns_the_data_folder_off_when_git_tracks_files_in_it(self) -> None:
+        from projinit.check_materials import check_data
+        from projinit.config import load_project
+
+        self.write(".gitignore", "/private/\n")
+        self.write("localdata/sample.csv", "a,b\n")
+        self.commit_all()
+        code, output = self.run_main()
+        self.assertEqual(code, 0, output)
+        self.assertIn('데이터 폴더(localdata/)에 이미 커밋된 파일이 있어 데이터 폴더를 껐다(projinit.toml의 [paths] data = ""). 쓰려면 paths.data에 다른 이름을 적는다.', output)
+        self.assertEqual((self.root / ".gitignore").read_text(encoding="utf-8"), "/private/\n")
+        self.assertEqual(load_config(self.root).data, "")
+        self.assertIn('[paths]\nknowledge = "knowledge"', (self.root / "projinit.toml").read_text(encoding="utf-8"))
+        self.assertEqual(check_data(load_project(self.root)), [])
+
+    def test_keeps_a_written_data_value_and_leaves_its_tracked_files(self) -> None:
+        config = self.root / "projinit.toml"
+        config.write_text(config.read_text(encoding="utf-8").replace("[paths]\n", '[paths]\ndata = "localdata"\n'), encoding="utf-8")
+        self.write(".gitignore", "/private/\n")
+        self.write("localdata/sample.csv", "a,b\n")
+        self.commit_all()
+        code, output = self.run_main()
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("데이터 폴더를 껐다", output)
+        self.assertEqual(load_config(self.root).data, "localdata")
+        self.assertEqual((self.root / ".gitignore").read_text(encoding="utf-8"), "/private/\n")
+
+    def test_tells_about_secret_like_files_without_moving_them(self) -> None:
+        self.write("private/.env", "API_KEY=x\n")
+        self.write("private/contract.pdf", "x\n")
+        self.write("localdata/login.session", "x\n")
+        code, output = self.run_main()
+        self.assertEqual(code, 0, output)
+        self.assertIn("비밀값처럼 보이는 파일 2개: 에이전트가 읽으면 모델로 전송된다. 저장소 밖(사용자 설정 폴더나 비밀 보관소)으로 옮긴다.", output)
+        self.assertIn("- private/.env", output)
+        self.assertIn("- localdata/login.session", output)
+        self.assertNotIn("contract.pdf", output)
+        self.assertTrue((self.root / "private/.env").is_file())
+        self.assertTrue((self.root / "localdata/login.session").is_file())
+
     def test_dry_run_works_with_uncommitted_changes(self) -> None:
         self.write("knowledge/prospective/Roadmap.md", "작업 중\n")
         code, output = self.run_main("--dry-run")
