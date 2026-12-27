@@ -39,9 +39,9 @@ def _section(text: str, heading: str) -> str:
 
 
 def _settings_keys() -> set[str]:
-    keys = {f"{table}.{key}" for table, key in config._KEYS}
-    keys |= {f"team.{key}" for key in ("enabled", "roles", "slots", "isolation", *config._TEAM_KEYS)}
-    return keys | {"workflow.stop_limit", "integrations.orca.enabled"}
+    keys = config.settings_keys()
+    assert len(keys) == len(set(keys)), keys
+    return set(keys)
 
 
 def _skill_names() -> set[str]:

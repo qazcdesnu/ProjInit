@@ -178,7 +178,7 @@ Claude Code의 `/guide`, Codex의 `$guide`다. 이름이 `help`가 아닌 것은
 
 1. 명령 표(`cli.py`의 하위 명령)의 이름마다 `COMMANDS`에 줄이 있고, 그 반대도 같다.
 2. 종류가 사람인 명령마다 한 줄 설명과 주제가 있고, 그 주제 파일이 있다.
-3. 설정 표(`config.py`의 키)의 키마다 그것을 안내하는 주제가 있다. 안내하지 않는 키(`projinit.source`처럼 사람이 바꾸지 않는 것)는 `UNGUIDED`에 까닭과 함께 적는다.
+3. 설정 표의 키마다 그것을 안내하는 주제가 있다. 키 목록은 테스트가 손으로 적지 않고 설정을 읽는 코드의 [settings_keys](../../../src/projinit/config.py#settings_keys)에서 얻는다(M22-T1). 그래서 읽는 키를 더하고 도움말을 쓰지 않으면 테스트가 실패한다. 안내하지 않는 키(`projinit.source`처럼 사람이 바꾸지 않는 것)는 `UNGUIDED`에 까닭과 함께 적는다.
 4. 주제 파일마다 2.2절의 형식을 지킨다. `TOPICS`의 열쇠와 언어마다의 도움말 폴더(`help/ko/`, `help/en/`)의 파일이 같다. 영어 주제의 절 이름은 `When to use`, `Default`, `How to change`, `How to use`, `More`, `Checkers`이고 줄 머리는 `- Command:`, `- Say:`다.
 5. 일괄 실행이 돌리는 검사기마다 `checks` 주제에 절이 있다.
 6. 템플릿의 skill마다(`template.py`의 skill 목록) `COMMANDS`나 주제 글 어딘가에서 이름이 나온다.

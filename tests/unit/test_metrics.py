@@ -10,11 +10,13 @@ import shutil
 import subprocess
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from datetime import timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
 from projinit import template
 from projinit.run_checks import CHECKS, CheckResult
+from projinit.signals import Signal
 from tests.metrics import measure as metrics
 from tests.support import RepoTestCase
 
@@ -140,6 +142,67 @@ class CheckTimeTest(_MetricsCase):
         self.assertEqual((taken.runs, taken.median, taken.failed), ((1, 5, 2), 2, ("a",)))
 
 
+def _signal(time: str, key: str, kind: str = "check-fail") -> Signal:
+    return Signal(time, kind, key, key, "1.0.0")
+
+
+class RecordErrorsTest(_MetricsCase):
+    """@doc: knowledge/semantic/design/Metrics.md#1-지표"""
+
+    _KST = timezone(timedelta(hours=9))
+    _UNSTARTED = "check_commits: 시작하지 않은 작업([ ])의 ID: <ID>"
+
+    def test_record_errors_are_check_tasks_and_record_state_of_check_commits(self) -> None:
+        keys = metrics.record_error_keys()
+        for key in (
+            "check_tasks: 빈 필드: <값>",
+            self._UNSTARTED,
+            "check_commits: 로드맵·이슈에 없는 작업 ID: <ID>",
+            "check_commits: ID of a task not started ([ ]): <ID>",
+            "check_commits: Task ID not in the roadmap or issues: <ID>",
+        ):
+            self.assertTrue(metrics.is_record_error(_signal("2026-12-01T00:00:00+00:00", key), keys), key)
+        for key, kind in (
+            ("check_commits: 요약은 마침표로 끝내지 않음", "check-fail"),
+            ("check_docs: 고아 문서: <경로> 도달할 수 없음", "check-fail"),
+            ("check_tasks", "stop-limit"),
+        ):
+            self.assertFalse(metrics.is_record_error(_signal("2026-12-01T00:00:00+00:00", key, kind), keys), key)
+
+    def test_milestone_starts_take_the_first_task_and_skip_issues(self) -> None:
+        self.write(
+            "knowledge/episodic/Ongoing.md",
+            "# 진행 중\n\n" + _RECORD.format(work="M10-T2", plan="- 줄\n").replace("2026-12-01", "2026-12-05"),
+        )
+        self.archive(10, {"M10-T1": 1})
+        self.write("knowledge/episodic/Done-M10.md", (self.root / "knowledge/episodic/Done-M10.md").read_text(encoding="utf-8").replace("2026-12-01", "2026-12-04"))
+        self.assertEqual(metrics.milestone_starts(self.root), {9: "2026-12-01", 10: "2026-12-04"})
+
+    def test_counts_by_the_milestone_of_the_local_day(self) -> None:
+        starts = {8: "2026-11-20", 9: "2026-12-01", 10: "2026-12-04", 11: "2026-12-04"}
+        signals = [
+            _signal("2026-12-01T00:00:00+00:00", "check_docs: 고아 문서: <경로> 도달할 수 없음"),
+            _signal("2026-12-02T00:00:00+00:00", self._UNSTARTED),
+            # 2026-12-04 in Korea: two milestones started that day and the later one takes it.
+            _signal("2026-12-03T16:00:00+00:00", "check_tasks: 빈 필드: <값>"),
+            _signal("2026-12-03T16:00:00+00:00", "check_tasks: 빈 필드: <값>"),
+            _signal("2026-12-03T16:00:00+00:00", "check_tasks", "auto-reject"),
+        ]
+        errors = metrics.record_errors(self.root, signals, starts, self._KST)
+        self.assertEqual(errors.milestones, {9: {self._UNSTARTED: 1}, 10: {}, 11: {"check_tasks: 빈 필드: <값>": 2}})
+        self.assertEqual((errors.counts, errors.since), ({9: 1, 10: 0, 11: 2}, "2026-12-01"))
+        self.assertEqual(metrics.record_errors(self.root, signals, starts, timezone.utc).counts, {9: 3, 10: 0, 11: 0})
+
+    def test_no_signals_no_milestones(self) -> None:
+        self.assertEqual(metrics.record_errors(self.root, [], {9: "2026-12-01"}), metrics.RecordErrors({}))
+
+    def test_reads_the_signal_file_of_the_repository(self) -> None:
+        self.commit()
+        line = json.dumps({"time": "2026-12-02T03:00:00+00:00", "kind": "check-fail", "key": self._UNSTARTED, "detail": "x", "version": "1"})
+        self.write(".git/projinit/signals.jsonl", line + "\n")
+        self.assertEqual(metrics.record_errors(self.root).counts, {9: 1})
+
+
 class OutputTest(_MetricsCase):
     """@doc: knowledge/semantic/design/Metrics.md#2-명령"""
 
@@ -151,6 +214,11 @@ class OutputTest(_MetricsCase):
             self.addCleanup(patcher.stop)
         environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
         patcher = mock.patch.dict(os.environ, environment, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.unstarted = "check_commits: 시작하지 않은 작업([ ])의 ID: <ID>"
+        signal = _signal("2026-12-02T12:00:00+00:00", self.unstarted)
+        patcher = mock.patch.object(metrics, "read_signals", return_value=[signal])
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -177,6 +245,19 @@ class OutputTest(_MetricsCase):
         self.assertEqual(data["rule_bytes"]["total"], 42)
         self.assertEqual(data["record_lines"]["all"], {"count": 2, "median": 5, "max": 6, "largest": "I3"})
         self.assertEqual(data["check_seconds"]["repository"], {"median": 2.0, "runs": [1.0, 3.0, 2.0], "failed": []})
+        self.assertEqual(data["record_errors"], {"since": "2026-12-02", "milestones": {"M9": {"count": 1, "keys": {self.unstarted: 1}}}})
+
+    def test_record_errors_in_the_details(self) -> None:
+        code, output, _ = self.run_main()
+        self.assertEqual(code, 0)
+        self.assertIn("마일스톤마다의 기록 형식 오류(신호 파일, 2026-12-02부터)", output)
+        self.assertIn(f"- M9: 1건 ({self.unstarted} 1건)", output)
+
+    def test_ref_has_no_record_errors(self) -> None:
+        self.commit()
+        code, output, _ = self.run_main("--ref", "v1", "--json")
+        self.assertEqual(code, 0)
+        self.assertIsNone(json.loads(output)["record_errors"])
 
     def test_no_archives_yet(self) -> None:
         (self.root / "knowledge/episodic/Done-M9.md").unlink()

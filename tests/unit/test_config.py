@@ -8,7 +8,7 @@ from contextlib import redirect_stdout
 
 from tests.support import RepoTestCase
 from projinit.check_docs import main as check_docs_main
-from projinit.config import Config, ConfigError, load_config, load_project
+from projinit.config import Config, ConfigError, load_config, load_project, settings_keys
 
 
 class ConfigTest(RepoTestCase):
@@ -67,6 +67,22 @@ class ConfigTest(RepoTestCase):
             code = check_docs_main(["--root", str(self.root)])
         self.assertEqual(code, 1)
         self.assertEqual(output.getvalue(), "projinit.toml:1: 설정 오류: 모르는 키: paths.nope\n")
+
+    def test_settings_keys_are_the_keys_the_reader_knows(self) -> None:
+        keys = settings_keys()
+        self.assertEqual(len(keys), len(set(keys)))
+        self.assertTrue({"projinit.language", "workflow.stop_limit", "team.roles", "team.evaluator_model", "integrations.orca.enabled"} <= set(keys))
+        for key in keys:
+            *tables, name = key.split(".")
+            with self.subTest(key=key):
+                self.write("projinit.toml", f"[{'.'.join(tables)}]\n{name} = 0\n")
+                try:
+                    load_config(self.root)
+                except ConfigError as error:
+                    self.assertNotIn("모르는 키", str(error))
+        self.write("projinit.toml", "[team]\nnope = 0\n")
+        with self.assertRaisesRegex(ConfigError, "모르는 키: team.nope"):
+            load_config(self.root)
 
 
 class AgentsTest(RepoTestCase):

@@ -176,3 +176,20 @@ projinit init --refresh-common [--root <폴더>] [--dry-run]
 | M14-T7 | 여러 버전을 건너 올리는 시나리오 테스트([MultiVersionTest](../../../tests/unit/test_upgrade.py#MultiVersionTest): 0.4.0 구조 이전, 사용자 규칙의 깨끗한 병합, 같은 줄의 충돌 질문과 정리), 실제 프로젝트 갱신, 릴리스 |
 
 T3와 T5는 R1~R3에 걸리지 않아 그 결정을 기다리는 동안 먼저 했다.
+
+## 13. 실제 릴리스로 갱신 확인
+
+여러 버전 테스트(`tests/unit/test_upgrade.py`의 `MultiVersionTest`)는 버전을 흉내 낸다. 템플릿 하나를 바꿔 끼우고 버전 번호만 바꾸므로, 실제 릴리스 사이에 쌓인 이전 항목, 파일 추가·삭제, 강제 장치의 변화를 함께 보지 못한다. 그래서 실제 태그를 차례로 받아 올리는 확인을 둔다(M22-T1, [v1.0 완료 기준 점검 2.2절](../vision/V1Readiness.md#22-갱신이-사용자-수정을-잃지-않는다)).
+
+- [tests/scenario/test_real_upgrade.py](../../../tests/scenario/test_real_upgrade.py)의 [RealUpgradeTest](../../../tests/scenario/test_real_upgrade.py#RealUpgradeTest)다. 네트워크, git, `uvx`가 필요하고 몇십 초 걸리므로 [REAL_UPGRADE_ENV](../../../tests/scenario/test_real_upgrade.py#REAL_UPGRADE_ENV)(`PROJINIT_REAL_UPGRADE=1`)일 때만 돌고, 기본 테스트와 CI에서는 건너뛴다. 릴리스 전에 돌린다.
+
+```sh
+PROJINIT_REAL_UPGRADE=1 uv run python -m unittest tests.scenario.test_real_upgrade -v
+```
+
+- 태그는 [TAGS](../../../tests/scenario/test_real_upgrade.py#TAGS)(v0.6.6, v0.10.0, v0.15.0), 받는 곳은 [SOURCE](../../../tests/scenario/test_real_upgrade.py#SOURCE)이고, 태그마다 `uvx --from <SOURCE>@<태그> projinit`으로 실행한다.
+- 차례: 빈 git 저장소를 첫 태그(v0.6.6)로 `init`해 커밋하고 검사한다. 사용자가 공통 규칙 문서(`TaskRule.md`) 한 줄과 사용자 문서(로드맵에 작업 한 줄)를 고쳐 커밋한다. 그 뒤 v0.10.0, v0.15.0, 작업 트리(`python -m projinit.cli`) 순으로 `upgrade`하고, 단계마다 사용자 수정이 남았는지 보고, 커밋한 뒤 같은 버전의 `check`가 통과하는지 본다.
+- 고른 규칙 줄은 어느 태그에서도 그 줄과 앞뒤 네 줄이 바뀌지 않지만 문서 자체는 태그마다 바뀐다. 그래서 첫 갱신은 질문을, 다음 갱신은 3-way 병합을 지난다. 다른 곳이 바뀌어 충돌하면 확인이 실패하므로, 템플릿을 고쳐 실패하면 줄을 다시 고른다.
+- v0.6.6에는 기준본이 없다. 그래서 v0.10.0으로 올릴 때 고친 규칙 문서는 고치지 않고 `출처 모름` 질문을 남긴다(11절). 확인은 이것을 기대하고, 에이전트가 [작업 관리 규칙 4.9절](../../procedural/TaskRule.md#49-projinit-버전-올리기)대로 "둘을 합치기"로 답하는 것을 흉내 낸다: 갱신이 막 쓴 기준본(새 템플릿)에 사용자 줄을 다시 얹고 질문을 지운다. 다른 질문이 남으면 실패다.
+- 커밋은 hook 없이 하고, 검사는 `check`로 한 번 보인다. 단계마다의 갱신 출력과 검사 출력을 끝에 모아 보인다.
+- 처음 돌린 결과(2026-12-27): v0.6.6 검사 통과. v0.10.0 갱신은 `agents-entry` 이전과 `TaskRule.md` 질문 하나, 답한 뒤 검사 통과. v0.15.0 갱신은 `TaskRule.md`를 병합(충돌 없음)하고 검사 통과. 작업 트리(0.15.0 → 0.15.0)는 바뀐 것이 없고 검사 통과. 두 사용자 수정은 모든 단계에서 남았다.
