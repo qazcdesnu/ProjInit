@@ -22,3 +22,4 @@
 - 2026-12-27: 사용자 요청(Orca 앱은 남겨 둠)대로 README 두 판의 Orca 절을 실제 확인한 순서대로 다시 썼다: 설치와 끌 것, 결합 켜기, 작업마다 worktree, 에이전트 맡기기, 병합과 task fold, worktree 지우기
 - 2026-12-27: Orca hook을 켜고 Orca가 직접 띄운 Claude Code로 다시 확인했다. Orca의 에이전트 권한 기본값이 Bypass Permissions라 own으로 바꿨고, ProjInit hook과 Orca hook이 함께 돌며 부딪치지 않았다. README의 Orca 표에 권한 기본값과 hook 설명을 더했다
 - 2026-12-27: team-review skill(두 언어)에 같은 기준의 두 번째 반려면 완료 조건부터 다시 보라는 줄을 더했다(규칙 후보 R13의 팀 규칙을 skill에도 반영)
+- 2026-12-28: 1.0 후보로 버전을 0.16.0으로 올렸다(E324)
