@@ -20,3 +20,4 @@
 - 2026-12-27: 결정: 평가자가 올린 것은 리드가 정했다. config.settings_keys는 테스트가 쓰는 내부 함수라 그대로 둔다. 실제 갱신 확인의 마지막 단계는 다음 버전을 올린 뒤에야 변화를 본다. Checkers.md와 Guide.md의 고침은 리드가 읽고 맞다고 보았다. replay 보고에는 실행 명령과 예상 비용(1~2달러)이 있었다. team-review skill에 R13·R14 규칙 한 줄을 리드가 더한다. tests.metrics --json의 record_errors는 측정 도구의 출력이라 호환성 약속 밖이다
 - 2026-12-27: Orca 1.4.323을 깔아 worktree 둘에서 Claude Code와 Codex로 확인했다(V1Readiness.md 2.11절). 같은 검사가 막았고 기록은 충돌 없이 합쳐졌다. 찾은 결함을 I73, I74로 등록했다. Orca가 사용자 설정에 쓴 hook은 지우고 되돌렸다
 - 2026-12-27: 사용자 요청(Orca 앱은 남겨 둠)대로 README 두 판의 Orca 절을 실제 확인한 순서대로 다시 썼다: 설치와 끌 것, 결합 켜기, 작업마다 worktree, 에이전트 맡기기, 병합과 task fold, worktree 지우기
+- 2026-12-27: Orca hook을 켜고 Orca가 직접 띄운 Claude Code로 다시 확인했다. Orca의 에이전트 권한 기본값이 Bypass Permissions라 own으로 바꿨고, ProjInit hook과 Orca hook이 함께 돌며 부딪치지 않았다. README의 Orca 표에 권한 기본값과 hook 설명을 더했다

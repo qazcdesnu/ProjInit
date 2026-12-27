@@ -67,6 +67,7 @@
 - 같은 검사: 같은 잘못된 커밋 제목을 메인 checkout과 두 worktree에서 커밋하면 셋 다 `check_commits`가 같은 문제로 막았다.
 - 병합: 두 브랜치를 main에 합쳤다. 기록(작업 기록 조각, 로드맵, 사건 기록)은 충돌하지 않았다. 두 작업이 모두 프로젝트의 첫 코드 작업이라 시스템 구조 문서, 인덱스, 테스트 명령이 내용 충돌했고, 두 에이전트가 고른 import 방식이 달라 병합 결과의 테스트가 실패해 pre-commit이 병합 커밋을 막았다. 병합에서 맞춘 뒤 `task fold`와 `projinit check`가 통과했다.
 - 찾은 결함: I73(조각만 있으면 `event add`가 이전 마일스톤을 고른다. Codex가 찾았다), I74(`task fold` 뒤 사건 기록의 조각 링크가 깨진다).
+- 다시 확인(E295): Orca hook을 켜고 Orca가 직접 Claude Code를 띄웠다. Orca는 에이전트를 권한 확인 없이(Bypass Permissions) 띄우는 것이 기본(`agentPermissionDefault = "full-access"`)이라 그 경고에서 거절하고 `own`으로 바꿨다. 로컬 권한 파일은 `.worktreeinclude`로 새 worktree에 복사됐다. Claude Code가 M2-T1을 끝내고 커밋했고, 끝날 때 Stop hook 셋(ProjInit, Orca, 사용자 설정의 다른 도구)이 함께 돌았으며 Orca는 상태를 `done`으로 보였다. 병합, `task fold`, `projinit check`가 통과했다. Orca hook과 ProjInit hook은 부딪치지 않았다.
 - 남은 것: 실제 GitHub PR이 아니라 로컬 원격으로 병합했다. Codex가 직접 커밋하는 것은 Codex 샌드박스가 git 폴더를 막는 한 되지 않는다.
 
 ### 2.12 도움말이 빠짐없다

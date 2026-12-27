@@ -301,7 +301,8 @@ Write optional fields under a task or issue line in the roadmap, and the machine
 
 | What Orca does | How to turn it off |
 | --- | --- |
-| Writes its own hooks and status line to `~/.claude/settings.json` and `~/.codex` | `orca agent hooks off`, or Settings → Agents → Agent status hooks. With them off, Orca reads agent state from the screen instead |
+| Writes its own hooks and status line to `~/.claude/settings.json` and `~/.codex`, and marks those hooks as trusted in the Codex config | These hooks report the state of agents started inside Orca and do nothing in sessions outside Orca. They run alongside ProjInit's hooks. If you don't want them, turn them off with `orca agent hooks off` or Settings → Agents → Agent status hooks; Orca then reads agent state from the screen |
+| Launches agents with no permission checks (Claude Code in Bypass Permissions mode). ProjInit's hooks still run, but risky commands run without asking | In Settings, make agent permissions follow the agent's own settings (the setting `agentPermissionDefault` set to `own`). Agents then follow project permission files such as `.claude/settings.local.json`; list that file in `.worktreeinclude` to copy it into new worktrees |
 | Sends usage statistics | Settings → Privacy → Share anonymous usage data, or the environment variable `ORCA_TELEMETRY_DISABLED=1` |
 | Updates the installed Claude Code and agent CLIs automatically | Check for agent CLI updates in Settings |
 | Allows publishing results as public links | Allow publishing public artifact links in Settings |

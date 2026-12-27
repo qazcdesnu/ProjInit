@@ -301,7 +301,8 @@ semantic(사실·결정, 설계)과 episodic(사건, 작업 기록)을 찾아 �
 
 | Orca가 하는 일 | 끄는 법 |
 | --- | --- |
-| `~/.claude/settings.json`과 `~/.codex`에 자기 hook과 상태줄을 쓴다 | `orca agent hooks off` 또는 Settings → Agents → Agent status hooks. 끄면 Orca의 에이전트 상태 표시가 화면 읽기로 바뀐다 |
+| `~/.claude/settings.json`과 `~/.codex`에 자기 hook과 상태줄을 쓰고, Codex 설정에는 그 hook을 신뢰한다고 적는다 | Orca 안에서 띄운 에이전트의 상태를 알리는 hook이고, Orca 밖의 세션에서는 아무것도 하지 않는다. ProjInit의 hook과 함께 돈다. 원하지 않으면 `orca agent hooks off` 또는 Settings → Agents → Agent status hooks로 끈다. 끄면 상태 표시가 화면 읽기로 바뀐다 |
+| 에이전트를 권한 확인 없이 띄운다(Claude Code는 Bypass Permissions 모드). ProjInit의 hook은 그대로 돌지만 위험한 명령도 묻지 않고 실행한다 | Settings에서 에이전트 권한을 에이전트 자신의 설정을 따르게 바꾼다(설정 값 `agentPermissionDefault`를 `own`으로). 그러면 `.claude/settings.local.json` 같은 프로젝트 권한 설정을 따르고, 그 파일을 `.worktreeinclude`에 적으면 새 worktree로 복사된다 |
 | 사용 통계를 보낸다 | Settings → Privacy → Share anonymous usage data, 또는 환경 변수 `ORCA_TELEMETRY_DISABLED=1` |
 | 깔린 Claude Code와 에이전트 CLI를 자동으로 업데이트한다 | Settings의 Check for agent CLI updates |
 | 결과물을 공개 링크로 올릴 수 있게 켜 둔다 | Settings의 Allow publishing public artifact links |
