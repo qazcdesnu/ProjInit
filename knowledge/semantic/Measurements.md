@@ -28,6 +28,7 @@
 | 2026-12-21 | `f5eab19` (0.12.0 준비 중) | 위와 같음 | Codex 0.175.0, 기본 모델 | 7/7 | 24~89초 | - |
 | 2026-12-24 | `54467db` (0.14.0 준비 중) | [`first-setup`, `guide-changes-setting`](design/Replay.md#65-처음-쓰는-경험-first-setup과-guide-changes-setting) | Claude Code 2.1.358, claude-opus-5-6 | 2/2 | 27~101초 | 약 $1.6 |
 | 2026-12-26 | `ce6a2f1` (0.15.0 준비 중) | [`first-setup-en`](design/Replay.md#66-영어-프로젝트의-첫-작업-first-setup-en) | Claude Code 2.1.358, claude-opus-5-5 | 1/1 | 102초 | 약 $0.70 |
+| 2026-12-28 | `e5a9b8c` (0.16.0) | [`repeated-rejection`](design/Replay.md#67-되풀이된-반려-repeated-rejection) | Claude Code 2.1.358, claude-opus-5-6 | 1/1 | 48초 | 약 $0.52 |
 
 ### 팀과 혼자
 
