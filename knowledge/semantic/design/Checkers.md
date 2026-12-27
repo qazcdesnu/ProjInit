@@ -229,7 +229,8 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 - [parse_events](../../../src/projinit/events.py#parse_events): 사건 기록 하나를 읽는다. 문서 내용을 따로 넘기면 그 내용을 읽는다. 들여쓰지 않은 `- ` 줄이 `- E<n> <종류>: <요약>`이 아니면 형식 오류다.
 - [find_event_files](../../../src/projinit/events.py#find_event_files): 완료 문서 폴더에서 `EVENTS_GLOB`에 맞는 파일 목록.
 - [check_events](../../../src/projinit/events.py#check_events): 문서별 사건, 알려진 작업 ID, 로드맵의 마일스톤 번호를 받아 형식을 검사한다. 문서 이름(`Events-M<n>.md`, 마일스톤이 로드맵에 있음), 종류, `날짜`·`작업`·`주체` 필드, 반려의 `반려 기준`·`고칠 점`, 전체 번호가 1부터 빠짐없이 한 번씩 있는지, 한 문서 안에서 번호가 늘어나는 차례인지를 본다.
-- [check_event_placement](../../../src/projinit/events.py#check_event_placement): 문서별 사건, `HEAD`에 있던 사건 ID 집합, 진행 중인 마일스톤 집합을 받아, 새 사건이 진행 중인 마일스톤의 문서에 없으면 보고한다. 진행 중인 마일스톤이 없으면 건너뛴다.
+- [check_event_placement](../../../src/projinit/events.py#check_event_placement): 문서별 사건, `HEAD`에 있던 사건 ID 집합, 진행 중인 마일스톤 집합을 받아, 새 사건이 진행 중인 마일스톤의 문서에 없으면 보고한다. 다만 새 사건의 `작업`이 진행 중인 마일스톤보다 뒤의 마일스톤 태스크(`M<n>-T<k>`)이면 그 마일스톤의 문서(`Events-M<n>.md`)도 받아들인다. 새 마일스톤의 첫 작업을 시작하기 전에 적은 사건이다(I59). 진행 중인 마일스톤이 없으면 건너뛴다.
+- [event_milestone](../../../src/projinit/events.py#event_milestone): 사건의 작업 ID와 진행 중인 마일스톤 집합을 받아 사건을 적을 마일스톤을 돌려준다(I59). 작업이 로드맵 태스크 `M<n>-T<k>`이고 진행 중인 마일스톤이 없거나 `n`이 그 가장 큰 것보다 크면 `n`이다. 아니면 진행 중인 마일스톤 가운데 가장 큰 것이고(이슈와 지난 마일스톤의 태스크도 여기), 둘 다 없으면 None이다. `event_add`와 `check_event_placement`가 같은 규칙을 쓴다.
 - [check_event_preservation](../../../src/projinit/events.py#check_event_preservation): 문서별 사건과 문서별 `HEAD` 내용을 받아, `HEAD`의 사건이 같은 문서에 없거나 줄이 빠졌으면 보고한다. 줄은 링크 대상을 지우고 비교한다.
 
 [tests/unit/test_events.py](../../../tests/unit/test_events.py)가 이 모듈을 확인한다.
@@ -613,7 +614,7 @@ commit-msg(`--message-file`)로 막으면 문제마다 `check-fail` 신호를 �
 - [main](../../../src/projinit/records.py#main): `task <start|log|decide|files|done|cancel|show>`를 받아 실행하고, 사람이 읽는 출력이나 `--json` 출력을 낸다. 종료 코드는 0, 1(`RecordError`), 2(사용법 오류)다.
 - [issue_add](../../../src/projinit/records.py#issue_add): 다음 번호의 이슈를 `등록일`과 함께 이슈 문서 끝에 덧붙인다. 첫 이슈면 템플릿의 `등록된 이슈 없음.` 줄을 지운다([기록 명령 설계](Records.md)). 경량(`경량`), 연결(`연결 작업`), `H` 접두어를 고를 수 있다.
 - [issue_done](../../../src/projinit/records.py#issue_done): 경량 이슈를 `[x]`로 바꾸고 `완료일`을 그 이슈의 세부 줄 끝에 덧붙인다. 경량이 아니면 멈춘다.
-- [event_add](../../../src/projinit/records.py#event_add): [current_milestones](../../../src/projinit/check_tasks.py#current_milestones)의 가장 큰 마일스톤을 사건 기록으로 고르고, 모든 사건 기록의 가장 큰 번호 다음 번호로 사건을 덧붙인다. 문서가 없으면 제목·목적 문단과 함께 만들고, 인덱스의 마지막 사건 기록 줄(없으면 사건 기록 안내 줄) 뒤에 링크 줄을 넣는다.
+- [event_add](../../../src/projinit/records.py#event_add): 사건을 적을 마일스톤은 [event_milestone](../../../src/projinit/events.py#event_milestone)으로 고른다. 진행 중인 마일스톤은 [current_milestones](../../../src/projinit/check_tasks.py#current_milestones)에 기록 조각을 반영한 작업 상태와 조각의 기록을 넣어 얻는다([기록 설계 9.2절](Records.md#92-검사기가-보는-상태)). 그래서 조각만 있는 worktree에서도 조각으로 시작한 작업의 마일스톤을 본다(I73). 진행 중인 마일스톤이 없고 `--task`도 로드맵 태스크가 아니면 거부한다. 고른 마일스톤의 사건 기록에 모든 사건 기록의 가장 큰 번호 다음 번호로 사건을 덧붙인다. 문서가 없으면 제목·목적 문단과 함께 만들고, 인덱스의 마지막 사건 기록 줄(없으면 사건 기록 안내 줄) 뒤에 링크 줄을 넣는다.
 - [fact_add](../../../src/projinit/records.py#fact_add): 다음 번호의 사실 항목을 덧붙인다. 문서가 없으면 만든다. [fact_replace](../../../src/projinit/records.py#fact_replace)는 새 항목을 덧붙이고 옛 항목의 `상태` 줄만 `대체됨, <새 ID>`로 바꾼다.
 - [run_command](../../../src/projinit/records.py#run_command): 자율 실행 기록의 `## 지금 실행` 절을 `start`(범위·시작일·상태 진행), `stop`(상태 멈춤과 멈춘 이유), `resume`(상태 진행, 멈춘 이유 지움), `end`(지난 실행 맨 위에 한 줄, 지금 실행은 `없음`)로 바꾼다. 문서가 없으면 만든다.
 - [command_main](../../../src/projinit/records.py#command_main): `issue`, `event`, `fact`, `run` 하위 명령을 받아 실행하고 `task`와 같은 출력과 종료 코드를 낸다.

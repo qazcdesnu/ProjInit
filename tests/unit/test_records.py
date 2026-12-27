@@ -419,6 +419,25 @@ class CommandsTest(_RecordsBase):
         self.assertIn("- E2 사용자 결정: 다음 일을 시작한다\n", events)
         self.assertIn("| [사건 기록 M0](episodic/Events-M0.md) | M0 진행 중의 사건 |\n| [사건 기록 M1](episodic/Events-M1.md) | M1 다음 진행 중의 사건 |\n", self.read("knowledge/index.md"))
 
+    def test_event_for_a_new_milestone_before_its_first_task_starts(self) -> None:
+        code, output = self.run_command("event", "add", "사용자 요청", "다음 일을 한다", "--task", "M1-T1")
+        self.assertEqual(code, 0, output)
+        self.assertIn("- E2 사용자 요청: 다음 일을 한다\n", self.read("knowledge/episodic/Events-M1.md"))
+        self.assertNotIn("E2", self.read("knowledge/episodic/Events-M0.md"))
+        self.assert_checks_pass()
+        code, output = self.run_task("start", "M1-T1")
+        self.assertEqual(code, 0, output)
+        self.assert_checks_pass()
+
+    def test_event_of_an_issue_or_an_earlier_task_goes_to_the_milestone_in_progress(self) -> None:
+        self.assertEqual(self.run_task("start", "M1-T1")[0], 0)
+        for task in ("I2", "M0-T1"):
+            code, output = self.run_command("event", "add", "사용자 요청", f"{task}에 대해", "--task", task)
+            self.assertEqual(code, 0, output)
+            self.assertIn(f"  - 작업: {task}\n", self.read("knowledge/episodic/Events-M1.md"))
+        self.assertNotIn("I2에 대해", self.read("knowledge/episodic/Events-M0.md"))
+        self.assert_checks_pass()
+
     def test_fact_add_and_replace(self) -> None:
         code, output = self.run_command("fact", "add", "결정", "방식 A로 한다", "--basis", "E1", "M0-T2")
         self.assertEqual(code, 0, output)
@@ -534,6 +553,57 @@ class FragmentRecordsTest(_RecordsBase):
         self.assertIn("### 결과\n- 됨.\n\n### 검증\n- 통과", text)
         self.assertEqual(self.problems(self.linked), [])
         self.assertIn("기록 조각", self.run_at(self.linked, "show")[1] + self.run_at(self.linked, "show", "M1-T1")[1])
+
+    def run_event(self, root: Path, *args: str) -> tuple[int, str]:
+        output = io.StringIO()
+        with redirect_stdout(output):
+            code = command_main("event", ["add", *args, "--root", str(root), "--date", "2026-11-01"])
+        return code, output.getvalue()
+
+    def test_event_in_a_worktree_with_only_a_fragment_goes_to_its_milestone(self) -> None:
+        self.assertEqual(self.run_at(self.linked, "start", "M1-T1", "--plan", "한다.")[0], 0)
+        code, output = self.run_event(self.linked, "사용자 요청", "새 일을 넓힌다", "--task", "M1-T1")
+        self.assertEqual(code, 0, output)
+        # The linked issue follows the fragment, so its event also goes to M1.
+        code, output = self.run_event(self.linked, "사용자 요청", "딸린 문제를 본다", "--task", "I3")
+        self.assertEqual(code, 0, output)
+        events = (self.linked / "knowledge/episodic/Events-M1.md").read_text(encoding="utf-8")
+        self.assertIn("- E2 사용자 요청: 새 일을 넓힌다\n", events)
+        self.assertIn("- E3 사용자 요청: 딸린 문제를 본다\n", events)
+        self.assertNotIn("E2", (self.linked / "knowledge/episodic/Events-M0.md").read_text(encoding="utf-8"))
+        self.assertEqual(self.problems(self.linked), [])
+
+    def test_fold_points_event_links_at_the_folded_records(self) -> None:
+        from projinit.check_docs import check_links
+
+        self.assertEqual(self.run_at(self.linked, "start", "M1-T1", "--plan", "한다.")[0], 0)
+        self.assertEqual(self.run_at(self.linked, "start", "M1-T2", "--plan", "한다.")[0], 0)
+        for args in (
+            ("사용자 요청", "일을 넓힌다", "--task", "M1-T1", "--basis", "[기록](tasks/M1-T1.md)"),
+            ("사용자 결정", "방식 A", "--task", "M1-T1", "--basis", "[계획](tasks/M1-T1.md#계획), [다른 일](tasks/M1-T2.md \"선택\")"),
+        ):
+            code, output = self.run_event(self.linked, *args)
+            self.assertEqual(code, 0, output)
+        def event_link_problems(root: Path) -> list[str]:
+            # The fixture has no index or rule documents, so only the links of the events are looked at.
+            events = root / "knowledge/episodic/Events-M1.md"
+            found = [problem.message for problem in check_links(load_project(root)) if problem.path == events]
+            return [message for message in found if "index.md" not in message and "procedural/" not in message]
+
+        self.assertEqual(event_link_problems(self.linked), [])
+        code, output = self.run_at(self.linked, "done", "M1-T1", "--result", "됨.", "--facts", "없음.", "--canon", "없음.", "--verify", "통과")
+        self.assertEqual(code, 0, output)
+        self.bring_fragments()
+        shutil.copy(self.linked / "knowledge/episodic/Events-M1.md", self.root / "knowledge/episodic/Events-M1.md")
+        self.commit(self.root, "merge")
+        code, output = self.run_at(self.root, "fold")
+        self.assertEqual(code, 0, output)
+        self.assertFalse((self.root / "knowledge/episodic/tasks").exists() and any((self.root / "knowledge/episodic/tasks").iterdir()))
+        events = self.read("knowledge/episodic/Events-M1.md")
+        self.assertIn("  - 근거: [기록](Done.md#m1-t1-할-일)\n", events)
+        self.assertIn("  - 근거: [계획](Done.md#m1-t1-할-일), [다른 일](Ongoing.md#m1-t2-다른-일 \"선택\")\n", events)
+        self.assertEqual(event_link_problems(self.root), [])
+        self.assertEqual(self.problems(self.root), [])
 
     def test_refusals_keep_records_apart(self) -> None:
         code, output = self.run_at(self.linked, "log", "M0-T2", "글.")
