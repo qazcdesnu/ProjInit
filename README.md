@@ -295,18 +295,50 @@ Write optional fields under a task or issue line in the roadmap, and the machine
 
 ### Using it with Orca
 
-With [Orca](https://github.com/stablyai/orca) you can keep a git worktree per task and run Claude Code and Codex side by side. Put this in `projinit.toml` and remake the files.
+[Orca](https://github.com/stablyai/orca) is a desktop app that makes one git worktree per task and runs Claude Code and Codex side by side. ProjInit checks the enforcement setup when Orca makes or removes a worktree, and keeps the records of several worktrees from clashing when they are merged. Without Orca the checks give the same result.
+
+**1. Install Orca and turn off what you don't want first.** Install it with `brew install --cask stablyai/orca/orca` (the Homebrew package named just `orca` is a different tool). As soon as Orca first starts, it does the following without asking. Turn off what you don't want.
+
+| What Orca does | How to turn it off |
+| --- | --- |
+| Writes its own hooks and status line to `~/.claude/settings.json` and `~/.codex` | `orca agent hooks off`, or Settings → Agents → Agent status hooks. With them off, Orca reads agent state from the screen instead |
+| Sends usage statistics | Settings → Privacy → Share anonymous usage data, or the environment variable `ORCA_TELEMETRY_DISABLED=1` |
+| Updates the installed Claude Code and agent CLIs automatically | Check for agent CLI updates in Settings |
+| Allows publishing results as public links | Allow publishing public artifact links in Settings |
+
+Its mobile and cloud features send code outside. ProjInit does not rely on those features.
+
+**2. Turn on the Orca integration in the project.** Put this in `projinit.toml`, remake the files with `projinit init --refresh-common`, and commit.
 
 ```toml
 [integrations.orca]
 enabled = true
 ```
 
-- `orca.yaml` (which checks the hooks and run command with `projinit worktree setup` when a worktree is made) and `.worktreeinclude` appear. Orca asks once to approve the setup command.
-- In a worktree, the record commands write only per-task record pieces (`knowledge/episodic/tasks/<task ID>.md`), so records do not clash when merging. After merging the branch, join them with `projinit task fold` in the main working tree.
-- Each worktree gets its own branch and PR, so keep the PR unit at `task`.
-- If Codex runs in its sandbox (`workspace-write`), it cannot write to `~/.cache/uv`, so record commands called through `uv run` fail. Call the installed `projinit` executable directly instead. The git folder of a linked worktree is outside the work folder, so commits may be blocked too.
-- Orca sends usage statistics by default (turn it off with `ORCA_TELEMETRY_DISABLED=1`), and its mobile and cloud features send code outside. ProjInit does not rely on those features.
+- `orca.yaml` appears. When Orca makes a worktree, `projinit worktree setup` checks the hooks and the run command; when Orca removes one, `projinit worktree archive` reports unfinished work. Orca asks once to approve these commands.
+- `.worktreeinclude` appears. List, one per line, the git-ignored files to copy into new worktrees (for example `private/`).
+- Keep the PR unit at `task`, since each worktree gets its own branch and PR.
+
+**3. Make a worktree per task.** Add the repository and make a new worktree in the Orca app, or use the CLI. The CLI needs the Orca app (or `orca open`) to be running. The worktree name becomes the branch name, so name it `<lowercase task ID>-<description>`.
+
+```bash
+orca repo add --path "$PWD"
+orca worktree create --repo path:"$PWD" --name m1-t1-login --setup run
+```
+
+- Run tasks side by side only when they don't change the same files. Finish and merge a task that sets up the structure documents and the test command first (like the project's first code task), then split the rest. Otherwise the two agents each decide the structure and clash when merged.
+
+**4. Give each worktree's agent its task.** Say something like "Finish M1-T1 from the roadmap by the rules and commit."
+
+- In a worktree, the record commands write only per-task record pieces (`knowledge/episodic/tasks/<task ID>.md`). The roadmap and done records change after merging.
+- On commit, pre-commit and commit-msg check exactly as they do in the main checkout.
+- If Codex runs in its sandbox (`workspace-write`), commits are blocked, because a linked worktree's git folder is outside the work folder. A person or Claude Code then commits what Codex left in that worktree. For the same reason, record commands called through `uv run` fail, so call the installed `projinit` executable directly.
+
+**5. Merge the PRs and join the records.** Merge the PRs one at a time, then in the main checkout run `projinit task fold` to join the pieces into the roadmap and done records, and commit. If the merged result fails the checks (for example, the two agents chose different import styles), pre-commit blocks the merge commit, so fix it in the merge.
+
+**6. Remove finished worktrees.** Remove them in the Orca app or with `orca worktree rm --worktree path:<folder> --run-hooks`. The archive check that reports unfinished work runs only with `--run-hooks`.
+
+Known issues: with only record pieces, event records go to the previous milestone (I73), and after `task fold` the event records' links to the pieces break (I74). The next release fixes them.
 
 ### Keeping documents and code in step
 
