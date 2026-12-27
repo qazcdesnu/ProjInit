@@ -211,7 +211,7 @@ Ongoing and done records keep **what was done** in a task. Event records keep **
 - Events to write: User request (a request that changes direction or asks for new work), User decision, Assigned, Report, Accepted, Rejected, Raised to user (needs the user's answer), Told user (tells what the lead decided; does not wait for an answer). Do not write simple approvals such as "go ahead" or "OK".
 - Sum up an event in one or two sentences, and do not copy the user's words.
 - The party names are `User`, `Lead` (the main session talking with the user; it is called that even without a team) and worker names.
-- Write an event in the event record (`Events-M<n>.md`) of the **milestone in progress** when it happened (the milestone with a `[~]` task; if none, the milestone of the most recently started task; if on the same day, all of them). Events about work of another milestone go there too, because which milestone was in progress when the work started matters more.
+- Write an event in the event record (`Events-M<n>.md`) of the **milestone in progress** when it happened (the milestone with a `[~]` task; if none, the milestone of the most recently started task; if on the same day, all of them). Events about work of another milestone go there too, because when the work started matters more. But an event about a task of a later milestone not yet started goes in that milestone's record.
 - Only add events. If one is wrong, do not change it; write a new event that corrects it. Only link targets may be changed ([4.5 Keeping records](#45-keeping-records)).
 - The format is [6.10](#610-event-records), and the steps are the `events` skill ([4.16](#416-procedure-skills)). `{{projinit}} event add <kind> <summary> --task <task ID>` picks the milestone and the number, writes it, and tells the event ID it made.
 
@@ -419,7 +419,7 @@ An event record (`knowledge/episodic/Events-M<n>.md`) may be absent. If it exist
 - It must have `Date` (`YYYY-MM-DD`), `Task` (a task ID in the roadmap or the issues) and `Parties` (`<who> → <to whom>`). `Basis` (links) may be added. For an event where the user decided against a rule or a rule was bypassed, write `Rule` (the rule item ID `<rule document name>#<section number>`, for example `TaskRule#4.10`). It is a basis for picking rule candidates.
 - `Rejected` must have `Reject reason` and `To fix`. The reject reason is one of `Report conflict` (conflicts with another report), `Too specific` (more than the request), `Too broad` (wider than the request), `Decision conflict` (conflicts with an earlier decision), `No basis` (no check results or changed files) and `Done-when unmet`.
 - The document is named `Events-M<n>.md`, and milestone n must be in the roadmap.
-- A new event that was not in the last commit (`HEAD`) must be in the event record of the milestone in progress now ([4.14](#414-event-records)).
+- A new event that was not in the last commit (`HEAD`) must be in the event record chosen as in [4.14](#414-event-records).
 - An event that was in `HEAD` must have every line as it was in the same document (compared as in [6.5](#65-record-keeping-check)).
 - If a line newly added to Decisions of an ongoing or done record has `User decision`, it must carry an event ID (`E<n>`) that exists.
 
