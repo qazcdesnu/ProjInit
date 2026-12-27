@@ -65,12 +65,13 @@ PreToolUse hook 하나(`<projinit> team-guard`)가 도구 입력의 `agent_type`
 | --- | --- | --- | --- |
 | 리드(`agent_type` 없음) | 모두 허용 | `lead_paths`만 | git 명령 허용. 그 밖은 규칙 |
 | 작업자 칸(`worker-<k>`) | 공통 읽기, 칸에 배정된 역할의 `paths`, `read` | 그 역할의 `paths`만. 배정된 역할이 없으면 막는다 | git 쓰기 명령(`commit`, `push`, `checkout`, `switch`, `reset`, `rebase`, `merge`, `stash`, `add`)을 막는다. 그 밖은 규칙 |
-| 평가자(`evaluator`) | 모두 허용(`private/` 제외) | 막는다 | git 쓰기 명령을 막는다. 검사·테스트 실행은 허용 |
+| 평가자(`evaluator`) | 모두 허용(`private/` 포함, I72) | 막는다 | git 쓰기 명령을 막는다. 검사·테스트 실행은 허용 |
 | 작업자 칸·평가자가 아닌 서브에이전트 | 모두 허용 | 막는다 | 규칙 |
 | 빈 `agent_type` | 검사하지 않는다(내부 서브에이전트) | 검사하지 않는다 | 검사하지 않는다 |
 
 - 경로는 도구 입력의 `file_path`, `path`, `notebook_path`이고, Grep·Glob의 `path`가 없으면 프로젝트 루트로 본다. 작업자가 루트 전체를 찾는 것은 막고 자기 범위를 지정하라고 알린다.
 - Bash의 파일 읽기·쓰기는 hook이 가려낼 수 없으므로 막지 않는다. 역할 정의 본문이 범위 밖을 Bash로 읽거나 쓰지 말라고 적고, 리드가 보고의 바꾼 파일과 `git status`를 대조한다(6절).
+- 평가자의 `private/` 예외는 I72에서 없앴다. 리드, 작업자, 평가자가 모두 로컬 자료를 읽는다. 에이전트가 읽으면 안 되는 비밀값은 저장소 밖에 둔다([자료 폴더 설계 3절](Materials.md#3-폴더의-뜻과-비밀값의-자리)).
 - 팀이 꺼져 있으면 hook은 아무것도 하지 않는다.
 
 ## 5. blackboard

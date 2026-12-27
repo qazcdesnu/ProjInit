@@ -67,6 +67,7 @@ _KEYS = {
     ("paths", "reference"): ("reference", False),
     ("paths", "legacy"): ("legacy", False),
     ("paths", "private"): ("private", False),
+    ("paths", "data"): ("data", False),
     ("check", "commands"): ("check_commands", True),
     ("check", "commit_baseline"): ("commit_baseline", False),
     ("workflow", "pr_unit"): ("pr_unit", False),
@@ -165,6 +166,7 @@ class Config:
     reference: str = "reference"
     legacy: str = "legacy"
     private: str = "private"
+    data: str = "localdata"
     check_commands: tuple[str, ...] = ()
     commit_baseline: str = ""
     pr_unit: str = "task"
@@ -241,6 +243,15 @@ class Project:
     @property
     def private_dir(self) -> Path:
         return self.root / self.config.private
+
+    @property
+    def data_dir(self) -> Path | None:
+        """The data folder, where the program keeps the data it makes; kept out of git but not material. None when it is off.
+
+        @doc: knowledge/semantic/design/Checkers.md#11-설정
+        """
+        name = self.config.data.strip("/")
+        return self.root / name if name else None
 
     def in_materials(self, path: Path) -> bool:
         """Whether a path lies in the reference, legacy or private folder.

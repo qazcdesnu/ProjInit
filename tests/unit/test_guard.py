@@ -94,12 +94,22 @@ class GuardTest(RepoTestCase):
     def test_evaluator_and_other_agents(self) -> None:
         self.assertIsNone(self.check("Read", "evaluator", file_path=str(self.root / "src/web/a.py")))
         self.assertIsNone(self.check("Grep", "evaluator", pattern="x"))
-        self.assertIn("평가자는 프로젝트 안에서 private/ 밖", self.check("Read", "evaluator", file_path=str(self.root / "private/a.md")))
+        self.assertIn("평가자는 프로젝트 안만 읽는다", self.check("Read", "evaluator", file_path="/etc/hosts"))
         self.assertIn("평가자는 아무것도 쓰지 않는다", self.check("Edit", "evaluator", file_path=str(self.root / "src/a.py")))
         self.assertIn("git push", self.check("Bash", "evaluator", command="git push"))
         self.assertIn("작업자 칸이 아닌 서브에이전트(Explore)", self.check("Write", "Explore", file_path=str(self.root / "a.md")))
         self.assertIsNone(self.check("Read", "Explore", file_path=str(self.root / "src/web/a.py")))
         self.assertIsNone(self.check("Write", "", file_path=str(self.root / "src/web/a.py")))
+
+    def test_evaluator_reads_private_but_still_writes_nothing(self) -> None:
+        self.write("private/contract.md", "x\n")
+        self.assertIsNone(self.check("Read", "evaluator", file_path=str(self.root / "private/contract.md")))
+        self.assertIsNone(self.check("Grep", "evaluator", pattern="x", path=str(self.root / "private")))
+        self.assertIsNone(self.check("Glob", "evaluator", pattern="*", path=str(self.root / "private")))
+        self.assertIn("평가자는 아무것도 쓰지 않는다", self.check("Write", "evaluator", file_path=str(self.root / "private/contract.md")))
+        self.assertIn("평가자는 아무것도 쓰지 않는다", self.check("Edit", "evaluator", file_path=str(self.root / "private/contract.md")))
+        for command in ("git commit -m x", "git add private/contract.md", "git stash"):
+            self.assertIn("evaluator는 git", self.check("Bash", "evaluator", command=command))
 
     def test_off_team_and_command(self) -> None:
         event = {"tool_name": "Write", "tool_input": {"file_path": str(self.root / "src/web/a.py")}, "agent_id": "x", "agent_type": "worker-1", "cwd": str(self.root)}

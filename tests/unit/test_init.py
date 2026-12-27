@@ -11,7 +11,8 @@ from contextlib import redirect_stdout
 from tests.support import RepoTestCase
 from projinit.run_checks import run_all
 from projinit.config import load_config, load_project
-from projinit.init import codex_start_hint, ensure_ignored, init_project, main, package_version, refresh_common, repository_url, start_hint
+from projinit import lang
+from projinit.init import DATA_OFF, FileAction, codex_start_hint, data_off_notes, ensure_ignored, init_project, main, package_version, refresh_common, repository_url, start_hint
 from projinit.config import Config
 from projinit.lang import ko
 from projinit.template import COMMON_FILES, EXECUTABLE_FILES, INITIAL_FILES, common_files
@@ -33,7 +34,7 @@ class InitTest(RepoTestCase):
         created = init_project(target, "git@github.com:me/demo.git")
         self.assertEqual(created, list(common_files(Config()) + INITIAL_FILES) + [".gitignore"])
         self.assertEqual(load_config(target).agents, ("claude",))
-        self.assertEqual((target / ".gitignore").read_text(encoding="utf-8"), "/private/\n")
+        self.assertEqual((target / ".gitignore").read_text(encoding="utf-8"), "/private/\n/localdata/\n")
         self.assertTrue((target / ".git").is_dir())
         config = load_config(target)
         self.assertEqual((config.version, config.template_values), (package_version(), {"repository": "git@github.com:me/demo.git"}))
@@ -116,26 +117,61 @@ class InitTest(RepoTestCase):
         code, output = self.run_main()
         self.assertEqual(code, 0, output)
         self.assertIn("만듦: .gitignore", output)
-        self.assertEqual((self.root / ".gitignore").read_text(encoding="utf-8"), "node_modules/\n.env\n/private/\n")
+        self.assertEqual((self.root / ".gitignore").read_text(encoding="utf-8"), "node_modules/\n.env\n/private/\n/localdata/\n")
 
     def test_ensure_ignored(self) -> None:
         self.write("projinit.toml", "")
         self.assertTrue(ensure_ignored(load_project(self.root)))
-        self.assertEqual((self.root / ".gitignore").read_text(encoding="utf-8"), "/private/\n")
+        self.assertEqual((self.root / ".gitignore").read_text(encoding="utf-8"), "/private/\n/localdata/\n")
         self.assertFalse(ensure_ignored(load_project(self.root)))
         for line in ("private/", "/private", "private", "  /private/  "):
-            self.write(".gitignore", f"a\n{line}\n")
+            self.write(".gitignore", f"a\n{line}\nlocaldata/\n")
             self.assertFalse(ensure_ignored(load_project(self.root)), line)
         self.write("projinit.toml", '[paths]\nprivate = "secret-docs/"\n')
-        self.write(".gitignore", "a\n/private/\n")
+        self.write(".gitignore", "a\n/private/\n/localdata/\n")
         self.assertTrue(ensure_ignored(load_project(self.root)))
-        self.assertEqual((self.root / ".gitignore").read_text(encoding="utf-8"), "a\n/private/\n/secret-docs/\n")
+        self.assertEqual((self.root / ".gitignore").read_text(encoding="utf-8"), "a\n/private/\n/localdata/\n/secret-docs/\n")
+
+    def test_ensure_ignored_adds_the_data_folder_once(self) -> None:
+        for folder, line in (("", "/localdata/"), ('[paths]\ndata = "var/app-data/"\n', "/var/app-data/")):
+            with self.subTest(line=line):
+                self.write("projinit.toml", folder)
+                self.write(".gitignore", "dist/\n/private/")
+                self.assertTrue(ensure_ignored(load_project(self.root)))
+                self.assertFalse(ensure_ignored(load_project(self.root)))
+                text = (self.root / ".gitignore").read_text(encoding="utf-8")
+                self.assertEqual(text, f"dist/\n/private/\n{line}\n")
+                self.assertFalse((self.root / line.strip("/")).exists())
+        target = self.root / "new"
+        init_project(target, None)
+        self.assertEqual((target / ".gitignore").read_text(encoding="utf-8"), "/private/\n/localdata/\n")
+        config = target / "projinit.toml"
+        config.write_text(config.read_text(encoding="utf-8").replace("[paths]\n", '[paths]\ndata = "var/app-data"\n'), encoding="utf-8")
+        self.assertIn(".gitignore", refresh_common(load_project(target)))
+        self.assertNotIn(".gitignore", refresh_common(load_project(target)))
+        self.assertEqual((target / ".gitignore").read_text(encoding="utf-8"), "/private/\n/localdata/\n/var/app-data/\n")
+
+    def test_refresh_common_turns_the_data_folder_off_when_git_tracks_files_in_it(self) -> None:
+        self.run_main()
+        self.write(".gitignore", "/private/\n")
+        self.write("localdata/sample.csv", "a,b\n")
+        subprocess.run(["git", "add", "localdata/sample.csv"], cwd=self.root, check=True)
+        code, output = self.run_main("--refresh-common")
+        self.assertEqual(code, 0, output)
+        self.assertIn("데이터 폴더 끔: projinit.toml", output)
+        self.assertIn("데이터 폴더(localdata/)에 이미 커밋된 파일이 있어 데이터 폴더를 껐다", output)
+        self.assertEqual(load_project(self.root).config.data, "")
+        self.assertEqual((self.root / ".gitignore").read_text(encoding="utf-8"), "/private/\n")
+        code, output = self.run_main("--refresh-common")
+        self.assertNotIn("데이터 폴더", output)
+        with lang.using("en"):
+            self.assertEqual(data_off_notes([FileAction(DATA_OFF, "projinit.toml")])[0][:41], "The data folder (localdata/) already has ")
 
     def test_refresh_common_adds_a_missing_gitignore_line(self) -> None:
         self.run_main()
         self.write(".gitignore", "dist/\n")
         self.assertEqual(refresh_common(load_project(self.root)), [".gitignore"])
-        self.assertEqual((self.root / ".gitignore").read_text(encoding="utf-8"), "dist/\n/private/\n")
+        self.assertEqual((self.root / ".gitignore").read_text(encoding="utf-8"), "dist/\n/private/\n/localdata/\n")
 
     def test_repository_comes_from_argument_then_origin(self) -> None:
         self.assertEqual(repository_url(self.root, None), NO_REPOSITORY)

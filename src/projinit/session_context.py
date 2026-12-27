@@ -66,7 +66,7 @@ def private_context(project: Project) -> str:
     rule = display_path(project.doc_path(_MATERIAL_RULE), project.root)
     folder = project.config.private.strip("/")
     lines = [
-        t("로컬 자료: {folder}/에 자료 {count}개가 있다. 이 컴퓨터에만 있다. 커밋하지 않고 문서에서 링크하지 않으며, 문서에는 공개해도 되는 결정만 옮긴다({rule}의 5 로컬 자료 폴더).", folder=folder, count=len(files), rule=rule)
+        t("로컬 자료: {folder}/에 자료 {count}개가 있다. 커밋하지 않는 로컬 자료다. 읽어도 되지만 읽은 내용은 모델로 전송된다. 이 컴퓨터에만 있다. 커밋하지 않고 문서에서 링크하지 않으며, 문서에는 공개해도 되는 결정만 옮긴다({rule}의 5 로컬 자료 폴더).", folder=folder, count=len(files), rule=rule)
     ]
     return "\n".join(lines + _capped([f"- {display_path(path, project.root)}" for path in files]))
 

@@ -1,9 +1,10 @@
-"""Verify the material folders: legacy files listed and left as they were, private files kept out of git.
+"""Verify the material folders: legacy files listed and left as they were, private and data files kept out of git.
 
 @doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기
 """
 
 import argparse
+import fnmatch
 import subprocess
 import sys
 from pathlib import Path
@@ -16,6 +17,12 @@ from projinit.lang import t
 REFERENCE_DOC = "Reference.md"
 # @doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기
 LEGACY_DOC = "Legacy.md"
+# File name globs that look like secrets, matched without case against the name alone.
+# @doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기
+# @doc: knowledge/semantic/design/Materials.md#3-폴더의-뜻과-비밀값의-자리
+SECRET_PATTERNS = (".env", ".env.*", "*.pem", "*.key", "*.p12", "id_rsa*", "*credential*", "*secret*", "*token*", "*.session", "session*.json", "*cookie*")
+# @doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기
+SECRET_NOTE_LIMIT = 5
 
 
 def material_files(folder: Path) -> list[Path]:
@@ -93,18 +100,13 @@ def check_legacy_frozen(project: Project) -> list[Problem]:
     return problems
 
 
-def check_private(project: Project) -> list[Problem]:
-    """Report private files that git does not ignore or already tracks.
-
-    @doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기
-    """
+def _kept_out(project: Project, folder: Path, name: str, tracked_message: str, unignored_message: str) -> list[Problem]:
     root = project.root
-    files = material_files(project.private_dir)
+    files = material_files(folder)
     if not files or _git(root, "rev-parse", "--is-inside-work-tree").returncode != 0:
         return []
-    private = project.config.private.strip("/")
-    tracked = _git(root, "-c", "core.quotePath=false", "ls-files", "--", f"{private}/").stdout.splitlines()
-    problems = [Problem(root / path, 1, t("로컬 자료가 git에 추적됨: git rm --cached로 빼고 커밋하지 않는다")) for path in tracked if path]
+    tracked = _git(root, "-c", "core.quotePath=false", "ls-files", "--", f"{name}/").stdout.splitlines()
+    problems = [Problem(root / path, 1, tracked_message) for path in tracked if path]
     relative = [path.relative_to(root).as_posix() for path in files]
     ignored = subprocess.run(
         ["git", "-C", str(root), "check-ignore", "--no-index", "-z", "--stdin"],
@@ -113,10 +115,71 @@ def check_private(project: Project) -> list[Problem]:
         capture_output=True,
     ).stdout.decode("utf-8").split("\0")
     if set(relative) - set(ignored):
-        problems.append(
-            Problem(project.private_dir, 1, t("로컬 자료가 git에서 빠지지 않음: .gitignore에 /{private}/를 더한다", private=private))
-        )
+        problems.append(Problem(folder, 1, unignored_message))
     return problems
+
+
+def check_private(project: Project) -> list[Problem]:
+    """Report private files that git does not ignore or already tracks.
+
+    @doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기
+    """
+    private = project.config.private.strip("/")
+    return _kept_out(
+        project,
+        project.private_dir,
+        private,
+        t("로컬 자료가 git에 추적됨: git rm --cached로 빼고 커밋하지 않는다"),
+        t("로컬 자료가 git에서 빠지지 않음: .gitignore에 /{private}/를 더한다", private=private),
+    )
+
+
+def check_data(project: Project) -> list[Problem]:
+    """Report data folder files that git does not ignore or already tracks.
+
+    @doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기
+    """
+    data = project.config.data.strip("/")
+    if project.data_dir is None:
+        return []
+    return _kept_out(
+        project,
+        project.data_dir,
+        data,
+        t("데이터가 git에 추적됨: git rm --cached로 빼고 커밋하지 않는다"),
+        t("데이터 폴더가 git에서 빠지지 않음: .gitignore에 /{data}/를 더한다", data=data),
+    )
+
+
+def secret_like_files(project: Project) -> list[Path]:
+    """Return the files of the private and data folders whose names look like secrets, without reading them.
+
+    @doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기
+    """
+    found: set[Path] = set()
+    for folder in (project.private_dir, project.data_dir):
+        if folder is None:
+            continue
+        for path in material_files(folder):
+            name = path.name.lower()
+            if any(fnmatch.fnmatchcase(name, pattern) for pattern in SECRET_PATTERNS):
+                found.add(path)
+    return sorted(found)
+
+
+def secret_notes(project: Project) -> list[str]:
+    """Return the lines that ask to move secret-looking files out of the repository, or an empty list.
+
+    @doc: knowledge/semantic/design/Checkers.md#15-자료-폴더-검사기
+    """
+    files = secret_like_files(project)
+    if not files:
+        return []
+    lines = [t("비밀값처럼 보이는 파일 {count}개: 에이전트가 읽으면 모델로 전송된다. 저장소 밖(사용자 설정 폴더나 비밀 보관소)으로 옮긴다.", count=len(files))]
+    lines += [f"- {display_path(path, project.root)}" for path in files[:SECRET_NOTE_LIMIT]]
+    if len(files) > SECRET_NOTE_LIMIT:
+        lines.append(t("- … 외 {count}개", count=len(files) - SECRET_NOTE_LIMIT))
+    return lines
 
 
 def check_nested_git(project: Project) -> list[Problem]:
@@ -141,9 +204,12 @@ def main(argv: list[str] | None = None) -> int:
         project = load_project(root)
     except ConfigError as error:
         return report_config_error(error)
-    problems = check_listed(project) + check_legacy_frozen(project) + check_private(project) + check_nested_git(project)
+    problems = check_listed(project) + check_legacy_frozen(project) + check_private(project) + check_data(project) + check_nested_git(project)
     for problem in problems:
         print(problem.format(root))
+    # Notes only: a name can look like a secret without being one, so they never change the exit code.
+    for line in secret_notes(project):
+        print(line)
     if problems:
         print(problem_count("check_materials", len(problems)))
         return 1

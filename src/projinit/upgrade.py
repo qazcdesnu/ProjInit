@@ -11,8 +11,9 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
+from projinit.check_materials import secret_notes
 from projinit.config import CONFIG_FILE, ConfigError, Project, load_project, report_config_error
-from projinit.init import MIGRATE, WRITE, question_notes, FileAction, InitError, in_scratch_copy, note_refresh, package_version, refresh_actions
+from projinit.init import MIGRATE, WRITE, data_off_notes, question_notes, FileAction, InitError, in_scratch_copy, note_refresh, package_version, refresh_actions
 from projinit.migrations import pending_migrations
 from projinit.doclib import extract_links, is_external, resolve_link
 from projinit.template import TemplateError, render, render_values
@@ -156,7 +157,8 @@ def _upgrade(root: Path) -> UpgradeReport:
     if rows:
         index = refreshed.index_doc.relative_to(refreshed.root).as_posix()
         notes += [t("{index}에 링크가 없는 문서가 있다. 고치지 않았다. 필요한 줄을 알맞은 표에 붙인다:", index=index), *rows]
-    notes += question_notes(files)
+    notes += data_off_notes(files) + question_notes(files)
+    notes += secret_notes(refreshed)
     unique: dict[str, FileAction] = {}
     for action in files:
         unique.setdefault(action.path, action)

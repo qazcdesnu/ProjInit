@@ -70,6 +70,7 @@ code_roots = ["src", "tests"]
 reference = "reference"             # 참고 자료 폴더
 legacy = "legacy"                   # 기존 프로젝트 폴더
 private = "private"                 # 로컬 자료 폴더 (git에서 뺀다)
+data = "localdata"                  # 데이터 폴더: 프로그램이 만드는 데이터 (git에서 뺀다, ""이면 끔)
 
 [check]
 commands = ["cargo test"]           # 검사 뒤에 이어서 실행할 프로젝트 명령 (테스트 등)

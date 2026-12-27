@@ -11,7 +11,7 @@ import unittest
 from unittest import mock
 
 from tests.support import RepoTestCase
-from projinit import session_context
+from projinit import lang, session_context
 from projinit.config import load_project
 from projinit.session_context import ensure_hooks_path, private_context, reference_context
 
@@ -64,12 +64,30 @@ class ReferenceContextTest(RepoTestCase):
         self.write("private/contract.pdf", "x")
         lines = reference_context(load_project(self.root)), private_context(load_project(self.root)).splitlines()
         self.assertEqual(lines[0], "")
-        self.assertTrue(lines[1][0].startswith("로컬 자료: private/에 자료 1개가 있다. 이 컴퓨터에만 있다."))
+        self.assertTrue(lines[1][0].startswith("로컬 자료: private/에 자료 1개가 있다. 커밋하지 않는 로컬 자료다. 읽어도 되지만 읽은 내용은 모델로 전송된다. 이 컴퓨터에만 있다."))
         self.assertEqual(lines[1][1:], ["- private/contract.pdf"])
         self.write("reference/notes.md", "x")
         code, output = self.run_main()
         self.assertEqual(code, 0)
         self.assertIn("목록에 없는 자료:\n- reference/notes.md\n\n로컬 자료:", output)
+
+    def test_private_line_says_reading_sends_to_the_model_in_both_languages(self) -> None:
+        self.write("private/contract.pdf", "x")
+        self.write("localdata/app.db", "x")
+        wanted = {
+            "ko": "커밋하지 않는 로컬 자료다. 읽어도 되지만 읽은 내용은 모델로 전송된다.",
+            "en": "It is local material that is not committed. You may read it, but what you read is sent to the model.",
+        }
+        for language, sentence in wanted.items():
+            with self.subTest(language=language), lang.using(language):
+                # Reading the settings makes their language the current one.
+                self.write("projinit.toml", f'[projinit]\nlanguage = "{language}"\n')
+                text = private_context(load_project(self.root))
+                self.assertIn(sentence, text.splitlines()[0])
+                code, output = self.run_main()
+                self.assertEqual(code, 0)
+                self.assertIn(sentence, output)
+                self.assertNotIn("localdata/app.db", output)
 
     def test_config_error_still_exits_zero(self) -> None:
         self.write("projinit.toml", "not toml [")

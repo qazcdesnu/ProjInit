@@ -24,7 +24,7 @@
 | `start` | 시작 | 초기화, 첫 작업(`/start`), 웹에서 시작, 초기화가 만드는 것 |
 | `setup` | 설정 안내 | 첫 마일스톤 전에 묻는 설정의 표와 묻는 절차(5절) |
 | `workflow` | 작업 방식 | PR 단위, 질문 시점, 자율 실행, 갱신 PR |
-| `materials` | 자료 폴더 | `reference/`, `legacy/`, `private/` |
+| `materials` | 자료 폴더 | `reference/`, `legacy/`, `private/`, 데이터 폴더, 비밀값의 자리 |
 | `team` | 팀 | 리드·작업자·평가자, 비용, 역할과 칸 |
 | `agents` | 지원 에이전트 | Claude Code와 Codex, 켜고 끄기 |
 | `upgrade` | 갱신 | 새 버전으로 올리기, 사용자 수정 지키기 |
