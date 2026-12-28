@@ -208,7 +208,8 @@ class UpgradeFixTest(_GitCase):
         self.commit("upgrade")
         self.write("AGENTS.md", "고침\n")
         self.git("add", "-A")
-        with mock.patch.object(run_checks, "run_all", return_value=[]), contextlib.redirect_stdout(io.StringIO()):
+        # The pre-commit hook checks the staged content (I76).
+        with mock.patch.object(run_checks, "run_staged", return_value=[]), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(run_checks.main(["--root", str(self.root), "--hook", "pre-commit"]), 0)
         self.assertEqual(self.kinds(), [("upgrade-fix", "AGENTS.md")])
 
@@ -218,7 +219,7 @@ class HookTest(_GitCase):
 
     def pre_commit(self, results: list[CheckResult]) -> tuple[int, str]:
         out = io.StringIO()
-        with mock.patch.object(run_checks, "run_all", return_value=results), contextlib.redirect_stdout(out):
+        with mock.patch.object(run_checks, "run_staged", return_value=results), mock.patch.object(run_checks, "run_all", return_value=results), contextlib.redirect_stdout(out):
             code = run_checks.main(["--root", str(self.root), "--hook", "pre-commit"])
         return code, out.getvalue()
 

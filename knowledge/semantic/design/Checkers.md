@@ -344,7 +344,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - `.githooks/pre-commit`에 pre-commit 명령을, `.githooks/commit-msg`에 commit-msg 명령을 실행하는 셸 스크립트를 두고 실행 권한을 준다.
 - 이 저장소는 설정의 `projinit.command`가 `uv run projinit`이므로 Stop 명령은 `cd "$CLAUDE_PROJECT_DIR" && uv run projinit check --hook stop`이다.
 - 클론한 뒤 한 번 `git config core.hooksPath .githooks`를 실행한다. 빠뜨리면 [강제 장치 검사기](#8-강제-장치-검사기)가 Stop hook에서 알려 준다.
-- pre-commit은 스테이징한 내용이 아니라 작업 트리를 검사한다. 다만 팀의 작업자나 평가자가 일하는 중이면([running_agents](../../../src/projinit/report.py#running_agents)) 스테이징한 내용의 스냅숏을 검사한다([팀 운영 설계 14절](Team.md#14-실제-사용-기록에서-고친-것-i46)).
+- pre-commit은 언제나 스테이징한 내용의 스냅숏을 검사한다(I76, E333). 커밋될 내용만 보므로 `check --staged`가 통과한 커밋이 스테이징하지 않은 파일 때문에 막히지 않는다. 처음에는 작업 트리를 검사하고 팀의 작업자나 평가자가 일할 때만([running_agents](../../../src/projinit/report.py#running_agents)) 스냅숏을 검사했지만([팀 운영 설계 14절](Team.md#14-실제-사용-기록에서-고친-것-i46)), 혼자 일할 때도 나눠 커밋하면 같은 문제가 생겨 늘 스냅숏을 쓰게 했다. 첫 커밋 전처럼 스냅숏을 만들 수 없으면 그렇다고 알리고 작업 트리를 검사한다. 프로젝트 명령(`check.commands`)은 pre-commit에서 돌리지 않는다. Stop 검사와 CI가 돌린다.
 
 [src/projinit/run_checks.py](../../../src/projinit/run_checks.py)는 모든 검사를 한 번에 실행하고, hook으로 불렸을 때의 응답을 만든다.
 
@@ -370,7 +370,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
   - 실패, `stop_hook_active`가 참: 종료 코드 0, 표준 출력에 `systemMessage`로 실패한 검사 이름을 담은 JSON.
 - [main](../../../src/projinit/run_checks.py#main): `--root`와 `--hook`(`stop`, `pre-commit`, `post-edit`), `--staged`, `--base <ref>` 옵션을 받는다.
   - `--base`가 있으면 검사기 프로세스의 환경에 [BASE_ENV](../../../src/projinit/check_tasks.py#BASE_ENV)로 넘겨 [고정된 기록](#6-작업-관리-검사기)의 기준으로 쓰게 한다. CI가 PR을 검사할 때 대상 브랜치를 넘긴다.
-  - `--staged`, 또는 `--hook pre-commit`이고 팀이 켜져 있으며 일하는 작업자·평가자가 있으면: `run_staged`의 결과를 `스테이징한 내용을 검사한다` 줄과 함께 출력한다. 스냅숏을 만들 수 없으면 그렇다고 알리고 작업 트리를 검사한다.
+  - `--staged`나 `--hook pre-commit`이면: `run_staged`의 결과를 `스테이징한 내용을 검사한다` 줄과 함께 출력한다. 스냅숏을 만들 수 없으면 그렇다고 알리고 작업 트리를 검사한다([run_all](../../../src/projinit/run_checks.py#run_all)). 이때 pre-commit이면 프로젝트 명령은 빼고 검사기만 돌린다.
   - `--hook`이 없거나 `pre-commit`: 각 검사의 결과를 한 줄씩 출력하고, 실패가 있으면 요약을 출력한 뒤 종료 코드 1로 끝난다.
   - `--hook stop`: 표준 입력의 JSON에서 `session_id`와 `stop_hook_active`를 읽고, 검사가 모두 통과했으면 `autonomous_run_response`를, 응답이 없거나 실패가 있으면 `stop_hook_response`를 써서 그대로 출력하고 끝난다. 입력이 비었거나 JSON이 아니면 `stop_hook_active`를 거짓으로 본다.
 

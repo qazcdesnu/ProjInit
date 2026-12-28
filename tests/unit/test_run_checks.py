@@ -349,6 +349,63 @@ class StagedSnapshotTest(RepoTestCase):
         self.assertNotIn("projinit-staged-", "".join(result.output for result in results))
 
 
+class PreCommitStagedTest(RepoTestCase):
+    """The pre-commit hook checks the staged content, whether or not a team is working (I76).
+
+    @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
+    """
+
+    def setUp(self) -> None:
+        super().setUp()
+        _drop_git_environment(self)
+        from projinit.init import init_project
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            init_project(self.root, None, language="ko")
+        self.git("config", "user.email", "t@example.com")
+        self.git("config", "user.name", "t")
+        self.write("projinit.toml", (self.root / "projinit.toml").read_text(encoding="utf-8").replace("commands = []", 'commands = ["exit 3"]'))
+
+    def git(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True, encoding="utf-8")
+
+    def commit_all(self) -> None:
+        self.git("add", "-A")
+        self.git("-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "M0-T1(진행 중): 처음")
+
+    def pre_commit(self) -> tuple[int, str]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = run_checks.main(["--root", str(self.root), "--hook", "pre-commit"])
+        return code, out.getvalue()
+
+    def test_unstaged_broken_document_does_not_block_a_good_staged_commit(self) -> None:
+        self.commit_all()
+        self.write("knowledge/semantic/Note.md", "# 메모\n\n[없음](Nope.md)\n")
+        self.write("notes.txt", "한 줄.\n")
+        self.git("add", "notes.txt")
+        code, output = self.pre_commit()
+        self.assertEqual(code, 0, output)
+        self.assertIn("스테이징한 내용을 검사한다", output)
+        self.assertNotIn("exit 3", output)
+
+    def test_a_problem_in_the_staged_content_blocks(self) -> None:
+        self.commit_all()
+        self.write("knowledge/semantic/Note.md", "# 메모\n\n[없음](Nope.md)\n")
+        self.git("add", "knowledge/semantic/Note.md")
+        code, output = self.pre_commit()
+        self.assertEqual(code, 1, output)
+        self.assertIn("check_docs: 실패", output)
+
+    def test_before_the_first_commit_the_working_tree_is_checked_without_the_commands(self) -> None:
+        self.write("knowledge/semantic/Note.md", "# 메모\n\n[없음](Nope.md)\n")
+        code, output = self.pre_commit()
+        self.assertEqual(code, 1, output)
+        self.assertIn("스테이징한 내용의 스냅숏을 만들 수 없어 작업 트리를 검사한다", output)
+        self.assertIn("check_docs: 실패", output)
+        self.assertNotIn("exit 3", output)
+
+
 if __name__ == "__main__":
     unittest.main()
 
