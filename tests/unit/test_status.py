@@ -96,7 +96,7 @@ class StatusTests(_StatusCase):
         data = json.loads(out)
         self.assertEqual(list(data), ["version", "agents", "workflow", "team", "materials", "feedback", "reviews", "ongoing"])
         self.assertEqual(data["version"], {"project": "0.13.0", "latest": "0.14.2", "newer": True})
-        self.assertEqual(data["workflow"], {"pr_unit": "task", "questions": "now", "upgrade_pr": True})
+        self.assertEqual(data["workflow"], {"pr_unit": "task", "questions": "now", "upgrade_pr": True, "upgrade_pr_problems": None})
         self.assertEqual(data["team"], {"enabled": False, "roles": 0, "slots": 4})
         self.assertEqual(data["materials"], {"reference": 0, "legacy": 0, "private": 0})
         self.assertEqual(data["ongoing"], {"works": [{"id": "M1-T2", "title": "로그인 화면 구현"}], "run": None})

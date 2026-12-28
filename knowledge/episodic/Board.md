@@ -4,12 +4,7 @@
 
 ## 맡긴 일
 
-### I75 → core
-
-- 목표: 갱신 PR(`workflow.upgrade_pr`)이 켜져 있는데 실제로 돌 수 없으면 알린다(사용자 결정 E333).
-- 범위: `gh`로 두 가지를 확인하는 함수를 만든다. (a) 기본 브랜치에 `.github/workflows/projinit-upgrade.yml`이 있는지(`gh api repos/{owner}/{repo}/contents/<경로>?ref=<기본 브랜치>`), (b) Actions가 PR을 만들 수 있는지(`gh api repos/{owner}/{repo}/actions/permissions/workflow`의 `can_approve_pull_request_reviews`). `upgrade_pr`이 켜져 있을 때 `status`, `upgrade`, `workflow`(값을 보거나 `--upgrade-pr on`으로 켤 때)가 이 확인을 하고, 문제가 있으면 무엇을 어떻게 고치는지 한 줄씩 알린다. 알리기만 하고 저장소 설정은 바꾸지 않으며 종료 코드도 바꾸지 않는다. `gh`가 없거나 로그인되지 않았거나 GitHub 원격이 없거나 네트워크가 안 되면 조용히 건너뛴다. 시간 제한을 짧게 둔다. `--json` 출력에는 새 키를 더하기만 한다(호환성 약속). 메시지는 한국어 원문과 `lang/en.py` 번역을 함께 둔다. 도움말(help ko/en의 workflow, upgrade)과 설계 문서를 맞춘다.
-- 완료 조건: (1) 두 조건 각각의 실패와 성공, `gh`가 없을 때를 `gh` 호출을 바꿔 끼운 단위 테스트로 지킨다. (2) 세션 시작과 `check`는 네트워크를 쓰지 않는다. (3) `python -m tests.compat`이 사라진 항목 없이 통과한다(새 json 키는 `--add`로 더함). (4) 단위·시나리오 테스트 전체가 통과한다.
-- 참고: 지금은 `init`이 `workflow.upgrade_pr_hint`로 권한 안내를 한 줄 출력할 뿐이다. 호환성 약속은 knowledge/semantic/design/Compatibility.md.
+없음
 
 ## 공유 요약
 

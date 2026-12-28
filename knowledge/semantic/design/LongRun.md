@@ -175,7 +175,7 @@ projinit workflow [--root <폴더>] [--pr-unit task|milestone] [--questions now|
 - 바꿀 값을 주지 않으면 지금 값과 고를 수 있는 값을 보여 준다.
 - 값을 주면 설정 파일의 `[workflow]` 표에서 그 키의 줄만 바꾼다. 줄이 없으면 표 끝에, 표가 없으면 파일 끝에 더한다. 다른 줄과 주석은 그대로 둔다. 쓴 뒤 설정을 다시 읽어 확인하고, 실패하면 원래 내용으로 되돌린다.
 - PR 단위를 바꿀 때 지금 브랜치가 작업 브랜치(태스크·이슈·마일스톤 브랜치)인데 새 단위의 [브랜치 규칙](../../procedural/PullRequestRule.md#6-pr-단위)과 맞지 않으면 거부한다. 그 브랜치의 PR이 CI의 브랜치 검사에서 실패하기 때문이다. 새 단위의 브랜치를 먼저 만들고 그 위에서 바꾼다.
-- `--upgrade-pr`은 `workflow.upgrade_pr`을 `true`·`false`로 쓰고, 관리 파일을 다시 만들어([refresh_actions](../../../src/projinit/init.py#refresh_actions)) 갱신 PR 워크플로를 만들거나 지운 뒤 바뀐 파일을 출력한다. 켤 때는 저장소 설정에서 Actions의 PR 만들기를 켜라는 안내([upgrade_pr_hint](../../../src/projinit/workflow.py#upgrade_pr_hint))도 출력한다([안전한 갱신 설계 10절](Upgrade.md#10-갱신-pr-워크플로)).
+- `--upgrade-pr`은 `workflow.upgrade_pr`을 `true`·`false`로 쓰고, 관리 파일을 다시 만들어([refresh_actions](../../../src/projinit/init.py#refresh_actions)) 갱신 PR 워크플로를 만들거나 지운 뒤 바뀐 파일을 출력한다. 켤 때는 갱신 PR이 실제로 돌 수 있는지 GitHub에 묻고 문제를 알리며, 묻지 못했으면 저장소 설정에서 Actions의 PR 만들기를 켜라는 안내([upgrade_pr_hint](../../../src/projinit/workflow.py#upgrade_pr_hint))를 출력한다(7.4절)([안전한 갱신 설계 10절](Upgrade.md#10-갱신-pr-워크플로)).
 - 마일스톤 중간(같은 마일스톤에 앞선 완료 태스크가 있음)의 태스크 브랜치는 `milestone`에서 그 마일스톤의 브랜치로 이어 쓸 수 있다(I32). 그래서 작업 도중에 `milestone`으로 바꾸면 그 브랜치에서 마일스톤의 나머지 태스크를 모두 하고 마일스톤 PR(`M<n>: <요약>`)을 연다. 이 브랜치의 PR도 CI가 마일스톤 PR로 검사한다.
 
 ### 7.2 에이전트 명령
@@ -198,6 +198,27 @@ projinit workflow [--root <폴더>] [--pr-unit task|milestone] [--questions now|
 - [main](../../../src/projinit/workflow.py#main): `--root`, `--pr-unit`, `--questions`를 받는다. 값이 없으면 `pr_unit = <값> (task, milestone)`, `questions = <값> (now, batch)` 두 줄을 출력한다. 값이 있으면 PR 단위가 바뀔 때 `branch_problem`을 보고 거부(종료 코드 1)하고, 아니면 설정 파일을 고쳐 쓴 뒤 다시 읽는다. 다시 읽다 설정 오류가 나면 원래 내용으로 되돌리고 종료 코드 1이다. 성공하면 바뀐 값을 출력한다. 설정 파일이 없으면 만든다.
 
 테스트는 [tests/unit/test_workflow.py](../../../tests/unit/test_workflow.py)와 시나리오 테스트다.
+
+### 7.4 갱신 PR 진단 (I75)
+
+갱신 PR(`workflow.upgrade_pr`)을 켜도 GitHub에서 실제로 돌려면 두 가지가 더 필요하다. 갱신 워크플로(`.github/workflows/projinit-upgrade.yml`)가 기본 브랜치에 있어야 하고(예약 실행은 기본 브랜치의 워크플로만 돈다), 저장소 설정에서 Actions의 PR 만들기가 켜져 있어야 한다. 설정만 켜져 있고 둘 중 하나가 빠진 프로젝트가 실제로 있었다(E333). 그래서 사람이 부르는 명령이 GitHub에 물어 알린다.
+
+- 묻는 곳: `status`(`--offline`이 아닐 때), `upgrade`, `workflow`(값을 볼 때와 `--upgrade-pr on`으로 켤 때). 셋 다 `upgrade_pr`이 켜져 있을 때만 묻는다. 세션 시작, `check`, git hook은 네트워크를 쓰지 않으므로 묻지 않는다.
+- 알리기만 한다. 저장소 설정을 바꾸지 않고, 종료 코드도 바꾸지 않는다. 문제마다 무엇이 빠졌고 어떻게 고치는지 한 줄로 알린다.
+- 물을 수 없으면 조용히 건너뛴다. `origin` 원격이 없으면 `gh`를 부르지도 않는다. `origin`이 GitHub인지는 `gh`가 가린다. 주소에 `github.com`이 없는 SSH 별칭 호스트(`git@github-<이름>:<owner>/<repo>.git`)도 GitHub이기 때문이다(E347). GitHub가 아닌 원격이면 `gh repo view`가 네트워크 없이 바로 실패해 건너뛴다. `gh`가 없거나, 로그인되지 않았거나, 네트워크가 안 되거나, [GH_TIMEOUT](../../../src/projinit/workflow.py#GH_TIMEOUT)초 안에 답이 없으면 그 확인을 건너뛴다. 권한 조회는 저장소 관리자만 되므로, 권한이 없어 실패해도 건너뛴다.
+
+[src/projinit/workflow.py](../../../src/projinit/workflow.py)가 구현한다.
+
+- [gh](../../../src/projinit/workflow.py#gh): 프로젝트 폴더에서 `gh`를 부른다. 입력을 묻지 않게 하고, `gh`가 없거나 시작하지 못하거나 제한 시간을 넘으면 `None`이다. 테스트는 이 함수를 바꿔 끼운다.
+- [upgrade_pr_problems](../../../src/projinit/workflow.py#upgrade_pr_problems): `git remote get-url origin`이 없으면 `None`이다. `gh repo view --json nameWithOwner,defaultBranchRef`로 저장소와 기본 브랜치를 읽고, 두 가지를 묻는다.
+  - `gh api repos/<저장소>/contents/.github/workflows/projinit-upgrade.yml?ref=<기본 브랜치>`: 성공이면 있음, 404면 [missing_workflow_problem](../../../src/projinit/workflow.py#missing_workflow_problem)의 줄, 다른 실패면 건너뜀.
+  - `gh api repos/<저장소>/actions/permissions/workflow`의 `can_approve_pull_request_reviews`: `false`면 [pr_permission_problem](../../../src/projinit/workflow.py#pr_permission_problem)의 줄, 실패하거나 값이 없으면 건너뜀.
+  - 문제 줄의 목록을 돌려준다. 저장소를 읽지 못했거나 두 확인을 모두 건너뛰었으면 `None`이고, 확인해서 문제가 없으면 빈 목록이다.
+- `workflow`의 [main](../../../src/projinit/workflow.py#main)은 설정 줄 뒤에 문제 줄을 출력한다. 켤 때 확인하지 못했으면(`None`) 전처럼 [upgrade_pr_hint](../../../src/projinit/workflow.py#upgrade_pr_hint)를 출력한다.
+- `upgrade`는 [upgrade_pr_notes](../../../src/projinit/upgrade.py#upgrade_pr_notes)로 갱신 뒤 설정의 `upgrade_pr`이 켜져 있으면 문제 줄을 다음 할 일 안내 앞에 출력한다.
+- `status`는 작업 방식 줄에 문제 줄을 덧붙이고, `--json`의 `workflow.upgrade_pr_problems`에 목록(묻지 않았거나 확인하지 못했으면 `null`)을 낸다([도움말과 상태 보기 설계 3.3절](Guide.md#33-projinit-status)).
+
+테스트는 [tests/unit/test_workflow.py](../../../tests/unit/test_workflow.py)의 `UpgradePrProblemsTest`다. `gh`를 바꿔 끼워 두 조건 각각의 실패와 성공, `gh`가 없을 때, `origin`이 없을 때(gh를 부르지 않음), SSH 별칭 호스트의 `origin`(gh에 맡김)을 본다.
 
 ## 8. 반복 상한 (M17-T3)
 

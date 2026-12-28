@@ -4,9 +4,13 @@
 """
 
 import argparse
+import json
+import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
+from urllib.parse import quote
 
 from projinit.check_commits import _BRANCH_RE, _milestone_of_branch, check_branch, work_statuses
 from projinit.config import (
@@ -18,6 +22,7 @@ from projinit.config import (
     report_config_error,
 )
 from projinit.lang import t
+from projinit.template import UPGRADE_FILES
 
 _TABLE_RE = re.compile(r"^\s*\[")
 # @doc: knowledge/semantic/design/LongRun.md#71-cli
@@ -25,6 +30,83 @@ _TABLE_RE = re.compile(r"^\s*\[")
 def upgrade_pr_hint() -> str:
     """Return how to let the upgrade workflow open pull requests in the repository settings."""
     return t("갱신 PR 워크플로(.github/workflows/projinit-upgrade.yml)가 PR을 열려면 GitHub 저장소 Settings → Actions → General에서 'Allow GitHub Actions to create and approve pull requests'를 켠다. 끄려면 projinit workflow --upgrade-pr off.")
+
+
+# @doc: knowledge/semantic/design/LongRun.md#74-갱신-pr-진단-i75
+GH_TIMEOUT = 5
+
+
+def gh(root: Path, args: list[str]) -> subprocess.CompletedProcess[str] | None:
+    """Run the GitHub CLI in the project folder; return None when it is missing, fails to start or takes too long.
+
+    @doc: knowledge/semantic/design/LongRun.md#74-갱신-pr-진단-i75
+    """
+    if shutil.which("gh") is None:
+        return None
+    # Never waits for a prompt: a missing login or a slow network only skips the check.
+    env = {**os.environ, "GH_PROMPT_DISABLED": "1", "GH_NO_UPDATE_NOTIFIER": "1"}
+    try:
+        return subprocess.run(["gh", *args], cwd=root, capture_output=True, encoding="utf-8", timeout=GH_TIMEOUT, env=env)
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def _has_origin(root: Path) -> bool:
+    # Which host the origin is, gh decides: an SSH alias host (git@github-me:...) is GitHub too, and gh fails fast offline elsewhere.
+    shown = subprocess.run(["git", "-C", str(root), "remote", "get-url", "origin"], capture_output=True, encoding="utf-8")
+    return shown.returncode == 0 and bool(shown.stdout.strip())
+
+
+# @doc: knowledge/semantic/design/LongRun.md#74-갱신-pr-진단-i75
+def missing_workflow_problem(branch: str) -> str:
+    """Return the line that says the upgrade workflow is not on the default branch and how to fix it."""
+    return t("갱신 PR: 기본 브랜치({branch})에 {path}이 없어 갱신 PR이 돌지 않는다. 이 파일을 커밋해 기본 브랜치에 넣는다.", branch=branch, path=UPGRADE_FILES[0])
+
+
+# @doc: knowledge/semantic/design/LongRun.md#74-갱신-pr-진단-i75
+def pr_permission_problem() -> str:
+    """Return the line that says GitHub Actions may not open pull requests and how to allow it."""
+    return t("갱신 PR: GitHub Actions가 PR을 만들 수 없게 되어 있다. 저장소 Settings → Actions → General에서 'Allow GitHub Actions to create and approve pull requests'를 켠다.")
+
+
+def upgrade_pr_problems(root: Path) -> list[str] | None:
+    """Ask GitHub whether the upgrade PR can run: the workflow on the default branch, and Actions allowed to open PRs.
+
+    Returns one line per problem, or None when nothing could be asked (no origin, not GitHub, no gh, no login, no network).
+    Only reads; it changes no repository setting.
+
+    @doc: knowledge/semantic/design/LongRun.md#74-갱신-pr-진단-i75
+    @doc: knowledge/semantic/design/Guide.md#122-상태-보기와-명령-목록-m20-t3
+    """
+    if not _has_origin(root):
+        return None
+    viewed = gh(root, ["repo", "view", "--json", "nameWithOwner,defaultBranchRef"])
+    if viewed is None or viewed.returncode != 0:
+        return None
+    try:
+        repo = json.loads(viewed.stdout)
+        name, branch = repo["nameWithOwner"], repo["defaultBranchRef"]["name"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    problems: list[str] = []
+    checked = False
+    found = gh(root, ["api", f"repos/{name}/contents/{UPGRADE_FILES[0]}?ref={quote(branch, safe='')}", "--silent"])
+    if found is not None and found.returncode == 0:
+        checked = True
+    elif found is not None and "404" in found.stderr:
+        checked = True
+        problems.append(missing_workflow_problem(branch))
+    permissions = gh(root, ["api", f"repos/{name}/actions/permissions/workflow"])
+    if permissions is not None and permissions.returncode == 0:
+        try:
+            allowed = json.loads(permissions.stdout)["can_approve_pull_request_reviews"]
+        except (ValueError, KeyError, TypeError):
+            allowed = None
+        if isinstance(allowed, bool):
+            checked = True
+            if not allowed:
+                problems.append(pr_permission_problem())
+    return problems if checked else None
 
 
 def set_workflow_value(text: str, key: str, value: str | bool) -> str:
@@ -126,9 +208,13 @@ def main(argv: list[str] | None = None) -> int:
         note_refresh(root, actions)
         for action in actions:
             print(f"{action.label}: {action.path}")
-        if config.upgrade_pr:
-            print(upgrade_pr_hint())
+    # Viewing the settings or turning the upgrade PR on asks GitHub whether it can run (E333); it only tells.
+    problems = upgrade_pr_problems(root) if config.upgrade_pr and (not changes or changes.get("upgrade_pr") is True) else None
+    if changes.get("upgrade_pr") is True and problems is None:
+        print(upgrade_pr_hint())
     print(f"pr_unit = {config.pr_unit} ({', '.join(PR_UNITS)})")
     print(f"questions = {config.questions} ({', '.join(QUESTION_MODES)})")
     print(f"upgrade_pr = {'on' if config.upgrade_pr else 'off'} (on, off)")
+    for problem in problems or ():
+        print(problem)
     return 0

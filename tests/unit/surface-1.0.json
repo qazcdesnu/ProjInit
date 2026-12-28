@@ -329,6 +329,7 @@
   "status.workflow.pr_unit: string",
   "status.workflow.questions: string",
   "status.workflow.upgrade_pr: boolean",
+  "status.workflow.upgrade_pr_problems",
   "status.workflow: object",
   "status: object",
   "task show.ok: boolean",

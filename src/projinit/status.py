@@ -24,6 +24,7 @@ from projinit.init import DEFAULT_SOURCE, package_version
 from projinit.lang import t, words
 from projinit.signals import local_folder
 from projinit.system import use_utf8_streams
+from projinit.workflow import upgrade_pr_problems
 
 # @doc: knowledge/semantic/design/Guide.md#34-새-버전-여부
 REMOTE_TIMEOUT = 3
@@ -102,8 +103,11 @@ def _agents(project: Project, offline: bool) -> tuple[str, object]:
 
 def _workflow(project: Project, offline: bool) -> tuple[str, object]:
     config = project.config
-    data = {"pr_unit": config.pr_unit, "questions": config.questions, "upgrade_pr": config.upgrade_pr}
-    return t("PR 단위 {pr_unit}, 질문 시점 {questions}, 갱신 PR {upgrade_pr}", pr_unit=config.pr_unit, questions=config.questions, upgrade_pr=t("켬") if config.upgrade_pr else t("끔")), data
+    # With the upgrade PR on, ask GitHub whether it can run (E333); None when not asked or nothing could be asked.
+    problems = upgrade_pr_problems(project.root) if config.upgrade_pr and not offline else None
+    data = {"pr_unit": config.pr_unit, "questions": config.questions, "upgrade_pr": config.upgrade_pr, "upgrade_pr_problems": problems}
+    text = t("PR 단위 {pr_unit}, 질문 시점 {questions}, 갱신 PR {upgrade_pr}", pr_unit=config.pr_unit, questions=config.questions, upgrade_pr=t("켬") if config.upgrade_pr else t("끔"))
+    return " ".join([text + ("." if problems else ""), *(problems or ())]), data
 
 
 def _team(project: Project, offline: bool) -> tuple[str, object]:
@@ -205,7 +209,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="projinit status", description=t("지금 설정과 할 일을 한 화면에 보여 준다"))
     parser.add_argument("--root", default=".", help=t("프로젝트 폴더(기본: 지금 폴더)"))
     parser.add_argument("--json", action="store_true", help=t("기계가 읽는 JSON으로 출력"))
-    parser.add_argument("--offline", action="store_true", help=t("새 버전이 있는지 묻지 않는다"))
+    parser.add_argument("--offline", action="store_true", help=t("새 버전과 갱신 PR 상태를 묻지 않는다"))
     args = parser.parse_args(argv)
     root = Path(args.root).resolve()
     if not (root / CONFIG_FILE).is_file():

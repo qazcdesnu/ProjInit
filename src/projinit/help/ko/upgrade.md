@@ -34,6 +34,8 @@ ProjInit 새 버전이 나오면 프로젝트의 규칙과 검사 장치를 새 
 ### 갱신 PR
 
 - 저장소 Settings → Actions → General에서 "Allow GitHub Actions to create and approve pull requests"를 켜야 PR이 열린다.
+- 갱신 워크플로(`.github/workflows/projinit-upgrade.yml`)가 기본 브랜치에 있어야 돈다.
+- 갱신 PR이 켜져 있으면 `<projinit> status`, `<projinit> upgrade`, `<projinit> workflow`가 이 둘을 `gh`로 GitHub에 물어, 빠진 것이 있으면 고치는 법을 알린다. 알리기만 하고 저장소 설정은 바꾸지 않는다. `gh`가 없거나 로그인되지 않았으면 건너뛴다.
 - 갱신은 문서 인덱스(`knowledge/index.md`)를 고치지 않는다. 새 버전에 생긴 문서가 있으면 붙일 줄을 알려 준다.
 
 ### 1.x 안에서 지키는 것

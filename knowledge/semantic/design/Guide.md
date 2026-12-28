@@ -119,7 +119,7 @@
 ### 3.4 새 버전 여부
 
 - `git ls-remote --tags <ProjInit 저장소>`로 가장 높은 `v<x.y.z>` 태그를 읽어 프로젝트의 버전과 견준다. 프로젝트의 것은 아무것도 보내지 않는다.
-- 3초 안에 답이 없거나 실패하면 "새 버전 확인하지 못함"이다. `--offline`이면 묻지 않는다.
+- 3초 안에 답이 없거나 실패하면 "새 버전 확인하지 못함"이다. `--offline`이면 묻지 않는다(갱신 PR 진단도 묻지 않는다).
 - 결과를 저장하지 않는다. 상태 보기를 부를 때만 묻는다.
 
 ## 4. `guide` skill
@@ -295,6 +295,7 @@ T3과 T4는 T2에 기댄다. T3과 T4는 서로 기대지 않는다. T5는 T2~T4
 - [StatusLine](../../../src/projinit/status.py#StatusLine): 줄 하나. 열쇠, 이름, 보일 글, `--json`의 값, 도움말 주제. 검토 대기와 진행 중의 주제는 `workflow`다.
 - [read_status](../../../src/projinit/status.py#read_status): 여덟 줄을 차례로 읽는다. 한 줄을 읽다 어떤 예외가 나도 그 줄만 [unknown](../../../src/projinit/status.py#unknown)의 글(`확인하지 못함`)이고 값은 `null`이다.
   - 버전: 설정에 버전이 없으면(실행 명령을 지정한 프로젝트) 실행 중인 패키지의 버전이다. 새 버전은 `최신`, `새 버전 <x.y.z>이 있음`, `새 버전 확인하지 못함`, `--offline`이면 `새 버전은 묻지 않음`이다.
+  - 작업 방식: PR 단위, 질문 시점, 갱신 PR. 갱신 PR이 켜져 있고 `--offline`이 아니면 갱신 PR이 실제로 돌 수 있는지 GitHub에 물어([upgrade_pr_problems](../../../src/projinit/workflow.py#upgrade_pr_problems), [긴 실행 설계 7.4절](LongRun.md#74-갱신-pr-진단-i75)) 문제 줄을 덧붙인다. `--json`의 `upgrade_pr_problems`는 문제 목록이고, 묻지 않았거나 확인하지 못했으면 `null`이다.
   - 팀: 끄면 `끔`, 켜면 역할 수와 작업자 칸 수.
   - 자료 폴더: 폴더마다 파일 수(`.git` 안은 빼고).
   - 개선 보고: 모드와, 상태가 `초안`이나 `링크`인 초안의 수. git 저장소가 아니면 0이다.
