@@ -34,6 +34,8 @@ When a new ProjInit version comes out, bring the project's rules and checks up t
 ### Upgrade PR
 
 - Turn on "Allow GitHub Actions to create and approve pull requests" in the repository's Settings → Actions → General, or the PR cannot be opened.
+- The upgrade workflow (`.github/workflows/projinit-upgrade.yml`) runs only when it is on the default branch.
+- With the upgrade PR on, `<projinit> status`, `<projinit> upgrade` and `<projinit> workflow` ask GitHub about these two through `gh` and tell you how to fix whatever is missing. They only tell; they change no repository setting. Without `gh` or a login they skip it.
 - An upgrade does not change the document index (`knowledge/index.md`). If the new version has new documents, it tells you the lines to add.
 
 ### What 1.x keeps

@@ -165,6 +165,20 @@ def _upgrade(root: Path) -> UpgradeReport:
     return UpgradeReport(old, new, migrations, list(unique.values()), notes)
 
 
+def upgrade_pr_notes(root: Path) -> list[str]:
+    """Return what keeps the upgrade PR of the project from running, one line each; empty when off or not known.
+
+    @doc: knowledge/semantic/design/LongRun.md#74-갱신-pr-진단-i75
+    """
+    from projinit.workflow import upgrade_pr_problems
+
+    try:
+        enabled = load_project(root).config.upgrade_pr
+    except ConfigError:
+        return []
+    return (upgrade_pr_problems(root) or []) if enabled else []
+
+
 def main(argv: list[str] | None = None) -> int:
     """Upgrade a project, or preview it, and print what changes; return the exit code.
 
@@ -194,6 +208,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{action.label}: {action.path}")
     for note in report.notes:
         print(note)
+    for problem in upgrade_pr_notes(args.root.resolve()):
+        print(problem)
     print(dry_run_note() if args.dry_run else next_step())
     return 0
 

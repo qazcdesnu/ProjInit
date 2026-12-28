@@ -22,7 +22,7 @@
 
 ## 바꾸는 법
 
-- 명령: `<projinit> workflow`는 지금 값을 보여 준다.
+- 명령: `<projinit> workflow`는 지금 값을 보여 준다. 갱신 PR이 켜져 있으면 실제로 돌 수 있는지도 GitHub에 물어 알린다.
 - 명령: `<projinit> workflow --pr-unit milestone --questions batch`
 - 명령: `<projinit> workflow --upgrade-pr off`
 - 말로: "마일스톤 끝까지 맡길게. 질문은 모아서 해 줘"

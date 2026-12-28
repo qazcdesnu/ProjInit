@@ -10,6 +10,7 @@ import unittest.mock
 from contextlib import redirect_stdout
 
 from tests.support import RepoTestCase
+from projinit import workflow as workflow_module
 from projinit.workflow import main, set_workflow_value
 
 _SETTINGS = """[projinit]
@@ -128,3 +129,128 @@ class UpgradePrTest(RepoTestCase):
         code, output = self.run_main()
         self.assertEqual(code, 1)
         self.assertIn("workflow.upgrade_pr는 true나 false여야 함", output)
+
+
+class UpgradePrProblemsTest(RepoTestCase):
+    """@doc: knowledge/semantic/design/LongRun.md#74-갱신-pr-진단-i75"""
+
+    def setUp(self) -> None:
+        super().setUp()
+        from projinit.init import init_project
+
+        init_project(self.root, "git@github.com:me/demo.git")
+        subprocess.run(["git", "-C", str(self.root), "remote", "add", "origin", "git@github.com:me/demo.git"], check=True)
+        self.calls: list[list[str]] = []
+
+    def fake_gh(self, workflow: str = "ok", allowed: object = True, view: str = "ok"):
+        """Return a stand-in for gh: each part answers ok, 404, fail, or (permissions) the given value."""
+
+        def run(root, args):
+            self.calls.append(args)
+            if args[:2] == ["repo", "view"]:
+                if view != "ok":
+                    return subprocess.CompletedProcess(args, 1, "", "not logged in")
+                return subprocess.CompletedProcess(args, 0, '{"nameWithOwner": "me/demo", "defaultBranchRef": {"name": "main"}}', "")
+            if "contents/" in args[1]:
+                code, err = {"ok": (0, ""), "404": (1, "gh: Not Found (HTTP 404)"), "fail": (1, "gh: error connecting")}[workflow]
+                return subprocess.CompletedProcess(args, code, "", err)
+            if allowed == "fail":
+                return subprocess.CompletedProcess(args, 1, "", "gh: Must have admin rights (HTTP 403)")
+            return subprocess.CompletedProcess(args, 0, f'{{"default_workflow_permissions": "read", "can_approve_pull_request_reviews": {str(allowed).lower()}}}', "")
+
+        return run
+
+    def problems(self, **answers):
+        from projinit import workflow
+
+        with unittest.mock.patch.object(workflow, "gh", self.fake_gh(**answers)):
+            return workflow.upgrade_pr_problems(self.root)
+
+    def test_nothing_missing_gives_an_empty_list(self) -> None:
+        self.assertEqual(self.problems(), [])
+        self.assertIn(["api", "repos/me/demo/contents/.github/workflows/projinit-upgrade.yml?ref=main", "--silent"], self.calls)
+        self.assertIn(["api", "repos/me/demo/actions/permissions/workflow"], self.calls)
+
+    def test_workflow_missing_from_the_default_branch(self) -> None:
+        from projinit.workflow import missing_workflow_problem
+
+        self.assertEqual(self.problems(workflow="404"), [missing_workflow_problem("main")])
+
+    def test_actions_may_not_open_pull_requests(self) -> None:
+        from projinit.workflow import pr_permission_problem
+
+        self.assertEqual(self.problems(allowed=False), [pr_permission_problem()])
+
+    def test_both_problems(self) -> None:
+        self.assertEqual(len(self.problems(workflow="404", allowed=False)), 2)
+
+    def test_a_check_that_fails_is_skipped(self) -> None:
+        from projinit.workflow import pr_permission_problem
+
+        self.assertEqual(self.problems(workflow="fail", allowed=False), [pr_permission_problem()])
+        self.assertEqual(self.problems(workflow="ok", allowed="fail"), [])
+        self.assertIsNone(self.problems(workflow="fail", allowed="fail"))
+
+    def test_no_login_or_no_gh_skips(self) -> None:
+        from projinit import workflow
+
+        self.assertIsNone(self.problems(view="fail"))
+        with unittest.mock.patch.object(workflow.shutil, "which", return_value=None):
+            self.assertIsNone(workflow.gh(self.root, ["repo", "view"]))
+            self.assertIsNone(workflow.upgrade_pr_problems(self.root))
+
+    def test_no_origin_does_not_call_gh(self) -> None:
+        subprocess.run(["git", "-C", str(self.root), "remote", "remove", "origin"], check=True)
+        self.assertIsNone(self.problems(workflow="404", allowed=False))
+        self.assertEqual(self.calls, [])
+
+    def test_an_ssh_alias_origin_is_left_to_gh(self) -> None:
+        # An origin through an SSH alias host names no github.com; gh resolves it.
+        subprocess.run(["git", "-C", str(self.root), "remote", "set-url", "origin", "git@github-me:me/demo.git"], check=True)
+        self.assertEqual(len(self.problems(workflow="404", allowed=False)), 2)
+        self.assertEqual(self.calls[0][:2], ["repo", "view"])
+        # A host gh does not know fails in gh, and the check is skipped.
+        subprocess.run(["git", "-C", str(self.root), "remote", "set-url", "origin", "git@gitlab.com:me/demo.git"], check=True)
+        self.assertIsNone(self.problems(view="fail"))
+
+    def run_command(self, module, *args: str, **answers) -> str:
+        from projinit import status, workflow
+
+        output = io.StringIO()
+        # The status asks for a new ProjInit version too; the test stays off the network.
+        with unittest.mock.patch.object(workflow, "gh", self.fake_gh(**answers)), unittest.mock.patch.object(status, "remote_tags", return_value=None), redirect_stdout(output):
+            module.main([*args, "--root", str(self.root)])
+        return output.getvalue()
+
+    def test_status_workflow_and_upgrade_tell_the_problems(self) -> None:
+        import json
+
+        from projinit import status, upgrade
+        from projinit.workflow import missing_workflow_problem, pr_permission_problem, upgrade_pr_hint
+
+        lines = (missing_workflow_problem("main"), pr_permission_problem())
+        for text in (self.run_command(status, workflow="404", allowed=False), self.run_command(workflow_module, workflow="404", allowed=False)):
+            for line in lines:
+                self.assertIn(line, text)
+        data = json.loads(self.run_command(status, "--json", workflow="404", allowed=False))
+        self.assertEqual(data["workflow"]["upgrade_pr_problems"], list(lines))
+        self.assertEqual(json.loads(self.run_command(status, "--json"))["workflow"]["upgrade_pr_problems"], [])
+        self.assertIsNone(json.loads(self.run_command(status, "--json", "--offline", workflow="404"))["workflow"]["upgrade_pr_problems"])
+        # Turning the upgrade PR on asks too; the general hint stays only when nothing could be asked.
+        self.run_command(workflow_module, "--upgrade-pr", "off")
+        text = self.run_command(workflow_module, "--upgrade-pr", "on", workflow="404")
+        self.assertIn(lines[0], text)
+        self.assertNotIn(upgrade_pr_hint(), text)
+        self.assertIn(upgrade_pr_hint(), self.run_command(workflow_module, "--upgrade-pr", "on", view="fail"))
+        # Changing another setting does not ask GitHub.
+        self.calls.clear()
+        self.run_command(workflow_module, "--questions", "batch")
+        self.assertEqual(self.calls, [])
+        with unittest.mock.patch.object(workflow_module, "gh", self.fake_gh(allowed=False)):
+            self.assertEqual(upgrade.upgrade_pr_notes(self.root), [pr_permission_problem()])
+        config = self.root / "projinit.toml"
+        config.write_text(config.read_text(encoding="utf-8").replace("upgrade_pr = true", "upgrade_pr = false"), encoding="utf-8")
+        with unittest.mock.patch.object(workflow_module, "gh", self.fake_gh(allowed=False)):
+            self.assertEqual(upgrade.upgrade_pr_notes(self.root), [])
+            text = self.run_command(status, allowed=False)
+        self.assertNotIn(pr_permission_problem(), text)

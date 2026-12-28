@@ -130,5 +130,5 @@ The lead takes the evaluation and accepts or rejects. It does not evaluate again
 
 - Only the lead commits. Workers and the evaluator do not switch branches.
 - While a worker or the evaluator is at work, the lead's Stop check is skipped. When a worker or the evaluator ends, only the report or evaluation format is checked.
-- While a worker or the evaluator is at work, the pre-commit check and `{{projinit}} check --staged` check a snapshot of what is staged, not the working tree. Files another worker is changing do not block them, so the lead commits accepted results right away without waiting. Do not get around this by committing from a separate working folder or another clone.
+- The pre-commit check and `{{projinit}} check --staged` always check a snapshot of what is staged, not the working tree. Files another worker is changing do not block them, so the lead commits accepted results right away without waiting. Do not get around this by committing from a separate working folder or another clone.
 - The snapshot check does not run the project commands in the settings (`check.commands`, tests and so on). Tests are covered by the evaluator's rerun, and the Stop check after all workers end runs everything again.

@@ -86,8 +86,8 @@ def _run_checker(name: str, module: str, root: Path, env: Mapping[str, str]) -> 
     return CheckResult(name, completed.returncode, completed.stdout + completed.stderr)
 
 
-def run_all(project: Project) -> list[CheckResult]:
-    """Run every checker, then the project's own commands, continuing past failures.
+def run_all(project: Project, commands: bool = True) -> list[CheckResult]:
+    """Run every checker, then the project's own commands unless left out, continuing past failures.
 
     @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
     """
@@ -95,7 +95,7 @@ def run_all(project: Project) -> list[CheckResult]:
     results = []
     for name, module in CHECKS:
         results.append(_run_checker(name, module, root, os.environ))
-    for command in project.config.check_commands:
+    for command in project.config.check_commands if commands else ():
         # A commit hook's git variables point at this repository; tests that build their own repositories must not inherit them.
         completed = subprocess.run(
             **shell_arguments(command, _clean_env()), cwd=root, capture_output=True, encoding="utf-8", errors="replace"
@@ -499,9 +499,8 @@ def main(argv: list[str] | None = None) -> int:
         if response.stderr:
             print(response.stderr, file=sys.stderr)
         return response.exit_code
-    staged = args.staged or (
-        args.hook == "pre-commit" and project.config.team.enabled and bool(running_agents(project))
-    )
+    # A commit hook checks only what will be committed (E333); the project's commands run at Stop and in CI.
+    staged = args.staged or args.hook == "pre-commit"
     results = None
     if staged:
         results = run_staged(project)
@@ -510,7 +509,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(t("스테이징한 내용을 검사한다 (프로젝트 명령 제외)"))
     if results is None:
-        results = run_all(project)
+        results = run_all(project, commands=args.hook != "pre-commit")
     for result in results:
         print(f"{result.name}: {t('통과') if result.returncode == 0 else t('실패')}")
     failed = any(result.returncode != 0 for result in results)

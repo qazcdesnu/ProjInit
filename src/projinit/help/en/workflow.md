@@ -22,7 +22,7 @@ Choose whether to check each task or leave a whole milestone to the agent.
 
 ## How to change
 
-- Command: `<projinit> workflow` shows the current values.
+- Command: `<projinit> workflow` shows the current values. With the upgrade PR on, it also asks GitHub whether the PR can run and tells you.
 - Command: `<projinit> workflow --pr-unit milestone --questions batch`
 - Command: `<projinit> workflow --upgrade-pr off`
 - Say: "I'll leave the whole milestone to you. Ask your questions together"
