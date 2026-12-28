@@ -4,7 +4,7 @@
 
 ProjInit은 Claude Code와 Codex가 글로 적힌 규칙대로 일하게 저장소를 꾸미고, 규칙을 지키는지 검사한다. 명령 하나나 문장 하나로 프로젝트를 시작하면, 에이전트가 함께 계획을 쓰고 작업 하나씩 일하며, hook과 git hook, CI가 어긴 규칙을 잡는다.
 
-> 상태: 최신 릴리스는 `v0.16.0`이고 1.0 후보다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
+> 상태: 최신 릴리스는 `v1.0.0`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
 
 ## 왜 쓰나
 
@@ -29,13 +29,13 @@ ProjInit은 Claude Code와 Codex가 글로 적힌 규칙대로 일하게 저장�
 GitHub에 빈 저장소를 만들고 [Claude Code 웹](https://claude.ai/code)에서 열어 아래 문장을 붙여 넣는다.
 
 ```text
-이 저장소를 ProjInit으로 초기화해 줘. `uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.16.0 projinit init`을 실행하고, 끝나면 AGENTS.md를 읽고 첫 작업(/start)을 시작해 줘.
+이 저장소를 ProjInit으로 초기화해 줘. `uvx --from git+https://github.com/qazcdesnu/ProjInit@v1.0.0 projinit init`을 실행하고, 끝나면 AGENTS.md를 읽고 첫 작업(/start)을 시작해 줘.
 ```
 
 ### 3. 터미널에서 시작하기
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.16.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v1.0.0 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -139,7 +139,7 @@ projinit status          # 지금 설정과 할 일을 한 화면에
 mkdir -p ~/my-project/reference ~/my-project/legacy
 cp ~/Downloads/payment-api.pdf ~/my-project/reference/
 rsync -a --exclude .git --exclude node_modules ~/old-project/ ~/my-project/legacy/old-project/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v0.16.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v1.0.0 projinit init --root ~/my-project
 ```
 
 - 에이전트가 바로 읽는 형식은 텍스트, 마크다운, CSV, JSON, PDF, 이미지다. 워드·엑셀·파워포인트·한글 파일은 PDF나 마크다운, CSV로 바꿔 넣는다.
