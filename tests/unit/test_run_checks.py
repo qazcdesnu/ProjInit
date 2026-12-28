@@ -371,6 +371,8 @@ class PreCommitStagedTest(RepoTestCase):
 
     def commit_all(self) -> None:
         self.git("add", "-A")
+        # Windows git records files as 100644; a real project marks its hooks executable the same way.
+        self.git("update-index", "--chmod=+x", ".githooks/pre-commit", ".githooks/commit-msg")
         self.git("-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "M0-T1(진행 중): 처음")
 
     def pre_commit(self) -> tuple[int, str]:
