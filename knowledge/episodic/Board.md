@@ -4,12 +4,16 @@
 
 ## 맡긴 일
 
-없음
+### M24-T2 → core
+- 목표: 전체 테스트 실행 시간(현재 ~150초, I60)을 30초대 이하로 단축한다.
+- 범위: `tests/run.py` 신설(표준 라이브러리 병렬 모듈 러너), `tests/scenario/project.py`의 `assert_caught` 단일 검사기 실행과 인프로세스 CLI 도우미, `tests/scenario/test_commit_rules.py` 인프로세스 전환, `tests/unit/test_upgrade.py`·`tests/unit/test_managed.py` 기준본 재사용, `tests/unit/test_replay.py`의 `VerifyTest` 시나리오 병렬화, `knowledge/semantic/design/Checkers.md#5-테스트`·`#51-시나리오-테스트` 업데이트. (`projinit.toml`과 `Architecture.md`는 리드가 갱신)
+- 완료 조건: `uv run --offline python -m tests.run` 전체 통과 및 실행 시간 실측, `check_pointers`/`check_docs`/`test_system`(`PortableSourceTest`) 통과
+- 참고: `knowledge/semantic/design/Checkers.md#5-테스트`, `knowledge/semantic/Architecture.md#3-테스트`, S5(새 의존성 금지), 모든 `read_text`/`write_text`에 `encoding="utf-8"` 필수
 
 ## 공유 요약
 
 ### 지금 상태
-M21(한국어·영어)을 v0.15.0으로 냈고 M22(v1.0)를 시작했다. v1.0 완료 기준 점검 결과는 knowledge/semantic/vision/V1Readiness.md에 있다.
+M24(검사·CI 속도와 구조 정비)를 `m24-speed-and-polish` 브랜치에서 진행 중. M24-T1(검사기 8종 1.48초 단축)과 I79(`projinit.agents`에 `antigravity` 추가)는 커밋 완료. M24-T2(테스트 속도/I60)와 M24-T3(CI 워크플로)를 병렬 진행 중.
 
 이전: M20(처음 쓰는 경험과 도움말)을 닫고 0.14.0을 준비했다. 도움말 원본(`src/projinit/help/ko/`), `projinit help`·`status`, `guide` skill, 첫 작업의 설정 안내, 웹 시작 문장이 들어갔다. 설계는 `knowledge/semantic/design/Guide.md`, 릴리스 절차는 `knowledge/semantic/design/Package.md` 11절이다.
 
