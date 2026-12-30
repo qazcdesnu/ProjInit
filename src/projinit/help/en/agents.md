@@ -1,11 +1,11 @@
 # Supported agents
 
-Choose whether to use only Claude Code or Codex too.
+Choose which of Claude Code, Codex and Antigravity to use. You can add or remove one later.
 
 ## When to use
 
 - If you use only Claude Code, keep the default.
-- If you use Codex too, turn it on. Both agents read the same rule documents (`AGENTS.md`) and get the same checks.
+- If you use Codex or Antigravity too, turn it on. Every agent that is on reads the same rule documents (`AGENTS.md`) and gets the same checks.
 
 ## Default
 
@@ -15,6 +15,7 @@ Choose whether to use only Claude Code or Codex too.
 
 - Command: at init, `<projinit> init --agent claude --agent codex`
 - Command: later, `<projinit> init --refresh-common --agent claude --agent codex`
+- Command: for Antigravity, add `--agent antigravity`.
 - Say: "Let me use Codex too"
 
 ## More
@@ -22,4 +23,6 @@ Choose whether to use only Claude Code or Codex too.
 - Turning Claude Code on makes `CLAUDE.md`, `.claude/settings.json` (hooks) and `.claude/skills/`. A skill is called with `/<name>`.
 - Turning Codex on makes `.codex/hooks.json` (hooks) and `.agents/skills/`. A skill is called with `$<name>`.
 - Codex runs hooks only after the user trusts the project and its hooks (`/hooks`). If an upgrade changes the hook commands, trust them again. Even without trust, the git hooks and CI still check.
+- Turning Antigravity on makes `.agents/hooks.json` (hooks) and `.agents/skills/`. The skill folder is the same as Codex's, so with both on there is one set. A skill is called with `/<name>` (with Codex on too, the skill descriptions say `$<name>`).
+- Antigravity runs hooks only after you trust the folder when you first open it. Even without trust, the git hooks and CI still check.
 - The team works only in Claude Code. So Claude Code must be on to turn the team on.

@@ -169,6 +169,7 @@ WORDS = Words(
     help_command_line="- 명령: ",
     help_say_line="- 말로: ",
     hook_stop_status="검증 검사 실행 중",
+    skill_shared_call="${name}(Codex) 또는 /{name}(Antigravity)로",
     agent_mark="<!-- projinit이 projinit.toml의 [team]에서 만든다. 손으로 고치지 않고 projinit team으로 바꾼다. -->",
     agent_evaluator_text="리드·작업자 팀의 평가자. 리드가 맡긴 작업자의 보고를 반려 기준으로 검토해 수락 권고나 반려 권고를 낸다.",
     agent_worker_text="리드·작업자 팀의 작업자 칸. 리드가 팀 스펙에서 이 칸에 배정한 역할로, blackboard로 맡긴 일을 그 역할의 범위 안에서 한다.",

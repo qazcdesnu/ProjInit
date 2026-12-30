@@ -169,7 +169,9 @@ def check_skills(project: Project) -> list[Problem]:
             elif len(fields["description"]) > 1024:
                 problems.append(Problem(path, 1, t("description은 1024자 이하여야 함 (Agent Skills 표준)")))
             bodies[agent][directory.name] = (path, body)
-    if all(agent in project.config.agents for agent in _SKILL_DIRS):
+    agents = project.config.agents
+    # Codex and Antigravity share .agents/skills, so either one pairs it with the Claude Code skills.
+    if "claude" in agents and ("codex" in agents or "antigravity" in agents):
         team_skills = set(CLAUDE_ONLY_SKILLS)
         for name, (path, body) in bodies["claude"].items():
             if name in team_skills:

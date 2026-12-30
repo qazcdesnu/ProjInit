@@ -1,6 +1,7 @@
 {
  "commands": [
   "check --agent",
+  "check --agent=antigravity",
   "check --agent=claude",
   "check --agent=codex",
   "check --base",
@@ -21,6 +22,10 @@
   "commits --root",
   "commits --subject",
   "commits [hook]",
+  "context --agent",
+  "context --agent=antigravity",
+  "context --agent=claude",
+  "context --agent=codex",
   "context --root",
   "context [hook]",
   "event [record]",
@@ -88,6 +93,7 @@
   "help <1>",
   "help [human]",
   "init --agent",
+  "init --agent=antigravity",
   "init --agent=claude",
   "init --agent=codex",
   "init --dry-run",

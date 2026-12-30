@@ -2,7 +2,7 @@
 
 Explains, one line each, the words in the ProjInit documents and help.
 
-- **agent**: An AI tool that writes code and runs commands for the user. Claude Code and Codex are supported.
+- **agent**: An AI tool that writes code and runs commands for the user. Claude Code, Codex and Antigravity are supported.
 - **session**: One conversation with an agent. A new one does not remember the earlier conversation, so records are kept in the repository.
 - **cloud session**: A session that runs not on your computer but on a computer that Claude Code on the web or the mobile app provides. Files only on your computer are not there.
 - **init**: Making rule documents and automatic checks in a folder (`projinit init`).
@@ -30,7 +30,7 @@ Explains, one line each, the words in the ProjInit documents and help.
 - **review queue**: The document that gathers deferred decisions and rule candidates. Decide them one at a time with `/review`.
 - **hook**: A command that runs on its own at a set time. It runs checks when the agent ends its turn (Stop hook) and when you commit (git hook).
 - **CI**: Checks that run on their own on GitHub when a PR is opened or changed (GitHub Actions).
-- **skill**: A file that writes down, step by step, a procedure the agent often does. Called with `/<name>` in Claude Code and `$<name>` in Codex.
+- **skill**: A file that writes down, step by step, a procedure the agent often does. Called with `/<name>` in Claude Code and Antigravity, and `$<name>` in Codex.
 - **checker**: A program that checks one rule. Its name starts with `check_`, like `check_docs`.
 - **batch check**: Running every checker and the project's tests at once (`projinit check`).
 - **pointer**: An arrow that links documents and code. Documents point at code with links, and code points at documents with `@doc:` comments.

@@ -185,6 +185,7 @@ class Words:
     help_command_line: str
     help_say_line: str
     hook_stop_status: str
+    skill_shared_call: str
     agent_mark: str
     agent_evaluator_text: str
     agent_worker_text: str

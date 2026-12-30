@@ -14,3 +14,45 @@
   - 날짜: 2026-12-30
   - 작업: I78
   - 주체: 사용자 → 리드
+- E358 맡김: I78 목록에 없는 에이전트로 일할 때 명령 출력에서 경고
+  - 날짜: 2026-12-30
+  - 작업: I78
+  - 주체: 리드 → core
+- E359 보고: M23-T2 완료: init --agent antigravity로 .agents/hooks.json과 공유 skill, 세 hook을 만든다. hook은 종료 0과 JSON(injectSteps, overwriteResult, decision continue)을 낸다. 단위 882(규칙 커밋과 겹친 2건은 다시 돌려 통과), 시나리오 143, install-flow, compat 통과
+  - 날짜: 2026-12-30
+  - 작업: M23-T2
+  - 주체: core → 리드
+- E360 보고: M23-T2 평가: 완료 조건 넷 확인, 수락 권고. 올릴 결정: Codex와 Antigravity를 함께 켜면 공유 skill 설명이 $start로만 적힌다
+  - 날짜: 2026-12-30
+  - 작업: M23-T2
+  - 주체: evaluator → 리드
+- E361 사용자 결정: Codex와 Antigravity는 언제든 하나를 먼저 켜고 나중에 다른 하나를 더할 수 있다. 호환성과 확장성이 좋은 방식으로 만든다. 리드 해석: 공유 폴더 .agents/skills/의 내용은 Codex, Antigravity 가운데 무엇을 켰는지와 관계없이 같게 하고, 부르는 법은 두 표기를 함께 적는다
+  - 날짜: 2026-12-30
+  - 작업: M23-T2
+  - 주체: 사용자 → 리드
+- E362 반려: M23-T2: 공유 skill 폴더의 내용이 켠 에이전트에 따라 달라진다
+  - 날짜: 2026-12-30
+  - 작업: M23-T2
+  - 주체: 리드 → core
+  - 반려 기준: 완료 조건 미달
+  - 고칠 점: .agents/skills/의 내용을 Codex, Antigravity 가운데 무엇을 켰는지와 관계없이 같게 한다. 부르는 표기는 $start(Codex)와 /start(Antigravity)를 함께 적는다. 템플릿 projinit.toml(ko, en)의 agents 주석에 antigravity를 더한다
+- E363 사용자 결정: M23을 v1.1.0까지 개발해 커밋하고 PR을 올려 병합한다. 답할 것이 있으면 그때 묻는다
+  - 날짜: 2026-12-30
+  - 작업: M23-T2
+  - 주체: 사용자 → 리드
+- E364 사용자 결정: v1.1.0 태그와 GitHub 릴리스, 템플릿 저장소 갱신까지 한다
+  - 날짜: 2026-12-30
+  - 작업: M23-T4
+  - 주체: 사용자 → 리드
+- E365 보고: M23-T2 고침: .agents/skills/ 내용이 Codex만, Antigravity만, 둘 다에서 바이트 단위로 같고 나중에 더해도 바뀌지 않는다. 부르는 표기는 $start(Codex) 또는 /start(Antigravity). 단위 884, 시나리오 143 통과
+  - 날짜: 2026-12-30
+  - 작업: M23-T2
+  - 주체: core → 리드
+- E366 보고: M23-T2 다시 평가: 고칠 점 채움, 수락 권고
+  - 날짜: 2026-12-30
+  - 작업: M23-T2
+  - 주체: evaluator → 리드
+- E367 수락: M23-T2 Antigravity hook 어댑터와 공유 skill
+  - 날짜: 2026-12-30
+  - 작업: M23-T2
+  - 주체: 리드 → core

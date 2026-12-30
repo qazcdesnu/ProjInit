@@ -28,7 +28,7 @@ SIZE_RATIO = 1.5
 # @doc: knowledge/semantic/design/Learning.md#121-관문-검사기
 COMMIT_GROWTH = 4000
 # @doc: knowledge/semantic/design/Learning.md#121-관문-검사기
-CHECK_CONFIG_GLOBS = (".githooks/**", ".github/workflows/**", ".claude/settings.json", ".codex/hooks.json")
+CHECK_CONFIG_GLOBS = (".githooks/**", ".github/workflows/**", ".claude/settings.json", ".codex/hooks.json", ".agents/hooks.json")
 # @doc: knowledge/semantic/design/Learning.md#121-관문-검사기
 SOURCE_ENV = "PROJINIT_SOURCE_ROOT"
 

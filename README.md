@@ -2,7 +2,7 @@
 
 [한국어](README.ko.md)
 
-ProjInit sets up a repository so that Claude Code and Codex work by written rules, and checks that they keep them. You start a project with one command or one sentence. The agent then writes the plan with you and works task by task, and hooks, git hooks and CI catch every broken rule.
+ProjInit sets up a repository so that Claude Code, Codex and Antigravity work by written rules, and checks that they keep them. You start a project with one command or one sentence. The agent then writes the plan with you and works task by task, and hooks, git hooks and CI catch every broken rule.
 
 > Status: the latest release is `v1.0.0`. Progress is in the [roadmap](knowledge/prospective/Roadmap.md).
 
@@ -13,7 +13,7 @@ Coding agents forget rules, lose past decisions between sessions, and let docume
 - **Rules are documents, and machines enforce them.** The entry document `AGENTS.md` leads to every rule. Checks run when the agent edits a document, when it ends its turn, when you commit, and when a PR opens. A failure says how to fix it. Nobody has to remember to run anything.
 - **Documents come first.** The agent writes the design first, then the code. Documents link to code symbols and code points back with `@doc:` comments, in Python, JavaScript, TypeScript, Rust, C, C++, Go and Java.
 - **Work has IDs and records.** Every task has an ID from the roadmap or the issues. Commands write the task records, events and decisions in the right format, so a new session picks up where the last one stopped.
-- **The same rules in Claude Code and Codex.** Both read `AGENTS.md` and get the same checks.
+- **The same rules in Claude Code, Codex and Antigravity.** All of them read `AGENTS.md` and get the same checks. You can start with one and add another later.
 - **It keeps up.** `projinit upgrade` brings a project to a new version and keeps your own edits to the rules.
 
 ## Quick start
@@ -40,9 +40,9 @@ cd ~/my-project
 claude
 ```
 
-Then type `/start` (`$start` in Codex). The first run downloads ProjInit and its grammar packages, so it takes a while. Later runs use the cache.
+Then type `/start` (`$start` in Codex). In Antigravity, open the folder, trust it (hooks run only in a trusted folder), then type `/start`. The first run downloads ProjInit and its grammar packages, so it takes a while. Later runs use the cache.
 
-Useful options: `--agent claude --agent codex` to use Codex too, and `--repository <address>` if you already have a remote repository. Without it, set `template.repository` in `projinit.toml` later and run `projinit init --refresh-common`.
+Useful options: `--agent claude --agent codex` to use Codex too (`--agent antigravity` for Antigravity; give every agent you use), and `--repository <address>` if you already have a remote repository. Without it, set `template.repository` in `projinit.toml` later and run `projinit init --refresh-common`.
 
 ### What happens after `/start`
 
@@ -59,7 +59,7 @@ Before the first milestone, it shows these settings and asks about them. Say "ke
 | Workflow (PR unit, question timing) | Choose whether to check each task or leave a whole milestone to the agent. | Per task, ask now |
 | Team | Several agents split the work and an evaluator reviews it. It costs about twice as much. | Off |
 | Feedback | Writes up problems of ProjInit itself and sends them to the ProjInit repository. Sent only when you approve. | Off |
-| Supported agents | Choose whether to use only Claude Code or Codex too. | Claude Code only |
+| Supported agents | Choose which of Claude Code, Codex and Antigravity to use. You can add or remove one later. | Claude Code only |
 | Upgrade | When a new ProjInit version comes out, bring the project's rules and checks up to it. | - |
 | Language | The language of the documents, records and command messages. Set at init and cannot be changed later (`language` in `projinit.toml`) | The value chosen at init |
 <!-- /projinit:help -->
@@ -74,8 +74,8 @@ The agent commits the first task and opens a PR.
 | Rule documents | `knowledge/procedural/`: documentation, code, pointer, task, commit, PR and material folder rules, and the verification tools |
 | Task documents | `knowledge/index.md`, `knowledge/prospective/Roadmap.md`, `knowledge/prospective/Issue.md`, `knowledge/episodic/Ongoing.md`, `knowledge/episodic/Done.md` |
 | Settings | `projinit.toml` |
-| Automatic checks | hooks in `.claude/settings.json`, `.githooks/pre-commit`, `.githooks/commit-msg`, `.github/workflows/verify.yml`, `.github/pull_request_template.md` |
-| Skills | `start`, `guide`, `workflow`, `review`, `facts`, `events`, `recall`, `feedback` in `.claude/skills/` (`.agents/skills/` for Codex), and `team-setup` for Claude Code only |
+| Automatic checks | hooks in `.claude/settings.json` (`.codex/hooks.json` for Codex, `.agents/hooks.json` for Antigravity), `.githooks/pre-commit`, `.githooks/commit-msg`, `.github/workflows/verify.yml`, `.github/pull_request_template.md` |
+| Skills | `start`, `guide`, `workflow`, `review`, `facts`, `events`, `recall`, `feedback` in `.claude/skills/` (`.agents/skills/` for Codex and Antigravity, one shared set), and `team-setup` for Claude Code only |
 | Team (when on) | the evaluator and worker slots in `.claude/agents/`, the team hooks, the `team-assign` and `team-review` skills |
 
 The knowledge store `knowledge/` has four folders: `procedural/` (rules), `semantic/` (facts and designs), `episodic/` (task records and events) and `prospective/` (roadmap, issues, review queue).
@@ -110,7 +110,7 @@ projinit status          # current settings and what to do, on one screen
 | `workflow` | Workflow | Choose whether to check each task or leave a whole milestone to the agent. |
 | `materials` | Material folders | The three folders where you put material for the agent: `reference/`, `legacy/`, `private/`. |
 | `team` | Team | Several agents split the work and an evaluator reviews it. It costs about twice as much. |
-| `agents` | Supported agents | Choose whether to use only Claude Code or Codex too. |
+| `agents` | Supported agents | Choose which of Claude Code, Codex and Antigravity to use. You can add or remove one later. |
 | `upgrade` | Upgrade | When a new ProjInit version comes out, bring the project's rules and checks up to it. |
 | `feedback` | Feedback | Writes up problems of ProjInit itself and sends them to the ProjInit repository. Sent only when you approve. |
 | `rules` | Changing rules | Pick rule candidates from repeated problems, and put into the rules only what the user decides. |
@@ -234,7 +234,7 @@ Claude Code on the web and cloud sessions of the mobile app work as they are, be
 
 > The team is an **experimental feature** and is not part of the 1.x compatibility promise. How it works and its settings may change.
 
-One Claude Code session (the lead) splits the work and hands it to subagents (workers). An evaluator subagent reviews each worker's report before the lead accepts and commits it. Codex works alone.
+One Claude Code session (the lead) splits the work and hands it to subagents (workers). An evaluator subagent reviews each worker's report before the lead accepts and commits it. Codex and Antigravity work alone.
 
 **Use it only for big milestones.** On tasks one agent finishes in a few minutes, three comparisons showed the same quality at 1.9 to 2.6 times the cost ([team design](knowledge/semantic/design/Team.md), section 11).
 
@@ -371,14 +371,14 @@ See each command's options with `projinit <command> --help`. Agents write record
 
 - [uv](https://docs.astral.sh/uv/): runs ProjInit and the checks
 - git
-- [Claude Code](https://code.claude.com/), or Codex
+- [Claude Code](https://code.claude.com/), Codex, or [Antigravity](https://antigravity.google/)
 - GitHub CLI `gh`: for making PRs (optional)
 
 It runs on macOS, Ubuntu and Windows; CI checks the path from init to the first commit on all three. On Windows:
 
 - You need [Git for Windows](https://gitforwindows.org/). The git hooks, done-when commands and check commands run with its `sh`.
 - If the first commit says the hooks are not executable, run `git update-index --chmod=+x .githooks/pre-commit .githooks/commit-msg` once.
-- Whether Claude Code and Codex on Windows call the hooks has not been checked yet.
+- Whether Claude Code, Codex and Antigravity on Windows call the hooks has not been checked yet.
 
 ## Developing ProjInit
 

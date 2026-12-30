@@ -18,7 +18,7 @@ Before the first milestone starts, the agent shows the settings and asks about t
 | Workflow (PR unit, question timing) | Choose whether to check each task or leave a whole milestone to the agent. | Per task, ask now |
 | Team | Several agents split the work and an evaluator reviews it. It costs about twice as much. | Off |
 | Feedback | Writes up problems of ProjInit itself and sends them to the ProjInit repository. Sent only when you approve. | Off |
-| Supported agents | Choose whether to use only Claude Code or Codex too. | Claude Code only |
+| Supported agents | Choose which of Claude Code, Codex and Antigravity to use. You can add or remove one later. | Claude Code only |
 | Upgrade | When a new ProjInit version comes out, bring the project's rules and checks up to it. | - |
 | Language | The language of the documents, records and command messages. Set at init and cannot be changed later (`language` in `projinit.toml`) | The value chosen at init |
 

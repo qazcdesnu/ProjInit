@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-ProjInit은 Claude Code와 Codex가 글로 적힌 규칙대로 일하게 저장소를 꾸미고, 규칙을 지키는지 검사한다. 명령 하나나 문장 하나로 프로젝트를 시작하면, 에이전트가 함께 계획을 쓰고 작업 하나씩 일하며, hook과 git hook, CI가 어긴 규칙을 잡는다.
+ProjInit은 Claude Code, Codex, Antigravity가 글로 적힌 규칙대로 일하게 저장소를 꾸미고, 규칙을 지키는지 검사한다. 명령 하나나 문장 하나로 프로젝트를 시작하면, 에이전트가 함께 계획을 쓰고 작업 하나씩 일하며, hook과 git hook, CI가 어긴 규칙을 잡는다.
 
 > 상태: 최신 릴리스는 `v1.0.0`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
 
@@ -13,7 +13,7 @@ ProjInit은 Claude Code와 Codex가 글로 적힌 규칙대로 일하게 저장�
 - **규칙은 문서이고 기계가 지킨다.** 진입 문서 `AGENTS.md`에서 모든 규칙으로 이어진다. 에이전트가 문서를 고칠 때, 턴을 끝낼 때, 커밋할 때, PR을 열 때 검사가 돈다. 실패하면 고치는 법을 알려 준다. 사람이 검사를 기억할 필요가 없다.
 - **문서가 먼저다.** 에이전트는 설계를 먼저 쓰고 그다음 코드를 쓴다. 문서는 코드의 심볼을, 코드는 `@doc:` 주석으로 근거 문서를 가리킨다(Python, JavaScript, TypeScript, Rust, C, C++, Go, Java).
 - **작업에는 ID와 기록이 있다.** 모든 작업이 로드맵이나 이슈의 ID로 시작하고 끝난다. 작업 기록, 사건, 결정은 명령이 형식대로 쓰므로 새 세션이 멈춘 곳에서 이어 간다.
-- **Claude Code와 Codex에서 같은 규칙.** 둘 다 `AGENTS.md`를 읽고 같은 검사를 받는다.
+- **Claude Code, Codex, Antigravity에서 같은 규칙.** 모두 `AGENTS.md`를 읽고 같은 검사를 받는다. 하나로 시작해 나중에 다른 에이전트를 더할 수 있다.
 - **새 버전을 따라간다.** `projinit upgrade`가 프로젝트를 새 버전으로 올리고, 규칙에 손댄 것은 그대로 살린다.
 
 ## 시작하기
@@ -40,9 +40,9 @@ cd ~/my-project
 claude
 ```
 
-그다음 `/start`를 입력한다(Codex는 `$start`). 처음 실행할 때는 ProjInit과 언어별 문법 패키지를 받느라 시간이 걸린다. 그다음부터는 캐시를 쓴다.
+그다음 `/start`를 입력한다(Codex는 `$start`). Antigravity에서는 폴더를 열고 신뢰한 뒤(신뢰한 폴더에서만 hook이 돈다) `/start`를 입력한다. 처음 실행할 때는 ProjInit과 언어별 문법 패키지를 받느라 시간이 걸린다. 그다음부터는 캐시를 쓴다.
 
-쓸 만한 옵션: Codex도 쓰려면 `--agent claude --agent codex`, 원격 저장소가 이미 있으면 `--repository <주소>`. 없으면 나중에 `projinit.toml`의 `template.repository`를 고치고 `projinit init --refresh-common`을 실행한다. 언어는 컴퓨터의 언어 설정을 따르고, 정하려면 `--language ko|en`을 준다.
+쓸 만한 옵션: Codex도 쓰려면 `--agent claude --agent codex`(Antigravity는 `--agent antigravity`, 쓰는 에이전트를 모두 준다), 원격 저장소가 이미 있으면 `--repository <주소>`. 없으면 나중에 `projinit.toml`의 `template.repository`를 고치고 `projinit init --refresh-common`을 실행한다. 언어는 컴퓨터의 언어 설정을 따르고, 정하려면 `--language ko|en`을 준다.
 
 ### `/start` 뒤에 일어나는 일
 
@@ -59,7 +59,7 @@ claude
 | 작업 방식(PR 단위, 질문 시점) | 작업 하나마다 확인받을지, 마일스톤 끝까지 맡길지 정한다. | 작업마다, 바로 묻기 |
 | 팀 | 에이전트 여럿이 나눠 일하고 평가자가 검토한다. 비용이 약 2배다. | 끔 |
 | 개선 보고 | ProjInit 자체의 문제를 정리해 ProjInit 저장소에 보낸다. 승인해야만 보낸다. | 끔 |
-| 지원 에이전트 | Claude Code만 쓸지, Codex도 함께 쓸지 정한다. | Claude Code만 |
+| 지원 에이전트 | Claude Code, Codex, Antigravity 가운데 무엇을 쓸지 정한다. 나중에 더하거나 뺄 수 있다. | Claude Code만 |
 | 갱신 | ProjInit 새 버전이 나오면 프로젝트의 규칙과 검사 장치를 새 버전으로 올린다. | - |
 | 언어 | 문서와 기록, 명령의 메시지에 쓰는 언어. 초기화할 때 정해지고 나중에 바꿀 수 없다(`projinit.toml`의 `language`) | 초기화할 때 고른 값 |
 <!-- /projinit:help -->
@@ -74,8 +74,8 @@ claude
 | 규칙 문서 | `knowledge/procedural/`: 문서 작업·코드 작업·포인터·작업 관리·커밋·PR·자료 폴더 규칙, 검증 도구 |
 | 작업 문서 | `knowledge/index.md`, `knowledge/prospective/Roadmap.md`, `knowledge/prospective/Issue.md`, `knowledge/episodic/Ongoing.md`, `knowledge/episodic/Done.md` |
 | 설정 | `projinit.toml` |
-| 자동 검사 | `.claude/settings.json`의 hook, `.githooks/pre-commit`, `.githooks/commit-msg`, `.github/workflows/verify.yml`, `.github/pull_request_template.md` |
-| skill | `.claude/skills/`의 `start`, `guide`, `workflow`, `review`, `facts`, `events`, `recall`, `feedback`(Codex는 `.agents/skills/`), Claude Code에만 `team-setup` |
+| 자동 검사 | `.claude/settings.json`의 hook(Codex는 `.codex/hooks.json`, Antigravity는 `.agents/hooks.json`), `.githooks/pre-commit`, `.githooks/commit-msg`, `.github/workflows/verify.yml`, `.github/pull_request_template.md` |
+| skill | `.claude/skills/`의 `start`, `guide`, `workflow`, `review`, `facts`, `events`, `recall`, `feedback`(Codex와 Antigravity는 함께 쓰는 `.agents/skills/`), Claude Code에만 `team-setup` |
 | 팀(켰을 때) | `.claude/agents/`의 평가자와 작업자 칸, 팀 hook, `team-assign`·`team-review` skill |
 
 지식 저장소 `knowledge/`는 네 폴더다: `procedural/`(규칙), `semantic/`(사실과 설계), `episodic/`(작업 기록과 사건), `prospective/`(로드맵, 이슈, 검토 대기).
@@ -110,7 +110,7 @@ projinit status          # 지금 설정과 할 일을 한 화면에
 | `workflow` | 작업 방식 | 작업 하나마다 확인받을지, 마일스톤 끝까지 맡길지 정한다. |
 | `materials` | 자료 폴더 | 에이전트가 볼 자료를 넣는 폴더 셋이다: `reference/`, `legacy/`, `private/`. |
 | `team` | 팀 | 에이전트 여럿이 나눠 일하고 평가자가 검토한다. 비용이 약 2배다. |
-| `agents` | 지원 에이전트 | Claude Code만 쓸지, Codex도 함께 쓸지 정한다. |
+| `agents` | 지원 에이전트 | Claude Code, Codex, Antigravity 가운데 무엇을 쓸지 정한다. 나중에 더하거나 뺄 수 있다. |
 | `upgrade` | 갱신 | ProjInit 새 버전이 나오면 프로젝트의 규칙과 검사 장치를 새 버전으로 올린다. |
 | `feedback` | 개선 보고 | ProjInit 자체의 문제를 정리해 ProjInit 저장소에 보낸다. 승인해야만 보낸다. |
 | `rules` | 규칙 바꾸기 | 되풀이된 문제에서 규칙 후보를 고르고, 사용자가 정한 것만 규칙에 넣는다. |
@@ -234,7 +234,7 @@ Claude Code 웹과 모바일 앱의 클라우드 세션에서도 그대로 쓴�
 
 > 팀은 **실험 기능**이라 1.x 호환성 약속에 들지 않는다. 동작과 설정이 바뀔 수 있다.
 
-Claude Code 세션 하나(리드)가 일을 나눠 서브에이전트(작업자)에게 맡기고, 평가 서브에이전트(평가자)가 작업자의 보고를 검토한 뒤 리드가 받아들여 커밋한다. Codex는 혼자 일한다.
+Claude Code 세션 하나(리드)가 일을 나눠 서브에이전트(작업자)에게 맡기고, 평가 서브에이전트(평가자)가 작업자의 보고를 검토한 뒤 리드가 받아들여 커밋한다. Codex와 Antigravity는 혼자 일한다.
 
 **큰 마일스톤에만 쓴다.** 혼자 몇 분에 끝나는 과제로 세 번 견줬더니 품질은 같고 비용은 팀이 1.9~2.6배였다([팀 설계](knowledge/semantic/design/Team.md) 11절).
 
@@ -371,14 +371,14 @@ projinit feedback --mode batch   # off(기본), batch(PR 단위가 끝날 때 �
 
 - [uv](https://docs.astral.sh/uv/): ProjInit과 검사를 실행한다
 - git
-- [Claude Code](https://code.claude.com/) 또는 Codex
+- [Claude Code](https://code.claude.com/), Codex, [Antigravity](https://antigravity.google/) 가운데 하나
 - GitHub CLI `gh`: PR을 만들 때(선택)
 
 macOS, Ubuntu, Windows에서 쓴다. 세 운영체제에서 초기화부터 첫 커밋까지를 CI로 확인한다. Windows에서는:
 
 - [Git for Windows](https://gitforwindows.org/)가 있어야 한다. git hook, 완료 조건, 검사 명령이 그 안의 `sh`로 돈다.
 - 첫 커밋 때 hook에 실행 권한이 없다는 안내가 나오면 `git update-index --chmod=+x .githooks/pre-commit .githooks/commit-msg`를 한 번 실행한다.
-- Windows의 Claude Code와 Codex가 hook을 부르는 것까지는 아직 확인하지 않았다.
+- Windows의 Claude Code, Codex, Antigravity가 hook을 부르는 것까지는 아직 확인하지 않았다.
 
 ## ProjInit 개발하기
 

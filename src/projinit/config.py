@@ -40,7 +40,7 @@ DOC_KINDS = {
     "ReviewQueue.md": "prospective",
 }
 # @doc: knowledge/semantic/design/Checkers.md#11-설정
-AGENTS = ("claude", "codex")
+AGENTS = ("claude", "codex", "antigravity")
 # @doc: knowledge/semantic/design/Checkers.md#11-설정
 CLAUDE_ENTRY = "CLAUDE.md"
 # @doc: knowledge/semantic/design/Checkers.md#11-설정

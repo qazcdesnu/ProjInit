@@ -4,12 +4,12 @@
 
 ## 맡긴 일
 
-### M23-T2 → core
+### I78 → core
 
-- 목표: 설정 `projinit.agents`에 `antigravity`를 더해, Antigravity로 일하는 프로젝트도 Claude Code, Codex와 같은 수준으로 진입 문서, skill, hook 세 가지(세션 시작, 편집 뒤 검사, 끝내기 전 검사)를 갖게 한다.
-- 범위: `config.AGENTS`에 `antigravity`를 더한다. skill은 Codex와 같은 `.agents/skills/`를 쓴다(두 에이전트를 함께 켜도 한 벌). hook은 `.agents/hooks.json`을 만든다. 형식은 맨 위가 이름 붙인 항목 `{"projinit": {...}}`이고, `SessionStart`와 `Stop`은 핸들러 목록(`[{"type": "command", "command": ..., "timeout": ...}]`), `PostToolUse`는 `[{"matcher": "edit_file|write_file", "hooks": [핸들러]}]`이다. hook은 `.agents/`에서 돌므로 명령은 `cd "$(git rev-parse --show-toplevel)"`로 루트에 간다(Codex와 같다). `check`와 `context`에 `--agent antigravity` 출력 형식을 더한다. 종료 코드는 언제나 0이고 stdout에 JSON을 낸다(0이 아니면 Antigravity는 무시하고 넘어간다). 세션 시작은 `{"injectSteps": [{"systemMessage": {"systemMessage": <안내 글>}}]}`. 끝내기 전 검사가 실패하면 `{"decision": "continue", "reason": <요약>}`, 통과하면 `{}`. 입력의 `continuationActive`가 true면 Claude의 `stop_hook_active`처럼 다룬다. 편집 뒤 검사는 입력 `toolCall.args.Path`(절대 경로)에서 파일을 읽고, 문제가 있으면 `{"overwriteResult": <입력 result> + 빈 줄 + <문제>}`로 에이전트에 보이게 하며 없으면 `{}`. 입력은 camelCase JSON(`cwd`, `workspacePaths`, `toolCall`, `result`, `continuationActive`). 강제 장치 검사(`check_hooks`), 템플릿(`HOOK_FILES` 등), `init --agent antigravity`, 갱신, 도움말(ko/en), 설계 문서(Agents.md 8절 표에 Antigravity 열, 처음 열 때 폴더를 신뢰해야 hook이 돈다는 점), 호환성 목록(`--add`로 새 값만 더함)을 맞춘다. 팀은 Claude Code만이라는 제약은 그대로 둔다. README는 리드가 고친다.
-- 완료 조건: (1) `init --agent antigravity`로 만든 프로젝트에 `.agents/hooks.json`과 `.agents/skills/`가 생기고 `check`가 통과한다. hook 파일을 지우거나 고치면 `check_hooks`가 알린다. (2) 세 hook 명령을 Antigravity 입력 모양의 JSON으로 불러 위 출력이 나오는 것을 단위 테스트로 지킨다(끝내기 전 실패·통과·`continuationActive`, 편집 뒤 문제 있음·없음, 세션 시작). (3) `--agent claude`, `--agent codex`를 함께 쓴 경우가 깨지지 않는다. (4) 단위·시나리오 테스트 전체, `sh .github/install-flow.sh "$PWD"`, `python -m tests.compat`(사라진 항목 없음)가 통과한다.
-- 참고: 실제 앱에서 확인한 입력 예는 M23-T1 완료 기록(knowledge/episodic/Done.md)과 사실 목록에 있다. 편집 도구 입력 예: `{"toolCall": {"name": "edit_file", "args": {"Path": "/abs/hello.txt", "Target": "hello", "Replacement": "hello antigravity"}}, "result": "Made 1 replacement ...", "cwd": "/abs", "workspacePaths": ["/abs"]}`. 끝내기 전 입력 예: `{"hookEventName": "Stop", "executionNum": 1, "terminationReason": "NO_TOOL_CALL", "fullyIdle": true, "continuationActive": true, "cwd": "/abs"}`. 설계: Agents.md 8.3절. 호환성: Compatibility.md(값 더하기만).
+- 목표: 설정 `projinit.agents`에 없는 에이전트로 일하면 그 에이전트가 명령 출력에서 알게 한다(사용자 결정 E357).
+- 범위: 환경 변수로 지금 에이전트를 알아보는 함수를 둔다(`CLAUDECODE`가 있으면 claude, `CODEX_THREAD_ID`면 codex, `ANTIGRAVITY_CONVERSATION_ID`면 antigravity, 없으면 모름). 그 에이전트가 `agents`에 없으면 경고 한 줄을 낸다: 어느 에이전트가 빠졌는지와 더하는 명령(`init --refresh-common --agent ...`, 지금 목록에 그 에이전트를 더한 전체). 내는 곳: pre-commit과 commit-msg hook, `check`, `status`(사람용 줄과 `--json`에 새 키), 기록 명령(`task`, `event`, `issue`)의 출력. 종료 코드와 막음은 바꾸지 않는다. 같은 출력에 두 번 내지 않는다. 에이전트 hook 안(Stop, 세션 시작 등)에서는 그 에이전트가 이미 목록에 있으므로 따로 다룰 필요 없다. 메시지는 ko 원문과 `lang/en.py` 번역. 도움말 agents 주제(ko/en)와 설계 문서를 맞춘다. 규칙은 리드가 TaskRule 4.1의 6단계로 이미 넣었다(84bc61e).
+- 완료 조건: (1) 세 환경 변수 각각과 없음, 목록에 있음·없음을 단위 테스트로 지킨다. (2) 목록에 없을 때 위 명령들의 출력에 경고 한 줄이 있고 종료 코드는 그대로다. (3) `python -m tests.compat`이 사라진 항목 없이 통과한다(새 json 키는 `--add`). (4) 단위·시나리오 테스트 전체가 통과한다. 테스트가 이 저장소를 돌리는 Claude Code의 `CLAUDECODE` 환경 변수에 흔들리지 않게 한다.
+- 참고: M23-T2와 같은 파일을 건드리므로 M23-T2를 마친 뒤 한다. 리드가 실제 앱에서 확인했다: 에이전트가 돌린 명령의 환경에 `ANTIGRAVITY_AGENT=1`과 `ANTIGRAVITY_CONVERSATION_ID`가 있다. 둘 중 하나로 알아본다.
 
 ## 공유 요약
 

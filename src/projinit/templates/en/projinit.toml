@@ -3,7 +3,7 @@
 [projinit]
 version = "{{version}}"
 source = "{{source}}"
-# The coding agents in use: claude (Claude Code), codex (Codex). After a change, run init --refresh-common.
+# The coding agents in use: claude (Claude Code), codex (Codex), antigravity (Antigravity). After a change, run init --refresh-common.
 agents = {{agents}}
 # The project language: ko (Korean), en (English). Chosen at init and not changed afterwards.
 language = "{{language}}"

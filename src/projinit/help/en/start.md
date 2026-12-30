@@ -18,7 +18,7 @@ Initialize a folder and start the first task.
 ## How to change
 
 - Command: `<projinit> init --root <folder>`
-- Command: add `--agent claude --agent codex` to use Codex too, `--team` to start with the team on, and `--repository <address>` if you have a remote repository.
+- Command: add `--agent claude --agent codex` to use Codex too (`--agent antigravity` for Antigravity), `--team` to start with the team on, and `--repository <address>` if you have a remote repository.
 - Command: to remake the common files after changing the settings, `<projinit> init --refresh-common`
 - Say: "Initialize this folder with ProjInit"
 - Say: after init, `/start`
