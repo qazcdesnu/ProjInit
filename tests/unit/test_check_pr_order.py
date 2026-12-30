@@ -129,7 +129,6 @@ class VerifyWorkflowTest(unittest.TestCase):
                     ["jq", "-c", expression[1]],
                     input=json.dumps(pulls),
                     capture_output=True,
-                    text=True,
                     encoding="utf-8",
                     env=os.environ | {"BASE_BRANCH": "base-branch"},
                 )

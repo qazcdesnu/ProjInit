@@ -4,12 +4,7 @@
 
 ## 맡긴 일
 
-### M27-T4 → core
-
-- 목표: Windows CI의 가장 느린 묶음(251초)을 줄인다. 원인은 `tests/unit/test_replay.py`의 `VerifyTest.test_every_scenario_can_tell_answers_apart` 하나다. 이 컴퓨터에서 39초이고 스레드로 CPU를 이미 다 써서, 한 묶음 안에서 나눠서는 줄지 않는다
-- 범위: 설계 `knowledge/semantic/design/Package.md`의 "Windows 5묶음 균등 분배". `tests/run.py`에 `--part <k>/<n>`(k는 0부터), `tests/unit/test_replay.py`의 그 테스트를 시나리오를 나눈 클래스 여럿으로, 그 테스트들. `.github/workflows/os.yml`은 리드가 고친다. M27-T1의 파일(run_checks, reuse, local_state, config, help와 그 테스트, Checkers.md, LongRun.md)은 평가 중이라 건드리지 않는다. Checkers.md 5절에 고칠 것이 있으면 보고에 적는다
-- 완료 조건: (1) 지금 확인하던 시나리오와 변형이 하나도 빠지지 않고 겹치지 않는다(테스트로 지킨다. 새 시나리오를 더해도 자동으로 들어간다). (2) `--part 0/5`부터 `4/5`까지 합치면 전체 실행 단위와 같고 겹치지 않으며, 잘못된 값은 오류다(테스트). (3) 나눈 시나리오 클래스가 서로 다른 묶음에 배정된다(테스트). (4) `--part` 없이 돌린 `uv run python -m tests.run`의 테스트가 줄지 않고 통과하며 지금보다 뚜렷이 느려지지 않는다. (5) `uv run python -m projinit.check_docs`와 `check_pointers` 통과
-- 참고: `knowledge/semantic/design/Replay.md` 4절, Checkers.md 5절. Windows 기계는 코어가 넷이다
+없음
 
 ## 공유 요약
 
