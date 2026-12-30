@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import subprocess
 import unittest
 from unittest import mock
@@ -295,6 +296,56 @@ class ProjectCommandsTest(RepoTestCase):
             self.assertEqual(os.environ["GIT_INDEX_FILE"], str(hook / ".git/index"))
         self.assertEqual((results[-1].returncode, results[-1].output), (0, f"{(self.root / 'w').as_posix()}\n"))
         self.assertEqual([result.name for result in results][: len(CHECKS)], [name for name, _ in CHECKS])
+
+
+class CheckTimeTest(RepoTestCase):
+    """@doc: knowledge/semantic/design/Checkers.md#92-검사마다-걸린-시간-m27-t3"""
+
+    def setUp(self) -> None:
+        super().setUp()
+        _drop_git_environment(self)
+
+    def git(self, *args: str) -> None:
+        subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True)
+
+    def check(self, *args: str) -> tuple[int, list[str]]:
+        out = io.StringIO()
+        with (
+            mock.patch.object(run_checks, "_run_checker", lambda name, *_: CheckResult(name, 0, "", 0.26)),
+            contextlib.redirect_stdout(out),
+        ):
+            code = run_checks.main(["--root", str(self.root), *args])
+        return code, out.getvalue().splitlines()
+
+    def test_every_line_has_its_time_and_the_total_comes_last(self) -> None:
+        self.write("projinit.toml", '[check]\ncommands = ["sleep 0.2", "exit 3"]\n')
+        code, lines = self.check()
+        self.assertEqual(code, 1)
+        self.assertEqual(lines[: len(CHECKS)], [f"{name}: 통과 (0.3초)" for name, _ in CHECKS])
+        slept = re.fullmatch(r"sleep 0\.2: 통과 \((\d+\.\d)초\)", lines[len(CHECKS)])
+        self.assertGreaterEqual(float(slept.group(1)), 0.2)
+        self.assertRegex(lines[len(CHECKS) + 1], r"^exit 3: 실패 \(\d+\.\d초\)$")
+        self.assertRegex(lines[-1], r"^전체 시간: \d+\.\d초$")
+
+    def test_a_staged_check_and_a_short_check_have_times_too(self) -> None:
+        self.git("init", "-q")
+        self.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "first")
+        for option in (["--staged"], ["--hook", "pre-commit"]):
+            code, lines = self.check(*option)
+            self.assertEqual(code, 0)
+            self.assertEqual(lines[1:-1], [f"{name}: 통과 (0.3초)" for name, _ in CHECKS])
+            self.assertRegex(lines[-1], r"^전체 시간: \d+\.\d초$")
+
+    def test_the_time_is_english_in_an_english_project(self) -> None:
+        self.write("projinit.toml", '[projinit]\nlanguage = "en"\n')
+        _, lines = self.check()
+        self.assertEqual(lines[0], "check_docs: passed (0.3s)")
+        self.assertRegex(lines[-1], r"^Total time: \d+\.\ds$")
+
+    def test_a_real_checker_is_timed_and_the_stop_summary_has_no_times(self) -> None:
+        results = run_all(load_project(self.root))
+        self.assertTrue(all(result.seconds > 0 for result in results))
+        self.assertNotIn("초)", stop_hook_response([CheckResult("make", 1, "boom", 2.0)], False).stderr)
 
 
 class StagedSnapshotTest(RepoTestCase):

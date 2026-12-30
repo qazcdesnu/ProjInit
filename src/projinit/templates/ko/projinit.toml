@@ -16,6 +16,8 @@ code_roots = ["src", "tests"]
 [check]
 # 프로젝트의 테스트 명령을 적는다(예: "cargo test"). 시스템 구조 문서에서 정한다.
 commands = []
+# 바뀐 것이 없으면 에이전트가 턴을 끝낼 때 이미 통과한 위 명령을 다시 돌리지 않는다. git이 무시하는 파일, 데이터베이스, 바깥 서비스에 기대는 테스트면 false로 끈다.
+reuse_passed = true
 
 [workflow]
 # PR 단위: task(작업마다) 또는 milestone(마일스톤마다). knowledge/procedural/PullRequestRule.md 6절.

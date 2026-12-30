@@ -4,12 +4,12 @@
 
 ## 맡긴 일
 
-### M27-T1 → core
+### M27-T4 → core
 
-- 목표: 바뀐 것이 없으면 Stop hook이 통과한 프로젝트 명령을 다시 돌리지 않게 하고, 검사마다 걸린 시간을 출력한다(M27-T3도 함께 한다. 같은 파일을 고친다)
-- 범위: 설계 `knowledge/semantic/design/Checkers.md` 9.1절과 9.2절 전부. 설정 키 `check.reuse_passed`(참·거짓, 기본 참)와 오류 메시지, 두 언어 메시지, 두 언어 도움말 `checks` 주제와 설정 표시, 두 언어 템플릿 `projinit.toml`. 규칙 문서(`knowledge/procedural/**`와 그 템플릿), README, `.projinit/**`은 리드가 한다. Checkers.md의 포인터 줄은 고쳐도 된다
-- 완료 조건: (1) 같은 내용이면 Stop hook이 프로젝트 명령을 다시 부르지 않고 검사기 여덟은 새로 돌린다(명령이 불린 횟수를 세는 테스트, 세 에이전트). (2) 추적 파일 수정, 새 미추적 파일, 파일 삭제, 실행 권한 변경, 새 커밋, 명령 변경, ProjInit 버전 변경 각각에서 새로 돌린다(테스트). (3) 열쇠를 만들 수 없는 다섯 경우와, 도는 동안 파일이 바뀐 경우에 적지 않는다(테스트). (4) 직접 친 `check`와 `task done`은 늘 새로 돌리고, 직접 통과한 뒤의 Stop hook은 다시 쓴다. 실패하면 기록이 지워진다(테스트). (5) `reuse_passed = false`면 다시 쓰지도 적지도 않는다. 참·거짓이 아니면 설정 오류다(테스트). (6) 사용자의 인덱스와 `.git/objects`가 바뀌지 않는다(테스트). (7) `check`와 `check --staged`의 줄마다 시간이, 끝에 전체 시간이 나온다(테스트). (8) `uv run python -m tests.run`, `uv run python -m tests.compat`, `uv run projinit check` 통과. 새 설정 키는 1.x 공개 표면에 더한다(기존 항목은 그대로)
-- 참고: Checkers.md 9절, Compatibility.md, E440. Windows에서도 돌아야 한다(실행 권한 테스트는 git의 `core.fileMode`를 본다). 새 의존성은 넣지 않는다(S5)
+- 목표: Windows CI의 가장 느린 묶음(251초)을 줄인다. 원인은 `tests/unit/test_replay.py`의 `VerifyTest.test_every_scenario_can_tell_answers_apart` 하나다. 이 컴퓨터에서 39초이고 스레드로 CPU를 이미 다 써서, 한 묶음 안에서 나눠서는 줄지 않는다
+- 범위: 설계 `knowledge/semantic/design/Package.md`의 "Windows 5묶음 균등 분배". `tests/run.py`에 `--part <k>/<n>`(k는 0부터), `tests/unit/test_replay.py`의 그 테스트를 시나리오를 나눈 클래스 여럿으로, 그 테스트들. `.github/workflows/os.yml`은 리드가 고친다. M27-T1의 파일(run_checks, reuse, local_state, config, help와 그 테스트, Checkers.md, LongRun.md)은 평가 중이라 건드리지 않는다. Checkers.md 5절에 고칠 것이 있으면 보고에 적는다
+- 완료 조건: (1) 지금 확인하던 시나리오와 변형이 하나도 빠지지 않고 겹치지 않는다(테스트로 지킨다. 새 시나리오를 더해도 자동으로 들어간다). (2) `--part 0/5`부터 `4/5`까지 합치면 전체 실행 단위와 같고 겹치지 않으며, 잘못된 값은 오류다(테스트). (3) 나눈 시나리오 클래스가 서로 다른 묶음에 배정된다(테스트). (4) `--part` 없이 돌린 `uv run python -m tests.run`의 테스트가 줄지 않고 통과하며 지금보다 뚜렷이 느려지지 않는다. (5) `uv run python -m projinit.check_docs`와 `check_pointers` 통과
+- 참고: `knowledge/semantic/design/Replay.md` 4절, Checkers.md 5절. Windows 기계는 코어가 넷이다
 
 ## 공유 요약
 

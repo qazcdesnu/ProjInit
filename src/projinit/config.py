@@ -70,6 +70,7 @@ _KEYS = {
     ("paths", "data"): ("data", False),
     ("check", "commands"): ("check_commands", True),
     ("check", "commit_baseline"): ("commit_baseline", False),
+    ("check", "reuse_passed"): ("reuse_passed", None),
     ("workflow", "pr_unit"): ("pr_unit", False),
     ("workflow", "questions"): ("questions", False),
     ("workflow", "host_branches"): ("host_branches", True),
@@ -169,6 +170,7 @@ class Config:
     data: str = "localdata"
     check_commands: tuple[str, ...] = ()
     commit_baseline: str = ""
+    reuse_passed: bool = True
     pr_unit: str = "task"
     questions: str = "now"
     host_branches: tuple[str, ...] = ("claude/*",)

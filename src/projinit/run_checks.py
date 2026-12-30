@@ -16,9 +16,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from projinit import lang
@@ -28,7 +29,9 @@ from projinit.check_tasks import BASE_ENV, ROADMAP_DOC, RUN_LOG_DOC, parse_roadm
 from projinit.config import AGENTS, ConfigError, Project, load_project, report_config_error
 from projinit.help import run_command
 from projinit.lang import MessageTable, t, words
+from projinit.local_state import read_state, state_file, write_state
 from projinit.report import running_agents
+from projinit.reuse import content_key, content_state, forget, passed, remember
 from projinit.signals import check_fail_entries, report_signals, upgrade_fix_entries
 from projinit.system import shell_arguments
 
@@ -47,6 +50,7 @@ CHECKS = (
 
 _SUMMARY_LINES = 40
 _STOP_SESSIONS = 20
+_STOP_FILE = "stop.json"
 
 # @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
 # @doc: knowledge/semantic/design/Learning.md#122-이어-붙인-곳
@@ -57,14 +61,18 @@ _PATCH_PATH_RE = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move t
 
 @dataclass(frozen=True)
 class CheckResult:
-    """The outcome of one check.
+    """The outcome of one check, how long it took, and whether an earlier pass stands in for a run.
 
     @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
+    @doc: knowledge/semantic/design/Checkers.md#91-통과한-프로젝트-명령을-다시-쓰기-m27-t1
+    @doc: knowledge/semantic/design/Checkers.md#92-검사마다-걸린-시간-m27-t3
     """
 
     name: str
     returncode: int
     output: str
+    seconds: float = 0.0
+    reused: bool = False
 
 
 @dataclass(frozen=True)
@@ -96,6 +104,7 @@ def _with_env(env: Mapping[str, str]) -> Iterator[None]:
 
 def _run_checker(name: str, module: str, root: Path, env: Mapping[str, str]) -> CheckResult:
     output = io.StringIO()
+    started = time.perf_counter()
     before_lang = lang._current
     try:
         with _with_env(env), redirect_stdout(output), redirect_stderr(output):
@@ -105,25 +114,54 @@ def _run_checker(name: str, module: str, root: Path, env: Mapping[str, str]) -> 
                 code = exit_.code if isinstance(exit_.code, int) else 1
     finally:
         lang.use(before_lang)
-    return CheckResult(name, code, output.getvalue())
+    return CheckResult(name, code, output.getvalue(), time.perf_counter() - started)
 
 
-def run_all(project: Project, commands: bool = True) -> list[CheckResult]:
+def _run_command(command: str, root: Path) -> CheckResult:
+    started = time.perf_counter()
+    # A commit hook's git variables point at this repository; tests that build their own repositories must not inherit them.
+    completed = subprocess.run(
+        **shell_arguments(command, _clean_env()), cwd=root, capture_output=True, encoding="utf-8", errors="replace"
+    )
+    return CheckResult(command, completed.returncode, completed.stdout + completed.stderr, time.perf_counter() - started)
+
+
+def _run_commands(project: Project, reuse: bool) -> list[CheckResult]:
+    """Run the project's commands and write down which passed; with reuse, skip those that passed on this content."""
+    root = project.root
+    keep = project.config.reuse_passed
+    results = []
+    state, measured = None, False
+    for command in project.config.check_commands:
+        if keep and not measured:
+            state, measured = content_state(root), True
+        key = content_key(root, command, state)
+        if reuse and passed(root, command, key):
+            results.append(CheckResult(command, 0, "", reused=True))
+            continue
+        result = _run_command(command, root)
+        results.append(result)
+        measured = False
+        if result.returncode != 0:
+            forget(root, command)
+        elif key is not None:
+            # A file changed during the run leaves it unknown which content passed.
+            state, measured = content_state(root), True
+            if content_key(root, command, state) == key:
+                remember(root, command, key, result.seconds)
+    return results
+
+
+def run_all(project: Project, commands: bool = True, reuse: bool = False) -> list[CheckResult]:
     """Run every checker, then the project's own commands unless left out, continuing past failures.
 
+    With reuse, a command that already passed on the same content is not run again.
+
     @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
+    @doc: knowledge/semantic/design/Checkers.md#91-통과한-프로젝트-명령을-다시-쓰기-m27-t1
     """
-    root = project.root
-    results = []
-    for name, module in CHECKS:
-        results.append(_run_checker(name, module, root, os.environ))
-    for command in project.config.check_commands if commands else ():
-        # A commit hook's git variables point at this repository; tests that build their own repositories must not inherit them.
-        completed = subprocess.run(
-            **shell_arguments(command, _clean_env()), cwd=root, capture_output=True, encoding="utf-8", errors="replace"
-        )
-        results.append(CheckResult(command, completed.returncode, completed.stdout + completed.stderr))
-    return results
+    results = [_run_checker(name, module, project.root, os.environ) for name, module in CHECKS]
+    return results + (_run_commands(project, reuse) if commands else [])
 
 
 _GIT_ENV = ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE")
@@ -185,7 +223,7 @@ def run_staged(project: Project) -> list[CheckResult] | None:
         for name, module in CHECKS:
             result = _run_checker(name, module, snapshot, {**_clean_env(), SOURCE_ENV: str(project.root)})
             output = result.output.replace(str(snapshot), str(project.root)).replace(snapshot.as_posix(), project.root.as_posix())
-            results.append(CheckResult(name, result.returncode, output))
+            results.append(replace(result, output=output))
         return results
 
 
@@ -369,44 +407,15 @@ def _git_line(root: Path, *args: str) -> str:
     return done.stdout.strip() if done.returncode == 0 else ""
 
 
-def _stop_file(root: Path) -> Path | None:
-    git_dir = _git_line(root, "rev-parse", "--git-dir")
-    return root / git_dir / "projinit" / "stop.json" if git_dir else None
-
-
-def _read_stops(path: Path) -> dict[str, object]:
-    try:
-        stops = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError, RecursionError):
-        return {}
-    return stops if isinstance(stops, dict) else {}
-
-
-def _write_stops(path: Path, stops: dict[str, object]) -> bool:
-    """Replace the stop file in one step and say whether it worked."""
-    temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        temporary.write_text(json.dumps(stops, ensure_ascii=False), encoding="utf-8", newline="\n")
-        temporary.replace(path)
-    except (OSError, ValueError):
-        try:
-            temporary.unlink(missing_ok=True)
-        except OSError:
-            pass
-        return False
-    return True
-
-
 def count_stop(root: Path, session_id: str, left: tuple[str, ...], restart: bool = False) -> int | None:
     """Count one more stop without progress in a session; None when the count cannot be kept.
 
     @doc: knowledge/semantic/design/LongRun.md#83-구현
     """
-    path = _stop_file(root) if session_id else None
+    path = state_file(root, _STOP_FILE) if session_id else None
     if path is None:
         return None
-    stops = _read_stops(path)
+    stops = read_state(path)
     # Popping moves the session to the end, so the oldest sessions are the ones dropped.
     entry = stops.pop(session_id, None)
     state = {"left": list(left), "head": _git_line(root, "rev-parse", "--verify", "-q", "HEAD")}
@@ -415,7 +424,7 @@ def count_stop(root: Path, session_id: str, left: tuple[str, ...], restart: bool
         kept = entry.get("count")
         count = kept if type(kept) is int and kept > 0 else 0
     stops[session_id] = {**state, "count": count + 1}
-    return count + 1 if _write_stops(path, dict(list(stops.items())[-_STOP_SESSIONS:])) else None
+    return count + 1 if write_state(path, dict(list(stops.items())[-_STOP_SESSIONS:])) else None
 
 
 def clear_stop(root: Path, session_id: str) -> None:
@@ -423,12 +432,12 @@ def clear_stop(root: Path, session_id: str) -> None:
 
     @doc: knowledge/semantic/design/LongRun.md#83-구현
     """
-    path = _stop_file(root) if session_id else None
+    path = state_file(root, _STOP_FILE) if session_id else None
     if path is None:
         return
-    stops = _read_stops(path)
+    stops = read_state(path)
     if stops.pop(session_id, None) is not None:
-        _write_stops(path, stops)
+        write_state(path, stops)
 
 
 def _system_message(message: str) -> HookResponse:
@@ -504,6 +513,7 @@ def main(argv: list[str] | None = None) -> int:
     """Run every check, then report as a plain command or answer as a hook.
 
     @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
+    @doc: knowledge/semantic/design/Checkers.md#92-검사마다-걸린-시간-m27-t3
     @doc: knowledge/semantic/design/Checkers.md#22-보고와-평가-검사
     @doc: knowledge/semantic/design/Learning.md#102-신호를-적는-곳
     """
@@ -546,7 +556,7 @@ def main(argv: list[str] | None = None) -> int:
             # Workers and the evaluator are editing the tree; the lead checks once they report.
             return 0
         session_id, stop_hook_active = _read_stop_input()
-        results = run_all(project)
+        results = run_all(project, reuse=project.config.reuse_passed)
         response = stop_hook_response(results, stop_hook_active, args.agent, run_command(project.config))
         if all(result.returncode == 0 for result in results):
             response = autonomous_run_response(project, session_id, stop_hook_active) or response
@@ -562,6 +572,7 @@ def main(argv: list[str] | None = None) -> int:
         return response.exit_code
     # A commit hook checks only what will be committed (E333); the project's commands run at Stop and in CI.
     staged = args.staged or args.hook == "pre-commit"
+    started = time.perf_counter()
     results = None
     if staged:
         results = run_staged(project)
@@ -571,17 +582,19 @@ def main(argv: list[str] | None = None) -> int:
             print(t("스테이징한 내용을 검사한다 (프로젝트 명령 제외)"))
     if results is None:
         results = run_all(project, commands=args.hook != "pre-commit")
+    elapsed = time.perf_counter() - started
     for result in results:
-        print(f"{result.name}: {t('통과') if result.returncode == 0 else t('실패')}")
+        state = t("통과") if result.returncode == 0 else t("실패")
+        print(t("{name}: {state} ({seconds}초)", name=result.name, state=state, seconds=f"{result.seconds:.1f}"))
     failed = any(result.returncode != 0 for result in results)
     if args.hook == "pre-commit":
         notice = report_signals(project, upgrade_fix_entries(project.root) + (failure_entries(results) if failed else []))
         if notice:
             print(f"\n{notice}")
     if failed:
-        print(f"\n{summarize(results, run_command(project.config))}")
-        return 1
-    return 0
+        print(f"\n{summarize(results, run_command(project.config))}\n")
+    print(t("전체 시간: {seconds}초", seconds=f"{elapsed:.1f}"))
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

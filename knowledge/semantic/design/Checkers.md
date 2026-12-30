@@ -123,7 +123,8 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 - [tests/unit/test_check_commits.py](../../../tests/unit/test_check_commits.py): 정상 메시지(여러 ID, 진행 중, 트레일러, 주석 줄), git이 만드는 제목, 제목 형식·길이·마침표·빈 줄·중복 ID 오류, 없는 ID, 시작하지 않은 ID, PR 제목의 진행 중 표기, 브랜치 이름 형식과 없는 ID, 임시 git 저장소의 이력 검사와 기준 커밋·병합 커밋 제외, 명령의 세 가지 쓰임.
 - [tests/unit/test_check_pr_order.py](../../../tests/unit/test_check_pr_order.py): 임시 git 저장소로 쌓인 브랜치(포함)와 `main`에서 따로 만든 브랜치(빠짐), 번호가 뒤인 PR은 무시함, 저장소에 없는 커밋.
 - [tests/unit/test_config.py](../../../tests/unit/test_config.py): 기본 설정, 설정 파일 읽기, 설정 오류(TOML 형식, 모르는 키, 값의 형), `Project`의 경로.
-- [tests/unit/test_run_checks.py](../../../tests/unit/test_run_checks.py): 실행할 검사 목록, 설정의 프로젝트 명령 실행, Stop hook 응답(통과, 첫 실패에서 막기, 이미 막힌 뒤 허용과 사용자 경고), 실패 요약의 길이 제한.
+- [tests/unit/test_run_checks.py](../../../tests/unit/test_run_checks.py): 실행할 검사 목록, 설정의 프로젝트 명령 실행, Stop hook 응답(통과, 첫 실패에서 막기, 이미 막힌 뒤 허용과 사용자 경고), 실패 요약의 길이 제한, 결과 줄과 전체의 걸린 시간.
+- [tests/unit/test_reuse.py](../../../tests/unit/test_reuse.py): 통과한 프로젝트 명령을 다시 쓰기. 세 에이전트의 Stop hook, 새로 돌리는 변화들, 열쇠를 만들 수 없는 경우, 도는 동안 바뀐 파일, 실패가 지우는 기록, 끄기, 사용자의 인덱스와 객체 저장소를 건드리지 않음.
 - [tests/unit/test_languages.py](../../../tests/unit/test_languages.py): 언어마다 [포인터 규약](../../procedural/Traceability.md#7-언어별-심볼-규칙)의 표에 있는 정의·값·이름 붙이기·공개 규칙. `LANGUAGES`와 `LANGUAGE_SUFFIXES`의 일치.
 - [tests/unit/test_check_tasks.py](../../../tests/unit/test_check_tasks.py): 정상 저장소, 형식 오류, 번호 누락, 상태와 기록의 불일치, 연결 작업, 기록 필드·절 누락, 완료 순서, `없음` 규칙, 알 수 없는 ID 참조(한글 조사가 붙은 ID 포함), 완료 보관(정상 보관, 닫힌 마일스톤 기록이 완료 문서에 남은 경우, 닫히지 않은 마일스톤의 보관, 잘못된 보관 문서 이름, 다른 마일스톤 태스크, 중복 기록, 보관으로 옮긴 기록의 보존), 경량 이슈(정상, `[~]` 상태, 기록이 있는 경우, 완료일 누락, 빈 결과, 연결 작업), 기록 보존(그대로 옮긴 경우 통과, 옮기며 줄이 빠진 경우, 진행 중 기록의 진행 기록 줄을 지운 경우, 진행 중 기록이 사라진 경우, 완료 기록의 줄이 바뀐 경우, 링크 대상만 바꾼 경우 통과, 링크 표시 이름을 바꾼 경우, git 저장소가 아닌 경우).
 
@@ -356,7 +357,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 **상수와 자료형**
 
 - [CHECKS](../../../src/projinit/run_checks.py#CHECKS): 실행할 검사기의 (이름, 모듈) 목록. `check_docs`, `check_pointers`, `check_tasks`, `check_hooks`, `check_commits`(이력 검사), `check_template`, `check_materials`, `check_rules`(규칙 변경 관문, [배우는 고리 설계 12절](Learning.md#12-구현-m19-t3)) 순서다. 검사기는 `--root`로 루트를 넘긴다. 그 뒤에 설정의 `check.commands`를 하나씩 루트에서 셸 명령으로 실행하며, 명령 문자열을 그 검사의 이름으로 쓴다.
-- [CheckResult](../../../src/projinit/run_checks.py#CheckResult): 검사 하나의 결과. 이름, 종료 코드, 출력(표준 출력과 표준 오류를 합친 것)을 가진다.
+- [CheckResult](../../../src/projinit/run_checks.py#CheckResult): 검사 하나의 결과. 이름, 종료 코드, 출력(표준 출력과 표준 오류를 합친 것), 걸린 시간([9.2절](#92-검사마다-걸린-시간-m27-t3)), 다시 쓴 결과인지([9.1절](#91-통과한-프로젝트-명령을-다시-쓰기-m27-t1))를 가진다.
 - [HookResponse](../../../src/projinit/run_checks.py#HookResponse): hook에 돌려줄 응답. 종료 코드, 표준 출력, 표준 오류를 가진다.
 
 **함수**
@@ -398,28 +399,30 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 **같은 내용의 판정**
 
 - 내용 열쇠는 작업 트리의 git 트리 해시, HEAD 커밋, ProjInit 버전, 명령 문자열을 합친 것이다. 하나라도 다르면 새로 돌린다. HEAD를 넣는 것은 이력을 읽는 테스트가 있을 수 있어서다.
-- 트리 해시는 인덱스의 사본에 `git add -A`를 하고 `git write-tree`로 얻는다. 추적하는 파일과 추적하지 않는 파일(무시하는 파일은 빼고)의 내용, 이름, 실행 권한이 모두 들어간다. 사용자의 인덱스와 객체 저장소는 건드리지 않는다. 인덱스와 새 객체는 임시 폴더에 둔다(`GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`). 이 저장소에서 0.1초 걸린다.
+- 트리 해시는 인덱스의 사본에 `git add -A`를 하고 `git write-tree`로 얻는다. 추적하는 파일과 추적하지 않는 파일(무시하는 파일은 빼고)의 내용, 이름(대소문자까지), 실행 권한이 모두 들어간다. macOS와 Windows의 git은 `core.ignoreCase`가 켜져 있어 대소문자만 바꾼 이름을 놓친다. 끄기만 하면 `.gitignore`의 예외(`!keep.log`)가 `Keep.log`에 맞지 않아 그 파일을 놓친다. 그래서 `git add -A`를 사용자의 설정대로 한 번, `core.ignoreCase`를 끄고 한 번 더 한다. 사용자의 인덱스와 객체 저장소는 건드리지 않는다. 인덱스와 새 객체는 임시 폴더에 둔다(`GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`). 이 저장소에서 0.1초 걸린다.
 - 내용을 다 볼 수 없으면 열쇠가 없고, 열쇠가 없으면 다시 쓰지도 적지도 않는다: git 저장소가 아님, 커밋이 없음, git 명령 실패, 트리에 서브모듈이나 중첩 저장소(모드 160000)가 있음, 인덱스에 `skip-worktree`나 `assume-unchanged` 표시가 있음.
 - 명령을 돌리기 전과 돌린 뒤의 열쇠가 같을 때만 적는다. 도는 동안 파일이 바뀌었으면 무엇이 통과했는지 알 수 없다.
 
 **알 수 없는 것과 끄는 방법**
 
-- git이 무시하는 파일(`.env`, 설치한 패키지), 데이터베이스와 바깥 서비스, 날짜가 바뀐 것은 알 수 없다. 이런 것에 기대는 프로젝트는 설정 `check.reuse_passed = false`로 끈다. 기본은 켬이고, 적지 않아도 켜져 있다. 끄면 적어 두지도 않는다.
+- git이 무시하는 파일(`.env`, 설치한 패키지), 데이터베이스와 바깥 서비스, 날짜가 바뀐 것은 알 수 없다. git이 내용으로 보지 않는 것도 알 수 없다: git이 정규화하는 차이(줄바꿈 변환, clean 필터, `ident`), 저장소 밖을 가리키는 심볼릭 링크의 대상, 빈 폴더, `core.fileMode`가 꺼진 저장소의 실행 권한, 인덱스에 대소문자만 다른 두 이름이 함께 있거나 이름을 스테이징해 바꾼 뒤, 디스크의 이름만 대소문자를 바꾸거나 되돌린 것. git의 기본 설정으로 보통처럼 쓸 때 놓치는 것은 결함으로 고치고, 일부러 만들어야 생기는 것은 여기에 적는다. 이런 것에 기대는 프로젝트는 설정 `check.reuse_passed = false`로 끈다. 기본은 켬이고, 적지 않아도 켜져 있다. 끄면 적어 두지도 않는다.
 - 시간 제한은 두지 않는다(사용자 결정, E440). 잘못 다시 쓴 결과는 PR 전의 전체 검사와 CI가 잡는다.
 
 **적어 두는 곳**: git 폴더의 `projinit/passed.json`(커밋되지 않고, worktree마다 따로다). 명령마다 마지막으로 통과한 열쇠 하나와 날짜, 걸린 시간을 둔다. 임시 파일에 쓰고 바꿔치기한다. 읽을 수 없거나 형식이 틀리면 빈 것으로 본다. 쓰지 못해도 검사 결과는 바뀌지 않는다.
 
-**구현**: 새 모듈 `src/projinit/reuse.py`
+**구현**: [src/projinit/reuse.py](../../../src/projinit/reuse.py)
 
-- `content_key`: 루트와 명령을 받아 열쇠를 돌려준다. 만들 수 없으면 None이다. 트리 해시는 명령이 여럿이어도 필요한 만큼만 다시 잰다.
-- `passed`: 적어 둔 열쇠가 지금 열쇠와 같은지 본다.
-- `remember`, `forget`: 통과를 적고, 실패한 명령의 기록을 지운다.
-- `run_all`은 다시 쓸지(`reuse`, 기본 거짓)를 받는다. `main`의 `--hook stop`만 설정이 켜져 있을 때 참으로 부른다. `CheckResult`에 다시 쓴 결과인지(`reused`)를 더한다.
+- [content_state](../../../src/projinit/reuse.py#content_state): 열쇠에서 명령을 뺀 나머지(트리 해시, HEAD, ProjInit 버전)를 잰다. 한 저장소의 두 프로젝트가 같은 명령을 쓸 수 있어 루트의 저장소 안 위치도 넣는다. 만들 수 없으면 None이다.
+- [content_key](../../../src/projinit/reuse.py#content_key): 루트와 명령을 받아 열쇠를 돌려준다. 만들 수 없으면 None이다. 트리 해시는 명령이 여럿이어도 필요한 만큼만 다시 잰다(이미 잰 `content_state`를 받을 수 있다).
+- [passed](../../../src/projinit/reuse.py#passed): 적어 둔 열쇠가 지금 열쇠와 같은지 본다.
+- [remember](../../../src/projinit/reuse.py#remember), [forget](../../../src/projinit/reuse.py#forget): 통과를 적고, 실패한 명령의 기록을 지운다.
+- [src/projinit/local_state.py](../../../src/projinit/local_state.py): git 폴더의 작은 JSON 파일을 다룬다. 자율 실행의 멈춤 횟수([긴 자율 작업 설계 8.3절](LongRun.md#83-구현))와 함께 쓴다. [state_file](../../../src/projinit/local_state.py#state_file)이 위치를, [read_state](../../../src/projinit/local_state.py#read_state)가 내용을(읽을 수 없으면 빈 것) 돌려주고, [write_state](../../../src/projinit/local_state.py#write_state)가 바꿔치기해 쓴다.
+- [run_all](../../../src/projinit/run_checks.py#run_all)은 다시 쓸지(`reuse`, 기본 거짓)를 받는다. `main`의 `--hook stop`만 설정이 켜져 있을 때 참으로 부른다. [CheckResult](../../../src/projinit/run_checks.py#CheckResult)에 다시 쓴 결과인지(`reused`)를 더한다.
 
 ### 9.2 검사마다 걸린 시간 (M27-T3)
 
-- `CheckResult`에 걸린 시간(`seconds`)을 더한다. 검사기와 프로젝트 명령을 하나씩 잰다.
-- 직접 친 `check`, `check --staged`, pre-commit, CI의 결과 줄 끝에 시간을 붙이고(`check_docs: 통과 (0.3초)`), 마지막에 전체 시간을 한 줄 적는다. 0.05초보다 짧아도 `0.0초`로 적는다.
+- [CheckResult](../../../src/projinit/run_checks.py#CheckResult)에 걸린 시간(`seconds`)을 더한다. 검사기와 프로젝트 명령을 하나씩 잰다.
+- 직접 친 `check`, `check --staged`, pre-commit, CI에서 [main](../../../src/projinit/run_checks.py#main)이 결과 줄 끝에 시간을 붙이고(`check_docs: 통과 (0.3초)`), 마지막에 전체 시간을 한 줄 적는다. 0.05초보다 짧아도 `0.0초`로 적는다.
 - Stop hook은 통과하면 지금처럼 아무것도 출력하지 않는다. 막을 때의 요약에는 실패한 검사의 시간을 적지 않는다.
 - 출력의 문장은 1.x 호환성 약속에 들지 않는다([1.0 호환성 약속 설계](Compatibility.md)).
 
@@ -453,7 +456,7 @@ commit-msg(`--message-file`)로 막으면 문제마다 `check-fail` 신호를 �
 - [CLAUDE_ENTRY](../../../src/projinit/config.py#CLAUDE_ENTRY): Claude Code가 읽는 파일 `CLAUDE.md`. 진입 문서를 `@` import로 가져온다(M15-T2).
 - [PR_UNITS](../../../src/projinit/config.py#PR_UNITS): PR 단위 `task`, `milestone`.
 - [QUESTION_MODES](../../../src/projinit/config.py#QUESTION_MODES): 질문 시점 `now`, `batch`.
-- [Config](../../../src/projinit/config.py#Config): 설정 값. `version`, `source`, `command`, `agents`(기본 `claude` 하나), `language`(`projinit.language`, `ko`·`en`, 기본 `ko`, [언어 선택 설계 2절](Language.md#2-언어-설정)), `knowledge`(기본 `knowledge`), `entry`(기본 `AGENTS.md`, M15-T2 전에는 `CLAUDE.md`), `code_roots`(기본 `src`, `tests`), `reference`(기본 `reference`), `legacy`(기본 `legacy`), `private`(기본 `private`), `data`(`paths.data`, 데이터 폴더, 기본 `localdata`, 빈 문자열이면 끔, [자료 폴더 설계 3절](Materials.md#3-폴더의-뜻과-비밀값의-자리)), `check_commands`(기본 없음), `commit_baseline`(기본 빈 문자열), `pr_unit`(`workflow.pr_unit`, 기본 `task`), `questions`(`workflow.questions`, 기본 `now`), `host_branches`(`workflow.host_branches`, 기본 `claude/*` 하나), `upgrade_pr`(`workflow.upgrade_pr`, 참·거짓, 기본 참), `stop_limit`(`workflow.stop_limit`, 1 이상의 정수, 기본 3, [긴 실행과 병렬 작업 설계 3절](Parallel.md#3-완료-판정과-반복-상한-m17-t3)), `orca`(`integrations.orca.enabled`, 기본 거짓, [6절](Parallel.md#6-orca-최소-결합-m17-t5)), `template`(`[template]` 표의 (키, 값) 목록, 기본 없음), `rule_check_paths`(`rules.check_paths`, 규칙 변경 관문이 검사 설정으로 볼 경로 glob 목록, 기본 없음, [배우는 고리 설계 12절](Learning.md#12-구현-m19-t3)), `feedback`(`feedback.mode`, `off`·`batch`·`now`, 기본 `off`, [14절](Learning.md#141-설정과-명령))을 가진다. [Config.template_values](../../../src/projinit/config.py#Config.template_values)는 그것을 사전으로 돌려준다.
+- [Config](../../../src/projinit/config.py#Config): 설정 값. `version`, `source`, `command`, `agents`(기본 `claude` 하나), `language`(`projinit.language`, `ko`·`en`, 기본 `ko`, [언어 선택 설계 2절](Language.md#2-언어-설정)), `knowledge`(기본 `knowledge`), `entry`(기본 `AGENTS.md`, M15-T2 전에는 `CLAUDE.md`), `code_roots`(기본 `src`, `tests`), `reference`(기본 `reference`), `legacy`(기본 `legacy`), `private`(기본 `private`), `data`(`paths.data`, 데이터 폴더, 기본 `localdata`, 빈 문자열이면 끔, [자료 폴더 설계 3절](Materials.md#3-폴더의-뜻과-비밀값의-자리)), `check_commands`(기본 없음), `commit_baseline`(기본 빈 문자열), `reuse_passed`(`check.reuse_passed`, 참·거짓, 기본 참, [9.1절](#91-통과한-프로젝트-명령을-다시-쓰기-m27-t1)), `pr_unit`(`workflow.pr_unit`, 기본 `task`), `questions`(`workflow.questions`, 기본 `now`), `host_branches`(`workflow.host_branches`, 기본 `claude/*` 하나), `upgrade_pr`(`workflow.upgrade_pr`, 참·거짓, 기본 참), `stop_limit`(`workflow.stop_limit`, 1 이상의 정수, 기본 3, [긴 실행과 병렬 작업 설계 3절](Parallel.md#3-완료-판정과-반복-상한-m17-t3)), `orca`(`integrations.orca.enabled`, 기본 거짓, [6절](Parallel.md#6-orca-최소-결합-m17-t5)), `template`(`[template]` 표의 (키, 값) 목록, 기본 없음), `rule_check_paths`(`rules.check_paths`, 규칙 변경 관문이 검사 설정으로 볼 경로 glob 목록, 기본 없음, [배우는 고리 설계 12절](Learning.md#12-구현-m19-t3)), `feedback`(`feedback.mode`, `off`·`batch`·`now`, 기본 `off`, [14절](Learning.md#141-설정과-명령))을 가진다. [Config.template_values](../../../src/projinit/config.py#Config.template_values)는 그것을 사전으로 돌려준다.
 - [Project](../../../src/projinit/config.py#Project): 검사할 프로젝트. 루트 절대 경로와 `Config`를 가지며, [Project.knowledge_dir](../../../src/projinit/config.py#Project.knowledge_dir), [Project.entry_doc](../../../src/projinit/config.py#Project.entry_doc), [Project.index_doc](../../../src/projinit/config.py#Project.index_doc), [Project.code_roots](../../../src/projinit/config.py#Project.code_roots), [Project.reference_dir](../../../src/projinit/config.py#Project.reference_dir), [Project.legacy_dir](../../../src/projinit/config.py#Project.legacy_dir), [Project.private_dir](../../../src/projinit/config.py#Project.private_dir), [Project.data_dir](../../../src/projinit/config.py#Project.data_dir)로 경로를 돌려준다(데이터 폴더가 꺼져 있으면 `data_dir`은 None). [Project.doc_path](../../../src/projinit/config.py#Project.doc_path)는 문서 이름을 받아 `DOC_KINDS`가 정한 종류 폴더 안의 경로를 돌려준다. `Project.entry_docs`는 진입 문서 경로 목록이다. `paths.entry`의 문서와, `codex`를 켰으면 `CODEX_ENTRY`다(둘이 같은 파일이면 하나). [Project.in_materials](../../../src/projinit/config.py#Project.in_materials)는 경로가 세 자료 폴더 중 하나의 안에 있는지(데이터 폴더는 자료 폴더가 아니어서 넣지 않는다), [Project.in_private](../../../src/projinit/config.py#Project.in_private)는 로컬 자료 폴더 자신이거나 그 안에 있는지 돌려준다.
 - [ConfigError](../../../src/projinit/config.py#ConfigError): 설정 오류. 메시지와 줄 번호(모르면 1)를 가진다.
 - [settings_keys](../../../src/projinit/config.py#settings_keys): 설정 파일에 둘 수 있는 키 전부를 `표.키` 이름으로 돌려준다. `load_config`가 읽을 때 쓰는 표(`_KEYS`, 1 이상의 정수 키, 팀 표의 키, 연동 키)에서 만들므로, 읽는 키를 더하면 여기에도 나온다. 사용자가 이름을 정하는 `[template]`의 키와 `team.roles` 아래 역할의 필드는 뺀다. 빠진 도움말 검사([도움말 설계 7절](Guide.md#7-빠진-도움말-검사))가 쓴다.

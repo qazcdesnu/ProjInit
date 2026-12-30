@@ -29,6 +29,12 @@ class ConfigTest(RepoTestCase):
         self.assertEqual((config.code_roots, config.check_commands), (("lib",), ("cargo test",)))
         self.assertEqual(config.commit_baseline, "abc1234")
 
+    def test_reuse_of_passed_commands_is_on_unless_turned_off(self) -> None:
+        self.write("projinit.toml", "[check]\ncommands = []\n")
+        self.assertIs(load_config(self.root).reuse_passed, True)
+        self.write("projinit.toml", "[check]\nreuse_passed = false\n")
+        self.assertIs(load_config(self.root).reuse_passed, False)
+
     def test_reports_bad_settings(self) -> None:
         cases = {
             "[paths]\nknowledge = \n": "TOML 형식 오류",
@@ -38,6 +44,7 @@ class ConfigTest(RepoTestCase):
             "[paths]\nknowledge = 3\n": "paths.knowledge는 문자열이어야 함",
             "[paths]\ndocs = \"docs\"\n": "paths.docs는 paths.knowledge로 바뀜",
             "[check]\ncommands = \"cargo test\"\n": "check.commands는 문자열 목록이어야 함",
+            "[check]\nreuse_passed = \"no\"\n": "check.reuse_passed는 true나 false여야 함",
         }
         for text, message in cases.items():
             self.write("projinit.toml", text)
