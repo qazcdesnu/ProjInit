@@ -4,7 +4,12 @@
 
 ## 맡긴 일
 
-없음
+### M27-T1 → core
+
+- 목표: 바뀐 것이 없으면 Stop hook이 통과한 프로젝트 명령을 다시 돌리지 않게 하고, 검사마다 걸린 시간을 출력한다(M27-T3도 함께 한다. 같은 파일을 고친다)
+- 범위: 설계 `knowledge/semantic/design/Checkers.md` 9.1절과 9.2절 전부. 설정 키 `check.reuse_passed`(참·거짓, 기본 참)와 오류 메시지, 두 언어 메시지, 두 언어 도움말 `checks` 주제와 설정 표시, 두 언어 템플릿 `projinit.toml`. 규칙 문서(`knowledge/procedural/**`와 그 템플릿), README, `.projinit/**`은 리드가 한다. Checkers.md의 포인터 줄은 고쳐도 된다
+- 완료 조건: (1) 같은 내용이면 Stop hook이 프로젝트 명령을 다시 부르지 않고 검사기 여덟은 새로 돌린다(명령이 불린 횟수를 세는 테스트, 세 에이전트). (2) 추적 파일 수정, 새 미추적 파일, 파일 삭제, 실행 권한 변경, 새 커밋, 명령 변경, ProjInit 버전 변경 각각에서 새로 돌린다(테스트). (3) 열쇠를 만들 수 없는 다섯 경우와, 도는 동안 파일이 바뀐 경우에 적지 않는다(테스트). (4) 직접 친 `check`와 `task done`은 늘 새로 돌리고, 직접 통과한 뒤의 Stop hook은 다시 쓴다. 실패하면 기록이 지워진다(테스트). (5) `reuse_passed = false`면 다시 쓰지도 적지도 않는다. 참·거짓이 아니면 설정 오류다(테스트). (6) 사용자의 인덱스와 `.git/objects`가 바뀌지 않는다(테스트). (7) `check`와 `check --staged`의 줄마다 시간이, 끝에 전체 시간이 나온다(테스트). (8) `uv run python -m tests.run`, `uv run python -m tests.compat`, `uv run projinit check` 통과. 새 설정 키는 1.x 공개 표면에 더한다(기존 항목은 그대로)
+- 참고: Checkers.md 9절, Compatibility.md, E440. Windows에서도 돌아야 한다(실행 권한 테스트는 git의 `core.fileMode`를 본다). 새 의존성은 넣지 않는다(S5)
 
 ## 공유 요약
 
