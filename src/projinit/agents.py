@@ -45,14 +45,19 @@ class AgentAdapter:
     json_only_protocol: bool
     env_vars: tuple[str, ...]
     supports_team: bool
+    # The agent asks the user to approve a hook again whenever its command changes.
+    hook_version_from_settings: bool = False
 
     def matcher_for(self, event: str) -> str | None:
         """Return the tool matcher for a canonical hook event, or None."""
         return self.post_edit_matcher or None if event == "post_edit" else None
 
-    def hook_command(self, event: str, args: str, command: str) -> str:
-        """Return the shell command this agent's hook runs for one canonical event."""
+    def hook_command(self, event: str, args: str, command: str, version_free: str | None = None) -> str:
+        """Return the shell command this agent's hook runs for one canonical event, from the version-free command if given."""
         suffix = f" --agent {self.name}" if event in self.hook_agent_arg_events else ""
+        if version_free is not None:
+            # The agent runs hooks in the user's shell, which may not read sh syntax (fish).
+            return f"sh -c '{self.hook_root} && {version_free} {args}{suffix}'"
         return f"{self.hook_root} && {command} {args}{suffix}"
 
     def build_hooks(
@@ -61,15 +66,18 @@ class AgentAdapter:
         events: Mapping[str, str],
         command: str,
         status_for: Callable[[str], str] | None = None,
+        version_free: str | None = None,
     ) -> dict[str, list[dict[str, object]]]:
         """Return this agent's hook table built from the canonical hook specs."""
         hooks: dict[str, list[dict[str, object]]] = {}
         for spec in specs:
             entry: dict[str, object] = {
                 "type": "command",
-                "command": self.hook_command(spec.event, spec.args, command),
+                "command": self.hook_command(spec.event, spec.args, command, version_free),
                 "timeout": spec.timeout,
             }
+            if version_free is not None:
+                entry["commandWindows"] = self.hook_command(spec.event, spec.args, command)
             if spec.status and self.hook_supports_status and status_for is not None:
                 entry["statusMessage"] = status_for(spec.status)
             matcher = dict(spec.matchers).get(self.name) or self.matcher_for(spec.event)
@@ -84,8 +92,8 @@ class AgentAdapter:
         """Wrap a hook table under this agent's top-level JSON key."""
         return {self.hook_top_key: hooks}
 
-    def extract_hook_commands(self, settings: object, event: str) -> list[object]:
-        """Return the command strings registered for one hook event in this agent's JSON format."""
+    def extract_hook_commands(self, settings: object, event: str, windows: bool = False) -> list[object]:
+        """Return the command strings registered for one hook event in this agent's JSON format, or those Windows runs."""
         if self.hook_flat_unmatched:
             commands: list[object] = []
             entries = settings.values() if isinstance(settings, dict) else ()
@@ -110,7 +118,7 @@ class AgentAdapter:
         if not isinstance(groups, list):
             return []
         return [
-            hook.get("command")
+            (windows and hook.get("commandWindows")) or hook.get("command")
             for group in groups
             if isinstance(group, dict)
             for hook in (group.get("hooks", []) if isinstance(group.get("hooks"), list) else [])
@@ -161,6 +169,7 @@ ADAPTERS: dict[str, AgentAdapter] = {
         json_only_protocol=False,
         env_vars=("CODEX_THREAD_ID",),
         supports_team=False,
+        hook_version_from_settings=True,
     ),
     "antigravity": AgentAdapter(
         name="antigravity",

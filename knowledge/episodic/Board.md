@@ -9,7 +9,7 @@
 ## 공유 요약
 
 ### 지금 상태
-M24(검사·CI 속도와 구조 정비)를 닫았다(I79, M24-T1~T7). `m24-speed-and-polish` 브랜치의 PR 병합을 기다린다.
+M24와 M22를 닫고 병합했다. v1.2.0(M25)을 릴리스하는 중이다(`m25-v1-2-0`). 그다음은 1.2.x에서 CI 시간과 사용성을 다루고, 안정된 뒤 M26(1.3.0)을 시작한다.
 
 이전: M20(처음 쓰는 경험과 도움말)을 닫고 0.14.0을 준비했다. 도움말 원본(`src/projinit/help/ko/`), `projinit help`·`status`, `guide` skill, 첫 작업의 설정 안내, 웹 시작 문장이 들어갔다. 설계는 `knowledge/semantic/design/Guide.md`, 릴리스 절차는 `knowledge/semantic/design/Package.md` 11절이다.
 

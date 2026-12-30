@@ -21,4 +21,5 @@ Answer in the language the user writes in.
    uvx --from git+https://github.com/qazcdesnu/ProjInit@<tag> projinit init --language <ko|en> [--agent claude] [--agent codex] [--repository <address>]
    ```
 5. Briefly say what was made: `AGENTS.md` (the entry document), `knowledge/` (rules and records), check hooks, procedure skills.
-6. Say that the first task starts with `/start` in Claude Code and `$start` in Codex. Add that the settings that can change later (PR unit, question timing, upgrade PR, team) can be seen with `projinit-help`.
+6. If Codex is one of the agents, tell the user that Codex runs only hooks they have trusted: After you trust the folder, the 'Hooks need review' screen appears: choose 'Trust all and continue' (ProjInit has 3 hooks; if someone else made the repository or the number differs, look at the commands under 'Review hooks' first). If you skipped the screen, type `/hooks` and press `t`. Do not trust the hooks for them.
+7. Say that the first task starts with `/start` in Claude Code and `$start` in Codex. Add that the settings that can change later (PR unit, question timing, upgrade PR, team) can be seen with `projinit-help`.

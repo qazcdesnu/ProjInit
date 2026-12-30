@@ -4,7 +4,7 @@
 
 ProjInit은 Claude Code, Codex, Antigravity가 글로 적힌 규칙대로 일하게 저장소를 꾸미고, 규칙을 지키는지 검사한다. 명령 하나나 문장 하나로 프로젝트를 시작하면, 에이전트가 함께 계획을 쓰고 작업 하나씩 일하며, hook과 git hook, CI가 어긴 규칙을 잡는다.
 
-> 상태: 최신 릴리스는 `v1.1.0`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
+> 상태: 최신 릴리스는 `v1.2.0`이다. 진행 상황은 [로드맵](knowledge/prospective/Roadmap.md)에 있다.
 
 ## 왜 쓰나
 
@@ -29,18 +29,18 @@ ProjInit은 Claude Code, Codex, Antigravity가 글로 적힌 규칙대로 일하
 GitHub에 빈 저장소를 만들고 [Claude Code 웹](https://claude.ai/code)에서 열어 아래 문장을 붙여 넣는다.
 
 ```text
-이 저장소를 ProjInit으로 초기화해 줘. `uvx --from git+https://github.com/qazcdesnu/ProjInit@v1.1.0 projinit init`을 실행하고, 끝나면 AGENTS.md를 읽고 첫 작업(/start)을 시작해 줘.
+이 저장소를 ProjInit으로 초기화해 줘. `uvx --from git+https://github.com/qazcdesnu/ProjInit@v1.2.0 projinit init`을 실행하고, 끝나면 AGENTS.md를 읽고 첫 작업(/start)을 시작해 줘.
 ```
 
 ### 3. 터미널에서 시작하기
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v1.1.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v1.2.0 projinit init --root ~/my-project
 cd ~/my-project
 claude
 ```
 
-그다음 `/start`를 입력한다(Codex는 `$start`). Antigravity에서는 폴더를 열고 신뢰한 뒤(신뢰한 폴더에서만 hook이 돈다) `/start`를 입력한다. 처음 실행할 때는 ProjInit과 언어별 문법 패키지를 받느라 시간이 걸린다. 그다음부터는 캐시를 쓴다.
+그다음 `/start`를 입력한다(Codex는 `$start`). Codex는 사용자가 승인한 hook만 돌린다. 폴더를 신뢰한 뒤 'Hooks need review' 화면이 나오면 'Trust all and continue'를 고른다(ProjInit의 hook은 3개다. 남이 만든 저장소이거나 수가 다르면 'Review hooks'에서 명령을 먼저 본다). 화면을 지나쳤으면 `/hooks`를 입력하고 `t`를 누른다. Antigravity에서는 폴더를 열고 신뢰한 뒤(신뢰한 폴더에서만 hook이 돈다) `/start`를 입력한다. 처음 실행할 때는 ProjInit과 언어별 문법 패키지를 받느라 시간이 걸린다. 그다음부터는 캐시를 쓴다.
 
 쓸 만한 옵션: Codex도 쓰려면 `--agent claude --agent codex`(Antigravity는 `--agent antigravity`, 쓰는 에이전트를 모두 준다), 원격 저장소가 이미 있으면 `--repository <주소>`. 없으면 나중에 `projinit.toml`의 `template.repository`를 고치고 `projinit init --refresh-common`을 실행한다. 언어는 컴퓨터의 언어 설정을 따르고, 정하려면 `--language ko|en`을 준다.
 
@@ -139,7 +139,7 @@ projinit status          # 지금 설정과 할 일을 한 화면에
 mkdir -p ~/my-project/reference ~/my-project/legacy
 cp ~/Downloads/payment-api.pdf ~/my-project/reference/
 rsync -a --exclude .git --exclude node_modules ~/old-project/ ~/my-project/legacy/old-project/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v1.1.0 projinit init --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v1.2.0 projinit init --root ~/my-project
 ```
 
 - 에이전트가 바로 읽는 형식은 텍스트, 마크다운, CSV, JSON, PDF, 이미지다. 워드·엑셀·파워포인트·한글 파일은 PDF나 마크다운, CSV로 바꿔 넣는다.

@@ -17,8 +17,9 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import TypeVar
 
-from projinit import lang
+from projinit import lang, system
 from projinit.agents import ADAPTERS
+from projinit.check_hooks import CODEX_HOOKS, HOOK_EVENTS, HOOK_SPECS
 from projinit.config import AGENTS, CONFIG_FILE, FEEDBACK_MODES, Config, ConfigError, Project, load_project, report_config_error
 from projinit.signals import note_upgrade
 from projinit.managed import Question, git_env, add_questions, is_fixed, managed_texts, merge_texts, read_base, remove_base, write_base, written_by_projinit
@@ -55,11 +56,15 @@ def start_hint() -> str:
     return t("이 폴더에서 Claude Code를 열고 /start를 입력하면 첫 작업을 시작합니다.")
 
 
+def _codex_approval() -> str:
+    return t("'Hooks need review' 화면이 나오면 'Trust all and continue'를 고릅니다(ProjInit의 hook은 {count}개입니다. 화면을 지나쳤으면 /hooks를 입력하고 t). 승인하지 않으면 hook이 돌지 않습니다.", count=len(HOOK_SPECS))
+
+
 # @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
 # @doc: knowledge/semantic/design/Language.md#98-메시지-표
 def codex_start_hint() -> str:
     """Return how to start the first task in Codex, printed after init."""
-    return t("Codex에서는 이 폴더를 열어 프로젝트를 신뢰하고, /hooks에서 이 프로젝트의 hook을 신뢰한 뒤 $start를 입력하면 첫 작업을 시작합니다.")
+    return t("Codex에서는 이 폴더를 열어 프로젝트를 신뢰하고, {approval} 그다음 $start를 입력하면 첫 작업을 시작합니다.", approval=_codex_approval())
 
 
 # @doc: knowledge/semantic/design/Agents.md#86-antigravity-m23
@@ -296,6 +301,35 @@ def question_notes(actions: list[FileAction]) -> list[str]:
     ]
 
 
+def codex_commands(root: Path) -> list[object]:
+    """Return the hook commands Codex runs on this computer for a project; empty when it has none that can be read.
+
+    @doc: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘
+    """
+    try:
+        settings = json.loads((root / CODEX_HOOKS).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    windows = system.is_windows()
+    return [command for event in HOOK_EVENTS.values() for command in ADAPTERS["codex"].extract_hook_commands(settings, event, windows)]
+
+
+def codex_approval_notes(root: Path, before: list[object]) -> list[str]:
+    """Return the note to approve the Codex hooks when their commands are no longer the ones from before.
+
+    @doc: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘
+    """
+    if codex_commands(root) in ([], before):
+        return []
+    return [t("Codex의 hook이 새로 생기거나 바뀌어 승인해야 합니다. Codex에서 이 폴더를 열고, {approval}", approval=_codex_approval())]
+
+
+def _refresh_with_notes(root: Path) -> tuple[list[FileAction], list[str]]:
+    before = codex_commands(root)
+    actions = refresh_actions(load_project(root))
+    return actions, data_off_notes(actions) + question_notes(actions) + codex_approval_notes(root, before)
+
+
 def _apply_file(
     root: Path, relative: str, new: str, strict: bool, questions: list[Question], trusted: bool = False
 ) -> FileAction | None:
@@ -487,18 +521,18 @@ def main(argv: list[str] | None = None) -> int:
                 raise InitError(t("--agent는 --dry-run과 함께 쓰지 않는다"))
             set_agents(args.root, tuple(args.agents))
         if args.refresh_common and args.dry_run:
-            actions = in_scratch_copy(args.root, lambda copy: refresh_actions(load_project(copy)))
+            actions, notes = in_scratch_copy(args.root, _refresh_with_notes)
             for action in actions:
                 print(f"{action.label}: {action.path}")
-            for note in data_off_notes(actions) + question_notes(actions):
+            for note in notes:
                 print(note)
             print(t("init: 공통 문서 {count}개가 바뀐다 (미리 보기, 아무것도 바꾸지 않았다)", count=len(actions)))
         elif args.refresh_common:
-            changed = refresh_actions(load_project(args.root))
+            changed, notes = _refresh_with_notes(args.root)
             note_refresh(args.root.resolve(), changed)
             for action in changed:
                 print(f"{action.label}: {action.path}")
-            for note in data_off_notes(changed) + question_notes(changed):
+            for note in notes:
                 print(note)
             print(t("init: 공통 문서 {count}개를 다시 씀", count=len(changed)))
         elif args.dry_run:

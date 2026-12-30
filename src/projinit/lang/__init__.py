@@ -7,6 +7,7 @@ import functools
 import locale
 import os
 import re
+import string
 import subprocess
 import sys
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -134,6 +135,29 @@ def match_word(value: str, choices: Iterable[str]) -> str | None:
     return next((choice for choice in choices if choice.casefold() == given), None)
 
 
+class _PluralFormatter(string.Formatter):
+    """Read a format spec with a bar as two texts: the one for the value 1 and the one for any other value."""
+
+    def format_field(self, value: object, format_spec: str) -> str:
+        one, bar, other = format_spec.partition("|")
+        if bar:
+            return one if value == 1 else other
+        return super().format_field(value, format_spec)
+
+
+_FORMATTER = _PluralFormatter()
+
+
+def fill(text: str, /, **values: object) -> str:
+    """Return a text with its values filled in; the texts of the word table that hold a count go through it too.
+
+    `{count:document|documents}` in the text shows the first word when the value is 1 and the second otherwise.
+
+    @doc: knowledge/semantic/design/Language.md#98-메시지-표
+    """
+    return _FORMATTER.vformat(text, (), values)
+
+
 def t(key: str, /, **values: object) -> str:
     """Return a message in the current language with its values filled in; the key is the Korean text.
 
@@ -142,7 +166,7 @@ def t(key: str, /, **values: object) -> str:
     @doc: knowledge/semantic/design/Language.md#9-구현
     @doc: knowledge/semantic/design/Language.md#98-메시지-표
     """
-    return _TABLES[current()].MESSAGES.get(key, key).format(**values)
+    return fill(_TABLES[current()].MESSAGES.get(key, key), **values)
 
 
 class MessageTable(Mapping[str, str]):

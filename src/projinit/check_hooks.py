@@ -6,6 +6,7 @@
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -102,22 +103,40 @@ HOOK_EVENTS = {"session_start": "SessionStart", "post_edit": "PostToolUse", "sto
 # @doc: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘
 HOOK_ROOTS = {name: adapter.hook_root for name, adapter in ADAPTERS.items()}
 
+_RELEASE_RE = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
+# Takes only digits and dots from [projinit] version, so nothing else in the settings can reach the command.
+# The C locale makes the last .* match any byte; elsewhere GNU sed stops at an invalid one and keeps the rest.
+# It stands inside the single quotes of sh -c, so it has none itself.
+_READ_VERSION = (
+    r'v=$(LC_ALL=C sed -n "/^\[projinit\]/,/^\[/s/^ *version *= *.\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)[^0-9A-Za-z.+-].*/\1/p" '
+    + f"{CONFIG_FILE} || :)"
+)
 
-def agent_hook_command(agent: str, spec: HookSpec, command: str) -> str:
+
+def agent_hook_command(agent: str, spec: HookSpec, command: str, version_free: str | None = None) -> str:
     """Return the shell command an agent's hook runs for one entry of the hook list.
 
     @doc: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘
     """
-    return get_adapter(agent).hook_command(spec.event, spec.args, command)
+    return get_adapter(agent).hook_command(spec.event, spec.args, command, version_free)
 
 
-def agent_hooks(agent: str, command: str) -> dict:
+def agent_hooks(agent: str, command: str, config: Config | None = None) -> dict:
     """Return the hooks table of an agent built from the hook list.
+
+    With settings, an agent that approves hooks by their command gets one that reads the version from the settings.
 
     @doc: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘
     @doc: knowledge/semantic/design/Templates.md#8-구현
     """
-    return get_adapter(agent).build_hooks(HOOK_SPECS, HOOK_EVENTS, command, lambda key: getattr(words(), key))
+    version_free = _version_free_command(agent, config) if config is not None else None
+    return get_adapter(agent).build_hooks(
+        HOOK_SPECS,
+        HOOK_EVENTS,
+        command,
+        lambda key: getattr(words(), key),
+        version_free,
+    )
 
 
 def projinit_command(config: Config) -> str | None:
@@ -132,6 +151,15 @@ def projinit_command(config: Config) -> str | None:
     return f"uvx --from {config.source}@v{config.version} projinit"
 
 
+def _version_free_command(agent: str, config: Config) -> str | None:
+    """Return the projinit command that reads its version when it runs, or None when the version is written in."""
+    if not get_adapter(agent).hook_version_from_settings:
+        return None
+    if config.command or not config.source or "'" in config.source or not _RELEASE_RE.fullmatch(config.version):
+        return None
+    return f'{_READ_VERSION} && [ -n "$v" ] && uvx --from "{config.source}@v$v" projinit'
+
+
 def hook_commands(config: Config) -> HookCommands | None:
     """Return the hook commands built from the settings, or None when they cannot be built.
 
@@ -141,26 +169,27 @@ def hook_commands(config: Config) -> HookCommands | None:
     if command is None:
         return None
     specs = {spec.event: spec for spec in HOOK_SPECS}
+
+    def expected(agent: str, event: str) -> str:
+        return agent_hook_command(agent, specs[event], command, _version_free_command(agent, config))
+
     extra = tuple(
-        (
-            name,
-            tuple((event, agent_hook_command(name, specs[event], command)) for event in ("stop", "session_start", "post_edit")),
-        )
+        (name, tuple((event, expected(name, event)) for event in ("stop", "session_start", "post_edit")))
         for name in ADAPTERS
         if name not in ("claude", "codex", "antigravity")
     )
     return HookCommands(
-        stop=agent_hook_command("claude", specs["stop"], command),
-        session_start=agent_hook_command("claude", specs["session_start"], command),
-        post_edit=agent_hook_command("claude", specs["post_edit"], command),
+        stop=expected("claude", "stop"),
+        session_start=expected("claude", "session_start"),
+        post_edit=expected("claude", "post_edit"),
         pre_commit=f"{command} check --hook pre-commit",
         commit_msg=f'{command} commit-msg "$1"',
-        codex_stop=agent_hook_command("codex", specs["stop"], command),
-        codex_session_start=agent_hook_command("codex", specs["session_start"], command),
-        codex_post_edit=agent_hook_command("codex", specs["post_edit"], command),
-        antigravity_stop=agent_hook_command("antigravity", specs["stop"], command),
-        antigravity_session_start=agent_hook_command("antigravity", specs["session_start"], command),
-        antigravity_post_edit=agent_hook_command("antigravity", specs["post_edit"], command),
+        codex_stop=expected("codex", "stop"),
+        codex_session_start=expected("codex", "session_start"),
+        codex_post_edit=expected("codex", "post_edit"),
+        antigravity_stop=expected("antigravity", "stop"),
+        antigravity_session_start=expected("antigravity", "session_start"),
+        antigravity_post_edit=expected("antigravity", "post_edit"),
         extra_agents=extra,
     )
 

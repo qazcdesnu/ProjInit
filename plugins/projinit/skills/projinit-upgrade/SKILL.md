@@ -19,4 +19,5 @@ Answer in the language the user writes in.
    uvx --from git+https://github.com/qazcdesnu/ProjInit@<tag> projinit upgrade --dry-run
    ```
 5. When the user agrees, run it without `--dry-run`.
-6. After that, follow section 4.9 of the project's task management rules: register the upgrade issue, summarize the changed rules, ask the user each question in `.projinit/questions.md` one at a time and settle it as answered, pass the checks, commit.
+6. If the output says the Codex hooks must be trusted again, pass that on to the user with the steps it gives. Do not trust the hooks for them.
+7. After that, follow section 4.9 of the project's task management rules: register the upgrade issue, summarize the changed rules, ask the user each question in `.projinit/questions.md` one at a time and settle it as answered, pass the checks, commit.

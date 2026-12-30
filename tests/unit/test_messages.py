@@ -124,6 +124,23 @@ class MessageTableTest(unittest.TestCase):
         with lang.using("en"):
             self.assertEqual([problem_count("check_docs", count) for count in (1, 2)], ["check_docs: 1 problem", "check_docs: 2 problems"])
 
+    def test_a_format_with_a_bar_picks_the_text_for_one_or_for_any_other_count(self) -> None:
+        key = "문서 {count}개"
+        with lang.using("en"), mock.patch.dict(en.MESSAGES, {key: "{count} {count:document|documents}"}):
+            self.assertEqual([t(key, count=count) for count in (0, 1, 2)], ["0 documents", "1 document", "2 documents"])
+        with lang.using("ko"):
+            self.assertEqual([t(key, count=count) for count in (0, 1, 2)], ["문서 0개", "문서 1개", "문서 2개"])
+
+    def test_every_english_message_with_a_bar_format_can_be_built_for_one_and_two(self) -> None:
+        plural = [key for key, text in en.MESSAGES.items() if any("|" in (spec or "") for _, _, spec, _ in string.Formatter().parse(text))]
+        self.assertTrue(plural)
+        with lang.using("en"):
+            for key in plural:
+                with self.subTest(key=key):
+                    one, two = (t(key, **{name: count for name in _names(key)}) for count in (1, 2))
+                    self.assertNotIn("|", one + two)
+                    self.assertNotEqual(one.replace("1", "2"), two)
+
     def test_a_missing_english_message_shows_the_korean_text(self) -> None:
         with lang.using("en"):
             self.assertEqual(t("{id}: 표에 없는 글", id="I1"), "I1: 표에 없는 글")

@@ -17,7 +17,7 @@ from urllib.parse import quote, urlencode, urlsplit
 
 from projinit.config import CONFIG_FILE, FEEDBACK_MODES, ConfigError, Project, load_project, report_config_error
 from projinit import lang
-from projinit.lang import t, words
+from projinit.lang import fill, t, words
 from projinit.signals import KEEP_DAYS, REPEAT, local_folder, read_signals
 
 # @doc: knowledge/semantic/design/Learning.md#141-설정과-명령
@@ -268,7 +268,7 @@ def make_draft(project: Project, candidate: FeedbackCandidate) -> tuple[Draft, b
         if (draft.kind, draft.key) == (candidate.kind, candidate.key) and draft.state != words().feedback_discarded:
             return draft, False
     number = max((int(draft.id[1:]) for draft in drafts), default=0) + 1
-    evidence = words().feedback_evidence_text.format(kind=candidate.kind, key=candidate.key, count=candidate.count, detail=candidate.detail)
+    evidence = fill(words().feedback_evidence_text, kind=candidate.kind, key=candidate.key, count=candidate.count, detail=candidate.detail)
     draft = Draft(
         f"F{number}",
         _drafts_folder(project.root) / f"F{number}.md",
