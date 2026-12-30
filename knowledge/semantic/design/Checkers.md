@@ -121,7 +121,7 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 - [tests/unit/test_cli.py](../../../tests/unit/test_cli.py): 하위 명령이 해당 모듈의 `main`에 인자를 넘기는지(`commit-msg`는 `--message-file`을 붙여서), 모르는 하위 명령.
 - [tests/unit/test_check_hooks.py](../../../tests/unit/test_check_hooks.py): 설정에서 만든 hook 명령(직접 지정, `uvx` 조합, 만들 수 없는 경우), 정상 설치, settings 파일 누락·형식 오류·명령 불일치, SessionStart hook 누락, pre-commit 누락·실행 권한 없음·명령 불일치, commit-msg 누락, `core.hooksPath` 미설정, git 저장소가 아닌 경우.
 - [tests/unit/test_check_commits.py](../../../tests/unit/test_check_commits.py): 정상 메시지(여러 ID, 진행 중, 트레일러, 주석 줄), git이 만드는 제목, 제목 형식·길이·마침표·빈 줄·중복 ID 오류, 없는 ID, 시작하지 않은 ID, PR 제목의 진행 중 표기, 브랜치 이름 형식과 없는 ID, 임시 git 저장소의 이력 검사와 기준 커밋·병합 커밋 제외, 명령의 세 가지 쓰임.
-- [tests/unit/test_check_pr_order.py](../../../tests/unit/test_check_pr_order.py): 임시 git 저장소로 쌓인 브랜치(포함)와 `main`에서 따로 만든 브랜치(빠짐), 번호가 뒤인 PR은 무시함, 저장소에 없는 커밋.
+- [tests/unit/test_check_pr_order.py](../../../tests/unit/test_check_pr_order.py): 임시 git 저장소로 쌓인 브랜치(포함)와 `main`에서 따로 만든 브랜치(빠짐), 번호가 뒤인 PR은 무시함, 저장소에 없는 커밋. CI 워크플로(저장소와 두 언어 템플릿)의 단계 순서와 대상 브랜치 PR 거르기([VerifyWorkflowTest](../../../tests/unit/test_check_pr_order.py#VerifyWorkflowTest), `jq`가 없으면 거르기는 건너뜀).
 - [tests/unit/test_config.py](../../../tests/unit/test_config.py): 기본 설정, 설정 파일 읽기, 설정 오류(TOML 형식, 모르는 키, 값의 형), `Project`의 경로.
 - [tests/unit/test_run_checks.py](../../../tests/unit/test_run_checks.py): 실행할 검사 목록, 설정의 프로젝트 명령 실행, Stop hook 응답(통과, 첫 실패에서 막기, 이미 막힌 뒤 허용과 사용자 경고), 실패 요약의 길이 제한, 결과 줄과 전체의 걸린 시간.
 - [tests/unit/test_reuse.py](../../../tests/unit/test_reuse.py): 통과한 프로젝트 명령을 다시 쓰기. 세 에이전트의 Stop hook, 새로 돌리는 변화들, 열쇠를 만들 수 없는 경우, 도는 동안 바뀐 파일, 실패가 지우는 기록, 끄기, 사용자의 인덱스와 객체 저장소를 건드리지 않음.
@@ -475,7 +475,7 @@ commit-msg(`--message-file`)로 막으면 문제마다 `check-fail` 신호를 �
 - [missing_earlier_prs](../../../src/projinit/check_pr_order.py#missing_earlier_prs): 루트, 열린 PR 목록(`number`, `headRefName`, `headRefOid`), 검사하는 번호를 받아, 번호가 더 작고 마지막 커밋이 `HEAD`의 조상이 아닌 PR들을 번호 순으로 돌려준다. 조상 여부는 `git merge-base --is-ancestor`로 판정한다.
 - [main](../../../src/projinit/check_pr_order.py#main): `--root`, `--pr`, `--open-prs`를 받아 빠진 PR마다 문제를 출력한다.
 - CI(`verify.yml`)는 PR 제목·브랜치 이름과 PR 순서를 일괄 검사보다 먼저 본다(M27-T2, GitHub 이슈 #72). 규칙에 어긋난 PR은 테스트를 기다리지 않고 실패한다.
-- 열린 PR 목록에서 대상 브랜치 자체를 올리는 같은 저장소의 PR은 워크플로가 `gh`의 `--jq`로 뺀다. CI가 검사하는 병합 커밋에 그때의 대상 브랜치가 이미 들어 있고, CI가 도는 동안 대상 브랜치에 커밋이 더해져도 판정이 뒤집히지 않아야 하기 때문이다. 이름이 같은 포크 브랜치의 PR(`isCrossRepository`)은 남긴다. `gh`는 기본으로 30개까지만 주므로 200개까지 받는다.
+- 열린 PR 목록에서 대상 브랜치 자체를 올리는 같은 저장소의 PR은 워크플로가 `gh`의 `--jq`로 뺀다. CI가 검사하는 병합 커밋에 그때의 대상 브랜치가 이미 들어 있고, CI가 도는 동안 대상 브랜치에 커밋이 더해져도 판정이 뒤집히지 않아야 하기 때문이다. 이름이 같은 포크 브랜치의 PR(`isCrossRepository`)은 남긴다. `gh`는 기본으로 30개까지만 주므로 200개까지 받는다. 세 겹으로 쌓은 PR에서 대상 브랜치의 대상 브랜치에 커밋이 더해지면 여전히 실패할 수 있다. 그때는 대상 브랜치부터 최신으로 맞춘다.
 
 ## 14. 템플릿 일치 검사기
 
