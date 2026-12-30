@@ -16,6 +16,8 @@ code_roots = ["src", "tests"]
 [check]
 # Write the project's test commands (for example "cargo test"). The architecture document decides them.
 commands = []
+# When nothing changed, the commands above that already passed are not run again as the agent ends its turn. Set false if the tests depend on files git ignores, a database or outside services.
+reuse_passed = true
 
 [workflow]
 # PR unit: task (one per task) or milestone (one per milestone). knowledge/procedural/PullRequestRule.md section 6.

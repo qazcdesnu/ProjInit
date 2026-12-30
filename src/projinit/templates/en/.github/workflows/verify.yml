@@ -27,10 +27,6 @@ jobs:
           enable-cache: true
       - name: Set the git hook path (for the enforcement checker)
         run: git config core.hooksPath .githooks
-      - name: All checks (documents, pointers, task management, enforcement, commit history, tests)
-        env:
-          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
-        run: {{projinit}} check ${BASE:+--base "$BASE"}
       - name: PR title and branch name
         if: github.event_name == 'pull_request'
         env:
@@ -42,6 +38,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_BRANCH: ${{ github.base_ref }}
         run: |
-          gh pr list --repo "$GITHUB_REPOSITORY" --state open --json number,headRefName,headRefOid > "$RUNNER_TEMP/open-prs.json"
+          # Leave out the pull request of the base branch itself: its commits are already in the merge commit under test. Keep a fork's branch of the same name.
+          gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 200 --json number,headRefName,headRefOid,isCrossRepository \
+            --jq 'map(select(.headRefName != env.BASE_BRANCH or .isCrossRepository))' > "$RUNNER_TEMP/open-prs.json"
           {{projinit}} pr-order --pr "$PR_NUMBER" --open-prs "$RUNNER_TEMP/open-prs.json"
+      - name: All checks (documents, pointers, task management, enforcement, commit history, tests)
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        run: {{projinit}} check ${BASE:+--base "$BASE"}

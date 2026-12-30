@@ -153,12 +153,13 @@ macOS, Ubuntu, Windows에서 같은 명령이 같은 결과를 내야 한다(I57
 - [shell_arguments](../../../src/projinit/system.py#shell_arguments): 명령과 환경을 받아 `subprocess`에 넘길 인자(`args`, `shell`, `env`)를 돌려준다. macOS와 Linux에서는 `shell=True` 그대로다. Windows에서는 명령을 환경 변수로 넘겨 `sh`가 `eval`한다. 명령줄로 넘기면 Windows의 `sh`가 역슬래시와 따옴표를 한 번 더 풀어 명령의 뜻이 바뀌기 때문이다. 그 환경 변수는 명령을 돌리기 전에 지운다.
 - [end_process_tree](../../../src/projinit/system.py#end_process_tree): 프로세스와 그 자식을 끝내고 기다린다. 묶음으로 끝내지 못하면 그 프로세스만이라도 끝낸다.
 
-CI는 `.github/workflows/os.yml`이다. 세 운영체제에서 새 프로젝트를 설치해 첫 커밋까지 하고(`.github/install-flow.sh`), Windows에서 전체 테스트를 다섯 묶음으로 나눠 돌린다. Ubuntu의 전체 검사는 `verify.yml`이 한다. 설치 흐름에는 UTF-8 설정을 주지 않는다. 주면 인코딩 문제가 가려지기 때문이다.
+CI는 `.github/workflows/os.yml`이다. 세 운영체제에서(PR에서는 macOS를 빼고) 새 프로젝트를 설치해 첫 커밋까지 하고(`.github/install-flow.sh`), Windows에서 전체 테스트를 다섯 묶음으로 나눠 돌린다. Ubuntu의 전체 검사는 `verify.yml`이 한다. 설치 흐름에는 UTF-8 설정을 주지 않는다. 주면 인코딩 문제가 가려지기 때문이다.
 
 - **실행 조건(`paths`)**: `pull_request`와 `main` `push`는 코드·테스트·패키지 설정·설치 스크립트·워크플로(`src/**`, `tests/**`, `pyproject.toml`, `uv.lock`, `.python-version`, `.github/install-flow.sh`, `.github/workflows/os.yml`)가 바뀔 때만 실행해, 문서만 바뀐 PR에서는 8개 OS 작업을 건너뛴다. `workflow_dispatch`로는 언제나 수동 실행한다.
 - **동시 실행 제한(`concurrency`)**: 같은 PR이나 브랜치에서 새 실행이 시작되면 진행 중인 이전 실행을 취소하되, `main` 브랜치 `push`는 취소하지 않는다(`cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}`). 공통 템플릿 `verify.yml`도 같은 `concurrency` 규칙을 쓴다.
 - **uv 캐시**: `install-flow`와 `windows-tests` 모두 `astral-sh/setup-uv@v7`의 `enable-cache: true`를 켜 패키지 캐시를 재사용한다. 공통 템플릿 `verify.yml`도 같다.
-- **Windows 5묶음 균등 분배**: `windows-tests`는 오래 걸리는 모듈(`tests/unit/test_replay.py`, `tests/unit/test_records.py`, `tests/unit/test_check_rules.py`, `tests/unit/test_words.py`, `tests/unit/test_check_tasks.py`, `tests/unit/test_feedback.py`, `tests/unit/test_run_checks.py`와 `tests/scenario/test_*.py`)을 먼저 다섯 묶음에 라운드 로빈으로 배정한 뒤 나머지 단위 테스트 모듈을 중복 없이 이어서 배정해, 묶음 간 꼬리 지연을 줄인다.
+- **Windows 5묶음 균등 분배(M27-T4)**: 묶음마다 `python -m tests.run --part <k>/5`를 돌린다. 묶음은 모듈이 아니라 러너의 실행 단위(무거운 모듈은 테스트 클래스)로 나누고, 무거운 것부터 다섯 묶음에 돌아가며 배정한다. 나누는 규칙은 워크플로의 셸이 아니라 러너에 두어 테스트가 지킨다: 다섯 묶음을 합치면 전체와 같고 겹치지 않는다([select_part](../../../tests/run.py#select_part)). `<k>`는 0부터이고, `<k>/<n>` 꼴이 아니거나 `<k>`가 `<n>`보다 작지 않으면 명령 오류(종료 코드 2)다. 모듈 이름을 함께 주면 그 모듈들을 나눈다. 재생 시나리오 전체를 확인하는 테스트는 하나로 두면 묶음 하나가 230~325초 걸리므로(나머지는 40~134초), 시나리오를 다섯 클래스에 나눠 서로 다른 묶음으로 보낸다([재생 테스트 설계 4절](Replay.md#4-판정-확인)).
+- **macOS는 PR 밖에서(M27-T4)**: macOS 기계는 배정에만 10분 넘게 걸리거나 시작하지 못하고 취소되는 일이 있어, `install-flow`의 macOS는 `main` `push`와 `workflow_dispatch`에서만 돈다. 릴리스 태그는 그것이 통과한 뒤에 단다([11절](#11-릴리스-절차)).
 
 테스트는 [test_system.py](../../../tests/unit/test_system.py)에 있다. `is_windows`를 바꿔 끼워 Windows의 갈래를 다른 운영체제에서도 돌린다.
 
@@ -173,7 +174,7 @@ CI는 `.github/workflows/os.yml`이다. 세 운영체제에서 새 프로젝트�
 2. 비용 지표를 재어 [측정 기록](../Measurements.md)에 한 줄을 더한다([비용 지표 설계](Metrics.md)).
 3. README 둘의 도움말 구역을 다시 쓴다: `uv run python -m projinit.help --readme README.md --language en`, `--readme README.ko.md --language ko`([도움말 설계 8.3절](Guide.md#83-readme의-도움말-구역)).
 4. 전체 검사와 테스트를 통과시키고 PR을 병합한다.
-5. `main`에 태그 `v<버전>`을 달고 GitHub 릴리스를 만든다. `uvx --from git+https://github.com/qazcdesnu/ProjInit@v<버전> projinit --help`로 설치를 확인한다.
+5. `main`의 `os` 실행이 macOS까지 통과했는지 보고, `main`에 태그 `v<버전>`을 달고 GitHub 릴리스를 만든다. `uvx --from git+https://github.com/qazcdesnu/ProjInit@v<버전> projinit --help`로 설치를 확인한다.
 6. 템플릿 저장소 둘을 새 버전으로 다시 만든다: `sh .github/template.sh <버전> . ko`가 만든 폴더의 커밋 하나를 `qazcdesnu/projinit-template`의 `main`에, `sh .github/template.sh <버전> . en`의 것을 `qazcdesnu/projinit-template-en`의 `main`에 올린다([도움말 설계 9.2절](Guide.md#92-템플릿-저장소), [언어 선택 설계 5.5절](Language.md#55-템플릿-저장소)).
 7. 이 버전이 고친 GitHub 이슈에 버전을 적어 닫는다([배우는 고리 설계 7.2절](Learning.md#72-받은-보고-분류)).
 

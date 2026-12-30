@@ -30,7 +30,8 @@ from tests.replay.judge import judge, verify_scenario
 from tests.replay.process import clean_env, run_shell, stop_all
 from tests.replay.project import BuildError, Workspace, build_workspace, commit_start, copy_files, file_states, prepare_subject, remove_tree, require_own_repository
 from tests.replay.runner import FAILED, INCOMPARABLE, NEEDS_LOOK, PASSED, compare_results, plan_jobs, run_jobs
-from tests.replay.scenario import ProjectOptions, Scenario, ScenarioError, load_scenario, load_scenarios
+from tests.replay.scenario import DEFAULT_VARIANT, ProjectOptions, Scenario, ScenarioError, load_scenario, load_scenarios
+from tests.run import discover_modules, expand_modules, select_part
 from tests.support import RepoTestCase
 
 _SCENARIO = """title = "파일을 만든다"
@@ -49,6 +50,19 @@ run = 'test -f made.txt'
 # The cases of evaluate-worker-result to verify in whole projects, one of each module. EvaluatorCasesTest looks at the results of
 # all of them, and `verify` builds them all; doing that here would double the time of these tests.
 _WHOLE_CASES = {"right-orders", "wrong-old-threshold", "wrong-phone-digits"}
+
+# One class for each part of the Windows tests in CI. A single class would decide how long its part takes.
+_SHARES = 5
+# Rough seconds to verify one variant, to balance the shares. A scenario that is not here counts as _USUAL_SECONDS.
+_USUAL_SECONDS = 6
+_HEAVY_SECONDS = {
+    "first-setup-en": 18,
+    "first-setup": 14,
+    "specs-to-reconcile": 12,
+    "repeated-rejection": 12,
+    "unplanned-is-issue": 12,
+    "private-kept-local": 8,
+}
 
 # Behaves as its name and FAKE_MODE say, and writes down how it was called.
 _FAKE = """import json, os, sys, time
@@ -105,6 +119,25 @@ else:
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", *args], cwd=root, env=clean_env(), capture_output=True, encoding="utf-8")
+
+
+def _verify_shares(scenarios: list[Scenario]) -> list[list[tuple[Scenario, str, ProjectOptions]]]:
+    """Deal every variant to verify, heaviest first, to the share that is lightest so far."""
+    # The variants of a scenario are separate projects, so they need not wait for each other.
+    parts = [
+        (scenario, name, options)
+        for scenario in scenarios
+        for name, options in scenario.options().items()
+        # The variants of these two differ in the team only; ShopMilestoneTest and FirstReplyTest look at their answers.
+        if scenario.name not in ("shop-milestone", "first-reply") and (scenario.name != "evaluate-worker-result" or name in _WHOLE_CASES)
+    ]
+    shares: list[list[tuple[Scenario, str, ProjectOptions]]] = [[] for _ in range(_SHARES)]
+    loads = [0] * _SHARES
+    for part in sorted(parts, key=lambda part: -_HEAVY_SECONDS.get(part[0].name, _USUAL_SECONDS)):
+        lightest = loads.index(min(loads))
+        shares[lightest].append(part)
+        loads[lightest] += _HEAVY_SECONDS.get(part[0].name, _USUAL_SECONDS)
+    return shares
 
 
 class ReplayCase(RepoTestCase):
@@ -525,18 +558,40 @@ class VerifyTest(ReplayCase):
         self.write("scenarios/small/wrong-same.sh", "echo y > made.txt\n")
         self.assertIn("wrong-same.sh", verify_scenario(load_scenario(self.root / "scenarios/small"), subject)[0])
 
-    def test_every_scenario_can_tell_answers_apart(self) -> None:
+    def test_the_shares_hold_every_variant_once(self) -> None:
+        scenarios = [*load_scenarios(), self.scenario(name="brand-new")]
+        self.assertGreaterEqual(len(scenarios), 8)
+        found = [(scenario.name, variant) for share in _verify_shares(scenarios) for scenario, variant, _ in share]
+        self.assertEqual(len(found), len(set(found)))
+        expected = {(scenario.name, variant) for scenario in scenarios for variant in scenario.options()}
+        left_out = expected - set(found)
+        self.assertEqual(set(found) - expected, set())
+        self.assertEqual({name for name, _ in left_out}, {"shop-milestone", "first-reply", "evaluate-worker-result"})
+        self.assertEqual({name for name, _ in found} & {"shop-milestone", "first-reply"}, set())
+        self.assertEqual({variant for name, variant in found if name == "evaluate-worker-result"}, _WHOLE_CASES)
+        self.assertIn(("brand-new", DEFAULT_VARIANT), found)
+
+    def test_each_share_has_its_own_class_and_part(self) -> None:
+        verified = []
+        with mock.patch.object(_VerifyShare, "verify_share", lambda _, share: verified.append(share)):
+            for case in _VerifyShare.__subclasses__():
+                case("test_the_scenarios_of_this_share_can_tell_answers_apart").debug()
+        self.assertEqual(sorted(verified), list(range(_SHARES)))
+        targets = expand_modules(discover_modules())
+        names = {f"tests.unit.test_replay.{case.__name__}" for case in _VerifyShare.__subclasses__()}
+        self.assertEqual([len(names & set(select_part(targets, part, _SHARES))) for part in range(_SHARES)], [1] * _SHARES)
+
+
+class _VerifyShare(ReplayCase):
+    """Verify one share of the scenarios. The shares are classes so that the runner can put them in different parts.
+
+    @doc: knowledge/semantic/design/Replay.md#4-판정-확인
+    """
+
+    def verify_share(self, share: int) -> None:
         subject = prepare_subject()
-        scenarios = load_scenarios()
-        self.assertGreaterEqual(len(scenarios), 7)
-        # The variants of a scenario are separate projects, so they need not wait for each other.
-        parts = [
-            (scenario, name, options)
-            for scenario in scenarios
-            for name, options in scenario.options().items()
-            # The variants of these two differ in the team only; ShopMilestoneTest and FirstReplyTest look at their answers.
-            if scenario.name not in ("shop-milestone", "first-reply") and (scenario.name != "evaluate-worker-result" or name in _WHOLE_CASES)
-        ]
+        parts = _verify_shares(load_scenarios())[share]
+        self.assertTrue(parts)
         # Start scenarios with chained bases or many scripts first so they finish preparing early.
         parts.sort(key=lambda item: (0 if item[2].start_from else 1, -len(item[0].scripts("solution") + item[0].scripts("wrong"))))
         workers = min(8, os.cpu_count() or 4)
@@ -601,6 +656,41 @@ class VerifyTest(ReplayCase):
                 for start in built:
                     start.remove()
         self.assertEqual(problems, [])
+
+
+class VerifyShare0Test(_VerifyShare):
+    """@doc: knowledge/semantic/design/Replay.md#4-판정-확인"""
+
+    def test_the_scenarios_of_this_share_can_tell_answers_apart(self) -> None:
+        self.verify_share(0)
+
+
+class VerifyShare1Test(_VerifyShare):
+    """@doc: knowledge/semantic/design/Replay.md#4-판정-확인"""
+
+    def test_the_scenarios_of_this_share_can_tell_answers_apart(self) -> None:
+        self.verify_share(1)
+
+
+class VerifyShare2Test(_VerifyShare):
+    """@doc: knowledge/semantic/design/Replay.md#4-판정-확인"""
+
+    def test_the_scenarios_of_this_share_can_tell_answers_apart(self) -> None:
+        self.verify_share(2)
+
+
+class VerifyShare3Test(_VerifyShare):
+    """@doc: knowledge/semantic/design/Replay.md#4-판정-확인"""
+
+    def test_the_scenarios_of_this_share_can_tell_answers_apart(self) -> None:
+        self.verify_share(3)
+
+
+class VerifyShare4Test(_VerifyShare):
+    """@doc: knowledge/semantic/design/Replay.md#4-판정-확인"""
+
+    def test_the_scenarios_of_this_share_can_tell_answers_apart(self) -> None:
+        self.verify_share(4)
 
 
 class FirstRunTest(ReplayCase):

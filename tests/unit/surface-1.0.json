@@ -793,6 +793,7 @@
  "settings": [
   "check.commands",
   "check.commit_baseline",
+  "check.reuse_passed",
   "feedback.mode",
   "paths.code_roots",
   "paths.data",

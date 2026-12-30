@@ -41,7 +41,7 @@ TOPICS: dict[str, tuple[str, ...]] = {
     "feedback": ("feedback.mode",),
     "rules": ("rules.check_paths",),
     "memory": (),
-    "checks": ("check.commands", "paths.code_roots"),
+    "checks": ("check.commands", "check.reuse_passed", "paths.code_roots"),
     "terms": (),
 }
 
@@ -159,6 +159,7 @@ _VALUES: dict[str, Callable[[Config], object]] = {
     "paths.private": lambda config: config.private,
     "paths.data": lambda config: config.data,
     "check.commands": lambda config: config.check_commands,
+    "check.reuse_passed": lambda config: config.reuse_passed,
     "workflow.pr_unit": lambda config: config.pr_unit,
     "workflow.questions": lambda config: config.questions,
     "workflow.upgrade_pr": lambda config: config.upgrade_pr,

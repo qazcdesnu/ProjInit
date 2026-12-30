@@ -28,13 +28,31 @@ _SPLIT_MODULES = frozenset(
         "tests.unit.test_check_rules",
     }
 )
+# Measured, slowest first. The shares lead so that parts dealt in turn get one each.
 _HEAVY_TARGETS = (
-    "tests.unit.test_replay.VerifyTest",
-    "tests.unit.test_records.RecordsTest",
+    "tests.unit.test_replay.VerifyShare0Test",
+    "tests.unit.test_replay.VerifyShare1Test",
+    "tests.unit.test_replay.VerifyShare2Test",
+    "tests.unit.test_replay.VerifyShare3Test",
+    "tests.unit.test_replay.VerifyShare4Test",
     "tests.unit.test_replay.FirstRunTest",
+    "tests.unit.test_reuse",
     "tests.unit.test_replay.RunTest",
+    "tests.unit.test_records.CommandsTest",
     "tests.unit.test_words.EnglishRecordsTest",
+    "tests.unit.test_records.FragmentRecordsTest",
+    "tests.unit.test_check_tasks",
+    "tests.unit.test_records.RecordsTest",
+    "tests.scenario.test_device_rules",
     "tests.scenario.test_task_rules.TaskRulesTest",
+    "tests.scenario.test_agent_rules",
+    "tests.unit.test_feedback",
+    "tests.unit.test_replay.AgentTest",
+    "tests.scenario.test_material_rules",
+    "tests.scenario.test_doc_rules",
+    "tests.scenario.test_pointer_rules",
+    "tests.scenario.test_trace_rules",
+    "tests.unit.test_run_checks",
 )
 _HEAVY_PREFIXES = (
     "tests.unit.test_replay",
@@ -42,7 +60,6 @@ _HEAVY_PREFIXES = (
     "tests.scenario.",
     "tests.unit.test_check_rules",
     "tests.unit.test_words",
-    "tests.unit.test_check_tasks",
 )
 _RAN_RE = re.compile(r"^Ran (\d+) tests? in ", re.MULTILINE)
 
@@ -144,6 +161,14 @@ def expand_modules(modules: Iterable[str], root: Path | None = None) -> list[str
     return order_modules(expanded)
 
 
+def select_part(targets: Sequence[str], part: int, count: int) -> list[str]:
+    """Return one of count parts of the targets, dealt in turn so that heaviest-first targets spread evenly.
+
+    @doc: knowledge/semantic/design/Package.md#10-운영체제
+    """
+    return list(targets[part::count])
+
+
 def _run_one(module: str, cwd: Path) -> ModuleResult:
     started = time.perf_counter()
     completed = subprocess.run(
@@ -181,6 +206,13 @@ def _positive_int(value: str) -> int:
     return number
 
 
+def _part(value: str) -> tuple[int, int]:
+    match = re.fullmatch(r"([0-9]+)/([0-9]+)", value)
+    if not match or int(match.group(1)) >= int(match.group(2)):
+        raise argparse.ArgumentTypeError(f"part must be <k>/<n> with k from 0 to n-1: {value!r}")
+    return int(match.group(1)), int(match.group(2))
+
+
 def main(argv: list[str] | None = None) -> int:
     """Discover or accept test modules, run them in parallel, print a summary, and return the exit code.
 
@@ -189,10 +221,14 @@ def main(argv: list[str] | None = None) -> int:
     use_utf8_streams()
     parser = argparse.ArgumentParser(prog="python -m tests.run", description=__doc__.splitlines()[0])
     parser.add_argument("--workers", type=_positive_int, default=None, help="Maximum parallel unittest processes.")
+    parser.add_argument("--part", type=_part, default=None, metavar="K/N", help="Run only part K (from 0) of N parts of the targets.")
     parser.add_argument("modules", nargs="*", help="Optional dotted test module or class names to run.")
     args = parser.parse_args(argv)
     modules = order_modules(args.modules) if args.modules else discover_modules()
     targets = expand_modules(modules)
+    if args.part:
+        targets = select_part(targets, *args.part)
+        modules = [module for module in modules if any(_matches_prefix(target, module) for target in targets)]
     started = time.perf_counter()
     results = run_modules(targets, workers=args.workers)
     elapsed = time.perf_counter() - started

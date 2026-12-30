@@ -15,7 +15,7 @@ Checks run at these times without anyone having to remember.
 
 ## How to use
 
-- Command: `<projinit> check` runs every checker and the project's tests at once. You may run it yourself before finishing work.
+- Command: `<projinit> check` runs every checker and the project's tests at once. You may run it yourself before finishing work. It also shows how long each check and the whole run took.
 - Say: "Fix the check failures"
 - On failure, each checker shows its name, the end of its output and how to fix it. Find the same name under `## Checkers` below.
 
@@ -74,6 +74,10 @@ How to fix: change rule documents in small steps and commit them apart from chec
 Commands written in `[check] commands` of `projinit.toml`, such as the project's tests. They run together after the checkers.
 
 How to fix: read the output and fix the code or tests.
+
+When the agent ends its turn and nothing changed since a command last passed, the command is not run again and that result is used. The checkers always run anew, and `<projinit> check` run by hand, `<projinit> task done` and CI always run these commands anew too.
+
+Changes in files git ignores (`.env`, installed packages), databases, outside services or the date cannot be seen. If your tests depend on these, turn this off with `reuse_passed = false` under `[check]` in `projinit.toml`. It is on when not written.
 
 ## More
 

@@ -8,7 +8,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
-from tests.run import ModuleResult, discover_modules, expand_modules, main, order_modules, run_modules
+from tests.run import ModuleResult, discover_modules, expand_modules, main, order_modules, run_modules, select_part
 from tests.support import RepoTestCase
 
 
@@ -23,7 +23,7 @@ class RunTest(RepoTestCase):
         self.write("tests/other/test_ignored.py", "")
         self.assertEqual(
             discover_modules(self.root),
-            ["tests.unit.test_replay", "tests.scenario.test_doc_rules", "tests.unit.test_alpha"],
+            ["tests.scenario.test_doc_rules", "tests.unit.test_replay", "tests.unit.test_alpha"],
         )
 
     def test_order_modules_schedules_heavy_modules_first(self) -> None:
@@ -41,12 +41,12 @@ class RunTest(RepoTestCase):
         self.assertEqual(
             ordered,
             [
+                "tests.unit.test_check_tasks",
                 "tests.unit.test_replay",
                 "tests.unit.test_records",
                 "tests.scenario.test_task_rules",
                 "tests.unit.test_check_rules",
                 "tests.unit.test_words",
-                "tests.unit.test_check_tasks",
                 "tests.unit.test_alpha",
             ],
         )
@@ -90,6 +90,36 @@ class RunTest(RepoTestCase):
         expanded_count = sum(loader.loadTestsFromName(target).countTestCases() for target in targets)
         self.assertEqual(expanded_count, unexpanded_count)
         self.assertGreaterEqual(expanded_count, 1000)
+
+    def test_the_parts_hold_every_target_once(self) -> None:
+        targets = expand_modules(discover_modules())
+        for count in (1, 5):
+            parts = [select_part(targets, part, count) for part in range(count)]
+            self.assertEqual(sorted(target for part in parts for target in part), sorted(targets))
+            self.assertLessEqual(max(map(len, parts)) - min(map(len, parts)), 1)
+
+    def test_main_runs_the_given_part_only(self) -> None:
+        targets = expand_modules(discover_modules())
+        seen: list[str] = []
+        with mock.patch("tests.run.run_modules", side_effect=lambda chosen, workers: seen.extend(chosen) or []), redirect_stdout(io.StringIO()):
+            for part in range(5):
+                before = len(seen)
+                self.assertEqual(main(["--part", f"{part}/5"]), 0)
+                self.assertEqual(seen[before:], select_part(targets, part, 5))
+        self.assertEqual(sorted(seen), sorted(targets))
+        with mock.patch("tests.run.run_modules", return_value=[]) as run, redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(main(["--part", "1/2", "tests.unit.test_run", "tests.unit.test_cli"]), 0)
+        self.assertEqual(run.call_args.args[0], ["tests.unit.test_run"])
+        self.assertIn("across 1 modules", output.getvalue())
+
+    def test_a_wrong_part_is_an_error(self) -> None:
+        for value in ("5/5", "6/5", "0/0", "-1/5", "1", "1/", "/5", "a/5", "1/5/5", "", " 1/5"):
+            with self.subTest(value), mock.patch("tests.run.run_modules") as run, redirect_stderr(io.StringIO()) as errors:
+                with self.assertRaises(SystemExit) as stopped:
+                    main([f"--part={value}"])
+                self.assertEqual(stopped.exception.code, 2)
+                self.assertIn("--part", errors.getvalue())
+                run.assert_not_called()
 
     def test_run_modules_executes_pass_and_fail_in_parallel(self) -> None:
         self.write("pkg/__init__.py", "")

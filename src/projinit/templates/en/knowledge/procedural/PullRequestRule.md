@@ -30,7 +30,7 @@ The remote repository is `{{repository}}` (`origin`).
 
 - One PR is one task branch, that is one task (or a few tasks handled together). If the [PR unit](#6-pr-unit) is the milestone, it is one milestone.
 - The target (base) of a PR is always `main`. Until the earlier PR is merged, the change list of the later PR also shows the earlier PR's commits.
-- Open the PR after [finishing](TaskRule.md#43-finishing) the task and passing verification. If the PR unit is the milestone, open it after the last task of the milestone is finished and the milestone is closed. If there is something to show while in progress, open a draft PR.
+- Open the PR after [finishing](TaskRule.md#43-finishing) the task and passing a freshly run full check (`check`). If the PR unit is the milestone, open it after the last task of the milestone is finished and the milestone is closed. If there is something to show while in progress, open a draft PR.
 
 **Title**: the same format as a commit subject, `<task ID>[, <task ID>…]: <summary>` ([message format in the commit rules](CommitRule.md#3-message-format)). If the PR unit is the milestone, the PR title of a milestone branch is `<milestone ID>: <summary>` (for example `M3: Checkout flow`), and the ID must be the branch's milestone. Do not add `(in progress)` to a PR title; a draft PR shows that it is in progress. Keep the summary short so it fits in 72 characters even with the ` (#number)` GitHub adds to the end of the merge commit subject.
 

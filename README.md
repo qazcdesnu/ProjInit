@@ -4,7 +4,7 @@
 
 ProjInit sets up a repository so that Claude Code, Codex and Antigravity work by written rules, and checks that they keep them. You start a project with one command or one sentence. The agent then writes the plan with you and works task by task, and hooks, git hooks and CI catch every broken rule.
 
-> Status: the latest release is `v1.2.0`. Progress is in the [roadmap](knowledge/prospective/Roadmap.md).
+> Status: the latest release is `v1.2.1`. Progress is in the [roadmap](knowledge/prospective/Roadmap.md).
 
 ## Why use it
 
@@ -29,13 +29,13 @@ Open [projinit-template-en](https://github.com/qazcdesnu/projinit-template-en) a
 Make an empty repository on GitHub, open it in [Claude Code on the web](https://claude.ai/code), and paste this sentence.
 
 ```text
-Initialize this repository with ProjInit. Run `uvx --from git+https://github.com/qazcdesnu/ProjInit@v1.2.0 projinit init --language en`, then read AGENTS.md and start the first task (/start).
+Initialize this repository with ProjInit. Run `uvx --from git+https://github.com/qazcdesnu/ProjInit@v1.2.1 projinit init --language en`, then read AGENTS.md and start the first task (/start).
 ```
 
 ### 3. Run it in a terminal
 
 ```sh
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v1.2.0 projinit init --language en --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v1.2.1 projinit init --language en --root ~/my-project
 cd ~/my-project
 claude
 ```
@@ -139,7 +139,7 @@ For example, to start with a spec and an old project:
 mkdir -p ~/my-project/reference ~/my-project/legacy
 cp ~/Downloads/payment-api.pdf ~/my-project/reference/
 rsync -a --exclude .git --exclude node_modules ~/old-project/ ~/my-project/legacy/old-project/
-uvx --from git+https://github.com/qazcdesnu/ProjInit@v1.2.0 projinit init --language en --root ~/my-project
+uvx --from git+https://github.com/qazcdesnu/ProjInit@v1.2.1 projinit init --language en --root ~/my-project
 ```
 
 - The agent reads text, markdown, CSV, JSON, PDF and images. Convert Word, Excel, PowerPoint and HWP files to PDF, markdown or CSV first.
