@@ -211,3 +211,7 @@
   - 등록일: 2026-12-28
 - [x] I78 설정 agents에 없는 에이전트로 일해도 그 에이전트가 알지 못하고 아무도 알리지 않는다
   - 등록일: 2026-12-30
+- [x] I79 projinit.agents에 antigravity 추가
+  - 등록일: 2026-12-30
+  - 경량: projinit.toml에 agents = ["claude", "antigravity"]를 설정하고 init --refresh-common으로 .agents/hooks.json과 .agents/skills/를 생성했다.
+  - 완료일: 2026-12-30
