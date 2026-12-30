@@ -3,9 +3,13 @@
 @doc: knowledge/semantic/design/Templates.md#103-관리-파일과-기준본
 """
 
+import shutil
 import subprocess
+import tempfile
+from pathlib import Path
 
 from tests.support import RepoTestCase
+from projinit import lang
 from projinit.config import load_project
 from projinit.init import MERGE, QUESTION, WRITE, FileAction, init_project, refresh_actions
 from projinit.managed import BASE_DIR, add_questions, has_conflict_markers, is_fixed, merge_texts, Question, read_base, read_questions, written_by_projinit
@@ -16,12 +20,32 @@ _RULE = "knowledge/procedural/CodeRule.md"
 class ManagedTest(RepoTestCase):
     """@doc: knowledge/semantic/design/Templates.md#103-관리-파일과-기준본"""
 
+    _base: Path
+    _new: str
+    _old: str
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        holder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(holder.cleanup)
+        base = Path(holder.name).resolve() / "base"
+        base.mkdir()
+        before_lang = lang._current
+        try:
+            init_project(base, "git@github.com:me/demo.git")
+        finally:
+            lang.use(before_lang)
+        cls._base = base
+        cls._new = (base / _RULE).read_text(encoding="utf-8")
+        first = cls._new.splitlines()[0]
+        cls._old = cls._new.replace(first, first + " (옛 판)", 1)
+
     def setUp(self) -> None:
         super().setUp()
-        init_project(self.root, "git@github.com:me/demo.git")
-        self.new = (self.root / _RULE).read_text(encoding="utf-8")
-        first = self.new.splitlines()[0]
-        self.old = self.new.replace(first, first + " (옛 판)", 1)
+        shutil.copytree(self._base, self.root, dirs_exist_ok=True, symlinks=True)
+        self.new = self._new
+        self.old = self._old
 
     def as_old_version(self, user: str) -> None:
         """Make the rule look as if an older template wrote it and the user then changed it."""
@@ -68,7 +92,7 @@ class ManagedTest(RepoTestCase):
         self.assertEqual([question.kind for _, question in read_questions(self.root)], ["고친 고정 파일"])
 
     def test_file_without_base_is_rewritten_only_when_committed(self) -> None:
-        subprocess.run(["rm", "-rf", str(self.root / ".projinit")], check=True)
+        shutil.rmtree(self.root / ".projinit")
         self.write(_RULE, self.old)
         self.assertEqual([question.kind for _, question in read_questions(self.root)], [])
         self.assertIn(FileAction(QUESTION, _RULE), self.refresh())

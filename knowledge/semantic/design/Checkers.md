@@ -112,6 +112,8 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 각 도구의 동작은 아래 단위 테스트(`tests/unit/`)가 검증한다. 테스트는 임시 디렉터리에 작은 저장소를 만들어 `--root`와 같은 방식으로 검사기를 실행한다. 테스트의 종류와 폴더는 [시스템 구조](../Architecture.md#3-테스트)가 정한다.
 
 - [tests/support.py](../../../tests/support.py): 테스트 공통 기반. [RepoTestCase](../../../tests/support.py#RepoTestCase)는 테스트마다 임시 저장소 루트(`self.root`)를 만들고 지우며, [RepoTestCase.write](../../../tests/support.py#RepoTestCase.write)로 그 아래에 파일을 만든다.
+- [tests/run.py](../../../tests/run.py): 표준 라이브러리만 쓰는 병렬 테스트 실행기(`python -m tests.run [--workers N] [modules...]`, M24-T2). [ModuleResult](../../../tests/run.py#ModuleResult)에 대상별 실행 결과(대상 이름, 종료 코드, 테스트 수, 걸린 시간, stdout, stderr)를 담는다. [discover_modules](../../../tests/run.py#discover_modules)가 `tests/unit/test_*.py`와 `tests/scenario/test_*.py`를 찾아 [order_modules](../../../tests/run.py#order_modules)로 무거운 모듈(`tests.unit.test_replay`, `tests.unit.test_records`, `tests.scenario.*`, `tests.unit.test_check_rules`, `tests.unit.test_words`, `tests.unit.test_check_tasks`)을 먼저 배치하고, [expand_modules](../../../tests/run.py#expand_modules)가 특히 무거운 모듈을 최상위 `TestCase` 클래스 단위 대상으로 펼쳐 꼬리 지연을 줄인다. [run_modules](../../../tests/run.py#run_modules)가 `ThreadPoolExecutor`로 각 대상을 `unittest` 하위 프로세스로 병렬 실행한다. [main](../../../tests/run.py#main)이 실패 대상의 출력을 stderr에 그대로 보여 준 뒤 `Ran N tests across M modules in X.XXs` 요약을 출력하고 모두 통과할 때만 종료 코드 0을 돌려준다.
+- [tests/unit/test_run.py](../../../tests/unit/test_run.py): 병렬 테스트 실행기([RunTest](../../../tests/unit/test_run.py#RunTest))의 모듈 탐색, 무거운 모듈 우선 배치, 클래스 단위 펼침과 테스트 수 보존, 병렬 실행과 요약·종료 코드.
 - [tests/unit/test_doclib.py](../../../tests/unit/test_doclib.py): 링크 추출(코드 블록·인라인 코드·이미지 제외), 앵커 생성(한글, 중복 제목).
 - [tests/unit/test_check_docs.py](../../../tests/unit/test_check_docs.py): 깨진 링크, 없는 앵커, 고아 문서, 진입 문서 누락, 정상 저장소, README 링크 검사와 README 고아 판정(링크 없음, 인덱스에서 링크), 진입 문서 형식(정상, 코드 블록, 인라인 코드, 링크 없는 목록 줄, 추가 문단, 제목 누락).
 - [tests/unit/test_check_pointers.py](../../../tests/unit/test_check_pointers.py): 정상 양방향 포인터, 없는 심볼, 줄 번호 포인터, 주석 포인터, 소속 없는 주석 포인터, 커버리지 누락, 역방향 포인터 누락과 계산한 `@doc:` 수정안, 받아 주는 문서 포인터가 없는 `@doc:`, 문서→코드 문제가 있으면 코드 쪽 검사를 하지 않음, 포인터 확인(코드 포인터가 먼저 있던 새 문서 포인터는 확인 줄이 있어야 통과, 이유 없는 확인 줄, 함께 생긴 포인터와 git 밖은 확인 불필요), 모듈 포인터만으로는 심볼 포인터의 역방향이 되지 않음, Python 밖의 언어로 된 저장소, 목업 표시(진행 중 작업이면 통과, 완료·시작 전·없는 작업이면 문제, 연결 작업의 상태를 따름).
@@ -138,9 +140,9 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
   3. 로드맵에 완료한 태스크와 아직 시작하지 않은 태스크(마일스톤을 열어 둔다), 완료 기록, 경량 이슈, 진행 중 이슈와 그 기록을 만든다.
   4. `reference/`, `legacy/`(목록 문서 포함), `private/`에 자료를 하나씩 넣는다.
   5. 모든 검사기가 통과하는지 확인하고, 실제 `git commit`(pre-commit과 commit-msg hook 통과)으로 커밋한다. 확인이 실패하면 오류를 낸다.
-- [ScenarioCase](../../../tests/scenario/project.py#ScenarioCase): 테스트마다 기준 프로젝트를 임시 폴더로 복사해 `self.root`로 둔다. 파일을 고치는 도우미(`write`, `append`, `replace`, `remove`), `git`, 실제 hook을 거치는 `commit`, `COMMAND`로 하위 명령을 실행하는 `projinit`을 둔다.
+- [ScenarioCase](../../../tests/scenario/project.py#ScenarioCase): 테스트마다 기준 프로젝트를 임시 폴더로 복사해 `self.root`로 둔다. 파일을 고치는 도우미(`write`, `append`, `replace`, `remove`), `git`, 실제 hook을 거치는 `commit`, `COMMAND`로 하위 명령을 실행하는 `projinit`, 같은 프로세스에서 `cli.main`을 실행하는 [ScenarioCase.run_cli](../../../tests/scenario/project.py#ScenarioCase.run_cli)(실행 뒤 작업 디렉터리와 현재 언어 설정을 되돌린다, M24-T2)를 둔다.
   - [ScenarioCase.checks](../../../tests/scenario/project.py#ScenarioCase.checks): [CHECKS](../../../src/projinit/run_checks.py#CHECKS)의 검사기마다 `main(["--root", <루트>])`을 같은 프로세스에서 부르고, 이름 → (종료 코드, 출력)을 돌려준다. 명령으로 실행하면 경우마다 검사기 일곱 개의 프로세스가 떠서 느리다.
-  - [ScenarioCase.assert_caught](../../../tests/scenario/project.py#ScenarioCase.assert_caught): 검사기 이름과 기대 문자열을 받아, 그 검사기가 실패하고 출력에 그 문자열이 있는지 확인한다.
+  - [ScenarioCase.assert_caught](../../../tests/scenario/project.py#ScenarioCase.assert_caught): 검사기 이름과 기대 문자열을 받아, 그 검사기 하나만 같은 프로세스에서 실행해 실패하고 출력에 그 문자열이 있는지 확인한다(M24-T2).
   - [ScenarioCase.assert_clean](../../../tests/scenario/project.py#ScenarioCase.assert_clean): 모든 검사기가 통과하는지 확인한다.
 
 시나리오는 규칙 영역마다 파일 하나다.

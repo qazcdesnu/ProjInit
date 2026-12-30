@@ -5,11 +5,15 @@
 
 import io
 import re
+import shutil
 import subprocess
+import tempfile
 import unittest.mock
 from contextlib import redirect_stdout
+from pathlib import Path
 
 from tests.support import RepoTestCase
+from projinit import lang
 from projinit.config import load_config
 from projinit.init import init_project, package_version
 from projinit.upgrade import dry_run_note, main, next_step, set_version
@@ -18,15 +22,37 @@ from projinit.upgrade import dry_run_note, main, next_step, set_version
 class UpgradeTest(RepoTestCase):
     """@doc: knowledge/semantic/design/Templates.md#10-갱신-명령"""
 
+    _base: Path
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        holder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(holder.cleanup)
+        base = Path(holder.name).resolve() / "base"
+        base.mkdir()
+        before_lang = lang._current
+        try:
+            init_project(base, "git@github.com:me/demo.git")
+        finally:
+            lang.use(before_lang)
+        config = base / "projinit.toml"
+        config.write_text(
+            config.read_text(encoding="utf-8").replace(f'version = "{package_version()}"', 'version = "0.0.9"'),
+            encoding="utf-8",
+            newline="\n",
+        )
+        (base / "knowledge/procedural/CodeRule.md").write_text("이전 버전의 규칙\n", encoding="utf-8", newline="\n")
+        # A project from before base copies: the common files are what that version wrote.
+        shutil.rmtree(base / ".projinit")
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=/dev/null"]
+        subprocess.run([*git, "add", "-A"], cwd=base, check=True)
+        subprocess.run([*git, "commit", "-q", "-m", "M0-T1: 이전 버전"], cwd=base, check=True)
+        cls._base = base
+
     def setUp(self) -> None:
         super().setUp()
-        init_project(self.root, "git@github.com:me/demo.git")
-        config = self.root / "projinit.toml"
-        config.write_text(config.read_text(encoding="utf-8").replace(f'version = "{package_version()}"', 'version = "0.0.9"'), encoding="utf-8")
-        self.write("knowledge/procedural/CodeRule.md", "이전 버전의 규칙\n")
-        # A project from before base copies: the common files are what that version wrote.
-        subprocess.run(["rm", "-rf", str(self.root / ".projinit")], check=True)
-        self.commit_all()
+        shutil.copytree(self._base, self.root, dirs_exist_ok=True, symlinks=True)
 
     def commit_all(self) -> None:
         git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=/dev/null"]

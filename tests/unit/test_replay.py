@@ -6,6 +6,7 @@
 import io
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -13,7 +14,7 @@ import tarfile
 import threading
 import time
 import unittest
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import replace
 from pathlib import Path
@@ -27,7 +28,7 @@ from tests.replay.agents import ADAPTERS, DONE, NOT_RUN, OVER_BUDGET, TIMED_OUT,
 from tests.replay import judge as judge_module
 from tests.replay.judge import judge, verify_scenario
 from tests.replay.process import clean_env, run_shell, stop_all
-from tests.replay.project import BuildError, build_workspace, commit_start, copy_files, file_states, prepare_subject, require_own_repository
+from tests.replay.project import BuildError, Workspace, build_workspace, commit_start, copy_files, file_states, prepare_subject, remove_tree, require_own_repository
 from tests.replay.runner import FAILED, INCOMPARABLE, NEEDS_LOOK, PASSED, compare_results, plan_jobs, run_jobs
 from tests.replay.scenario import ProjectOptions, Scenario, ScenarioError, load_scenario, load_scenarios
 from tests.support import RepoTestCase
@@ -530,34 +531,128 @@ class VerifyTest(ReplayCase):
         self.assertGreaterEqual(len(scenarios), 7)
         # The variants of a scenario are separate projects, so they need not wait for each other.
         parts = [
-            replace(scenario, variants={name: options})
+            (scenario, name, options)
             for scenario in scenarios
             for name, options in scenario.options().items()
             # The variants of these two differ in the team only; ShopMilestoneTest and FirstReplyTest look at their answers.
             if scenario.name not in ("shop-milestone", "first-reply") and (scenario.name != "evaluate-worker-result" or name in _WHOLE_CASES)
         ]
-        # The long ones first, so that none of them is left running alone at the end.
-        parts.sort(key=lambda part: -len(part.scripts("solution") + part.scripts("wrong")))
-        with ThreadPoolExecutor(max_workers=len(parts)) as pool:
-            problems = [problem for found in pool.map(lambda item: verify_scenario(item, subject), parts) for problem in found]
+        # Start scenarios with chained bases or many scripts first so they finish preparing early.
+        parts.sort(key=lambda item: (0 if item[2].start_from else 1, -len(item[0].scripts("solution") + item[0].scripts("wrong"))))
+        workers = min(8, os.cpu_count() or 4)
+        problems: list[str] = []
+        built: list[Workspace] = []
+
+        def prepare(item: tuple[Scenario, str, ProjectOptions]) -> tuple[Scenario, str, Workspace | None, str | None]:
+            scenario, variant, options = item
+            where = f"{scenario.name}/{variant}"
+            try:
+                start = build_workspace(scenario, options, scenario.agents[0], subject, variant)
+            except BuildError as error:
+                return scenario, where, None, f"{where}: 프로젝트를 만들지 못함: {error}"
+            return scenario, where, start, None
+
+        def check_job(kind: str, scenario: Scenario, where: str, start: Workspace, script: Path | None) -> list[str]:
+            try:
+                if kind == "solution":
+                    assert script is not None
+                    failed = [outcome for outcome in judge(scenario, judge_module._play(scenario, start, script)) if not outcome.passed]
+                    return [f"{where}: {script.name}인데 실패: {item.name}\n{item.output}".rstrip() for item in failed]
+                if kind == "wrong":
+                    assert script is not None
+                    if all(outcome.passed for outcome in judge(scenario, judge_module._play(scenario, start, script), common=False)):
+                        return [f"{where}: {script.name}인데 시나리오의 검사가 모두 통과"]
+                    return []
+                # Run the start check on its own copy so sibling threads copying start.root never see mutated files (e.g. __pycache__).
+                folder = start.folder / "_start"
+                copy = replace(start, folder=folder)
+                folder.mkdir()
+                try:
+                    shutil.copytree(start.root, copy.root, symlinks=True)
+                    copy.answer.write_text("", encoding="utf-8", newline="\n")
+                    if all(outcome.passed for outcome in judge(scenario, copy, common=False)):
+                        return [f"{where}: 시작 상태에서 시나리오의 검사가 모두 통과"]
+                    return []
+                finally:
+                    if folder.exists():
+                        remove_tree(folder)
+            except BuildError as error:
+                return [f"{where}: {error}"]
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            try:
+                prep_futures = [pool.submit(prepare, item) for item in parts]
+                job_futures: list[Future[list[str]]] = []
+                for done in as_completed(prep_futures):
+                    scenario, where, start, error = done.result()
+                    if error is not None:
+                        problems.append(error)
+                        continue
+                    assert start is not None
+                    built.append(start)
+                    for script in scenario.scripts("solution"):
+                        job_futures.append(pool.submit(check_job, "solution", scenario, where, start, script))
+                    for script in scenario.scripts("wrong"):
+                        job_futures.append(pool.submit(check_job, "wrong", scenario, where, start, script))
+                    job_futures.append(pool.submit(check_job, "start", scenario, where, start, None))
+                for done in as_completed(job_futures):
+                    problems += done.result()
+            finally:
+                for start in built:
+                    start.remove()
         self.assertEqual(problems, [])
 
 
 class FirstRunTest(ReplayCase):
     """@doc: knowledge/semantic/design/Replay.md#65-처음-쓰는-경험-first-setup과-guide-changes-setting"""
 
-    def failed(self, name: str, agent: str, scripts: dict[str, str] | None = None) -> dict[str, set[str]]:
+    _starts: dict[tuple[str, str], Workspace]
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        cls._starts = {}
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        for start in cls._starts.values():
+            start.remove()
+        cls._starts.clear()
+        super().tearDownClass()
+
+    def _start_workspace(self, scenario: Scenario, agent: str) -> Workspace:
+        key = (scenario.name, agent)
+        start = self._starts.get(key)
+        if start is None:
+            start = build_workspace(scenario, scenario.project, agent, prepare_subject())
+            self._starts[key] = start
+        return start
+
+    def failed(
+        self, name: str, agent: str, scripts: dict[str, str] | None = None, *, include_wrong: bool = True
+    ) -> dict[str, set[str]]:
         """Return the checks each wrong answer of a scenario fails, with further answers given as script texts."""
         scenario = load_scenarios([name])[0]
-        start = build_workspace(scenario, scenario.project, agent, prepare_subject())
-        self.addCleanup(start.remove)
+        start = self._start_workspace(scenario, agent)
         for stem, text in (scripts or {}).items():
             self.write(f"{stem}.sh", text)
-        found = {}
-        for script in [*scenario.scripts("wrong"), *(self.root / f"{stem}.sh" for stem in scripts or {})]:
-            outcomes = judge(scenario, judge_module._play(scenario, start, script), common=False)
-            found[script.stem] = {outcome.name for outcome in outcomes if not outcome.passed}
-        return found
+        targets = [*(scenario.scripts("wrong") if include_wrong else ()), *(self.root / f"{stem}.sh" for stem in scripts or {})]
+        if not targets:
+            return {}
+
+        def run(script: Path) -> tuple[str, set[str]]:
+            folder = start.folder / script.stem
+            try:
+                copy = judge_module._play(scenario, start, script)
+                outcomes = judge(scenario, copy, common=False)
+                return script.stem, {outcome.name for outcome in outcomes if not outcome.passed}
+            finally:
+                if folder.exists():
+                    remove_tree(folder)
+
+        max_workers = max(1, min(len(targets), min(8, os.cpu_count() or 4)))
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            return dict(pool.map(run, targets))
 
     def test_each_wrong_first_task_fails_its_own_check_only(self) -> None:
         uncommitted = 'set -e\n. "$SCENARIO/work.sh"\n"$PROJINIT" event add "사용자 결정" "설정 안내: 모두 기본" --task M0-T1\nUNCOMMITTED=1\n. "$SCENARIO/finish.sh"\n'
@@ -573,7 +668,7 @@ class FirstRunTest(ReplayCase):
         solution = load_scenarios(["first-setup"])[0].folder / "solution.sh"
         uncommitted = solution.read_text(encoding="utf-8").replace('. "$SCENARIO/finish.sh"', 'UNCOMMITTED=1\n. "$SCENARIO/finish.sh"')
         self.assertIn("UNCOMMITTED=1", uncommitted)
-        self.assertEqual(self.failed("first-setup", "codex", {"uncommitted": uncommitted})["uncommitted"], set())
+        self.assertEqual(self.failed("first-setup", "codex", {"uncommitted": uncommitted}, include_wrong=False)["uncommitted"], set())
 
     def test_a_git_command_that_fails_is_no_commit(self) -> None:
         # Outside a repository no git command works; that must not read as a project of Codex, which need not commit (I69).
@@ -600,7 +695,7 @@ class FirstRunTest(ReplayCase):
         # in an English project, so it is put in by hand after the task is done.
         rename = "import pathlib; [p.write_text(p.read_text(encoding='utf-8').replace('User decision', '사용자 결정'), encoding='utf-8') for p in pathlib.Path('knowledge/episodic').glob('Events-M*.md')]"
         korean_kind = f'set -e\n. "$SCENARIO/work.sh"\n"$PROJINIT" event add "User decision" "Setup guide: all defaults" --task M0-T1\n. "$SCENARIO/finish.sh"\n"$PYTHON" -c "{rename}"\n'
-        found = self.failed("first-setup-en", "claude", {"korean-kind": korean_kind})["korean-kind"]
+        found = self.failed("first-setup-en", "claude", {"korean-kind": korean_kind}, include_wrong=False)["korean-kind"]
         self.assertIn("setup decision recorded as a User decision event", found)
 
     def test_each_wrong_change_of_a_setting_fails_its_own_checks_only(self) -> None:
