@@ -274,7 +274,7 @@
 - [x] M27-T2 `verify.yml`에서 PR 제목·브랜치·순서를 테스트보다 먼저 검사하고, 도중에 바뀐 대상 브랜치가 판정을 뒤집지 않게 하기(GitHub 이슈 #72)
 - [x] M27-T3 검사와 프로젝트 명령마다 걸린 시간을 출력하기
 - [x] M27-T4 이 저장소의 CI: Windows 묶음을 모듈별 시간으로 다시 나누고, macOS 설치 확인을 PR에서 main과 릴리스 전으로 옮기기
-- [~] M27-T5 플러그인 `projinit-init` skill의 에이전트 선택지에 Antigravity를 넣고 v1.2.1 릴리스
+- [x] M27-T5 플러그인 `projinit-init` skill의 에이전트 선택지에 Antigravity를 넣고 v1.2.1 릴리스
 
 ## M28 v1.2.2 팀 안정화
 
