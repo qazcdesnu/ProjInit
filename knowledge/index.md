@@ -17,7 +17,7 @@ ProjInit이 무엇을 만드는지 이해할 때 읽는다. 제품 기능에 관
 | [제품 비전](semantic/ProductVision.md) | 목적, 출발점(AgentVis), 핵심 요구사항, 구성 초안, 알려진 약점, 미결정 사항 |
 | [v1.0 비전 조사](semantic/vision/Survey.md) | v1.0 비전을 정하려고 ProjInit과 공통점이 있는 오픈소스를 모아 비교하는 조사의 설계와 결과, 자기 진단, 비교 분석, 비전 초안 (M12) |
 | [v1.0 완료 기준 점검](semantic/vision/V1Readiness.md) | v1.0 완료 기준 열둘을 대어 본 결과, 모자란 것을 채우는 계획, 사용자 확인 목록 (M22) |
-| [1.2.x 비전](semantic/vision/Vision12x.md) | 1.2.x의 목표(검사와 CI 개선, 팀 안정화와 효율화), 할 일, 하지 않을 것, 1.3.0으로 넘어갈 기준. 초안 (I80) |
+| [1.2.x 비전](semantic/vision/Vision12x.md) | 1.2.x의 목표(검사와 CI 개선, 팀 안정화와 효율화), 할 일, 하지 않을 것, 1.3.0으로 넘어갈 기준 (I80) |
 | [시스템 구조](semantic/Architecture.md) | 디렉터리 구조, 개발 언어와 스타일, 테스트 방식 |
 | [README](../README.md) | 저장소 소개, 설치·사용법, 명령 목록. 사용법이 바뀌거나 릴리스하면 함께 고친다. |
 
