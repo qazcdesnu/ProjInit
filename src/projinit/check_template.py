@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from projinit import lang
+from projinit.agents import ADAPTERS, skill_dirs
 from projinit.config import CONFIG_FILE, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem, problem_count
 from projinit.init import package_version
@@ -16,7 +17,6 @@ from projinit.managed import QUESTIONS_DOC, has_conflict_markers, is_fixed, read
 from projinit.template import AGENTS_DIR, CLAUDE_ONLY_SKILLS, TemplateError, common_files, render_common, render_values, team_agent_files, template_dir
 from projinit.lang import t
 
-_SKILL_DIRS = {"claude": ".claude/skills", "codex": ".agents/skills"}
 _SKILL_NAME_RE = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 
 
@@ -146,8 +146,8 @@ def check_skills(project: Project) -> list[Problem]:
     """
     problems = []
     bodies: dict[str, dict[str, tuple[Path, str]]] = {}
-    for agent, folder in _SKILL_DIRS.items():
-        bodies[agent] = {}
+    for folder in skill_dirs():
+        bodies[folder] = {}
         base = project.root / folder
         if not base.is_dir():
             continue
@@ -168,19 +168,21 @@ def check_skills(project: Project) -> list[Problem]:
                 problems.append(Problem(path, 1, t("frontmatter에 description 없음")))
             elif len(fields["description"]) > 1024:
                 problems.append(Problem(path, 1, t("description은 1024자 이하여야 함 (Agent Skills 표준)")))
-            bodies[agent][directory.name] = (path, body)
+            bodies[folder][directory.name] = (path, body)
     agents = project.config.agents
+    claude_dir = ADAPTERS["claude"].skill_dir
+    shared_dir = next((adapter.skill_dir for adapter in ADAPTERS.values() if adapter.uses_shared_skills), "")
     # Codex and Antigravity share .agents/skills, so either one pairs it with the Claude Code skills.
-    if "claude" in agents and ("codex" in agents or "antigravity" in agents):
+    if "claude" in agents and shared_dir and any(ADAPTERS[agent].uses_shared_skills for agent in agents if agent in ADAPTERS):
         team_skills = set(CLAUDE_ONLY_SKILLS)
-        for name, (path, body) in bodies["claude"].items():
+        for name, (path, body) in bodies[claude_dir].items():
             if name in team_skills:
                 continue
-            twin = bodies["codex"].get(name)
+            twin = bodies[shared_dir].get(name)
             if twin is None:
-                problems.append(Problem(path, 1, t("같은 이름의 Codex skill 없음: {skill_dirs}/{name}/SKILL.md", skill_dirs=_SKILL_DIRS["codex"], name=name)))
+                problems.append(Problem(path, 1, t("같은 이름의 Codex skill 없음: {skill_dirs}/{name}/SKILL.md", skill_dirs=shared_dir, name=name)))
             elif twin[1] != body:
-                problems.append(Problem(twin[0], 1, t("본문이 Claude Code skill과 다름: {skill_dirs}/{name}/SKILL.md", skill_dirs=_SKILL_DIRS["claude"], name=name)))
+                problems.append(Problem(twin[0], 1, t("본문이 Claude Code skill과 다름: {skill_dirs}/{name}/SKILL.md", skill_dirs=claude_dir, name=name)))
     return problems
 
 

@@ -9,6 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from projinit.agents import get_adapter
 from projinit.check_hooks import HOOKS_PATH
 from projinit.check_materials import REFERENCE_DOC, material_files, unlisted_files
 from projinit.config import AGENTS, Project, load_project
@@ -110,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:  # noqa: BLE001 - the session must start even when a part cannot be built
             continue
     text = "\n\n".join(part for part in parts if part)
-    if args.agent == "antigravity":
+    if get_adapter(args.agent).json_only_protocol:
         print(antigravity_context(text))
     elif text:
         print(text)

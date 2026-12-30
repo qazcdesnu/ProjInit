@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from projinit import lang
+from projinit.agents import get_adapter
 from projinit.check_rules import SOURCE_ENV
 from projinit.check_tasks import BASE_ENV, ROADMAP_DOC, RUN_LOG_DOC, parse_roadmap, parse_run_log, run_tasks
 from projinit.config import AGENTS, ConfigError, Project, load_project, report_config_error
@@ -289,10 +290,11 @@ def post_edit_response(project: Project, payload: object, agent: str = "claude")
     @doc: knowledge/semantic/design/Learning.md#102-신호를-적는-곳
     @doc: knowledge/semantic/design/Agents.md#86-antigravity-m23
     """
-    if agent == "antigravity":
+    adapter = get_adapter(agent)
+    if adapter.json_only_protocol:
         result = payload.get("result", "") if isinstance(payload, dict) else ""
         return antigravity_response(post_edit_response(project, payload), "" if result is None else result)
-    quiet = HookResponse(0, stdout="{}" if agent == "codex" else "")
+    quiet = HookResponse(0, stdout="{}" if adapter.json_on_ok else "")
     cwd = payload.get("cwd") if isinstance(payload, dict) and isinstance(payload.get("cwd"), str) else str(project.root)
     documents = []
     for name in edited_paths(payload):
@@ -474,8 +476,8 @@ def stop_hook_response(
     """
     failed = [result.name for result in results if result.returncode != 0]
     if not failed:
-        # Codex reads stdout as JSON when a Stop hook exits with 0.
-        return HookResponse(0, stdout="{}" if agent == "codex" else "")
+        # Codex and JSON-only agents read stdout as JSON when a Stop hook exits with 0.
+        return HookResponse(0, stdout="{}" if get_adapter(agent).json_on_ok else "")
     if stop_hook_active:
         return _system_message(t("검사 실패가 남은 채 턴이 끝났습니다: {failed}", failed=", ".join(failed)))
     guide = (
@@ -516,13 +518,14 @@ def main(argv: list[str] | None = None) -> int:
         # The checkers run as child processes and read the frozen base from their environment.
         os.environ[BASE_ENV] = args.base
     root = args.root.resolve()
-    antigravity_hook = args.agent == "antigravity" and args.hook in ("stop", "post-edit")
+    adapter = get_adapter(args.agent)
+    json_only_hook = adapter.json_only_protocol and args.hook in ("stop", "post-edit")
     try:
         project = load_project(root)
     except ConfigError as error:
-        if not antigravity_hook:
+        if not json_only_hook:
             return report_config_error(error)
-        # Antigravity ignores a hook that exits non-zero or prints no JSON; the error goes to its log instead.
+        # JSON-only hook protocols ignore a hook that exits non-zero or prints no JSON; the error goes to stderr instead.
         with contextlib.redirect_stdout(sys.stderr):
             report_config_error(error)
         print("{}")
@@ -539,7 +542,7 @@ def main(argv: list[str] | None = None) -> int:
             print(response.stderr, file=sys.stderr)
         return response.exit_code
     if args.hook == "stop":
-        if args.agent == "claude" and project.config.team.enabled and running_agents(project):
+        if adapter.supports_team and project.config.team.enabled and running_agents(project):
             # Workers and the evaluator are editing the tree; the lead checks once they report.
             return 0
         session_id, stop_hook_active = _read_stop_input()
@@ -550,7 +553,7 @@ def main(argv: list[str] | None = None) -> int:
         elif response.exit_code == 2:
             notice = report_signals(project, failure_entries(results))
             response = HookResponse(response.exit_code, response.stdout, _with_notice(response.stderr, notice))
-        if args.agent == "antigravity":
+        if adapter.json_only_protocol:
             response = antigravity_response(response)
         if response.stdout:
             print(response.stdout)

@@ -13,6 +13,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
+from projinit.agents import hook_files, skill_dirs
 from projinit.check_tasks import REVIEW_DOC, parse_reviews
 from projinit.config import CLAUDE_ENTRY, CONFIG_FILE, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem, display_path, extract_links, is_external, iter_prose_lines, resolve_link, problem_count
@@ -28,11 +29,11 @@ SIZE_RATIO = 1.5
 # @doc: knowledge/semantic/design/Learning.md#121-관문-검사기
 COMMIT_GROWTH = 4000
 # @doc: knowledge/semantic/design/Learning.md#121-관문-검사기
-CHECK_CONFIG_GLOBS = (".githooks/**", ".github/workflows/**", ".claude/settings.json", ".codex/hooks.json", ".agents/hooks.json")
+CHECK_CONFIG_GLOBS = (".githooks/**", ".github/workflows/**", *hook_files())
 # @doc: knowledge/semantic/design/Learning.md#121-관문-검사기
 SOURCE_ENV = "PROJINIT_SOURCE_ROOT"
 
-_RULE_FOLDERS = (".claude/skills/", ".agents/skills/", ".claude/commands/")
+_RULE_FOLDERS = (*(f"{folder}/" for folder in skill_dirs()), ".claude/commands/")
 _CHECK_TABLES = ("check", "rules")
 _CODE_SPAN_RE = re.compile(r"(`+)(.+?)\1")
 _COMMAND_RE = re.compile(r"(?:<projinit>|(?<![\w<./-])projinit)((?: [a-z][a-z0-9-]*){1,2})")

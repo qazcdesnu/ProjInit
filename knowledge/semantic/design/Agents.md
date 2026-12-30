@@ -183,3 +183,24 @@ hook마다 출력은 다음과 같다.
 - 내는 곳: `check`(pre-commit hook 포함), `commit-msg` hook, 기록 명령 `task`, `event`, `issue`. [cli.main](../../../src/projinit/cli.py#main)이 하위 명령을 마친 뒤 표준 오류에 한 번만 낸다. 표준 출력을 건드리지 않아 `--json` 출력이 그대로이고, 종료 코드와 막음도 바뀌지 않는다. `status`는 따로 `지금 에이전트` 줄과 `--json`의 `current_agent`로 보인다([도움말과 상태 보기 설계 3.3절](Guide.md#33-projinit-status)).
 - 에이전트 hook(끝내기 전 검사, 편집 뒤 검사, 세션 시작) 안에서는 내지 않는다. 그 hook이 돌았다면 그 에이전트는 이미 목록에 있다.
 - 테스트는 이 저장소를 돌리는 에이전트의 환경 변수에 흔들리지 않게, 테스트 패키지가 시작할 때 네 변수를 지운다. 단위 테스트는 [tests/unit/test_agent_env.py](../../../tests/unit/test_agent_env.py)다.
+
+### 8.8 에이전트 어댑터 레지스트리 (M24-T4)
+
+에이전트마다 다른 경로·hook 형식·실행 프로토콜·환경 변수를 한곳([src/projinit/agents.py](../../../src/projinit/agents.py))에 모은다. 이전에는 `check_hooks.py`, `template.py`, `check_rules.py`, `check_template.py`, `agent_env.py`, `run_checks.py`, `session_context.py`, `init.py`에 에이전트별 사전과 분기가 흩어져 있어 새 에이전트를 더할 때마다 여러 파일을 함께 고쳐야 했다.
+
+- [AgentAdapter](../../../src/projinit/agents.py#AgentAdapter): 불변 dataclass로 한 에이전트의 설정과 도우미 메서드를 담는다.
+  - 식별과 표시: `name`, `display_name`, `env_vars`, `supports_team`
+  - 파일과 skill: `hook_file`, `skill_dir`, `skill_call`, `uses_shared_skills`, `extra_files`
+  - hook 생성과 해석: `hook_root`, `post_edit_matcher`, `hook_top_key`, `hook_flat_unmatched`, `hook_supports_status`, `hook_agent_arg_events`
+  - 실행 프로토콜: `json_on_ok`, `json_only_protocol`
+  - 메서드: `matcher_for`(이벤트별 matcher), `hook_command`(루트 이동과 `--agent` 인자를 붙인 명령 한 줄), `build_hooks`(정규 hook 목록에서 에이전트별 hook 표 생성), `wrap_hooks`(`hook_top_key`로 최상위 JSON 감싸기), `extract_hook_commands`(hook JSON에서 이벤트별 명령 목록 추출), `common_files`(그 에이전트의 공통 파일 목록).
+- [ADAPTERS](../../../src/projinit/agents.py#ADAPTERS): `claude`, `codex`, `antigravity` 순서로 등록한 레지스트리다(`config.AGENTS`와 같은 순서). 조회는 [get_adapter](../../../src/projinit/agents.py#get_adapter)가 한다.
+- 공통 파생 함수: [adapter_files](../../../src/projinit/agents.py#adapter_files)(에이전트별 공통 파일 목록), [hook_files](../../../src/projinit/agents.py#hook_files)(hook 파일 경로 → 에이전트 이름), [skill_dirs](../../../src/projinit/agents.py#skill_dirs)(중복을 뺀 skill 폴더 → 기본 호출 접두사).
+- 기존 모듈은 공개 이름과 출력 형식을 그대로 유지하면서 위 레지스트리에서 표와 분기를 유도한다.
+  - `check_hooks.py`: `CLAUDE_SETTINGS`, `CODEX_HOOKS`, `ANTIGRAVITY_HOOKS`, `ANTIGRAVITY_ENTRY`, `HOOK_ROOTS`, `HOOK_SPECS`의 matcher, `agent_hook_command`, `agent_hooks`, `hook_commands`를 어댑터로 만들고, `main`은 [check_agent_hooks](../../../src/projinit/check_hooks.py#check_agent_hooks)로 켠 에이전트를 순회해 검사한다. `HookCommands.for_agent`는 에이전트별 기대 명령을 돌려준다.
+  - `template.py`: `AGENT_FILES`, `HOOK_FILES`, `SKILL_DIRS`와 `render_common`의 hook 감싸기·공유 skill 판별·팀 hook 분기를 어댑터로 유도한다.
+  - `check_rules.py`: `CHECK_CONFIG_GLOBS`의 hook 파일과 `_RULE_FOLDERS`의 skill 폴더를 `hook_files()`, `skill_dirs()`에서 유도한다.
+  - `check_template.py`: skill 폴더 목록과 공유 skill 짝 검사를 `ADAPTERS`와 `skill_dirs()`에서 유도한다.
+  - `agent_env.py`: `AGENT_ENV`(Claude Code는 상속 가능성이 높아 마지막)와 `AGENT_NAMES`를 `ADAPTERS`에서 유도한다.
+  - `run_checks.py`, `session_context.py`, `init.py`: JSON 전용 프로토콜(`json_only_protocol`), 통과 시 JSON 출력(`json_on_ok`), 팀 지원 여부(`supports_team`)를 어댑터 속성으로 판별한다.
+- 단위 테스트는 [tests/unit/test_agents.py](../../../tests/unit/test_agents.py)다. [AgentAdapterRegistryTest](../../../tests/unit/test_agents.py#AgentAdapterRegistryTest)는 `ADAPTERS`가 `config.AGENTS`의 모든 에이전트를 순서대로 덮는지와 세 에이전트의 파일·skill 폴더·hook 명령·JSON 감싸기가 기존 기대와 같은지 보고, [MockAdapterTest](../../../tests/unit/test_agents.py#MockAdapterTest)는 가짜 어댑터를 등록했을 때 명령 생성·hook 표·파일 목록·hook 검사가 그대로 동작하는지 본다.

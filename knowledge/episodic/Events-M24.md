@@ -72,3 +72,17 @@
   - 날짜: 2026-12-30
   - 작업: M24-T7
   - 주체: 리드 → english
+- E394 반려: M24-T4 평가에서 check_hooks.py:288-289 미번역 한국어 f-string(test_messages 실패)이 확인되어 수정을 요청함
+  - 날짜: 2026-12-30
+  - 작업: M24-T4
+  - 주체: 리드 → metrics
+  - 반려 기준: 결함
+  - 고칠 점: check_hooks.py:288-289를 t(...)로 감싸고 src/projinit/lang/en.py에 영어 번역을 추가해 test_messages 통과
+- E395 보고: M24-T4 작업자가 check_hooks.py i18n t() 통일 및 en.py 갱신 후 test_messages 포함 43개 테스트 통과를 재보고함
+  - 날짜: 2026-12-30
+  - 작업: M24-T4
+  - 주체: metrics → 리드
+- E396 수락: 평가자 재검토 수락 권고에 따라 M24-T4(AgentAdapter 레지스트리 추상화)를 수락함
+  - 날짜: 2026-12-30
+  - 작업: M24-T4
+  - 주체: 리드 → metrics

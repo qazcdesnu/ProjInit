@@ -3,6 +3,36 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md), [M13 기록 명령과 가벼운 규칙](Done-M13.md), [M14 안전한 갱신](Done-M14.md), [M15 두 에이전트 같은 수준](Done-M15.md), [M16 추적과 어긋남, 기억 점검](Done-M16.md), [M17 긴 실행, 팀, Orca 결합](Done-M17.md), [M18 측정](Done-M18.md), [M19 배우는 고리와 개선 보고](Done-M19.md), [M20 처음 쓰는 경험과 도움말](Done-M20.md), [M21 언어를 고르는 템플릿](Done-M21.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## M24-T4 에이전트 어댑터 추상화: `claude`·`codex`·`antigravity`의 흩어진 분기를 `AgentAdapter` 레지스트리로 통합
+
+- 시작일: 2026-12-30
+- 완료일: 2026-12-30
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- claude·codex·antigravity의 흩어진 분기를 AgentAdapter 레지스트리(src/projinit/agents.py)로 통합한다.
+
+### 진행 기록
+- 2026-12-30: 작업을 시작했다.
+- 2026-12-30: 완료 절차의 `facts` 절차: 올리지 않음: 내부 어댑터 구조는 정본 설계 문서(Agents.md 8.8절)에만 반영
+- 2026-12-30: 완료 절차의 정본 병합: Agents.md 8.8절에 AgentAdapter 레지스트리와 양방향 포인터를 추가했다.
+
+### 결정 사항
+- 없음
+
+### 변경 파일
+- `knowledge/semantic/design/Agents.md`, `src/projinit/agents.py`, `src/projinit/check_hooks.py`, `src/projinit/template.py`, `src/projinit/check_rules.py`, `src/projinit/check_template.py`, `src/projinit/agent_env.py`, `src/projinit/run_checks.py`, `src/projinit/session_context.py`, `src/projinit/init.py`, `src/projinit/lang/en.py`, `tests/unit/test_agents.py`
+
+### 결과
+- claude·codex·antigravity 에이전트별 차이를 AgentAdapter 레지스트리(src/projinit/agents.py)로 통합하고 9개 모듈(check_hooks·template·check_rules·check_template·agent_env·run_checks·session_context·init)을 어댑터 기반으로 정리했다.
+- 다시 볼 문서 절: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘 ↔ src/projinit/check_hooks.py#HOOK_ROOTS: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘 ↔ src/projinit/check_hooks.py#HOOK_SPECS: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘 ↔ src/projinit/check_hooks.py#agent_hook_command: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘 ↔ src/projinit/check_hooks.py#agent_hooks: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Agents.md#86-antigravity-m23 ↔ src/projinit/check_hooks.py#ANTIGRAVITY_ENTRY: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Agents.md#86-antigravity-m23 ↔ src/projinit/check_hooks.py#ANTIGRAVITY_HOOKS: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Agents.md#86-antigravity-m23 ↔ src/projinit/check_hooks.py#check_antigravity_hooks: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Agents.md#86-antigravity-m23 ↔ src/projinit/run_checks.py#post_edit_response: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Agents.md#87-목록에-없는-에이전트-알리기-i78 ↔ src/projinit/agent_env.py#AGENT_ENV: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Agents.md#87-목록에-없는-에이전트-알리기-i78 ↔ src/projinit/agent_env.py#AGENT_NAMES: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#14-템플릿-일치-검사기 ↔ src/projinit/check_template.py#check_skills: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#16-세션-시작-안내 ↔ src/projinit/session_context.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/run_checks.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ tests/unit/test_report.py#ReportTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기 ↔ src/projinit/check_template.py#check_skills: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기 ↔ src/projinit/template.py#render_common: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#61-사건-기록-검사 ↔ tests/unit/test_events.py#EventsTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#8-강제-장치-검사기 ↔ src/projinit/check_hooks.py#ANTIGRAVITY_HOOKS: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#8-강제-장치-검사기 ↔ src/projinit/check_hooks.py#CLAUDE_SETTINGS: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#8-강제-장치-검사기 ↔ src/projinit/check_hooks.py#CODEX_HOOKS: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; … 외 39개
+
+### 검증
+- test_agents·test_antigravity·test_agent_env·test_check_hooks·test_template·test_check_template·test_init·test_run_checks·test_check_rules·test_messages·test_compat·test_system 등 282개 테스트 통과, check_docs·check_pointers 통과, 평가자 수락 권고(E396)
+
+
 ## M24-T7 평가자 반려 기준 정비(v1.2.0): 반려 기준을 다섯(완료 조건 미달, 결함, 요청 밖, 결정 충돌, 근거 없음)으로 정리하고 근거 없는 결함 반려 금지·새 결정 시 맡김 기록·간단 평가 규칙 일치·옛 기준 이름 하위 호환을 반영
 
 - 시작일: 2026-12-30
