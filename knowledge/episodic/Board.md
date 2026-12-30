@@ -9,7 +9,7 @@
 ## 공유 요약
 
 ### 지금 상태
-M24와 M22를 닫고 병합했다. v1.2.0(M25)을 릴리스했다. 이제 1.2.x에서 CI 시간과 사용성을 다루고, 안정된 뒤 M26(1.3.0)을 시작한다.
+v1.2.1(M27, 검사와 CI 개선)을 릴리스했다. 다음은 M28(1.2.2, 팀 안정화), M29(1.2.3, 팀 효율화)이고, 1.2.x가 안정된 뒤 M26(1.3.0)을 시작한다. 기준은 `knowledge/semantic/vision/Vision12x.md`다.
 
 이전: M20(처음 쓰는 경험과 도움말)을 닫고 0.14.0을 준비했다. 도움말 원본(`src/projinit/help/ko/`), `projinit help`·`status`, `guide` skill, 첫 작업의 설정 안내, 웹 시작 문장이 들어갔다. 설계는 `knowledge/semantic/design/Guide.md`, 릴리스 절차는 `knowledge/semantic/design/Package.md` 11절이다.
 
