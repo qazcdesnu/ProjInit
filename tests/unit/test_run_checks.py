@@ -77,7 +77,7 @@ class RunChecksTest(unittest.TestCase):
         summary = summarize([_PASS, _FAIL, CheckResult("uv run pytest", 1, "boom\n")])
         self.assertIn("고치는 법: 줄마다 적힌 대로 문서 링크나 @doc 포인터를 고친다.", summary)
         self.assertIn("[uv run pytest] 실패 (종료 코드 1)\nboom\n고치는 법: 출력을 보고 코드나 테스트를 고친다.", summary)
-        self.assertTrue(summary.endswith('Claude에게 "검사 실패를 고쳐 줘"라고 맡길 수 있다.'))
+        self.assertTrue(summary.endswith('에이전트에게 "검사 실패를 고쳐 줘"라고 맡길 수 있다.'))
         self.assertEqual(summarize([_PASS]), "")
 
     def test_summary_points_to_the_checks_topic_once_with_the_command_of_the_project(self) -> None:

@@ -435,7 +435,7 @@ class EnglishRecordsTest(_EnglishProject):
     def test_review_queue_items(self) -> None:
         self.write("knowledge/prospective/ReviewQueue.md", _REVIEWS)
         self.assertEqual(self.problems(), [])
-        self.assertEqual(approved_candidates(self.project, "M0-T2: change a rule\n\nRule candidate: R3, R1\n"), (["R3"], [approved_candidates(self.project, "x\n\nRule candidate: R1\n")[1][0]]))
+        self.assertEqual(approved_candidates(self.project, "M1-T1: change a rule\n\nRule candidate: R3, R1\n"), (["R3"], [approved_candidates(self.project, "x\n\nRule candidate: R1\n")[1][0]]))
         self.assertIsNone(candidate_re().search("규칙 후보: R3"))
         self.write("knowledge/prospective/ReviewQueue.md", _REVIEWS.replace("Review: 2026-11-01 Decision", "Review: 2026-11-01 Approved").replace("  - Registered: 2026-10-31\n  - Provisional", "  - Provisional", 1))
         self.assertEqual(len(self.problems()), 2)

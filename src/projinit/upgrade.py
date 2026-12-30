@@ -23,7 +23,7 @@ from projinit.lang import t
 # @doc: knowledge/semantic/design/Language.md#98-메시지-표
 def next_step() -> str:
     """Return what to do after an upgrade: have the agent register it as a task and commit it."""
-    return t('바뀐 파일은 아직 커밋하지 않았습니다. Claude Code에서 "ProjInit 업데이트를 작업으로 등록해 커밋해 줘"라고 맡기세요(작업 관리 규칙 4.9절).')
+    return t('바뀐 파일은 아직 커밋하지 않았습니다. 코딩 에이전트에서 "ProjInit 업데이트를 작업으로 등록해 커밋해 줘"라고 맡기세요(작업 관리 규칙 4.9절).')
 
 
 INDEX_TEMPLATE = "knowledge/index.md"

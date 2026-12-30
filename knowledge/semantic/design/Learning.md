@@ -69,7 +69,7 @@
 | 보호 | `<!-- projinit: 보호 -->`가 붙은 절의 글이 바뀜 |
 | 분리 | 한 커밋이 규칙 문서와 그 규칙을 판정하는 검사 설정(git hook, CI, 에이전트 hook 설정, `projinit.toml`의 `[check]`)을 함께 바꿈 |
 
-- 보존과 보호는 커밋 메시지의 `규칙 후보: R<n>`이 사용자가 바꾸기로 한 검토 항목(`[x]`, 검토 결과 `변경`이나 `결정`)을 가리키면 통과한다. 사람의 승인을 거친 변경만 지우거나 보호 절을 바꿀 수 있게 하기 위해서다.
+- 보존과 보호는 커밋 메시지의 `규칙 후보: R<n>`이 사용자가 바꾸기로 한 검토 항목(`[x]`, 검토 결과 `변경`이나 `결정`)을 가리키면 통과한다. 후보는 끝난 커밋에서 한 번만 쓸 수 있고, `변경`이면 커밋 제목에 그 작업 ID가 있어야 한다. 사람의 승인을 거친 변경만 지우거나 보호 절을 바꿀 수 있게 하기 위해서다.
 - `projinit upgrade`가 만든 커밋은 관문을 건너뛴다. 공통 규칙의 변경은 ProjInit 쪽에서 이미 검토했기 때문이다.
 - ProjInit 저장소 자신은 `[rules]` 설정으로 검사 설정의 경로(`src/projinit/check*.py` 등)를 더한다.
 - **단계**: 커밋 메시지는 commit-msg 단계에만 있다. 그래서 크기와 분리는 pre-commit과 일괄 검사(Stop 포함)에서, 보존과 보호는 commit-msg에서 본다. commit-msg는 커밋 메시지 검사기 다음에 관문을 부른다. 같은 문제를 두 단계에서 겹쳐 막지 않게 하기 위해서다.
@@ -257,7 +257,7 @@ T2와 T3은 서로 기대지 않는다. T4는 T2의 신호 기록에 기댄다.
 - [preservation_problems](../../../src/projinit/check_rules.py#preservation_problems): 바뀐 규칙 문서의 옛 글에 있던 것 가운데 새 글들에도, 바뀌지 않은 규칙 문서들에도 없는 것마다 `규칙 문서에서 사라진 <종류>: '<값>'`을 옛 글의 위치로 낸다. 절 번호는 문서마다 본다. 다른 것은 규칙 문서 전체에서 보므로 글을 다른 규칙 문서로 옮기면 통과한다.
 - [protected_sections](../../../src/projinit/check_rules.py#protected_sections): 글의 보호된 절을 제목 줄 → (줄 번호, 절의 글)로 돌려준다.
 - [protection_problems](../../../src/projinit/check_rules.py#protection_problems): 옛 글의 보호된 절마다, 새 글에서 같은 제목 줄의 절을 찾아 글(줄 끝 공백과 끝의 빈 줄을 뗀 것)이 다르거나 없으면 `보호된 절이 바뀜: '<제목>'`. 표시를 지우는 것도 바뀜이다. 새로 표시를 붙이는 것은 막지 않는다.
-- [approved_candidates](../../../src/projinit/check_rules.py#approved_candidates): 커밋 메시지의 `규칙 후보` ID들을 스테이징한 검토 대기 목록(없으면 작업 트리의 것)에서 찾아, (결정된 ID, 그렇지 않은 ID의 문제 문장)을 돌려준다. 결정된 항목은 `[x]`이고 `검토` 필드가 `<날짜> 변경, …`이나 `<날짜> 결정`인 항목이다.
+- [approved_candidates](../../../src/projinit/check_rules.py#approved_candidates): 커밋 메시지의 `규칙 후보` ID들을 스테이징한 검토 대기 목록(없으면 작업 트리의 것)에서 찾아, (결정된 ID, 그렇지 않은 ID의 문제 문장)을 돌려준다. 결정된 항목은 `[x]`이고 `검토` 필드가 `<날짜> 변경, <작업 ID>`나 `<날짜> 결정`인 항목이다. 이미 끝난(`(진행 중)`이 없는) 지난 커밋의 `규칙 후보` 줄에서 쓴 후보는 다시 쓸 수 없고(되돌린 커밋, 커밋 기준점 앞의 커밋, 규칙을 더 바꾸며 amend하는 커밋에서 쓴 것도 센다. 새 후보로 승인을 받는다), `검토` 필드가 `<날짜> 변경, <작업 ID>`인 후보는 커밋 제목에 그 작업 ID가 있어야 승인한다.
 - [main](../../../src/projinit/check_rules.py#main): `--root`와 `--message-file`을 받는다. 메시지 파일이 없으면 크기와 분리를, 있으면(commit-msg) 보존과 보호를 본다. 보존·보호 문제가 있고 메시지가 결정된 규칙 후보를 가리키면 통과한다. 가리킨 후보가 결정되지 않았으면 그 문제도 낸다. 문제가 있으면 마지막에 `규칙 후보: R<n>`을 적으라는 안내 줄을 붙이고, commit-msg면 [check_fail_entries](../../../src/projinit/signals.py#check_fail_entries)로 `check-fail` 신호를 적는다(pre-commit과 Stop은 [run_checks.main](../../../src/projinit/run_checks.py#main)이 적는다). 규칙 문서가 바뀌지 않았으면 `check_rules: 통과 (규칙 문서 변경 없음)`이다.
 
 ### 12.2 이어 붙인 곳

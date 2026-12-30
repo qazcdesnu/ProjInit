@@ -64,7 +64,7 @@ PreToolUse hook 하나(`<projinit> team-guard`)가 도구 입력의 `agent_type`
 | 부르는 쪽 | Read·Grep·Glob | Edit·Write·NotebookEdit | Bash |
 | --- | --- | --- | --- |
 | 리드(`agent_type` 없음) | 모두 허용 | `lead_paths`만 | git 명령 허용. 그 밖은 규칙 |
-| 작업자 칸(`worker-<k>`) | 공통 읽기, 칸에 배정된 역할의 `paths`, `read` | 그 역할의 `paths`만. 배정된 역할이 없으면 막는다 | git 쓰기 명령(`commit`, `push`, `checkout`, `switch`, `reset`, `rebase`, `merge`, `stash`, `add`)을 막는다. 그 밖은 규칙 |
+| 작업자 칸(`worker-<k>`) | 공통 읽기, 칸에 배정된 역할의 `paths`, `read` | 그 역할의 `paths`만. 배정된 역할이 없으면 막는다 | git 쓰기 명령(`commit`, `push`, `checkout`, `switch`, `reset`, `rebase`, `merge`, `stash`, `add`, `restore`, `clean`, `cherry-pick`, `apply`, `am`, `mv`, `rm`, 지우거나 옮기는 `branch`, 만들거나 지우는 `tag`)을 막는다. 그 밖은 규칙 |
 | 평가자(`evaluator`) | 모두 허용(`private/` 포함, I72) | 막는다 | git 쓰기 명령을 막는다. 검사·테스트 실행은 허용 |
 | 작업자 칸·평가자가 아닌 서브에이전트 | 모두 허용 | 막는다 | 규칙 |
 | 빈 `agent_type` | 검사하지 않는다(내부 서브에이전트) | 검사하지 않는다 | 검사하지 않는다 |

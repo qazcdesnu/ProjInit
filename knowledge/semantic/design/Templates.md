@@ -158,7 +158,7 @@ projinit upgrade [--root <폴더>] [--dry-run]
   4. 설정의 옛 버전으로 [pending_migrations](../../../src/projinit/migrations.py#pending_migrations)가 고른 이전 항목을 차례로 적용한다. 이전이 바꾼 파일의 동작은 `이전`이다.
   5. 설정의 `version`을 실행 중인 버전으로 바꾸고, [refresh_actions](../../../src/projinit/init.py#refresh_actions)로 관리 파일을 다시 만든다. 그리고 알릴 것으로 `missing_index_lines`의 줄을 더한다(I50). 사용자 문서는 고치지 않는다.
 - [missing_index_lines](../../../src/projinit/upgrade.py#missing_index_lines): `Project`를 받아, 템플릿 인덱스(`knowledge/index.md`)의 표 줄 가운데 링크한 문서를 프로젝트 인덱스가 링크하지 않는 줄을 돌려준다. 링크 대상은 지식 저장소 기준 경로로 비교한다. 프로젝트 인덱스는 처음 만든 뒤 프로젝트 파일이라 갱신이 고치지 않으므로, 새 버전에 생긴 문서를 붙일 수 있게 줄을 그대로 알려 준다.
-- [next_step](../../../src/projinit/upgrade.py#next_step): 갱신을 마친 뒤 출력하는 다음 할 일. 바뀐 파일을 Claude Code에서 작업으로 등록해 커밋하게 하라는 안내다.
+- [next_step](../../../src/projinit/upgrade.py#next_step): 갱신을 마친 뒤 출력하는 다음 할 일. 바뀐 파일을 코딩 에이전트에서 작업으로 등록해 커밋하게 하라는 안내다.
 - [dry_run_note](../../../src/projinit/upgrade.py#dry_run_note): 미리 보기 뒤에 출력하는 안내. 아무것도 바꾸지 않았고, `--dry-run` 없이 실행하면 위대로 바뀐다는 것이다.
 - [main](../../../src/projinit/upgrade.py#main): 갱신하고 `upgrade: <옛 버전> → <새 버전>`(미리 보기면 끝에 `(미리 보기)`), 이전 항목(`이전: <id>`와 설명 줄), 파일마다 `<동작>: <경로>`, 알릴 것, 그리고 `next_step`이나 `dry_run_note`의 글을 출력한다. 오류는 `upgrade: <메시지>`로 출력하고 종료 코드 1로 끝난다. `projinit` 명령의 하위 명령 `upgrade`가 이 `main`을 부른다. 미리 보기가 아니면 쓰거나 병합한 파일을 적어 두어, 다음 커밋의 pre-commit이 그 파일을 다시 고쳤을 때 `upgrade-fix` 신호를 적게 한다([배우는 고리 설계 10.2절](Learning.md#102-신호를-적는-곳)).
 

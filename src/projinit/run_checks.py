@@ -219,7 +219,7 @@ def summarize(results: list[CheckResult], command: str = "projinit") -> str:
     if sections:
         sections += [
             t("검사기마다 무엇을 보고 어떻게 고치는지는 `{command} help checks`로 본다.", command=command),
-            t('사람이 커밋하다 막혔으면 Claude에게 "검사 실패를 고쳐 줘"라고 맡길 수 있다.'),
+            t('사람이 커밋하다 막혔으면 에이전트에게 "검사 실패를 고쳐 줘"라고 맡길 수 있다.'),
         ]
     return "\n\n".join(sections)
 
