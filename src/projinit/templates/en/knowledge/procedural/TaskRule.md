@@ -49,12 +49,13 @@ The states in these three documents must always match. The exception is a light 
 
 `{{projinit}} task start <task ID>` does steps 2 and 3 ([record commands](VerificationTools.md#19-record-commands)). If you cannot use the command, do them by hand.
 
-1. Make a [task branch](PullRequestRule.md#1-branches) (from the latest unmerged task branch or from `main`). If the [PR unit](PullRequestRule.md#6-pr-unit) is the milestone and the branch of that milestone exists, keep going on that branch. If you can push only to a branch the environment gave you (for example `claude/…` in a cloud session), do not make a new branch; work on that one ([branches in the PR rules](PullRequestRule.md#1-branches)).
+1. Make a [task branch](PullRequestRule.md#1-branches) (from the latest unmerged task branch or from `main`). If the [PR unit](PullRequestRule.md#6-pr-unit) is the milestone and the branch of that milestone exists, keep going on that branch. If you can push only to a branch the environment gave you (for example `claude/…` in a cloud session), do not make a new branch; work on that one.
 2. In the roadmap (or the issues), change the line from `[ ]` to `[~]`.
 3. Add an entry in the [5. Record format](#5-record-format) to [Ongoing](../episodic/Ongoing.md) and write the plan.
-   - Find and read the related material among the references named at session start and in the [reference list](../semantic/Reference.md "optional"), and write their paths as inline code on the `References` line ("None" if there are none, "local material" for local material with a sensitive name). Material can be deleted and records cannot be changed, so do not link it ([how to use in the material folder rules](MaterialRule.md#34-how-to-use)).
+   - Find and read the related material among the references named at session start and in the [reference list](../semantic/Reference.md "optional"), and write their paths as inline code on the `References` line ("None" if there are none, "local material" for local material with a sensitive name). Material can be deleted and records cannot be changed, so do not link it.
 4. Read the valid items of the [facts list](../semantic/Facts.md "optional"), and find past decisions and events related to this task with the `recall` skill ([4.16 Procedure skills](#416-procedure-skills)). Do not plan against a decision you found; if it must change, ask the user.
 5. If the detailed design document it rests on does not exist, write it first. For code work, make stubs of the symbols to build, and turn only the symbols that now have stubs into code pointer links. The steps are in the [code rules](CodeRule.md#1-documents-first-steps).
+6. If the agent you are is not in `agents` in `projinit.toml`, its skills and hooks are missing. Tell the user and suggest adding it (`projinit help agents`).
 
 ### 4.2 Progress
 
