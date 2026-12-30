@@ -3,7 +3,7 @@ name: team-review
 description: 리드·작업자 팀에서 리드가 작업자의 보고를 평가자에게 맡기고, 평가를 받아 수락하거나 반려한다. 작업자가 보고했을 때, 사용자가 /team-review로 부를 때 쓴다.
 ---
 
-리드가 작업자의 보고를 받아들이거나 돌려보낸다. 규칙은 knowledge/procedural/TeamRule.md의 "5. 평가", "6. 수락과 반려", "7. 커밋과 검사"다. 팀은 실험 기능이다. 설정과 hook, 역할 본문, 보고 형식이 1.x 안에서 바뀔 수 있고 1.0 호환성 약속에 들지 않는다.
+리드가 작업자의 보고를 받아들이거나 돌려보낸다. 규칙은 knowledge/procedural/TeamRule.md의 "5. 평가", "6. 수락과 반려", "7. 커밋과 검사"다. 혼자 할 때보다 비용이 약 2배 든다. 작고 순서가 정해진 일은 혼자가 낫다.
 
 1. 보고의 `결과`가 `막힘`이면 평가자에게 맡기지 않는다. 리드가 정할 수 있으면 정해 blackboard의 그 맡긴 일에 적고 `SendMessage`로 그 작업자를 잇는다. 사용자가 정할 것이면 질문 시점(knowledge/procedural/TaskRule.md "4.10 결정 미루기")대로 묻거나 미룬다.
 2. `완료`면 사건 기록에 작업자의 `보고` 사건(`<역할> → 리드`)을 적고(`events` skill), 평가자(`evaluator`)에게 맡긴다. 평가자가 이미 있으면 `SendMessage`로 잇고, 없으면 Agent 도구로 띄운다. 지시는 "blackboard의 `<작업 ID> → <역할>`에 대한 작업자 보고를 평가하라"와 보고 전문이다. 보고에 `자동 반려` 줄이 있으면 hook이 완료 조건 실패로 3번 되돌린 뒤 통과시킨 보고이므로 그 줄을 함께 넘긴다. `isolation`이 `worktree`면 작업자의 worktree 경로(`git worktree list`)도 함께 주고 그 worktree에서 보라고 한다.

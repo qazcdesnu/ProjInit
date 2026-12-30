@@ -207,15 +207,15 @@ uvx --from git+https://github.com/qazcdesnu/ProjInit@v<새 버전> projinit upgr
 
 1.0부터 다음은 1.x 안에서 깨지지 않는다.
 
-- `projinit.toml`의 설정 키와 뜻(`[feedback]` 포함)
-- `knowledge/`의 네 폴더와 공통 문서의 경로
-- 기록 형식: 작업 ID, 진행 중·완료 기록, 작업 기록 조각(`knowledge/episodic/tasks/<ID>.md`)과 `task fold`, 사건 기록, 사실·결정 목록
+- `projinit.toml`의 설정 키와 뜻(`[feedback]`, `[team]` 포함)
+- `knowledge/`의 네 폴더와 공통 문서의 경로(`Board.md` 포함, `TeamRule.md` 제외)
+- 기록 형식: 작업 ID, 진행 중·완료 기록, 작업 기록 조각(`knowledge/episodic/tasks/<ID>.md`)과 `task fold`, 사건 기록, 사실·결정 목록, blackboard(`Board.md`)의 맡긴 일 기본 형식
 - 포인터 문법: 문서에서 심볼로 가는 링크, `@doc:`, `@stub:`
-- 사람이 쓰는 명령, 기록 명령(`task`, `issue`, `event`, `fact`, `run`), hook이 부르는 명령(`check`, `commits`, `commit-msg`, `pr-order`, `context`)의 이름, 옵션, 종료 코드, `--json` 출력
+- 사람이 쓰는 명령(`team`, `init --team` 포함), 기록 명령(`task`, `issue`, `event`, `fact`, `run`), hook이 부르는 명령(`check`, `commits`, `commit-msg`, `pr-order`, `context`)의 이름, 옵션, 종료 코드, `--json` 출력
 - 갱신은 사용자 문서를 고치지 않고, 사용자가 고친 관리 파일을 잃지 않는다
 - 개선 보고는 기본 `off`이고, 자동으로 보내지 않으며, 보내기 전에 글 전체를 보여 준다
 
-약속하지 않는 것: 팀 기능, Orca 결합, 메시지와 도움말의 문장, 파이썬 함수와 모듈, 규칙 문서의 문장(경로와 절 번호는 지킨다).
+약속하지 않는 것: 팀의 내부 구현(역할 본문, 평가 방식, 보고 문구, 내부 팀 hook `team-board`·`team-guard`·`team-report`, `TeamRule.md`), Orca 결합, 메시지와 도움말의 문장, 파이썬 함수와 모듈, 규칙 문서의 문장(경로와 절 번호는 지킨다).
 
 약속한 이름을 바꿔야 하면 새 이름을 더하고 옛 이름은 1.x 내내 받는다. 설정은 `upgrade`가 새 이름으로 옮긴다. 지우는 것은 2.0에서만 한다. 공개 표면을 저장해 둔 목록과 테스트가 견주므로 실수로 사라지지 않는다. 자세한 것은 `projinit help upgrade`와 [호환성 약속 설계](knowledge/semantic/design/Compatibility.md)에 있다.
 
@@ -230,9 +230,9 @@ Claude Code 웹과 모바일 앱의 클라우드 세션에서도 그대로 쓴�
 - `private/`는 클라우드에 없다.
 - 팀은 저장소 하나로 연 세션에서만 돈다.
 
-## 팀으로 일하기 (실험 기능)
+## 팀으로 일하기
 
-> 팀은 **실험 기능**이라 1.x 호환성 약속에 들지 않는다. 동작과 설정이 바뀔 수 있다.
+> 기본은 꺼져 있으며 Claude Code에서만 쓴다. 혼자 할 때보다 비용이 약 2배 든다. 작고 순서가 정해진 일은 혼자가 낫다.
 
 Claude Code 세션 하나(리드)가 일을 나눠 서브에이전트(작업자)에게 맡기고, 평가 서브에이전트(평가자)가 작업자의 보고를 검토한 뒤 리드가 받아들여 커밋한다. Codex와 Antigravity는 혼자 일한다.
 

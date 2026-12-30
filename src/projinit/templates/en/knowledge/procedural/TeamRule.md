@@ -1,6 +1,6 @@
 # Team rules
 
-This document sets the rules of the lead and worker team: one Claude Code session (the lead) splits up work and hands it to subagents (workers), and the lead accepts reports that an evaluation subagent (the evaluator) has reviewed. It applies only when the team is turned on in the settings (`[team] enabled = true`). The team works only in Claude Code and is an **experimental feature**, so it is not part of the 1.0 compatibility promise. The full list of documents is in the [document index](../index.md).
+This document sets the rules of the lead and worker team: one Claude Code session (the lead) splits up work and hands it to subagents (workers), and the lead accepts reports that an evaluation subagent (the evaluator) has reviewed. It applies only when the team is turned on in the settings (`[team] enabled = true`), and works only in Claude Code. It costs about twice as much as working alone. Small or sequential tasks are better done alone. The full list of documents is in the [document index](../index.md).
 
 ## 1. Setup
 

@@ -319,14 +319,15 @@ v0.6.1까지는 작업자를 동시에 띄우는 장치(작업자 칸, 백그라
 - 웹 도구 호출도 세션의 권한 모드를 따르고, 세션에서 웹 도구를 쓸 수 없는 환경이면 작업자도 쓰지 못한다. 그때는 리드가 자료를 `참고`로 넘긴다.
 - 이미 팀을 켠 프로젝트는 갱신(`upgrade`, `init --refresh-common`)하면 역할 정의가 다시 만들어져 반영된다.
 
-## 16. 실험 기능, worktree 격리, 자동 반려 (M17-T4)
+## 16. 정식 편입, worktree 격리, 자동 반려 (M17-T4, M24-T6)
 
-[긴 실행과 병렬 작업 설계 5절](Parallel.md#5-팀-m17-t4)의 상세다. 팀을 실험 기능으로 알리고, 작업자를 git worktree에 격리하는 선택지와, 작업자가 끝낼 때 완료 조건이 실패하면 리드를 거치지 않고 되돌리는 자동 반려를 둔다.
+[긴 실행과 병렬 작업 설계 5절](Parallel.md#5-팀-m17-t4)의 상세와 v1.2.0 정식 편입(E380)이다. 작업자를 git worktree에 격리하는 선택지와, 작업자가 끝낼 때 완료 조건이 실패하면 리드를 거치지 않고 되돌리는 자동 반려를 두고, 팀을 1.x 호환성 약속에 편입하면서 실험 기능 알림을 비용 안내로 바꾼다.
 
-### 16.1 실험 기능
+### 16.1 정식 편입과 비용 안내
 
-- 팀은 실험 기능이다(S10). 1.0 호환성 약속에서 빠지므로 `[team]` 설정, 팀 hook, 역할 본문, 보고·평가 형식은 1.x 안에서 바뀔 수 있다.
-- 알리는 곳: `team` 명령의 출력 첫 줄([experimental_notice](../../../src/projinit/team.py#experimental_notice), `team on`과 값 없는 `team`이 모두 출력한다)과 팀 skill 셋(`team-setup`, `team-assign`, `team-review`)의 첫 문단. README와 팀 규칙은 리드가 고친다.
+- M17-T4에서는 팀을 실험 기능으로 두었으나, v1.2.0에서 정식 편입했다(E380, [호환성 약속 설계 2·3절](Compatibility.md#2-약속하는-것)). `[team]` 설정, `team` 명령과 옵션, `init --team`, `status --json`의 `team`, `Board.md` 경로와 맡긴 일 기본 형식은 1.x 호환성 약속에 든다. 역할 본문(`.claude/agents/*.md`), 평가 방식, 보고·평가 문구, 내부 팀 hook 명령(`team-board`, `team-guard`, `team-report`), `TeamRule.md` 문장은 계속 약속 밖에 두어 1.x 안에서 바뀔 수 있게 한다.
+- 기본 꺼짐과 Claude Code 전용 정책은 유지한다.
+- 비용 안내: `team` 명령의 출력 첫 줄([cost_notice](../../../src/projinit/team.py#cost_notice), `team on`과 값 없는 `team`이 모두 출력한다), 팀 skill 셋(`team-setup`, `team-assign`, `team-review`)의 첫 문단, 팀 규칙 문서, 도움말, README에서 "혼자 할 때보다 비용이 약 2배 든다. 작고 순서가 정해진 일은 혼자가 낫다."를 알린다.
 
 ### 16.2 worktree 격리
 
@@ -374,7 +375,7 @@ v0.6.1까지는 작업자를 동시에 띄우는 장치(작업자 칸, 백그라
 
 ### 16.4 구현
 
-- [experimental_notice](../../../src/projinit/team.py#experimental_notice): `team` 명령이 처음에 출력하는 실험 기능 알림. [main](../../../src/projinit/team.py#main)은 `team set --isolation`을 받고 지금 설정에 `isolation`을 출력하며, [render_team_section](../../../src/projinit/team.py#render_team_section)은 `isolation`을 적는다. 명령이 `[team]`을 다시 쓸 때 격리 설정을 잃지 않게 하기 위해서다.
+- [cost_notice](../../../src/projinit/team.py#cost_notice): `team` 명령이 처음에 출력하는 비용 안내. [main](../../../src/projinit/team.py#main)은 `team set --isolation`을 받고 지금 설정에 `isolation`을 출력하며, [render_team_section](../../../src/projinit/team.py#render_team_section)은 `isolation`을 적는다. 명령이 `[team]`을 다시 쓸 때 격리 설정을 잃지 않게 하기 위해서다.
 - [linked_worktrees](../../../src/projinit/guard.py#linked_worktrees): 이 저장소의 연결된 worktree 루트를 깊은 것부터 돌려준다. 프로젝트 루트 자신은 뺀다.
 - [locate](../../../src/projinit/guard.py#locate): 절대 경로 하나를 받아 그 경로를 담는 연결된 worktree와 그 기준 상대 경로를 돌려준다. `isolation = "worktree"`일 때만 worktree를 본다.
 - [agent_worktree](../../../src/projinit/guard.py#agent_worktree): hook 입력으로 그 작업자의 worktree를 돌려준다. 입력의 `cwd`, 그다음 범위 hook이 적은 기록 순서다.
@@ -387,7 +388,7 @@ v0.6.1까지는 작업자를 동시에 띄우는 장치(작업자 칸, 백그라
 - [WorktreeGuardTest](../../../tests/unit/test_guard.py#WorktreeGuardTest): 실제 `git worktree add`로 만든 `.claude/worktrees/` 아래 worktree에서 범위 판정, 작업자의 worktree 기억, `none`에서 지금과 같은 판정을 확인한다. [make_worktree](../../../tests/unit/test_guard.py#make_worktree)가 그 worktree를 만든다.
 - [AutoRejectTest](../../../tests/unit/test_report.py#AutoRejectTest): 완료 조건 실패로 세 번 되돌리고, 넘으면 표시 줄을 한 번 요구한 뒤 통과시키며, 통과하면 횟수를 지우고, 막힘과 완료 조건 없는 작업은 돌리지 않는 것을 확인한다.
 - [WorktreeReportTest](../../../tests/unit/test_report.py#WorktreeReportTest): worktree의 절대 경로로 적은 보고, 완료 조건이 worktree에서 도는 것, worktree에서 범위 밖 파일을 바꾸면 되돌리는 것을 확인한다.
-- [TeamSettingsTest](../../../tests/unit/test_team.py#TeamSettingsTest)의 `test_isolation_is_set_kept_and_shown`이 `team set --isolation`, 역할 명령 뒤에도 남는 격리 설정, 실험 기능 알림 출력을 확인한다.
+- [TeamSettingsTest](../../../tests/unit/test_team.py#TeamSettingsTest)의 `test_isolation_is_set_kept_and_shown`이 `team set --isolation`, 역할 명령 뒤에도 남는 격리 설정, 비용 안내 출력을 확인한다.
 
 ## 17. 시험하고 되돌린 평가 방식 (M18-T6)
 

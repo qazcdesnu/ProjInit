@@ -207,15 +207,15 @@ Then tell the agent: "Register the ProjInit upgrade as a task and commit it". Or
 
 From 1.0, these do not break within 1.x:
 
-- the settings keys in `projinit.toml` and their meaning, including `[feedback]`;
-- the four folders of `knowledge/` and the paths of the common documents;
-- the record formats: task IDs, ongoing and done records, task record pieces (`knowledge/episodic/tasks/<ID>.md`) and `task fold`, event records, and the facts list;
+- the settings keys in `projinit.toml` and their meaning, including `[feedback]` and `[team]`;
+- the four folders of `knowledge/` and the paths of the common documents (including `Board.md`, excluding `TeamRule.md`);
+- the record formats: task IDs, ongoing and done records, task record pieces (`knowledge/episodic/tasks/<ID>.md`) and `task fold`, event records, the facts list, and the basic assignment format of the blackboard (`Board.md`);
 - the pointer syntax: document-to-symbol links, `@doc:` and `@stub:`;
-- the names, options, exit codes and `--json` output of the commands people use, the record commands (`task`, `issue`, `event`, `fact`, `run`) and the commands hooks call (`check`, `commits`, `commit-msg`, `pr-order`, `context`);
+- the names, options, exit codes and `--json` output of the commands people use (including `team` and `init --team`), the record commands (`task`, `issue`, `event`, `fact`, `run`) and the commands hooks call (`check`, `commits`, `commit-msg`, `pr-order`, `context`);
 - upgrades do not change your documents and do not lose your edits to managed files;
 - feedback is `off` by default, never sent automatically, and always shown in full before sending.
 
-Not promised: the team feature, the Orca integration, the wording of messages and help, the Python functions and modules, and the wording of rule documents (their paths and section numbers are kept).
+Not promised: team internals (role bodies, evaluation method, report wording, internal team hooks `team-board`/`team-guard`/`team-report`, `TeamRule.md`), the Orca integration, the wording of messages and help, the Python functions and modules, and the wording of rule documents (their paths and section numbers are kept).
 
 If a promised name has to change, the new name is added and the old one keeps working through 1.x. `upgrade` moves settings to the new name. Removal happens only in 2.0. A test compares the public surface with a saved list, so nothing on it disappears by accident. Details: `projinit help upgrade` and the [compatibility design](knowledge/semantic/design/Compatibility.md).
 
@@ -230,9 +230,9 @@ Claude Code on the web and cloud sessions of the mobile app work as they are, be
 - `private/` is not in the cloud.
 - The team works only in a session opened with one repository.
 
-## Working as a team (experimental)
+## Working as a team
 
-> The team is an **experimental feature** and is not part of the 1.x compatibility promise. How it works and its settings may change.
+> Off by default and Claude Code only. It costs about twice as much as working alone. Small or sequential tasks are better done alone.
 
 One Claude Code session (the lead) splits the work and hands it to subagents (workers). An evaluator subagent reviews each worker's report before the lead accepts and commits it. Codex and Antigravity work alone.
 

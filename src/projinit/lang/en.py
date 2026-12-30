@@ -919,7 +919,7 @@ MESSAGES: dict[str, str] = {
     "작업자 칸: {slots}": "Worker slots: {slots}",
     "작업자를 같은 작업 트리(none)나 git worktree(worktree)에서 띄운다": "run workers in the same working tree (none) or in a git worktree (worktree)",
     "팀 설정을 쓰지 못함": "Could not write the team settings",
-    "팀은 실험 기능이다. 설정과 hook, 역할 본문, 보고 형식이 1.x 안에서 바뀔 수 있고 1.0 호환성 약속에 들지 않는다.": "The team is an experiment. Its settings, hooks, role bodies and report formats may change within 1.x, and it is not part of the 1.0 compatibility promise.",
+    "혼자 할 때보다 비용이 약 2배 든다. 작고 순서가 정해진 일은 혼자가 낫다.": "It costs about twice as much as working alone. Small or sequential tasks are better done alone.",
     "팀을 끄고 공통 파일을 다시 만든다": "turn the team off and make the common files again",
     "팀을 켜고 공통 파일을 다시 만든다": "turn the team on and make the common files again",
     "{relative}: 값이 없는 빈 자리: projinit": "{relative}: placeholder with no value: projinit",

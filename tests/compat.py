@@ -27,11 +27,11 @@ SURFACE_FILE = Path(__file__).parent / "unit" / "surface-1.0.json"
 # @doc: knowledge/semantic/design/Compatibility.md#4-공개-표면-목록과-검사
 ADD_COMMAND = "uv run python -m tests.compat --add"
 
-# Left out of the promise (E316): the team and the Orca integration.
-_TEAM_COMMANDS = ("team", "team-board", "team-guard", "team-report")
+# Left out of the promise (E316, E380): internal team hooks, team report/evaluation wording, TeamRule.md, and the Orca integration.
+_TEAM_HOOK_COMMANDS = ("team-board", "team-guard", "team-report")
 _ORCA_COMMANDS = ("worktree",)
-_LEFT_OUT_SETTINGS = ("team.", "integrations.")
-_LEFT_OUT_DOCS = ("TeamRule.md", "Board.md")
+_LEFT_OUT_SETTINGS = ("integrations.",)
+_LEFT_OUT_DOCS = ("TeamRule.md",)
 _RECORD_WORD_PREFIXES = ("section_", "field_", "kind_", "actor_", "reject_")
 _RECORD_WORDS = (
     "cancelled", "none", "not_yet", "no_issues", "in_progress_mark", "rule_candidate", "protect_mark", "pointer_check",
@@ -39,9 +39,9 @@ _RECORD_WORDS = (
     # Record fragments are a record format (E320): their title and their two states.
     "done", "fragment_title",
 )
-_TEAM_WORDS = (
-    "section_assignments", "section_shared", "section_report", "field_goal", "field_notes", "field_result", "field_changed",
-    "field_checks", "field_blockers", "field_worker", "field_verdict", "field_checked", "field_raise", "field_auto_reject",
+_LEFT_OUT_TEAM_WORDS = (
+    "section_report", "field_result", "field_changed", "field_checks", "field_blockers",
+    "field_worker", "field_verdict", "field_checked", "field_raise", "field_auto_reject",
 )
 
 
@@ -83,22 +83,20 @@ def _parser_entries(parser: argparse.ArgumentParser, prefix: str) -> Iterator[st
             position += 1
             names = [f"<{position}>"]
         for option in names:
-            if "team" in option:
-                continue
             yield f"{prefix} {option}"
             for choice in action.choices or ():
                 yield f"{prefix} {option}={choice}"
 
 
 def command_surface() -> list[str]:
-    """Return the subcommands, their kinds and every option and choice, leaving out the team and Orca commands.
+    """Return the subcommands, their kinds and every option and choice, leaving out internal team hooks and Orca commands.
 
     @doc: knowledge/semantic/design/Compatibility.md#4-공개-표면-목록과-검사
     """
     kinds = {command.name: command.kind for command in guide.COMMANDS}
     entries: list[str] = []
     for name in cli._SUBCOMMANDS:
-        if name in _TEAM_COMMANDS + _ORCA_COMMANDS:
+        if name in _TEAM_HOOK_COMMANDS + _ORCA_COMMANDS:
             continue
         entries.append(f"{name} [{kinds.get(name, '?')}]")
         parser = _capture_parser(name)
@@ -108,7 +106,7 @@ def command_surface() -> list[str]:
 
 
 def settings_surface() -> list[str]:
-    """Return the settings keys, leaving out the team and integration tables.
+    """Return the settings keys, leaving out the integration tables.
 
     @doc: knowledge/semantic/design/Compatibility.md#4-공개-표면-목록과-검사
     """
@@ -142,7 +140,7 @@ def record_surface() -> list[str]:
             table = lang.words()
         for field in dataclasses.fields(table):
             name = field.name
-            if name in _TEAM_WORDS or not (name.startswith(_RECORD_WORD_PREFIXES) or name in _RECORD_WORDS):
+            if name in _LEFT_OUT_TEAM_WORDS or not (name.startswith(_RECORD_WORD_PREFIXES) or name in _RECORD_WORDS):
                 continue
             value = getattr(table, name)
             for item in value if isinstance(value, tuple) else (value,):
@@ -216,8 +214,7 @@ def json_surface() -> list[str]:
                     pass
             text = out.getvalue().strip()
             entries.update(_json_entries(json.loads(text), name, 3) if text else [f"{name}: no output"])
-    # The team line of the status is the team feature, left out of the promise.
-    return sorted(entry for entry in entries if not entry.startswith("status.team"))
+    return sorted(entries)
 
 
 def current_surface() -> dict[str, list[str]]:
