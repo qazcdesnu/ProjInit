@@ -6,17 +6,19 @@
 import os
 from collections.abc import Mapping
 
+from projinit.agents import ADAPTERS
 from projinit.config import AGENTS, Config
 from projinit.lang import t
 
 # @doc: knowledge/semantic/design/Agents.md#87-목록에-없는-에이전트-알리기-i78
-AGENT_ENV = (
-    ("codex", ("CODEX_THREAD_ID",)),
-    ("antigravity", ("ANTIGRAVITY_AGENT", "ANTIGRAVITY_CONVERSATION_ID")),
-    ("claude", ("CLAUDECODE",)),
+# Claude Code's variable is most often inherited by an agent started from its terminal, so check it last.
+AGENT_ENV = tuple(
+    (name, adapter.env_vars)
+    for name, adapter in sorted(ADAPTERS.items(), key=lambda item: item[0] == "claude")
+    if adapter.env_vars
 )
 # @doc: knowledge/semantic/design/Agents.md#87-목록에-없는-에이전트-알리기-i78
-AGENT_NAMES = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}
+AGENT_NAMES = {name: adapter.display_name for name, adapter in ADAPTERS.items()}
 
 
 def current_agent(environ: Mapping[str, str] | None = None) -> str | None:

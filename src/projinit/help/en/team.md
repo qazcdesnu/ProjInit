@@ -5,9 +5,8 @@ Several agents split the work and an evaluator reviews it. It costs about twice 
 ## When to use
 
 - Use it when the milestone is big and can be split into tasks that do not depend on each other.
-- For a small milestone, working alone is better. On tasks one agent finishes alone in a few minutes, the quality was the same and the team cost 1.9 to 2.6 times as much.
-- Only in Claude Code. Codex works alone.
-- The team is an experimental feature. How it works and its settings may change.
+- It costs about twice as much as working alone. Small or sequential tasks are better done alone. On tasks one agent finishes alone in a few minutes, the quality was the same and the team cost 1.9 to 2.6 times as much.
+- Only in Claude Code. Codex and Antigravity work alone.
 
 The team works like this.
 

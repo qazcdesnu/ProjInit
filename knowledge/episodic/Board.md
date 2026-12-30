@@ -9,7 +9,7 @@
 ## 공유 요약
 
 ### 지금 상태
-M21(한국어·영어)을 v0.15.0으로 냈고 M22(v1.0)를 시작했다. v1.0 완료 기준 점검 결과는 knowledge/semantic/vision/V1Readiness.md에 있다.
+M24(검사·CI 속도와 구조 정비)를 닫았다(I79, M24-T1~T7). `m24-speed-and-polish` 브랜치의 PR 병합을 기다린다.
 
 이전: M20(처음 쓰는 경험과 도움말)을 닫고 0.14.0을 준비했다. 도움말 원본(`src/projinit/help/ko/`), `projinit help`·`status`, `guide` skill, 첫 작업의 설정 안내, 웹 시작 문장이 들어갔다. 설계는 `knowledge/semantic/design/Guide.md`, 릴리스 절차는 `knowledge/semantic/design/Package.md` 11절이다.
 

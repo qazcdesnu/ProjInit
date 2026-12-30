@@ -26,11 +26,35 @@ class SurfaceTest(unittest.TestCase):
         self.assertTrue(self.listed, compat.SURFACE_FILE)
         self.assertEqual(compat.compare(self.listed, self.current), [])
 
-    def test_team_and_orca_are_left_out(self) -> None:
+    def test_team_public_surface_is_kept_and_internals_and_orca_are_left_out(self) -> None:
         entries = [entry for values in self.listed.values() for entry in values]
-        for word in ("team", "orca", "worktree", "TeamRule", "Board.md", "integrations."):
-            with self.subTest(word=word):
+        for word in ("orca", "TeamRule", "integrations.", "team-board", "team-guard", "team-report"):
+            with self.subTest(left_out=word):
                 self.assertEqual([entry for entry in entries if word in entry.lower() or word in entry], [])
+        self.assertEqual([entry for entry in self.listed["commands"] if entry.startswith("worktree ")], [])
+        for word in ("section_report", "field_result", "field_changed", "field_checks", "field_blockers", "field_worker", "field_verdict", "field_checked", "field_raise", "field_auto_reject"):
+            with self.subTest(left_out_record=word):
+                self.assertEqual([entry for entry in self.listed["records"] if f" {word}:" in entry], [])
+        for kind, expected in (
+            ("settings", "team.enabled"),
+            ("settings", "team.slots"),
+            ("settings", "team.isolation"),
+            ("commands", "team [human]"),
+            ("commands", "team on"),
+            ("commands", "team role add --paths"),
+            ("commands", "init --team"),
+            ("folders", "knowledge/episodic/Board.md"),
+            ("records", "ko section_assignments: 맡긴 일"),
+            ("records", "en section_assignments: Assignments"),
+            ("records", "ko section_shared: 공유 요약"),
+            ("records", "ko field_goal: 목표"),
+            ("records", "ko field_notes: 참고"),
+            ("json", "status.team.enabled: boolean"),
+            ("json", "status.team.roles: number"),
+            ("json", "status.team.slots: number"),
+        ):
+            with self.subTest(promised=expected):
+                self.assertIn(expected, self.listed[kind])
 
     def test_the_list_covers_every_promised_kind(self) -> None:
         self.assertEqual(set(self.listed), {"settings", "folders", "records", "pointers", "commands", "json"})

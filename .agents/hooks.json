@@ -1,0 +1,30 @@
+{
+  "projinit": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && uv run projinit context --agent antigravity",
+        "timeout": 120
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$(git rev-parse --show-toplevel)\" && uv run projinit check --hook post-edit --agent antigravity",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && uv run projinit check --hook stop --agent antigravity",
+        "timeout": 180
+      }
+    ]
+  }
+}

@@ -240,8 +240,8 @@ Rule documents set what to keep to; skills set the steps to do that work. Puttin
 | `recall` | Finds past decisions and events and reads the original text | When starting a task, when a past decision is needed, when checking whether a report conflicts with an earlier decision | [4.1](#41-start), [memory search in the verification tools](VerificationTools.md#17-memory-search) |
 
 - When one of the times above comes, the agent uses the skill on its own; the user calls it with `/<name>` in Claude Code and `$<name>` in Codex.
-- A skill is `.claude/skills/<name>/SKILL.md` (`.agents/skills/` in Codex). Its frontmatter holds `name` (the folder name, lowercase letters, digits and `-`, up to 64 characters) and `description` (what and when, up to 1024 characters), and its body holds the steps and the rule sections (the Agent Skills standard). If both agents are used, each skill exists under the same name with the same body.
-- The skills in the table are common files, so change them only in the ProjInit template. Project-specific procedures can be made in the same format.
+- A skill is `.claude/skills/<name>/SKILL.md` (`.agents/skills/` in Codex). Its frontmatter holds `name` (the folder name, lowercase letters, digits and `-`, up to 64 characters) and `description` (what and when, up to 1024 characters), and its body holds the steps and the rule sections (the Agent Skills standard). A skill in both folders has the same body.
+- The skills in the table are common files, so change them only in the ProjInit template. Project-specific procedures can be made in the same format and may be in one folder only.
 
 ### 4.17 Feedback
 
@@ -418,7 +418,7 @@ An event record (`knowledge/episodic/Events-M<n>.md`) may be absent. If it exist
 - An event line is an unindented `- E<n> <kind>: <summary>`. The kind is one of `User request`, `User decision`, `Assigned`, `Report`, `Accepted`, `Rejected`, `Raised to user` and `Told user`.
 - Event numbers go up in order from 1 across all event records with no gaps, and within one document they are in rising order.
 - It must have `Date` (`YYYY-MM-DD`), `Task` (a task ID in the roadmap or the issues) and `Parties` (`<who> → <to whom>`). `Basis` (links) may be added. For an event where the user decided against a rule or a rule was bypassed, write `Rule` (the rule item ID `<rule document name>#<section number>`, for example `TaskRule#4.10`). It is a basis for picking rule candidates.
-- `Rejected` must have `Reject reason` and `To fix`. The reject reason is one of `Report conflict` (conflicts with another report), `Too specific` (more than the request), `Too broad` (wider than the request), `Decision conflict` (conflicts with an earlier decision), `No basis` (no check results or changed files) and `Done-when unmet`.
+- `Rejected` must have `Reject reason` and `To fix`. The reject reason is one of `Done-when unmet`, `Defect` (wrong behavior), `Out of scope` (not asked for), `Decision conflict` (conflicts with a decision or accepted report) and `No basis` (no basis or rerun differs).
 - The document is named `Events-M<n>.md`, and milestone n must be in the roadmap.
 - A new event that was not in the last commit (`HEAD`) must be in the event record chosen as in [4.14](#414-event-records).
 - An event that was in `HEAD` must have every line as it was in the same document (compared as in [6.5](#65-record-keeping-check)).

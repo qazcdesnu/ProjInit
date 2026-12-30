@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import TypeVar
 
 from projinit import lang
+from projinit.agents import ADAPTERS
 from projinit.config import AGENTS, CONFIG_FILE, FEEDBACK_MODES, Config, ConfigError, Project, load_project, report_config_error
 from projinit.signals import note_upgrade
 from projinit.managed import Question, git_env, add_questions, is_fixed, managed_texts, merge_texts, read_base, remove_base, write_base, written_by_projinit
@@ -408,7 +409,7 @@ def set_agents(root: Path, agents: tuple[str, ...]) -> tuple[str, ...]:
     chosen = tuple(agent for agent in AGENTS if agent in agents)
     project = load_project(root)
     team = project.config.team
-    if team is not None and team.enabled and "claude" not in chosen:
+    if team is not None and team.enabled and not any(ADAPTERS[agent].supports_team for agent in chosen):
         raise InitError(t("팀은 Claude Code에서만 쓴다: 팀을 끄거나 --agent claude를 함께 준다"))
     path = project.root / CONFIG_FILE
     lines = path.read_text(encoding="utf-8").splitlines()
@@ -504,7 +505,7 @@ def main(argv: list[str] | None = None) -> int:
             raise InitError(t("--dry-run은 --refresh-common과 함께 쓴다"))
         else:
             agents = tuple(args.agents or ("claude",))
-            if args.team and "claude" not in agents:
+            if args.team and not any(ADAPTERS[agent].supports_team for agent in agents):
                 raise InitError(t("팀은 Claude Code에서만 쓴다: --agent claude가 있어야 함"))
             language = args.language or lang.detect()
             created = init_project(args.root, args.repository, agents, language)
@@ -524,8 +525,9 @@ def main(argv: list[str] | None = None) -> int:
 
             print(upgrade_pr_hint())
             hints = {"claude": start_hint, "codex": codex_start_hint, "antigravity": antigravity_start_hint}
-            for agent in [agent for agent in AGENTS if agent in agents] or ["claude"]:
-                print(hints[agent]())
+            for agent in [agent for agent in ADAPTERS if agent in agents] or ["claude"]:
+                if agent in hints:
+                    print(hints[agent]())
     except ConfigError as error:
         return report_config_error(error)
     except (InitError, TemplateError) as error:

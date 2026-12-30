@@ -7,6 +7,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 permissions:
   contents: read
   pull-requests: read
@@ -19,6 +23,8 @@ jobs:
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
       - name: git hook 경로 설정 (강제 장치 검사기용)
         run: git config core.hooksPath .githooks
       - name: 일괄 검사 (문서, 포인터, 작업 관리, 강제 장치, 커밋 이력, 테스트)

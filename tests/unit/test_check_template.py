@@ -3,10 +3,12 @@
 @doc: knowledge/semantic/design/Checkers.md#5-테스트
 """
 
+import io
+from contextlib import redirect_stdout
 from pathlib import Path
 
 from tests.support import RepoTestCase
-from projinit.check_template import check_common_files, check_skills, check_version, user_modified
+from projinit.check_template import check_common_files, check_skills, check_version, main, user_modified
 from projinit.config import load_project
 from projinit.init import init_project, package_version, refresh_common
 
@@ -91,17 +93,36 @@ class CheckTemplateTest(RepoTestCase):
             ],
         )
 
-    def test_claude_skills_have_matching_codex_skills_when_both_agents_are_on(self) -> None:
-        self.write(".claude/skills/deploy/SKILL.md", "---\nname: deploy\ndescription: 배포. /deploy로 부른다.\n---\n\n단계.\n")
-        self.assertEqual(self.skill_messages(), [])
+    def add_codex(self) -> None:
         config = self.root / "projinit.toml"
         config.write_text(config.read_text(encoding="utf-8").replace('agents = ["claude"]', 'agents = ["claude", "codex"]'), encoding="utf-8")
         refresh_common(load_project(self.root))
-        self.assertEqual(self.skill_messages(), [(".claude/skills/deploy/SKILL.md", "같은 이름의 Codex skill 없음: .agents/skills/deploy/SKILL.md")])
+
+    def test_project_skills_may_live_in_one_folder_but_must_match_in_both(self) -> None:
+        self.add_codex()
+        self.write(".claude/skills/deploy/SKILL.md", "---\nname: deploy\ndescription: 배포. /deploy로 부른다.\n---\n\n단계.\n")
+        self.assertEqual(self.skill_messages(), [])
+        self.write(".agents/skills/release/SKILL.md", "---\nname: release\ndescription: 릴리스.\n---\n\n단계.\n")
+        self.assertEqual(self.skill_messages(), [])
         self.write(".agents/skills/deploy/SKILL.md", "---\nname: deploy\ndescription: 배포. $deploy로 부른다.\n---\n\n다른 단계.\n")
         self.assertEqual(self.skill_messages(), [(".agents/skills/deploy/SKILL.md", "본문이 Claude Code skill과 다름: .claude/skills/deploy/SKILL.md")])
         self.write(".agents/skills/deploy/SKILL.md", "---\nname: deploy\ndescription: 배포. $deploy로 부른다.\n---\n\n단계.\n")
         self.assertEqual(self.skill_messages(), [])
+
+    def test_common_skills_must_be_in_both_folders(self) -> None:
+        self.add_codex()
+        for folder in (".claude/skills", ".agents/skills"):
+            path = self.root / folder / "recall/SKILL.md"
+            text = path.read_text(encoding="utf-8")
+            path.unlink()
+            path.parent.rmdir()
+            with self.subTest(missing=folder), redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(main(["--root", str(self.root)]), 1)
+                self.assertIn("공통 파일 없음", output.getvalue())
+                self.assertIn(f"{folder}/recall/SKILL.md", output.getvalue())
+            self.write(f"{folder}/recall/SKILL.md", text)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(main(["--root", str(self.root)]), 0)
 
     def test_team_skills_need_no_codex_twin(self) -> None:
         config = self.root / "projinit.toml"

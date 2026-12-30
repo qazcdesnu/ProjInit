@@ -8,7 +8,8 @@ import re
 from pathlib import Path
 
 from projinit import lang
-from projinit.check_hooks import ANTIGRAVITY_ENTRY, agent_hooks, projinit_command
+from projinit.agents import ADAPTERS, adapter_files, get_adapter, hook_files, skill_dirs
+from projinit.check_hooks import agent_hooks, projinit_command
 from projinit.orca import ORCA_YAML, WORKTREE_INCLUDE, orca_yaml, worktree_include
 from projinit.config import AGENTS, Config, Project, slot_names
 from projinit.team import EVALUATOR, shared_read
@@ -46,48 +47,20 @@ COMMON_FILES = (
     ".github/pull_request_template.md",
 )
 # @doc: knowledge/semantic/design/Templates.md#8-구현
-AGENT_FILES = {
-    "claude": (
-        "CLAUDE.md",
-        ".claude/settings.json",
-        ".claude/skills/start/SKILL.md",
-        ".claude/skills/workflow/SKILL.md",
-        ".claude/skills/review/SKILL.md",
-        ".claude/skills/facts/SKILL.md",
-        ".claude/skills/events/SKILL.md",
-        ".claude/skills/recall/SKILL.md",
-        ".claude/skills/team-setup/SKILL.md",
-        ".claude/skills/feedback/SKILL.md",
-        ".claude/skills/guide/SKILL.md",
-    ),
-    "codex": (
-        ".codex/hooks.json",
-        ".agents/skills/start/SKILL.md",
-        ".agents/skills/start/agents/openai.yaml",
-        ".agents/skills/workflow/SKILL.md",
-        ".agents/skills/review/SKILL.md",
-        ".agents/skills/facts/SKILL.md",
-        ".agents/skills/events/SKILL.md",
-        ".agents/skills/recall/SKILL.md",
-        ".agents/skills/feedback/SKILL.md",
-        ".agents/skills/guide/SKILL.md",
-    ),
-}
-# Antigravity reads the same skill folder as Codex; with both on, the folder is made once.
-AGENT_FILES["antigravity"] = (".agents/hooks.json",) + tuple(relative for relative in AGENT_FILES["codex"] if relative.startswith(".agents/skills/"))
+AGENT_FILES = {name: adapter_files(adapter) for name, adapter in ADAPTERS.items()}
 
 
 # @doc: knowledge/semantic/design/Templates.md#8-구현
 RETIRED_FILES = (".claude/commands/start.md", ".claude/commands/workflow.md", ".claude/commands/review.md")
 # @doc: knowledge/semantic/design/Templates.md#8-구현
-SKILL_DIRS = {".claude/skills": "/", ".agents/skills": "$"}
+SKILL_DIRS = skill_dirs()
 # @doc: knowledge/semantic/design/Templates.md#8-구현
 CLAUDE_SKILL_FIELDS = {
     "start": ("disable-model-invocation: true",),
     "workflow": ('argument-hint: "[--pr-unit task|milestone] [--questions now|batch] [--upgrade-pr on|off]"',),
 }
 # @doc: knowledge/semantic/design/Templates.md#8-구현
-HOOK_FILES = {".claude/settings.json": "claude", ".codex/hooks.json": "codex", ".agents/hooks.json": "antigravity"}
+HOOK_FILES = hook_files()
 # @doc: knowledge/semantic/design/Templates.md#8-구현
 ORCA_FILES = (ORCA_YAML, WORKTREE_INCLUDE)
 # @doc: knowledge/semantic/design/Templates.md#8-구현
@@ -253,13 +226,14 @@ def render_common(relative: str, config: Config, values: dict[str, str]) -> str:
     skill = skill_source(relative)
     if skill is not None:
         source, call = skill
-        claude = relative.startswith(".claude/")
-        if claude:
-            text = render(source, {**values, "call": call})
-        else:
+        shared = any(adapter.uses_shared_skills and relative.startswith(f"{adapter.skill_dir}/") for adapter in ADAPTERS.values())
+        if shared:
             # Codex and Antigravity share .agents/skills and either may be added later, so it names both calls (E361).
             text = _shared_calls(render(source, {**values, "call": _CALL_MARK}))
+        else:
+            text = render(source, {**values, "call": call})
         name = source.split("/")[1]
+        claude = relative.startswith(f"{ADAPTERS['claude'].skill_dir}/")
         extra = CLAUDE_SKILL_FIELDS.get(name, ()) if claude else ()
         if extra:
             head, _, body = text[4:].partition("\n---\n")
@@ -271,15 +245,14 @@ def render_common(relative: str, config: Config, values: dict[str, str]) -> str:
         return orca_yaml(values["projinit"])
     if relative == WORKTREE_INCLUDE:
         return worktree_include()
-    agent = HOOK_FILES.get(relative)
+    agent = HOOK_FILES.get(relative) or hook_files().get(relative)
     if agent is not None:
         if "projinit" not in values:
             raise TemplateError(t("{relative}: 값이 없는 빈 자리: projinit", relative=relative))
-        hooks = agent_hooks(agent, values["projinit"])
-        # Antigravity names each hook definition at the top; Claude Code and Codex keep a hooks table.
-        table = {ANTIGRAVITY_ENTRY: hooks} if agent == "antigravity" else {"hooks": hooks}
+        adapter = get_adapter(agent)
+        table = adapter.wrap_hooks(agent_hooks(agent, values["projinit"]))
         text = json.dumps(table, ensure_ascii=False, indent=2) + "\n"
-        if agent == "claude" and config.team.enabled:
+        if adapter.supports_team and config.team.enabled:
             text = with_team_hooks(text, values["projinit"])
         return text
     return render(relative, values)

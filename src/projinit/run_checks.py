@@ -7,6 +7,8 @@
 
 import argparse
 import contextlib
+import importlib
+import io
 import json
 import re
 import os
@@ -15,10 +17,12 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from dataclasses import dataclass
 from pathlib import Path
 
+from projinit import lang
+from projinit.agents import get_adapter
 from projinit.check_rules import SOURCE_ENV
 from projinit.check_tasks import BASE_ENV, ROADMAP_DOC, RUN_LOG_DOC, parse_roadmap, parse_run_log, run_tasks
 from projinit.config import AGENTS, ConfigError, Project, load_project, report_config_error
@@ -26,7 +30,7 @@ from projinit.help import run_command
 from projinit.lang import MessageTable, t, words
 from projinit.report import running_agents
 from projinit.signals import check_fail_entries, report_signals, upgrade_fix_entries
-from projinit.system import shell_arguments, utf8_env
+from projinit.system import shell_arguments
 
 # @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
 # @doc: knowledge/semantic/design/Learning.md#122-이어-붙인-곳
@@ -75,16 +79,33 @@ class HookResponse:
     stderr: str = ""
 
 
+@contextmanager
+def _with_env(env: Mapping[str, str]) -> Iterator[None]:
+    if env is os.environ:
+        yield
+        return
+    saved = os.environ.copy()
+    os.environ.clear()
+    os.environ.update(env)
+    try:
+        yield
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+
+
 def _run_checker(name: str, module: str, root: Path, env: Mapping[str, str]) -> CheckResult:
-    completed = subprocess.run(
-        [sys.executable, "-m", module, "--root", str(root)],
-        cwd=root,
-        capture_output=True,
-        encoding="utf-8",
-        errors="replace",
-        env=utf8_env(env),
-    )
-    return CheckResult(name, completed.returncode, completed.stdout + completed.stderr)
+    output = io.StringIO()
+    before_lang = lang._current
+    try:
+        with _with_env(env), redirect_stdout(output), redirect_stderr(output):
+            try:
+                code = importlib.import_module(module).main(["--root", str(root)])
+            except SystemExit as exit_:
+                code = exit_.code if isinstance(exit_.code, int) else 1
+    finally:
+        lang.use(before_lang)
+    return CheckResult(name, code, output.getvalue())
 
 
 def run_all(project: Project, commands: bool = True) -> list[CheckResult]:
@@ -198,7 +219,7 @@ def summarize(results: list[CheckResult], command: str = "projinit") -> str:
     if sections:
         sections += [
             t("검사기마다 무엇을 보고 어떻게 고치는지는 `{command} help checks`로 본다.", command=command),
-            t('사람이 커밋하다 막혔으면 Claude에게 "검사 실패를 고쳐 줘"라고 맡길 수 있다.'),
+            t('사람이 커밋하다 막혔으면 에이전트에게 "검사 실패를 고쳐 줘"라고 맡길 수 있다.'),
         ]
     return "\n\n".join(sections)
 
@@ -269,10 +290,11 @@ def post_edit_response(project: Project, payload: object, agent: str = "claude")
     @doc: knowledge/semantic/design/Learning.md#102-신호를-적는-곳
     @doc: knowledge/semantic/design/Agents.md#86-antigravity-m23
     """
-    if agent == "antigravity":
+    adapter = get_adapter(agent)
+    if adapter.json_only_protocol:
         result = payload.get("result", "") if isinstance(payload, dict) else ""
         return antigravity_response(post_edit_response(project, payload), "" if result is None else result)
-    quiet = HookResponse(0, stdout="{}" if agent == "codex" else "")
+    quiet = HookResponse(0, stdout="{}" if adapter.json_on_ok else "")
     cwd = payload.get("cwd") if isinstance(payload, dict) and isinstance(payload.get("cwd"), str) else str(project.root)
     documents = []
     for name in edited_paths(payload):
@@ -454,8 +476,8 @@ def stop_hook_response(
     """
     failed = [result.name for result in results if result.returncode != 0]
     if not failed:
-        # Codex reads stdout as JSON when a Stop hook exits with 0.
-        return HookResponse(0, stdout="{}" if agent == "codex" else "")
+        # Codex and JSON-only agents read stdout as JSON when a Stop hook exits with 0.
+        return HookResponse(0, stdout="{}" if get_adapter(agent).json_on_ok else "")
     if stop_hook_active:
         return _system_message(t("검사 실패가 남은 채 턴이 끝났습니다: {failed}", failed=", ".join(failed)))
     guide = (
@@ -496,13 +518,14 @@ def main(argv: list[str] | None = None) -> int:
         # The checkers run as child processes and read the frozen base from their environment.
         os.environ[BASE_ENV] = args.base
     root = args.root.resolve()
-    antigravity_hook = args.agent == "antigravity" and args.hook in ("stop", "post-edit")
+    adapter = get_adapter(args.agent)
+    json_only_hook = adapter.json_only_protocol and args.hook in ("stop", "post-edit")
     try:
         project = load_project(root)
     except ConfigError as error:
-        if not antigravity_hook:
+        if not json_only_hook:
             return report_config_error(error)
-        # Antigravity ignores a hook that exits non-zero or prints no JSON; the error goes to its log instead.
+        # JSON-only hook protocols ignore a hook that exits non-zero or prints no JSON; the error goes to stderr instead.
         with contextlib.redirect_stdout(sys.stderr):
             report_config_error(error)
         print("{}")
@@ -519,7 +542,7 @@ def main(argv: list[str] | None = None) -> int:
             print(response.stderr, file=sys.stderr)
         return response.exit_code
     if args.hook == "stop":
-        if args.agent == "claude" and project.config.team.enabled and running_agents(project):
+        if adapter.supports_team and project.config.team.enabled and running_agents(project):
             # Workers and the evaluator are editing the tree; the lead checks once they report.
             return 0
         session_id, stop_hook_active = _read_stop_input()
@@ -530,7 +553,7 @@ def main(argv: list[str] | None = None) -> int:
         elif response.exit_code == 2:
             notice = report_signals(project, failure_entries(results))
             response = HookResponse(response.exit_code, response.stdout, _with_notice(response.stderr, notice))
-        if args.agent == "antigravity":
+        if adapter.json_only_protocol:
             response = antigravity_response(response)
         if response.stdout:
             print(response.stdout)

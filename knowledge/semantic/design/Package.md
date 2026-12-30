@@ -155,6 +155,11 @@ macOS, Ubuntu, Windows에서 같은 명령이 같은 결과를 내야 한다(I57
 
 CI는 `.github/workflows/os.yml`이다. 세 운영체제에서 새 프로젝트를 설치해 첫 커밋까지 하고(`.github/install-flow.sh`), Windows에서 전체 테스트를 다섯 묶음으로 나눠 돌린다. Ubuntu의 전체 검사는 `verify.yml`이 한다. 설치 흐름에는 UTF-8 설정을 주지 않는다. 주면 인코딩 문제가 가려지기 때문이다.
 
+- **실행 조건(`paths`)**: `pull_request`와 `main` `push`는 코드·테스트·패키지 설정·설치 스크립트·워크플로(`src/**`, `tests/**`, `pyproject.toml`, `uv.lock`, `.python-version`, `.github/install-flow.sh`, `.github/workflows/os.yml`)가 바뀔 때만 실행해, 문서만 바뀐 PR에서는 8개 OS 작업을 건너뛴다. `workflow_dispatch`로는 언제나 수동 실행한다.
+- **동시 실행 제한(`concurrency`)**: 같은 PR이나 브랜치에서 새 실행이 시작되면 진행 중인 이전 실행을 취소하되, `main` 브랜치 `push`는 취소하지 않는다(`cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}`). 공통 템플릿 `verify.yml`도 같은 `concurrency` 규칙을 쓴다.
+- **uv 캐시**: `install-flow`와 `windows-tests` 모두 `astral-sh/setup-uv@v7`의 `enable-cache: true`를 켜 패키지 캐시를 재사용한다. 공통 템플릿 `verify.yml`도 같다.
+- **Windows 5묶음 균등 분배**: `windows-tests`는 오래 걸리는 모듈(`tests/unit/test_replay.py`, `tests/unit/test_records.py`, `tests/unit/test_check_rules.py`, `tests/unit/test_words.py`, `tests/unit/test_check_tasks.py`, `tests/unit/test_feedback.py`, `tests/unit/test_run_checks.py`와 `tests/scenario/test_*.py`)을 먼저 다섯 묶음에 라운드 로빈으로 배정한 뒤 나머지 단위 테스트 모듈을 중복 없이 이어서 배정해, 묶음 간 꼬리 지연을 줄인다.
+
 테스트는 [test_system.py](../../../tests/unit/test_system.py)에 있다. `is_windows`를 바꿔 끼워 Windows의 갈래를 다른 운영체제에서도 돌린다.
 
 - 인코딩([StreamTest](../../../tests/unit/test_system.py#StreamTest), [CheckEnvironmentTest](../../../tests/unit/test_system.py#CheckEnvironmentTest)), 셸([ShellTest](../../../tests/unit/test_system.py#ShellTest)), 제한 시간([EndProcessTreeTest](../../../tests/unit/test_system.py#EndProcessTreeTest)), 실행 권한([HookModeTest](../../../tests/unit/test_system.py#HookModeTest)), 경로([PathTest](../../../tests/unit/test_system.py#PathTest)).

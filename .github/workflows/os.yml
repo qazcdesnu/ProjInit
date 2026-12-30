@@ -3,9 +3,29 @@ name: os
 
 on:
   pull_request:
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".python-version"
+      - ".github/install-flow.sh"
+      - ".github/workflows/os.yml"
   push:
     branches: [main]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".python-version"
+      - ".github/install-flow.sh"
+      - ".github/workflows/os.yml"
   workflow_dispatch:
+
+concurrency:
+  group: os-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -24,6 +44,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
       - name: 설치부터 커밋까지 (UTF-8 설정 없이)
         run: sh .github/install-flow.sh "$PWD"
 
@@ -42,10 +64,32 @@ jobs:
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
       - name: 테스트 모듈을 다섯 묶음으로 나눠 실행
         run: |
+          heavy=(
+            tests/unit/test_replay.py
+            tests/unit/test_records.py
+            tests/unit/test_check_rules.py
+            tests/unit/test_words.py
+            tests/unit/test_check_tasks.py
+            tests/unit/test_feedback.py
+            tests/unit/test_run_checks.py
+            tests/scenario/test_*.py
+          )
+          ordered=()
+          seen=" "
+          for f in "${heavy[@]}" tests/unit/test_*.py; do
+            [ -f "$f" ] || continue
+            case "$seen" in
+              *" $f "*) continue ;;
+            esac
+            seen="$seen$f "
+            ordered+=("$f")
+          done
           i=0; modules=""
-          for f in tests/unit/test_*.py tests/scenario/test_*.py; do
+          for f in "${ordered[@]}"; do
             if [ $((i % 5)) = "${{ matrix.part }}" ]; then m=${f%.py}; modules="$modules ${m//\//.}"; fi
             i=$((i + 1))
           done

@@ -7,6 +7,7 @@ import atexit
 import importlib
 import io
 import json
+import os
 import shlex
 import shutil
 import subprocess
@@ -16,6 +17,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
+from projinit import cli, lang
 from projinit.config import load_project
 from projinit.init import init_project, refresh_common
 from projinit.run_checks import CHECKS
@@ -145,17 +147,26 @@ def _write(root: Path, relative: str, text: str) -> None:
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
-def _run_checks(root: Path) -> dict[str, tuple[int, str]]:
-    results = {}
-    for name, module in CHECKS:
-        output = io.StringIO()
+_CHECKER_MODULES = dict(CHECKS)
+
+
+def _run_one(root: Path, checker: str) -> tuple[int, str]:
+    module = _CHECKER_MODULES[checker]
+    output = io.StringIO()
+    before_lang = lang._current
+    try:
         with redirect_stdout(output), redirect_stderr(output):
             try:
                 code = importlib.import_module(module).main(["--root", str(root)])
             except SystemExit as exit_:
                 code = exit_.code if isinstance(exit_.code, int) else 1
-        results[name] = (code, output.getvalue())
-    return results
+    finally:
+        lang.use(before_lang)
+    return code, output.getvalue()
+
+
+def _run_checks(root: Path) -> dict[str, tuple[int, str]]:
+    return {name: _run_one(root, name) for name, _ in CHECKS}
 
 
 def baseline() -> Path:
@@ -242,6 +253,26 @@ class ScenarioCase(unittest.TestCase):
     def projinit(self, *args: str, stdin: str | None = None) -> tuple[int, str]:
         return _run([*shlex.split(COMMAND), *args], self.root, stdin)
 
+    def run_cli(self, *args: str) -> tuple[int, str]:
+        """Run a projinit subcommand in this process with self.root as the working directory.
+
+        @doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트
+        """
+        output = io.StringIO()
+        before_cwd = Path.cwd()
+        before_lang = lang._current
+        os.chdir(self.root)
+        try:
+            with redirect_stdout(output), redirect_stderr(output):
+                try:
+                    code = cli.main(list(args))
+                except SystemExit as exit_:
+                    code = exit_.code if isinstance(exit_.code, int) else 1
+        finally:
+            os.chdir(before_cwd)
+            lang.use(before_lang)
+        return code, output.getvalue()
+
     def checks(self) -> dict[str, tuple[int, str]]:
         """Run every checker in this process and return name -> (exit code, output).
 
@@ -254,7 +285,7 @@ class ScenarioCase(unittest.TestCase):
 
         @doc: knowledge/semantic/design/Checkers.md#51-시나리오-테스트
         """
-        code, output = self.checks()[checker]
+        code, output = _run_one(self.root, checker)
         self.assertNotEqual(code, 0, f"{checker}가 통과함:\n{output}")
         self.assertIn(needle, output)
 

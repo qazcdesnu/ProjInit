@@ -64,7 +64,7 @@ PreToolUse hook 하나(`<projinit> team-guard`)가 도구 입력의 `agent_type`
 | 부르는 쪽 | Read·Grep·Glob | Edit·Write·NotebookEdit | Bash |
 | --- | --- | --- | --- |
 | 리드(`agent_type` 없음) | 모두 허용 | `lead_paths`만 | git 명령 허용. 그 밖은 규칙 |
-| 작업자 칸(`worker-<k>`) | 공통 읽기, 칸에 배정된 역할의 `paths`, `read` | 그 역할의 `paths`만. 배정된 역할이 없으면 막는다 | git 쓰기 명령(`commit`, `push`, `checkout`, `switch`, `reset`, `rebase`, `merge`, `stash`, `add`)을 막는다. 그 밖은 규칙 |
+| 작업자 칸(`worker-<k>`) | 공통 읽기, 칸에 배정된 역할의 `paths`, `read` | 그 역할의 `paths`만. 배정된 역할이 없으면 막는다 | git 쓰기 명령(`commit`, `push`, `checkout`, `switch`, `reset`, `rebase`, `merge`, `stash`, `add`, `restore`, `clean`, `cherry-pick`, `apply`, `am`, `mv`, `rm`, 지우거나 옮기는 `branch`, 만들거나 지우는 `tag`)을 막는다. 그 밖은 규칙 |
 | 평가자(`evaluator`) | 모두 허용(`private/` 포함, I72) | 막는다 | git 쓰기 명령을 막는다. 검사·테스트 실행은 허용 |
 | 작업자 칸·평가자가 아닌 서브에이전트 | 모두 허용 | 막는다 | 규칙 |
 | 빈 `agent_type` | 검사하지 않는다(내부 서브에이전트) | 검사하지 않는다 | 검사하지 않는다 |
@@ -133,10 +133,16 @@ blackboard는 리드가 작업자에게 주는 팀의 작업 기억이다. 리�
 
 ### 6.3 평가자 검토
 
-작업자의 보고가 검사(6.2)를 통과하면 리드가 평가자에게 그 보고를 맡긴다. 평가자의 절차는 역할 정의 본문에 있다. 기준은 [작업 관리 규칙의 사건 기록](../../procedural/TaskRule.md#414-사건-기록)의 반려 기준 여섯이고(`완료 조건 미달`은 14절), 쓰는 기억은 [장기 메모리 설계 6절](Memory.md#6-팀-검토와의-연결-i35)이다.
+작업자의 보고가 검사(6.2)를 통과하면 리드가 평가자에게 그 보고를 맡긴다. 평가자의 절차는 역할 정의 본문에 있다. 기준은 [작업 관리 규칙의 사건 기록](../../procedural/TaskRule.md#414-사건-기록)의 반려 기준 다섯이고(v1.2.0 M24-T7, E385에서 기존 여섯 기준을 다섯으로 정비. 옛 기준 `보고 충돌`·`지나치게 구체적`·`지나치게 넓음`은 과거 사건 기록 호환을 위해 `check_events`에서 계속 허용), 쓰는 기억은 [장기 메모리 설계 6절](Memory.md#6-팀-검토와의-연결-i35)이다.
 
 1. blackboard의 맡긴 일과 보고를 읽고, `git status`·`git diff`로 바꾼 파일이 보고와 같은지, 범위 밖 파일이 바뀌지 않았는지 본다.
-2. 반려 기준을 차례로 본다: 완료 조건 미달(완료 조건을 하나씩 보고와 바꾼 파일에 대어 본다), 다른 작업자의 보고와 충돌(같은 작업의 사건과 blackboard), 요청보다 지나치게 구체적, 지나치게 넓음(맡긴 일의 목표·범위·완료 조건), 기존 결정과 충돌(`recall`), 근거 없음(보고의 검사를 다시 돌린다). 맡긴 일에 `평가: 간단`이 있으면 바뀐 줄, 완료 조건 미달, 근거 없음만 본다(14절).
+2. 반려 기준 다섯을 차례로 본다:
+   - `완료 조건 미달`: 맡긴 일의 완료 조건을 하나씩 보고와 바꾼 파일에 대어 본다(적을 것: 어느 조건인지).
+   - `결함`: 조건은 채웠지만 동작이 틀린 경우(적을 것: 재현 방법, 기대 결과의 근거인 설계나 결정). 기대 결과의 근거(설계나 결정)를 대지 못하면 `결함`으로 반려하지 않고 `올릴 결정`으로 올린다(S13 교훈).
+   - `요청 밖`: 맡기지 않은 것을 더한 경우(적을 것: 뺄 것). 기존 `지나치게 구체적`·`지나치게 넓음`을 통합했다.
+   - `결정 충돌`: 기존 결정(`recall`)이나 이미 수락한 보고와 어긋나는 경우(적을 것: 결정이나 사건의 ID). 기존 `보고 충돌`을 통합했다.
+   - `근거 없음`: 근거가 없거나 보고의 검사를 다시 돌린 결과가 다른 경우(적을 것: 돌린 명령과 결과).
+   - 맡긴 일에 `평가: 간단`이 있으면 바뀐 줄(`git diff`), 완료 조건(`완료 조건 미달`), 검사 결과(`근거 없음`)만 보고 기존 결정 충돌·요청 밖·결함 기준은 건너뛴다(14절).
 3. 보고에 사용자에게 묻지 않고 들어간 미루지 않는 결정을 `올릴 결정`에 적는다(14절).
 4. 이 형식으로 끝낸다. SubagentStop hook이 형식을 검사한다.
 
@@ -145,7 +151,7 @@ blackboard는 리드가 작업자에게 주는 팀의 작업 기억이다. 리�
 - 작업: M9-T3
 - 작업자: backend
 - 판정: 수락 권고 | 반려 권고
-- 반려 기준: 없음 | 여섯 기준 가운데 해당하는 것
+- 반려 기준: 없음 | 다섯 기준 가운데 해당하는 것
 - 고칠 점: 없음 | 작업자가 고칠 것
 - 올릴 결정: 없음 | 사용자가 정할 결정 (넣지 않아도 된다)
 - 확인한 것: 다시 돌린 검사와 결과, 본 결정 ID
@@ -160,7 +166,7 @@ blackboard는 리드가 작업자에게 주는 팀의 작업 기억이다. 리�
 
 1. 평가의 형식과 `확인한 것`이 맡긴 일의 완료 조건을 덮는지 본다. 덮지 않으면 평가자에게 더 보라고 한다.
 2. 수락: 사건(작업자 보고, 평가자 보고, 수락)을 적고, blackboard의 그 절을 지우고, 다음 일을 맡기기 전에 곧바로 보고의 바꾼 파일과 기록을 커밋한다(7절). 완료 조건을 다 채우지 못했으면 수락하고 보완을 맡기지 않고 `완료 조건 미달`로 반려한다. `올릴 결정`이 있으면 수락 전에 사용자에게 묻는다(14절).
-3. 반려: 사건(작업자 보고, 평가자 보고, 반려, 기준, 고칠 점)을 적고, blackboard의 그 절에 고칠 점을 더하고, `SendMessage`로 같은 작업자에게 고치라고 한다.
+3. 반려: 사건(작업자 보고, 평가자 보고, 반려, 기준, 고칠 점)을 적고, blackboard의 그 절에 고칠 점을 더하고, `SendMessage`로 같은 작업자에게 고치라고 한다. 평가 뒤 사용자의 새 결정으로 다시 할 때는 `반려`가 아니라 `맡김`으로 적는다(E385).
 4. 평가와 다르게 정할 때(예: 반려 권고를 사용자 결정으로 받아들임)는 이유를 결정 사항에 적는다.
 5. 작업자의 `결과: 막힘`은 평가자에게 맡기지 않는다. 리드가 정할 수 있으면 정해 blackboard에 적고 잇는다. 사용자가 정할 것이면 [질문 시점](../../procedural/TaskRule.md#410-결정-미루기)대로 묻거나 미룬다.
 
@@ -319,14 +325,15 @@ v0.6.1까지는 작업자를 동시에 띄우는 장치(작업자 칸, 백그라
 - 웹 도구 호출도 세션의 권한 모드를 따르고, 세션에서 웹 도구를 쓸 수 없는 환경이면 작업자도 쓰지 못한다. 그때는 리드가 자료를 `참고`로 넘긴다.
 - 이미 팀을 켠 프로젝트는 갱신(`upgrade`, `init --refresh-common`)하면 역할 정의가 다시 만들어져 반영된다.
 
-## 16. 실험 기능, worktree 격리, 자동 반려 (M17-T4)
+## 16. 정식 편입, worktree 격리, 자동 반려 (M17-T4, M24-T6)
 
-[긴 실행과 병렬 작업 설계 5절](Parallel.md#5-팀-m17-t4)의 상세다. 팀을 실험 기능으로 알리고, 작업자를 git worktree에 격리하는 선택지와, 작업자가 끝낼 때 완료 조건이 실패하면 리드를 거치지 않고 되돌리는 자동 반려를 둔다.
+[긴 실행과 병렬 작업 설계 5절](Parallel.md#5-팀-m17-t4)의 상세와 v1.2.0 정식 편입(E380)이다. 작업자를 git worktree에 격리하는 선택지와, 작업자가 끝낼 때 완료 조건이 실패하면 리드를 거치지 않고 되돌리는 자동 반려를 두고, 팀을 1.x 호환성 약속에 편입하면서 실험 기능 알림을 비용 안내로 바꾼다.
 
-### 16.1 실험 기능
+### 16.1 정식 편입과 비용 안내
 
-- 팀은 실험 기능이다(S10). 1.0 호환성 약속에서 빠지므로 `[team]` 설정, 팀 hook, 역할 본문, 보고·평가 형식은 1.x 안에서 바뀔 수 있다.
-- 알리는 곳: `team` 명령의 출력 첫 줄([experimental_notice](../../../src/projinit/team.py#experimental_notice), `team on`과 값 없는 `team`이 모두 출력한다)과 팀 skill 셋(`team-setup`, `team-assign`, `team-review`)의 첫 문단. README와 팀 규칙은 리드가 고친다.
+- M17-T4에서는 팀을 실험 기능으로 두었으나, v1.2.0에서 정식 편입했다(E380, [호환성 약속 설계 2·3절](Compatibility.md#2-약속하는-것)). `[team]` 설정, `team` 명령과 옵션, `init --team`, `status --json`의 `team`, `Board.md` 경로와 맡긴 일 기본 형식은 1.x 호환성 약속에 든다. 역할 본문(`.claude/agents/*.md`), 평가 방식, 보고·평가 문구, 내부 팀 hook 명령(`team-board`, `team-guard`, `team-report`), `TeamRule.md` 문장은 계속 약속 밖에 두어 1.x 안에서 바뀔 수 있게 한다.
+- 기본 꺼짐과 Claude Code 전용 정책은 유지한다.
+- 비용 안내: `team` 명령의 출력 첫 줄([cost_notice](../../../src/projinit/team.py#cost_notice), `team on`과 값 없는 `team`이 모두 출력한다), 팀 skill 셋(`team-setup`, `team-assign`, `team-review`)의 첫 문단, 팀 규칙 문서, 도움말, README에서 "혼자 할 때보다 비용이 약 2배 든다. 작고 순서가 정해진 일은 혼자가 낫다."를 알린다.
 
 ### 16.2 worktree 격리
 
@@ -374,7 +381,7 @@ v0.6.1까지는 작업자를 동시에 띄우는 장치(작업자 칸, 백그라
 
 ### 16.4 구현
 
-- [experimental_notice](../../../src/projinit/team.py#experimental_notice): `team` 명령이 처음에 출력하는 실험 기능 알림. [main](../../../src/projinit/team.py#main)은 `team set --isolation`을 받고 지금 설정에 `isolation`을 출력하며, [render_team_section](../../../src/projinit/team.py#render_team_section)은 `isolation`을 적는다. 명령이 `[team]`을 다시 쓸 때 격리 설정을 잃지 않게 하기 위해서다.
+- [cost_notice](../../../src/projinit/team.py#cost_notice): `team` 명령이 처음에 출력하는 비용 안내. [main](../../../src/projinit/team.py#main)은 `team set --isolation`을 받고 지금 설정에 `isolation`을 출력하며, [render_team_section](../../../src/projinit/team.py#render_team_section)은 `isolation`을 적는다. 명령이 `[team]`을 다시 쓸 때 격리 설정을 잃지 않게 하기 위해서다.
 - [linked_worktrees](../../../src/projinit/guard.py#linked_worktrees): 이 저장소의 연결된 worktree 루트를 깊은 것부터 돌려준다. 프로젝트 루트 자신은 뺀다.
 - [locate](../../../src/projinit/guard.py#locate): 절대 경로 하나를 받아 그 경로를 담는 연결된 worktree와 그 기준 상대 경로를 돌려준다. `isolation = "worktree"`일 때만 worktree를 본다.
 - [agent_worktree](../../../src/projinit/guard.py#agent_worktree): hook 입력으로 그 작업자의 worktree를 돌려준다. 입력의 `cwd`, 그다음 범위 hook이 적은 기록 순서다.
@@ -387,7 +394,7 @@ v0.6.1까지는 작업자를 동시에 띄우는 장치(작업자 칸, 백그라
 - [WorktreeGuardTest](../../../tests/unit/test_guard.py#WorktreeGuardTest): 실제 `git worktree add`로 만든 `.claude/worktrees/` 아래 worktree에서 범위 판정, 작업자의 worktree 기억, `none`에서 지금과 같은 판정을 확인한다. [make_worktree](../../../tests/unit/test_guard.py#make_worktree)가 그 worktree를 만든다.
 - [AutoRejectTest](../../../tests/unit/test_report.py#AutoRejectTest): 완료 조건 실패로 세 번 되돌리고, 넘으면 표시 줄을 한 번 요구한 뒤 통과시키며, 통과하면 횟수를 지우고, 막힘과 완료 조건 없는 작업은 돌리지 않는 것을 확인한다.
 - [WorktreeReportTest](../../../tests/unit/test_report.py#WorktreeReportTest): worktree의 절대 경로로 적은 보고, 완료 조건이 worktree에서 도는 것, worktree에서 범위 밖 파일을 바꾸면 되돌리는 것을 확인한다.
-- [TeamSettingsTest](../../../tests/unit/test_team.py#TeamSettingsTest)의 `test_isolation_is_set_kept_and_shown`이 `team set --isolation`, 역할 명령 뒤에도 남는 격리 설정, 실험 기능 알림 출력을 확인한다.
+- [TeamSettingsTest](../../../tests/unit/test_team.py#TeamSettingsTest)의 `test_isolation_is_set_kept_and_shown`이 `team set --isolation`, 역할 명령 뒤에도 남는 격리 설정, 비용 안내 출력을 확인한다.
 
 ## 17. 시험하고 되돌린 평가 방식 (M18-T6)
 

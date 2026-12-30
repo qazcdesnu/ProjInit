@@ -80,6 +80,145 @@ class GuardTest(RepoTestCase):
         self.assertIsNone(self.check("Bash", "worker-1", command="git status && git diff"))
         self.assertIsNone(self.check("Bash", "worker-1", command="python -m unittest"))
 
+    def test_git_write_guard_blocks_extended_subcommands_and_path_prefixed_git(self) -> None:
+        blocked = (
+            "/usr/bin/git commit -m y",
+            "cd x && /opt/homebrew/bin/git -C . push",
+            "git restore src/api/a.py",
+            "git clean -fd",
+            "git cherry-pick abc123",
+            "git apply a.patch",
+            "git am 0001.patch",
+            "git mv a.py b.py",
+            "git rm a.py",
+            "git branch -d old",
+            "git branch -D old",
+            "git branch -m a b",
+            "git branch -M a b",
+            "git branch -f main",
+            "git tag v1.0",
+            "git tag -d v1.0",
+            "git tag -a v1.0 -m msg",
+        )
+        for command in blocked:
+            with self.subTest(blocked=command):
+                self.assertIn("worker-1는 git", self.check("Bash", "worker-1", command=command))
+        allowed = (
+            "git status",
+            "git diff",
+            "git log -n 5",
+            "git branch",
+            "git branch -a",
+            "git branch --show-current",
+            "git tag",
+            "git tag -l",
+            "git tag --list",
+            "git tag && echo ok",
+        )
+        for command in allowed:
+            with self.subTest(allowed=command):
+                self.assertIsNone(self.check("Bash", "worker-1", command=command))
+
+    def test_git_write_guard_blocks_writes_after_global_options(self) -> None:
+        blocked = (
+            ("commit", "git --no-pager commit -m x"),
+            ("commit", 'git -c "user.name=a b" commit -m x'),
+            ("commit", "git -c 'user.name=a b' commit -m x"),
+            ("commit", "git -c user.name='a b' commit -m x"),
+            ("commit", "git -P commit"),
+            ("add", 'git -C "a b" add .'),
+            ("add", r"git -C a\ b add ."),
+            ("add", "git -C $(git rev-parse --show-toplevel) add ."),
+            ("add", "git --no-optional-locks add a"),
+            ("add", "git --literal-pathspecs add ."),
+            ("add", 'git --git-dir "a b/.git" --work-tree=. add .'),
+            ("push", "git --namespace=x push"),
+            ("commit", "git --exec-path=/x commit"),
+            ("commit", "git --config-env=a=b commit"),
+            ("tag", "git --no-pager tag v1"),
+            ("commit", "git \\\n  commit -m x"),
+            ("commit", "git -C . \\\n  --no-pager \\\n  commit -m x"),
+        )
+        for name, command in blocked:
+            with self.subTest(blocked=command):
+                self.assertIn(f"git {name}", self.check("Bash", "worker-1", command=command) or "")
+        allowed = (
+            "git --no-pager log",
+            "git --no-pager diff -- add",
+            "git log --grep commit",
+            'git -c "alias.x=a commit" status',
+            'git -C "a add b" status',
+            "git --help commit",
+            "git --version\necho commit",
+        )
+        for command in allowed:
+            with self.subTest(allowed=command):
+                self.assertIsNone(self.check("Bash", "worker-1", command=command))
+
+    def test_git_tag_and_branch_guard_allows_reading(self) -> None:
+        allowed = (
+            "git tag --contains HEAD",
+            "git tag --no-contains HEAD",
+            "git tag --sort=-creatordate",
+            "git tag --sort -creatordate | head",
+            "git tag -n",
+            "git tag -n5",
+            "git tag --points-at HEAD",
+            "git tag --merged main",
+            "git tag --no-merged main",
+            "git tag --format='%(refname) %(objectname)'",
+            "git tag --column",
+            "git tag -v v1",
+            "git tag --verify v1",
+            "git tag -l 'v*'",
+            "git tag --sort=refname --list 'v*'",
+            "git tag 2>/dev/null",
+            "git tag > out 2>&1",
+            "git tag # 주석",
+            "git tag\necho ok",
+            "git tag --sort=refname\necho ok",
+            "git branch\n-d",
+            "git branch --contains HEAD",
+            "git branch --merged main",
+            "git branch --format='%(refname)'",
+        )
+        for command in allowed:
+            with self.subTest(allowed=command):
+                self.assertIsNone(self.check("Bash", "worker-1", command=command))
+        blocked = (
+            ("tag", "git tag -a v1 -m x"),
+            ("tag", "git tag -f v1"),
+            ("tag", "git tag -s v1"),
+            ("tag", "git tag --delete v1"),
+            ("tag", 'git tag "v1"'),
+            ("tag", "git tag \\\n  v1"),
+            ("tag", "git tag --sort=refname v1"),
+            ("tag", "git tag --format='a b' -d v1"),
+            ("tag", "git tag 2>/dev/null v1"),
+            ("tag", "git tag -l; git tag v1"),
+            ("commit", "git tag -l && git commit -m x"),
+            ("commit", "git tag\ngit commit -m x"),
+            ("branch", "git branch \\\n  -d old"),
+        )
+        for name, command in blocked:
+            with self.subTest(blocked=command):
+                self.assertIn(f"git {name}", self.check("Bash", "worker-1", command=command) or "")
+
+    def test_symlink_escape_is_blocked(self) -> None:
+        self.write("src/web/secret.py", "x = 1\n")
+        (self.root / "src/api").mkdir(parents=True, exist_ok=True)
+        in_repo = self.root / "src/api/sneak.py"
+        in_repo.symlink_to(self.root / "src/web/secret.py")
+        self.assertIn("자기 범위", self.check("Write", "worker-1", file_path=str(in_repo)))
+        self.assertIn("공통 읽기와 자기 범위", self.check("Read", "worker-1", file_path=str(in_repo)))
+        outside_dir = self.root.parent / f"{self.root.name}-outside"
+        outside_dir.mkdir(exist_ok=True)
+        self.addCleanup(lambda: outside_dir.rmdir() if outside_dir.is_dir() and not any(outside_dir.iterdir()) else None)
+        escape = self.root / "src/api/escape"
+        escape.symlink_to(outside_dir)
+        self.assertIn("자기 범위", self.check("Write", "worker-1", file_path=str(escape / "new.py")))
+        self.assertIn("평가자는 프로젝트 안만 읽는다", self.check("Read", "evaluator", file_path=str(escape / "new.py")))
+
     def test_slot_without_role_and_role_changes(self) -> None:
         self.assertIn("배정된 역할이 없어 쓰지 않는다", self.check("Write", "worker-2", file_path=str(self.root / "src/api/a.py")))
         self.assertIsNone(self.check("Read", "worker-2", file_path=str(self.root / "knowledge/procedural/TaskRule.md")))
@@ -181,3 +320,15 @@ class WorktreeGuardTest(RepoTestCase):
         self.assertIsNone(locate(self.project, self.worktree / "src/api/a.py"))
         self.assertIn("자기 범위", self.check("Edit", "worker-1", self.worktree / "src/api/a.py"))
         self.assertIsNone(agent_worktree(self.project, {"agent_id": "a1", "cwd": str(self.worktree)}))
+
+    def test_worktree_symlink_escape_is_blocked(self) -> None:
+        target = self.worktree / "src/web/b.py"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("y = 2\n", encoding="utf-8")
+        link = self.worktree / "src/api/sneak.py"
+        link.symlink_to(target)
+        self.assertIn("자기 범위", self.check("Write", "worker-1", link))
+        outside = self.worktree / "src/api/out.txt"
+        outside.symlink_to(Path("/etc/hosts"))
+        self.assertIn("자기 범위", self.check("Write", "worker-1", outside))
+        self.assertIn("평가자는 프로젝트 안만 읽는다", self.check("Read", "evaluator", outside))

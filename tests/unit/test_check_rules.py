@@ -273,6 +273,25 @@ class ApprovalTest(_GateCase):
         self.edit(_REVIEW, "- [ ] R3 규칙 후보: TaskRule#1 고치기\n  - 작업: M1-T1\n", "- [x] R3 규칙 후보: TaskRule#1 고치기\n  - 작업: M1-T1\n  - 검토: 2026-12-22 결정\n")
         self.assertEqual(self.gate("I3: 규칙 고침\n\n규칙 후보: R3\n")[0], 0)
 
+    def test_reused_candidate_after_completed_commit_is_rejected(self) -> None:
+        self.commit("I3: 규칙 고침\n\n규칙 후보: R1")
+        self.edit(_RULE, "## 1. 시작", "## 시작")
+        code, out = self.gate("I3: 다시 고침\n\n규칙 후보: R1\n")
+        self.assertEqual(code, 1)
+        self.assertIn("규칙 후보 R1는 이미 지난 커밋에서 썼음", out)
+
+    def test_in_progress_commit_does_not_consume_candidate(self) -> None:
+        self.commit("I3(진행 중): 일부 고침\n\n규칙 후보: R1")
+        self.edit(_RULE, "## 1. 시작", "## 시작")
+        self.assertEqual(self.gate("I3: 마무리\n\n규칙 후보: R1\n")[0], 0)
+
+    def test_changed_candidate_requires_its_work_id_in_subject(self) -> None:
+        for subject in ("I4: 다른 이슈", "I30: 비슷한 번호"):
+            code, out = self.gate(f"{subject}\n\n규칙 후보: R1\n")
+            self.assertEqual(code, 1, subject)
+            self.assertIn("규칙 후보 R1는 I3에서 고치기로 정한 항목이라 커밋 제목에 I3가 있어야 함", out)
+        self.assertEqual(self.gate("M1-T1, I3: 함께 고침\n\n규칙 후보: R1\n")[0], 0)
+
 
 class SeparationTest(_GateCase):
     """@doc: knowledge/semantic/design/Learning.md#121-관문-검사기"""

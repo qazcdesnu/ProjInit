@@ -14,7 +14,7 @@ class CommitRulesTest(ScenarioCase):
 
     def commit_msg(self, message: str) -> tuple[int, str]:
         self.write(".git/MSG", message)
-        return self.projinit("commit-msg", ".git/MSG")
+        return self.run_cli("commit-msg", ".git/MSG")
 
     def assert_message_refused(self, message: str, needle: str) -> None:
         code, output = self.commit_msg(message)
@@ -64,10 +64,10 @@ class CommitRulesTest(ScenarioCase):
         ]
         for subject, branch, needle in cases:
             with self.subTest(subject=subject, branch=branch):
-                code, output = self.projinit("commits", "--subject", subject, "--branch", branch)
+                code, output = self.run_cli("commits", "--subject", subject, "--branch", branch)
                 self.assertNotEqual(code, 0, output)
                 self.assertIn(needle, output)
-        code, output = self.projinit("commits", "--subject", "I2: 나중 기능", "--branch", "i2-later")
+        code, output = self.run_cli("commits", "--subject", "I2: 나중 기능", "--branch", "i2-later")
         self.assertEqual(code, 0, output)
 
     def test_pull_requests_by_milestone(self) -> None:
@@ -81,48 +81,48 @@ class CommitRulesTest(ScenarioCase):
         ]
         for subject, branch, needle in cases:
             with self.subTest(subject=subject, branch=branch):
-                code, output = self.projinit("commits", "--subject", subject, "--branch", branch)
+                code, output = self.run_cli("commits", "--subject", subject, "--branch", branch)
                 self.assertNotEqual(code, 0, output)
                 self.assertIn(needle, output)
         for subject, branch in (("M0: 첫 마일스톤", "m0-first"), ("I2: 나중 기능", "i2-later"), ("M0: 이어 쓰기", "m0-t2-x")):
-            code, output = self.projinit("commits", "--subject", subject, "--branch", branch)
+            code, output = self.run_cli("commits", "--subject", subject, "--branch", branch)
             self.assertEqual(code, 0, output)
 
     def test_workflow_command_changes_the_settings(self) -> None:
         self.git("checkout", "-q", "-b", "m0-t1-again")
-        code, output = self.projinit("workflow", "--pr-unit", "milestone")
+        code, output = self.run_cli("workflow", "--pr-unit", "milestone")
         self.assertEqual(code, 1, output)
         self.assertIn("태스크 브랜치 대신 마일스톤 브랜치를 씀: m0-t1-again", output)
         self.git("checkout", "-q", "-b", "m0-base")
-        code, output = self.projinit("workflow", "--pr-unit", "milestone", "--questions", "batch")
+        code, output = self.run_cli("workflow", "--pr-unit", "milestone", "--questions", "batch")
         self.assertEqual(code, 0, output)
         self.assertEqual(output, "pr_unit = milestone (task, milestone)\nquestions = batch (now, batch)\nupgrade_pr = on (on, off)\n")
         self.assert_clean()
 
     def test_switching_to_milestone_in_the_middle_of_a_milestone(self) -> None:
         self.git("checkout", "-q", "-b", "m0-t2-next")
-        code, output = self.projinit("workflow", "--pr-unit", "milestone")
+        code, output = self.run_cli("workflow", "--pr-unit", "milestone")
         self.assertEqual(code, 0, output)
         self.assert_clean()
-        code, output = self.projinit("commits", "--subject", "M0: 나머지 태스크까지", "--branch", "m0-t2-next")
+        code, output = self.run_cli("commits", "--subject", "M0: 나머지 태스크까지", "--branch", "m0-t2-next")
         self.assertEqual(code, 0, output)
-        code, output = self.projinit("commits", "--subject", "M0-T2: 다음 작업", "--branch", "m0-t2-next")
+        code, output = self.run_cli("commits", "--subject", "M0-T2: 다음 작업", "--branch", "m0-t2-next")
         self.assertNotEqual(code, 0, output)
 
     def test_milestone_branch_under_task_unit(self) -> None:
-        code, output = self.projinit("commits", "--subject", "M0: x", "--branch", "m0-first")
+        code, output = self.run_cli("commits", "--subject", "M0: x", "--branch", "m0-first")
         self.assertNotEqual(code, 0, output)
         self.assertIn("PR 단위가 task이면 마일스톤 브랜치를 쓰지 않음", output)
 
     def test_unknown_pr_unit(self) -> None:
         self.replace("projinit.toml", 'pr_unit = "task"', 'pr_unit = "sprint"')
-        code, output = self.projinit("commits", "--subject", "I2: x", "--branch", "i2-x")
+        code, output = self.run_cli("commits", "--subject", "I2: x", "--branch", "i2-x")
         self.assertNotEqual(code, 0, output)
         self.assertIn("모르는 PR 단위: sprint", output)
 
     def test_pull_request_of_a_task_that_has_not_started(self) -> None:
         self.append("knowledge/prospective/Issue.md", "- [ ] I3 셋째\n  - 등록일: 2026-11-01\n")
-        code, output = self.projinit("commits", "--subject", "I3: x", "--branch", "i3-x")
+        code, output = self.run_cli("commits", "--subject", "I3: x", "--branch", "i3-x")
         self.assertNotEqual(code, 0, output)
         self.assertIn("시작하지 않은 작업([ ])의 ID: I3", output)
 
@@ -140,7 +140,7 @@ class CommitRulesTest(ScenarioCase):
         self.git("checkout", "-q", "main")
         self.git("checkout", "-q", "-b", "i2-b")
         self.open_pr_file(oid)
-        code, output = self.projinit("pr-order", "--pr", "2", "--open-prs", ".git/prs.json")
+        code, output = self.run_cli("pr-order", "--pr", "2", "--open-prs", ".git/prs.json")
         self.assertNotEqual(code, 0, output)
         self.assertIn("PR #1 (i2-a)를 포함하지 않음", output)
 
@@ -148,12 +148,12 @@ class CommitRulesTest(ScenarioCase):
         oid = self.first_pr()
         self.git("checkout", "-q", "-b", "i2-b")
         self.open_pr_file(oid)
-        code, output = self.projinit("pr-order", "--pr", "2", "--open-prs", ".git/prs.json")
+        code, output = self.run_cli("pr-order", "--pr", "2", "--open-prs", ".git/prs.json")
         self.assertEqual(code, 0, output)
 
     def test_earlier_pull_request_missing_from_the_repository(self) -> None:
         self.open_pr_file("0" * 40)
-        code, output = self.projinit("pr-order", "--pr", "2", "--open-prs", ".git/prs.json")
+        code, output = self.run_cli("pr-order", "--pr", "2", "--open-prs", ".git/prs.json")
         self.assertNotEqual(code, 0, output)
         self.assertIn("PR #1 (i2-a)를 포함하지 않음", output)
 

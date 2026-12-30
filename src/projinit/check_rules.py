@@ -13,6 +13,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
+from projinit.agents import hook_files, skill_dirs
 from projinit.check_tasks import REVIEW_DOC, parse_reviews
 from projinit.config import CLAUDE_ENTRY, CONFIG_FILE, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem, display_path, extract_links, is_external, iter_prose_lines, resolve_link, problem_count
@@ -28,11 +29,11 @@ SIZE_RATIO = 1.5
 # @doc: knowledge/semantic/design/Learning.md#121-관문-검사기
 COMMIT_GROWTH = 4000
 # @doc: knowledge/semantic/design/Learning.md#121-관문-검사기
-CHECK_CONFIG_GLOBS = (".githooks/**", ".github/workflows/**", ".claude/settings.json", ".codex/hooks.json", ".agents/hooks.json")
+CHECK_CONFIG_GLOBS = (".githooks/**", ".github/workflows/**", *hook_files())
 # @doc: knowledge/semantic/design/Learning.md#121-관문-검사기
 SOURCE_ENV = "PROJINIT_SOURCE_ROOT"
 
-_RULE_FOLDERS = (".claude/skills/", ".agents/skills/", ".claude/commands/")
+_RULE_FOLDERS = (*(f"{folder}/" for folder in skill_dirs()), ".claude/commands/")
 _CHECK_TABLES = ("check", "rules")
 _CODE_SPAN_RE = re.compile(r"(`+)(.+?)\1")
 _COMMAND_RE = re.compile(r"(?:<projinit>|(?<![\w<./-])projinit)((?: [a-z][a-z0-9-]*){1,2})")
@@ -256,7 +257,29 @@ def candidate_re() -> re.Pattern[str]:
 
 def _decided_re() -> re.Pattern[str]:
     table = words()
-    return re.compile(rf"^\d{{4}}-\d{{2}}-\d{{2}} (?:{re.escape(table.review_changed)}, \S+|{re.escape(table.decision)})$")
+    return re.compile(rf"^\d{{4}}-\d{{2}}-\d{{2}} (?:{re.escape(table.review_changed)}, (\S+)|{re.escape(table.decision)})$")
+
+
+def _consumed_candidates(root: Path) -> set[str]:
+    """Return rule candidate IDs already used by completed commits in git history."""
+    logged = _git(root, "log", "--format=%s%x1f%b%x1e")
+    if logged.returncode != 0:
+        return set()
+    pattern = candidate_re()
+    in_progress = words().in_progress_mark
+    consumed: set[str] = set()
+    for record in logged.stdout.decode("utf-8", errors="replace").split("\x1e"):
+        subject, sep, body = record.strip("\r\n").partition("\x1f")
+        if not sep or in_progress in subject:
+            continue
+        for match in pattern.finditer(body):
+            for part in match.group(1).split(","):
+                consumed.add(part.strip())
+    return consumed
+
+
+def _mentions_work_id(subject: str, work_id: str) -> bool:
+    return re.search(rf"(?<![A-Za-z0-9-]){re.escape(work_id)}(?![A-Za-z0-9-])", subject) is not None
 
 
 def _sections(text: str) -> dict[str, tuple[int, str, bool]]:
@@ -315,16 +338,27 @@ def approved_candidates(project: Project, message: str) -> tuple[list[str], list
     else:
         text = path.read_text(encoding="utf-8") if path.is_file() else ""
     items = {item.id: item for item in parse_reviews(path, text)[0]}
+    subject = next((line.strip() for line in body.splitlines() if line.strip()), "")
+    consumed = _consumed_candidates(project.root)
     approved, problems = [], []
     decided = _decided_re()
     for candidate in dict.fromkeys(ids):
         item = items.get(candidate)
         if item is None:
             problems.append(t("규칙 후보 {candidate}가 검토 대기 목록에 없음", candidate=candidate))
-        elif item.status != "x" or not decided.match(item.fields.get(words().field_review, "")):
+            continue
+        matched = decided.match(item.fields.get(words().field_review, ""))
+        if item.status != "x" or not matched:
             problems.append(t("규칙 후보 {candidate}가 사용자가 결정한 검토 항목이 아님: [x]이고 {review}가 '{changed}'이나 '{decision}'이어야 함", candidate=candidate, review=words().field_review, changed=words().review_changed, decision=words().decision))
-        else:
-            approved.append(candidate)
+            continue
+        if candidate in consumed:
+            problems.append(t("규칙 후보 {candidate}는 이미 지난 커밋에서 썼음", candidate=candidate))
+            continue
+        work_id = matched.group(1)
+        if work_id and not _mentions_work_id(subject, work_id):
+            problems.append(t("규칙 후보 {candidate}는 {work_id}에서 고치기로 정한 항목이라 커밋 제목에 {work_id}가 있어야 함", candidate=candidate, work_id=work_id))
+            continue
+        approved.append(candidate)
     return approved, problems
 
 

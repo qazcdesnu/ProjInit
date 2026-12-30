@@ -25,11 +25,11 @@ from projinit.lang import t
 
 # @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
 EVALUATOR = "evaluator"
-# @doc: knowledge/semantic/design/Team.md#161-실험-기능
+# @doc: knowledge/semantic/design/Team.md#161-정식-편입과-비용-안내
 # @doc: knowledge/semantic/design/Language.md#98-메시지-표
-def experimental_notice() -> str:
-    """Return the notice that the team is an experiment outside the 1.0 compatibility promise."""
-    return t("팀은 실험 기능이다. 설정과 hook, 역할 본문, 보고 형식이 1.x 안에서 바뀔 수 있고 1.0 호환성 약속에 들지 않는다.")
+def cost_notice() -> str:
+    """Return the cost notice shown when using the team feature."""
+    return t("혼자 할 때보다 비용이 약 2배 든다. 작고 순서가 정해진 일은 혼자가 낫다.")
 
 
 # @doc: knowledge/semantic/design/Checkers.md#19-팀-설정
@@ -336,7 +336,7 @@ def _write(root: Path, team: TeamConfig) -> int:
 
 def _show(project: Project) -> None:
     team = project.config.team
-    print(f"team: {experimental_notice()}")
+    print(f"team: {cost_notice()}")
     print(f"enabled = {'true' if team.enabled else 'false'}")
     print(f"lead_paths = {', '.join(lead_paths(project))}")
     print(f"shared_read = {', '.join(shared_read(project))}")

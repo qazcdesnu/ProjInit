@@ -63,12 +63,14 @@ class Words:
     field_to_fix: str
     actor_user: str
     actor_lead: str
+    reject_unmet: str
+    reject_defect: str
+    reject_out_of_scope: str
+    reject_decision_conflict: str
+    reject_no_basis: str
     reject_report_conflict: str
     reject_too_specific: str
     reject_too_broad: str
-    reject_decision_conflict: str
-    reject_no_basis: str
-    reject_unmet: str
     # The facts list.
     decision: str
     kind_fact: str
@@ -243,14 +245,22 @@ class Words:
 
     @property
     def reject_criteria(self) -> tuple[str, ...]:
-        """The reasons a report may be rejected for."""
+        """The five active reasons a report may be rejected for."""
+        return (
+            self.reject_unmet,
+            self.reject_defect,
+            self.reject_out_of_scope,
+            self.reject_decision_conflict,
+            self.reject_no_basis,
+        )
+
+    @property
+    def legacy_reject_criteria(self) -> tuple[str, ...]:
+        """Retired reject reasons still accepted when checking past event records."""
         return (
             self.reject_report_conflict,
             self.reject_too_specific,
             self.reject_too_broad,
-            self.reject_decision_conflict,
-            self.reject_no_basis,
-            self.reject_unmet,
         )
 
     @property
@@ -329,12 +339,14 @@ WORD_GROUPS: dict[str, tuple[str, ...]] = {
         "field_to_fix",
     ),
     "reject criteria": (
+        "reject_unmet",
+        "reject_defect",
+        "reject_out_of_scope",
+        "reject_decision_conflict",
+        "reject_no_basis",
         "reject_report_conflict",
         "reject_too_specific",
         "reject_too_broad",
-        "reject_decision_conflict",
-        "reject_no_basis",
-        "reject_unmet",
     ),
     "fact kinds": ("decision", "kind_fact", "kind_preference"),
     "fact fields": ("field_registered", "field_basis", "field_state"),

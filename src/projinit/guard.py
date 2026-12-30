@@ -4,7 +4,6 @@
 """
 
 import json
-import os
 import re
 import subprocess
 import sys
@@ -18,8 +17,30 @@ from projinit.lang import t, words
 _READ_TOOLS = ("Read", "Grep", "Glob")
 _WRITE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 _PATH_KEYS = ("file_path", "notebook_path", "path")
+# Words of one command: a newline ends the command unless a backslash continues the line.
+_GAP = r"(?:[ \t]|\\\r?\n)+"
+# The alternatives never overlap, so long inputs cannot backtrack exponentially.
+_VALUE = r"""(?:"(?:\\.|[^"\\])*"|'[^']*'|\$\([^()]*\)|\\.|[^\s;&|()<>'"\\])+"""
+_GIT_VALUE_OPTIONS = r"(?:git-dir|work-tree|namespace|config-env|attr-source|super-prefix)"
+# --help and --version only print, whatever follows them.
+_GIT_OPTION = (
+    rf"(?:-[Cc]{_GAP}{_VALUE}|-[pP]|--{_GIT_VALUE_OPTIONS}(?:=|{_GAP}){_VALUE}"
+    rf"|--(?!(?:help|version|{_GIT_VALUE_OPTIONS})\b)[a-z-]+(?:={_VALUE})?)"
+)
+# Display options and redirections do not decide the mode: `git tag --sort=x v1` still creates a tag.
+_TAG_NEUTRAL = (
+    rf"(?:{_GAP}(?:--(?:sort|format)(?:=|{_GAP}){_VALUE}|--(?:no-)?(?:column|color)(?:={_VALUE})?|--ignore-case|--omit-empty|-i)(?![\w-])"
+    rf"|(?:{_GAP}\d*)?[<>]+&?(?:{_GAP})?{_VALUE})"
+)
+_TAG_READ = (
+    rf"{_TAG_NEUTRAL}*(?:{_GAP}(?:-i?[hlnv]|--(?:list|(?:no-)?(?:contains|merged)|points-at|verify|help)\b)"
+    rf"|(?:{_GAP})?(?:[;&|()\r\n]|$)|{_GAP}#)"
+)
 _GIT_WRITE_RE = re.compile(
-    r"(?:^|[;&|()\s])git(?:\s+-C\s+\S+|\s+-c\s+\S+)*\s+(commit|push|checkout|switch|reset|rebase|merge|stash|add)\b"
+    rf"(?:^|[;&|()\s])(?:/[^\s;&|()]+/)?git(?:{_GAP}{_GIT_OPTION})*{_GAP}"
+    r"(commit|push|checkout|switch|reset|rebase|merge|stash|add|restore|clean|cherry-pick|apply|am|mv|rm"
+    rf"|branch(?={_GAP}(?:-[dDmMf]|--(?:delete|move|force)\b))"
+    rf"|tag(?={_GAP})(?!{_TAG_READ}))\b"
 )
 
 
@@ -90,25 +111,42 @@ def _relative(project: Project, tool_input: dict) -> str | None:
     """Return the root-relative path of a tool call, '.' for the root, or None when it points outside the root.
 
     With worktree isolation, a path inside a linked worktree is relative to that worktree's root.
+    Symlinks are resolved so a link inside the scope cannot target a file outside it.
     """
-    absolute = _absolute(project, tool_input)
-    if absolute is None:
+    raw = _raw_path(tool_input)
+    if raw is None:
         return "."
+    try:
+        absolute = _resolve_path(project.root, raw)
+    except (OSError, RuntimeError):
+        return None
     found = locate(project, absolute)
     if found is not None:
         return found[1]
-    if not absolute.is_relative_to(project.root):
+    root = project.root.resolve()
+    if not absolute.is_relative_to(root):
         return None
-    relative = absolute.relative_to(project.root).as_posix()
+    relative = absolute.relative_to(root).as_posix()
     return relative or "."
 
 
+def _raw_path(tool_input: dict) -> str | None:
+    return next((tool_input[key] for key in _PATH_KEYS if isinstance(tool_input.get(key), str) and tool_input[key]), None)
+
+
+def _resolve_path(root: Path, raw: str) -> Path:
+    path = Path(raw)
+    return (path if path.is_absolute() else root / path).resolve()
+
+
 def _absolute(project: Project, tool_input: dict) -> Path | None:
-    raw = next((tool_input[key] for key in _PATH_KEYS if isinstance(tool_input.get(key), str) and tool_input[key]), None)
+    raw = _raw_path(tool_input)
     if raw is None:
         return None
-    path = Path(raw)
-    return Path(os.path.normpath(path if path.is_absolute() else project.root / path))
+    try:
+        return _resolve_path(project.root, raw)
+    except (OSError, RuntimeError):
+        return None
 
 
 def linked_worktrees(project: Project) -> list[Path]:
@@ -136,12 +174,14 @@ def locate(project: Project, absolute: Path) -> tuple[Path, str] | None:
     """
     if project.config.team.isolation != "worktree":
         return None
-    candidates = (Path(os.path.normpath(absolute)), absolute.resolve())
+    try:
+        resolved = absolute.resolve()
+    except (OSError, RuntimeError):
+        return None
     for root in linked_worktrees(project):
-        for base in dict.fromkeys((root, root.resolve())):
-            for candidate in candidates:
-                if candidate.is_relative_to(base):
-                    return root, candidate.relative_to(base).as_posix() or "."
+        base = root.resolve()
+        if resolved.is_relative_to(base):
+            return root, resolved.relative_to(base).as_posix() or "."
     return None
 
 
