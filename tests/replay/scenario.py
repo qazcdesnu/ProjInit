@@ -10,7 +10,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SCENARIOS_DIR = HERE / "scenarios"
 BASES_DIR = HERE / "bases"
-AGENTS = ("claude", "codex")
+AGENTS = ("claude", "codex", "antigravity")
 DEFAULT_VARIANT = "base"
 LANGUAGES = ("ko", "en")
 

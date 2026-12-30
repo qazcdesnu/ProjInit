@@ -40,3 +40,4 @@
 ### 진행 기록
 - 2026-12-30: 작업을 시작했다.
 - 2026-12-30: agy 1.6.5(로그인됨)로 확인: agy -p는 폴더 신뢰를 묻지 않고 프로젝트의 .agents/hooks.json을 돌린다(SessionStart, PostToolUse, Stop). Stop의 continue도 먹힌다. --output-format json은 conversation_id, status(SUCCESS 등), response, duration_seconds, num_turns, usage(input_tokens, output_tokens, thinking_tokens, cache_read_tokens, total_tokens)를 내고 비용은 없다. 종료 코드 0
+- 2026-12-30: 리드 결정: 어댑터가 출력 형식을 json 대신 stream-json으로 한 것을 받아들인다. json 결과는 거부된 명령을 알려 주지 않아 실패 원인을 가릴 수 없기 때문이다. 실제 실행을 1회가 아니라 3회 한 것도 앞의 두 번이 어댑터 허용 목록 문제였으므로 받아들인다

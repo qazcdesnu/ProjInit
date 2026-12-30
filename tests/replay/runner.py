@@ -45,7 +45,7 @@ class Job:
 
 
 def plan_jobs(scenarios: list[Scenario], agents: list[str], variant: str | None, runs: int) -> list[Job]:
-    """Return the runs of the scenarios whose variant matches, leaving out agents a scenario does not take and teams on Codex.
+    """Return the runs of the scenarios whose variant matches, leaving out agents a scenario does not take and teams on any agent but Claude Code.
 
     @doc: knowledge/semantic/design/Replay.md#3-실행
     """
@@ -55,7 +55,7 @@ def plan_jobs(scenarios: list[Scenario], agents: list[str], variant: str | None,
         for scenario in scenarios
         for name, options in scenario.options().items()
         for agent in agents
-        if (variant is None or fnmatchcase(name, variant)) and agent in scenario.agents and not (options.team and agent == "codex")
+        if (variant is None or fnmatchcase(name, variant)) and agent in scenario.agents and not (options.team and agent != "claude")
     ]
     if not jobs:
         raise ScenarioError("돌릴 조합이 없음: 시나리오의 agents와 변형 이름을 본다")

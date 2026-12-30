@@ -20,6 +20,13 @@ _CLAUDE_TOOLS = ("Read", "Edit", "Write", "Glob", "Grep", "Skill", "TodoWrite")
 _CLAUDE_READ_TOOLS = ("Read", "Glob", "Grep", "Skill")
 _CLAUDE_COMMANDS = ("git", "python3", "python", "mkdir")
 _REASON_CHARS = 500
+# Antigravity asks for every other command, and print mode cannot ask: the first refusal ends the turn. The terminal sandbox
+# keeps writes in the project, so tools that run any program (sh, env, xargs) or delete files stay out.
+_ANTIGRAVITY_COMMANDS = (
+    "git", "uv", "uvx", "python3", "python", "mkdir", "cd", "ls", "cat", "head", "tail", "grep", "rg", "find", "wc", "diff",
+    "echo", "printf", "pwd", "date", "sed", "awk", "sort", "uniq", "tr", "cut", "test", "true", "basename", "dirname",
+    "realpath", "which", "touch", "cp", "mv", "tee",
+)
 
 
 @dataclass(frozen=True)
@@ -194,7 +201,73 @@ class CodexAdapter:
         return AgentRun(DONE, answer=answer, tokens=tokens, notes=("Codex의 hook은 돌지 않았다",))
 
 
-ADAPTERS = {"claude": ClaudeAdapter(), "codex": CodexAdapter()}
+class AntigravityAdapter:
+    """The Antigravity CLI in print mode, with the project's hooks and its terminal sandbox.
+
+    @doc: knowledge/semantic/design/Replay.md#3-실행
+    """
+
+    program = "agy"
+
+    def settings(self, request: Request) -> dict[str, object]:
+        """Return the settings of this run only; agy never saves them."""
+        commands = (request.projinit, *_ANTIGRAVITY_COMMANDS)
+        return {"permissions": {"allow": [f"command({name})" for name in commands]}}
+
+    def command(self, request: Request) -> list[str]:
+        """Return the arguments; the prompt is one of them and standard input stays empty."""
+        return [
+            "-p", request.prompt,
+            # Unlike json, the event lines name each command that was refused.
+            "--output-format", "stream-json",
+            "--print-timeout", f"{request.timeout}s",
+            "--mode", "accept-edits",
+            "--sandbox",
+            "--settings", json.dumps(self.settings(request), ensure_ascii=False),
+            *(["--model", request.model] if request.model else []),
+        ]
+
+    def prompt(self, text: str) -> str:
+        # The prompt goes in the arguments, and `/<name>` calls the skill as it is.
+        return ""
+
+    def env(self) -> Mapping[str, str]:
+        return {}
+
+    def read(self, finished: Finished) -> AgentRun:
+        """Read the event lines up to the result; a refused command still ends with SUCCESS, so it goes to the notes."""
+        result, refused = None, []
+        for line in finished.stdout.splitlines():
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(event, dict):
+                continue
+            if event.get("event") == "result" and isinstance(event.get("result"), dict):
+                result = event["result"]
+            step = event.get("step_update")
+            info = step.get("tool_info") if isinstance(step, dict) else None
+            error = info.get("error") if isinstance(info, dict) else None
+            if isinstance(error, dict) and str(error.get("message", "")).startswith("permission check failed"):
+                parameters = info.get("parameters")
+                command = parameters.get("CommandLine") if isinstance(parameters, dict) else None
+                refused.append(f"명령 거부: {str(command or info.get('name'))[:200]}")
+        if result is None or not isinstance(result.get("status"), str):
+            return _not_run(f"결과를 읽을 수 없음 (종료 코드 {finished.returncode}): {finished.stderr or finished.stdout}")
+        answer = result.get("response") if isinstance(result.get("response"), str) else ""
+        denied = [item for item in result.get("denied_actions") or [] if isinstance(item, dict)]
+        notes = refused or [f"도구 거부: {item.get('action')} ({item.get('display_name')})" for item in denied]
+        notes += [line.strip() for line in finished.stderr.splitlines() if line.startswith("agy:")]
+        if result["status"] == "SUCCESS":
+            state, reason = DONE, ""
+        else:
+            state = TIMED_OUT if result.get("finished_reason") == "print_timeout" else NOT_RUN
+            reason = str(result.get("error") or result["status"])[-_REASON_CHARS:]
+        return AgentRun(state, answer=answer, reason=reason, tokens=_numbers(result.get("usage")), notes=tuple(notes))
+
+
+ADAPTERS = {"claude": ClaudeAdapter(), "codex": CodexAdapter(), "antigravity": AntigravityAdapter()}
 
 
 def agent_version(agent: str) -> str:

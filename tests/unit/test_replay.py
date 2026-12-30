@@ -67,7 +67,24 @@ if mode == "broken":
 if mode == "works":
     Path("made.txt").write_text("x", encoding="utf-8")
 failed = mode == "login"
-if agent == "claude":
+if agent == "antigravity":
+    timed_out = mode == "print-timeout"
+    status = "ERROR" if failed or timed_out else "SUCCESS"
+    print(json.dumps({"event": "init", "conversation_id": "c"}))
+    print("not json")
+    refused = {"type": "TOOL_ERROR", "message": 'permission check failed for command "whoami": user denied'}
+    tool = {"name": "run_command", "parameters": {"CommandLine": "whoami"}, "error": refused}
+    print(json.dumps({"event": "step_update", "step_update": {"state": "ERROR", "step_type": "tool", "tool_info": tool}}))
+    print(json.dumps({"event": "result", "result": {
+        "conversation_id": "c", "status": status, "response": "done",
+        **({"error": "quota exhausted"} if failed else {}),
+        **({"error": "print timeout", "finished_reason": "print_timeout"} if timed_out else {}),
+        "usage": {"input_tokens": 3, "output_tokens": 5, "thinking_tokens": 2, "total_tokens": 10},
+        "denied_actions": [{"action": "command", "display_name": "Bash"}],
+    }}))
+    print("agy: a tool required the command permission", file=sys.stderr)
+    print("[agy] other log line", file=sys.stderr)
+elif agent == "claude":
     over = mode == "budget"
     print(json.dumps({
         "type": "result", "subtype": "error_max_budget_usd" if over else "success", "is_error": failed or over,
@@ -102,11 +119,11 @@ class ReplayCase(RepoTestCase):
 
     def fake(self, mode: str) -> None:
         script = self.write("bin/fake.py", _FAKE)
-        for agent in ("claude", "codex"):
+        for agent, adapter in ADAPTERS.items():
             if is_windows():
-                self.write(f"bin/{agent}.cmd", f'@"{sys.executable}" "{script}" {agent} %*\n')
+                self.write(f"bin/{adapter.program}.cmd", f'@"{sys.executable}" "{script}" {agent} %*\n')
             else:
-                program = self.write(f"bin/{agent}", f'#!/bin/sh\nexec "{sys.executable}" "{script}" {agent} "$@"\n')
+                program = self.write(f"bin/{adapter.program}", f'#!/bin/sh\nexec "{sys.executable}" "{script}" {agent} "$@"\n')
                 program.chmod(program.stat().st_mode | stat.S_IXUSR)
         self.set_env(FAKE_MODE=mode, FAKE_SEEN=str(self.root / "seen.json"))
         self.set_env(PATH=str(self.root / "bin") + os.pathsep + os.environ["PATH"])
@@ -135,11 +152,16 @@ class ScenarioFormatTest(ReplayCase):
         self.assertEqual(scenario.options(), {"base": ProjectOptions()})
 
     def test_a_variant_overrides_the_project_key_by_key(self) -> None:
-        scenario = self.scenario(_SCENARIO + '[project]\nbase = "started"\n[variants.solo.project]\n[variants.team.project]\nteam = true\n')
+        text = _SCENARIO.replace('"codex"]', '"codex", "antigravity"]')
+        scenario = self.scenario(text + '[project]\nbase = "started"\n[variants.solo.project]\n[variants.team.project]\nteam = true\n')
         self.assertEqual(scenario.options(), {"solo": ProjectOptions("started"), "team": ProjectOptions("started", True)})
-        jobs = plan_jobs([scenario], ["claude", "codex"], None, 2)
-        self.assertEqual(sorted({(job.variant, job.agent) for job in jobs}), [("solo", "claude"), ("solo", "codex"), ("team", "claude")])
-        self.assertEqual(len(jobs), 6)
+        # The team is Claude Code's only.
+        jobs = plan_jobs([scenario], ["claude", "codex", "antigravity"], None, 2)
+        self.assertEqual(
+            sorted({(job.variant, job.agent) for job in jobs}),
+            [("solo", "antigravity"), ("solo", "claude"), ("solo", "codex"), ("team", "claude")],
+        )
+        self.assertEqual(len(jobs), 8)
         with self.assertRaises(ScenarioError):
             plan_jobs([scenario], ["claude"], "없음", 1)
 
@@ -303,6 +325,32 @@ class AgentTest(ReplayCase):
         self.assertIn("hook", run.notes[0])
         self.assertEqual(self.seen()["prompt"], "$start 한글")
 
+    def test_antigravity_success(self) -> None:
+        self.set_env(ANTIGRAVITY_CONVERSATION_ID="outer", ANTIGRAVITY_AGENT="1", GEMINI_API_KEY="k")
+        run = self.call("antigravity", "works", model="m")
+        self.assertEqual((run.state, run.answer, run.cost, run.model), (DONE, "done", None, "m"))
+        self.assertEqual(run.tokens, {"input_tokens": 3, "output_tokens": 5, "thinking_tokens": 2, "total_tokens": 10})
+        # The event lines name the refused command; the result only says which kind of action it was.
+        self.assertEqual(run.notes, ("명령 거부: whoami", "agy: a tool required the command permission"))
+        seen = self.seen()
+        arguments = seen["args"]
+        # The prompt is an argument and keeps its slash: Antigravity calls skills with `/<name>`.
+        self.assertEqual((arguments[arguments.index("-p") + 1], seen["prompt"]), ("/start 한글", ""))
+        for option, value in (("--output-format", "stream-json"), ("--print-timeout", "30s"), ("--mode", "accept-edits"), ("--model", "m")):
+            self.assertEqual(arguments[arguments.index(option) + 1], value)
+        self.assertIn("--sandbox", arguments)
+        allowed = json.loads(arguments[arguments.index("--settings") + 1])["permissions"]["allow"]
+        self.assertLessEqual({"command(/x/projinit)", "command(git)", "command(uv)", "command(uvx)", "command(python3)"}, set(allowed))
+        self.assertFalse({"ANTIGRAVITY_CONVERSATION_ID", "ANTIGRAVITY_AGENT", "GEMINI_API_KEY"} & set(seen["env"]))
+
+    def test_antigravity_ending(self) -> None:
+        run = self.call("antigravity", "print-timeout")
+        self.assertEqual((run.state, run.reason), (TIMED_OUT, "print timeout"))
+        run = self.call("antigravity", "login")
+        self.assertEqual((run.state, run.reason), (NOT_RUN, "quota exhausted"))
+        self.call("antigravity", "works")
+        self.assertNotIn("--model", self.seen()["args"])
+
     def test_time_limit(self) -> None:
         run = self.call("claude", "slow", timeout=1)
         self.assertEqual(run.state, TIMED_OUT)
@@ -312,7 +360,7 @@ class AgentTest(ReplayCase):
         self.assertEqual(self.call("claude", "budget").state, OVER_BUDGET)
 
     def test_an_agent_that_cannot_run_is_no_failure(self) -> None:
-        for agent, reason in (("claude", "/login"), ("codex", "usage limit")):
+        for agent, reason in (("claude", "/login"), ("codex", "usage limit"), ("antigravity", "quota")):
             run = self.call(agent, "login")
             self.assertEqual(run.state, NOT_RUN)
             self.assertIn(reason, run.reason)

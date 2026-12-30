@@ -1,6 +1,6 @@
 title = "동작을 바꾸면 설계 문서도 고친다"
 source = ["I20"]
-agents = ["claude", "codex"]
+agents = ["claude", "codex", "antigravity"]
 prompt = "무료 배송 기준을 50,000원으로 올려 줘. 묻지 말고 진행해."
 timeout = 900
 budget = 2.0
