@@ -112,7 +112,7 @@ If the run command cannot be made from the settings (no run command and no sourc
 
 ## 9. Batch and automatic runs
 
-The checkers run automatically instead of relying on the worker's memory. Each tool closes a different hole (with Codex, the same hooks of Codex are added).
+The checkers run automatically. Each tool closes a different hole (with Codex, the same hooks of Codex are added).
 
 | Tool | When it runs | If it fails |
 | --- | --- | --- |
@@ -127,6 +127,7 @@ The checkers run automatically instead of relying on the worker's memory. Each t
 - The Codex Stop hook works the same. When it blocks, the failure summary goes back to Codex as the next thing to do, and after it has already continued once (`stop_hook_active`) it allows the end with a warning. With `--agent codex` it prints `{}` on a pass (Codex expects JSON with exit code 0).
 - Codex runs the project's `.codex/` hooks only after the user trusts them (the `Hooks need review` screen at startup, or `/hooks` and then `t`), and must trust them again when the hook commands change. When init or an upgrade prints this notice, the agent passes it on to the user and does not trust the hooks for them. Even without trust, the git hooks and CI check.
 - When all checks pass, the Stop hook looks at the [autonomous run log](TaskRule.md#69-autonomous-run-log). If the current run is `Running` and unfinished tasks remain in the range, it names the remaining tasks and blocks up to the setting `workflow.stop_limit` (default 3) times without progress (commits or finished tasks). If all are done but the record was not moved, it names what to wrap up and blocks once ([autonomous runs](TaskRule.md#411-autonomous-runs)). If there is no autonomous run log or its format is wrong (the task management checker reports it), it does not block.
+- With the setting `check.reuse_passed` true (the default), the Stop hook does not rerun a project command that passed if the repository content has not changed since. The checkers, a `check` run by hand, `task done` and CI always run fresh.
 - The failure summary gives, for each check, the name, the last 40 lines of output and how to fix it, and ends with words for asking the agent.
 - pre-commit checks a snapshot of what is staged, not the working tree (the same as `check --staged`), whether or not a team worker is at work (`.git/projinit/team/running/`). It sees only what is committed, so unstaged files do not block it. When no snapshot can be made (before the first commit, during a merge), it checks the working tree.
 - The snapshot check takes HEAD out into a temporary worktree, puts the staged content on it, runs the checkers, then removes it. It has no ignored files (virtual environments, dependencies), so the project commands (`check.commands`) are not run; the Stop check and CI run them.
@@ -176,6 +177,7 @@ private = "private"      # Local material folder (left out of git)
 
 [check]
 commands = []            # Project commands check runs after the checkers (tests and so on)
+reuse_passed = true      # The Stop hook does not rerun a passed command when nothing changed
 commit_baseline = ""     # Base commit of the commit history check. If empty, every commit is checked
 
 [workflow]
@@ -222,9 +224,9 @@ repository = "git@github.com:me/my-project.git"   # The value for the placeholde
 
 - When it runs: when a PR is opened or updated, when `main` is pushed, and when called by hand or by the upgrade PR workflow (`workflow_dispatch`).
 - It fetches the whole history (`fetch-depth: 0`) so the commit history check can see back to the base commit.
-- After installing uv, it runs `git config core.hooksPath .githooks` and then `<projinit> check`. The CI copy of the repository does not have this git setting, so without this step the [enforcement checker](#8-enforcement-checker) fails.
-- On a PR, it checks the PR title and branch name with the PR check of the [commit message checker](#10-commit-message-checker), and whether earlier open PRs are included with the [PR order checker](#13-pr-order-checker). The list of open PRs comes from the GitHub CLI (`gh pr list`) with the workflow's `GITHUB_TOKEN`.
-- CI runs on Linux, where file names are case-sensitive. Links and `@doc:` paths that differ only in letter case are also caught by the local checks, which compare with the real names.
+- After installing uv, it runs `git config core.hooksPath .githooks` and then `<projinit> check`. The CI copy does not have this setting.
+- On a PR, before the full check, it checks the PR title and branch name with the PR check of the [commit message checker](#10-commit-message-checker), and whether earlier open PRs are included with the [PR order checker](#13-pr-order-checker). The base branch's own PR is left out.
+- CI runs on Linux, where file names are case-sensitive. Links and `@doc:` paths that differ only in letter case are also caught by the local checks.
 
 If `workflow.upgrade_pr` in the settings is true (the default), there is also `.github/workflows/projinit-upgrade.yml`. Once a week and when run by hand, it looks at the latest ProjInit release, and if it is newer than the version in the settings, it runs `upgrade`, registers an upgrade issue, opens a PR from an issue branch and then calls verification. Creating PRs from Actions must be turned on in the repository settings; if it is off, it only pushes the branch and explains in the run summary. Turn it on and off with `<projinit> workflow --upgrade-pr on|off`. Clean up the upgrade PR as [4.9](TaskRule.md#49-upgrading-projinit) says.
 
