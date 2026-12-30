@@ -27,7 +27,7 @@
 - 2026-12-28: repeated-rejection 재생을 v0.16.0에서 실제 Claude Code로 돌려 통과했다(48초, 약 $0.52). 기준 7을 충족으로 올렸다
 
 
-## I78 설정 agents에 없는 에이전트로 일해도 그 에이전트가 알지 못하고 아무도 알리지 않는다
+## M23-T3 재생 시나리오를 Antigravity로 돌리기
 
 - 시작일: 2026-12-30
 - 근거 문서: 없음
@@ -39,3 +39,4 @@
 
 ### 진행 기록
 - 2026-12-30: 작업을 시작했다.
+- 2026-12-30: agy 1.6.5(로그인됨)로 확인: agy -p는 폴더 신뢰를 묻지 않고 프로젝트의 .agents/hooks.json을 돌린다(SessionStart, PostToolUse, Stop). Stop의 continue도 먹힌다. --output-format json은 conversation_id, status(SUCCESS 등), response, duration_seconds, num_turns, usage(input_tokens, output_tokens, thinking_tokens, cache_read_tokens, total_tokens)를 내고 비용은 없다. 종료 코드 0

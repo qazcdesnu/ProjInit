@@ -165,3 +165,21 @@ hook마다 출력은 다음과 같다.
 - 팀은 지금처럼 Claude Code만이다. 팀 hook은 Antigravity에 붙지 않는다.
 - 테스트는 [tests/unit/test_antigravity.py](../../../tests/unit/test_antigravity.py)다. [AntigravityFilesTest](../../../tests/unit/test_antigravity.py#AntigravityFilesTest)는 `init --agent antigravity`가 만드는 파일과 hook 표, hook을 지우거나 고치면 강제 장치 검사기가 알리는지, 세 에이전트를 함께 켜도 Claude Code·Codex 파일이 그대로인지 본다. [SharedSkillsTest](../../../tests/unit/test_antigravity.py#SharedSkillsTest)는 `.agents/skills/`가 Codex만, Antigravity만, 둘 다(ko, en)에서 바이트 단위로 같은지, 하나를 켠 프로젝트에 나머지를 `init --refresh-common`으로 더해도 바뀌지 않는지 본다. [AntigravityHookOutputTest](../../../tests/unit/test_antigravity.py#AntigravityHookOutputTest)는 Antigravity 입력 모양의 JSON으로 세 hook을 불러 위 출력(끝내기 전 실패·통과·`continuationActive`, 편집 뒤 문제 있음·없음, 세션 시작)을 본다.
 - `init`은 끝에 Antigravity에서 시작하는 법(폴더를 열어 신뢰하고 `/start`, [antigravity_start_hint](../../../src/projinit/init.py#antigravity_start_hint))을 알린다.
+
+### 8.7 목록에 없는 에이전트 알리기 (I78)
+
+설정 `projinit.agents`에 없는 에이전트로 일하면 그 에이전트의 hook과 skill이 없어 검사와 안내가 자동으로 돌지 않는다. 그런데도 에이전트는 이를 모른 채 오래 일할 수 있었다(E357). 그래서 에이전트가 읽는 명령 출력에서 알린다. 규칙 쪽은 [작업 관리 규칙 4.1절](../../procedural/TaskRule.md#41-시작)의 6단계다.
+
+- 지금 에이전트는 환경 변수로 안다([current_agent](../../../src/projinit/agent_env.py#current_agent), 표는 [AGENT_ENV](../../../src/projinit/agent_env.py#AGENT_ENV)). 에이전트마다 자기가 돌리는 명령에 남기는 변수다.
+
+  | 에이전트 | 환경 변수 |
+  | --- | --- |
+  | Codex | `CODEX_THREAD_ID` |
+  | Antigravity | `ANTIGRAVITY_AGENT`, `ANTIGRAVITY_CONVERSATION_ID` |
+  | Claude Code | `CLAUDECODE` |
+
+  여럿이 있으면 위 표의 순서로 고른다. Claude Code의 변수는 그 터미널에서 띄운 다른 에이전트에도 물려지기 쉬워 마지막에 본다. 아무것도 없으면 모른다(사람이 터미널에서 돌림)이고 알리지 않는다.
+- 그 에이전트가 목록에 없으면 경고 한 줄([unlisted_agent_note](../../../src/projinit/agent_env.py#unlisted_agent_note))을 낸다. 어느 에이전트가 빠졌는지, 사용자에게 알리라는 것, 더하는 명령(`<projinit> init --refresh-common`에 지금 목록과 그 에이전트를 설정 `AGENTS`의 순서로 `--agent`로 붙인 것)이다. 이름 표는 [AGENT_NAMES](../../../src/projinit/agent_env.py#AGENT_NAMES), 판정은 [unlisted_agent](../../../src/projinit/agent_env.py#unlisted_agent)다.
+- 내는 곳: `check`(pre-commit hook 포함), `commit-msg` hook, 기록 명령 `task`, `event`, `issue`. [cli.main](../../../src/projinit/cli.py#main)이 하위 명령을 마친 뒤 표준 오류에 한 번만 낸다. 표준 출력을 건드리지 않아 `--json` 출력이 그대로이고, 종료 코드와 막음도 바뀌지 않는다. `status`는 따로 `지금 에이전트` 줄과 `--json`의 `current_agent`로 보인다([도움말과 상태 보기 설계 3.3절](Guide.md#33-projinit-status)).
+- 에이전트 hook(끝내기 전 검사, 편집 뒤 검사, 세션 시작) 안에서는 내지 않는다. 그 hook이 돌았다면 그 에이전트는 이미 목록에 있다.
+- 테스트는 이 저장소를 돌리는 에이전트의 환경 변수에 흔들리지 않게, 테스트 패키지가 시작할 때 네 변수를 지운다. 단위 테스트는 [tests/unit/test_agent_env.py](../../../tests/unit/test_agent_env.py)다.

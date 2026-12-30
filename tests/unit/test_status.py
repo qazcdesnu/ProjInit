@@ -47,7 +47,7 @@ class StatusTests(_StatusCase):
     @doc: knowledge/semantic/design/Guide.md#33-projinit-status
     """
 
-    def test_shows_the_eight_lines_each_with_its_help_topic_and_writes_nothing(self) -> None:
+    def test_shows_the_nine_lines_each_with_its_help_topic_and_writes_nothing(self) -> None:
         self.write("projinit.toml", _SETTINGS + '\n[workflow]\npr_unit = "milestone"\nupgrade_pr = false\n\n[feedback]\nmode = "batch"\n')
         self.write("reference/spec.md", "x\n")
         self.write("reference/api/a.md", "x\n")
@@ -66,6 +66,7 @@ class StatusTests(_StatusCase):
             [
                 f"- 버전: 0.13.0 (새 버전 0.14.2이 있음) (`{prefix} upgrade`)",
                 f"- 에이전트: claude, codex (`{prefix} agents`)",
+                f"- 지금 에이전트: 모름(에이전트 밖에서 실행) (`{prefix} agents`)",
                 f"- 작업 방식: PR 단위 milestone, 질문 시점 now, 갱신 PR 끔 (`{prefix} workflow`)",
                 f"- 팀: 끔 (`{prefix} team`)",
                 f"- 자료 폴더: reference/ 2개, legacy/ 0개, private/ 1개 (`{prefix} materials`)",
@@ -79,7 +80,7 @@ class StatusTests(_StatusCase):
     def test_every_line_names_an_existing_topic(self) -> None:
         self.write("projinit.toml", _SETTINGS)
         lines = status.read_status(load_project(self.root), offline=True)
-        self.assertEqual([line.label for line in lines], ["버전", "에이전트", "작업 방식", "팀", "자료 폴더", "개선 보고", "검토 대기", "진행 중"])
+        self.assertEqual([line.label for line in lines], ["버전", "에이전트", "지금 에이전트", "작업 방식", "팀", "자료 폴더", "개선 보고", "검토 대기", "진행 중"])
         for line in lines:
             self.assertIn(line.topic, guide.TOPICS)
 
@@ -94,7 +95,7 @@ class StatusTests(_StatusCase):
         code, out, _ = _run("--root", str(self.root), "--json")
         self.assertEqual(code, 0)
         data = json.loads(out)
-        self.assertEqual(list(data), ["version", "agents", "workflow", "team", "materials", "feedback", "reviews", "ongoing"])
+        self.assertEqual(list(data), ["version", "agents", "current_agent", "workflow", "team", "materials", "feedback", "reviews", "ongoing"])
         self.assertEqual(data["version"], {"project": "0.13.0", "latest": "0.14.2", "newer": True})
         self.assertEqual(data["workflow"], {"pr_unit": "task", "questions": "now", "upgrade_pr": True, "upgrade_pr_problems": None})
         self.assertEqual(data["team"], {"enabled": False, "roles": 0, "slots": 4})

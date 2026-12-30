@@ -101,6 +101,17 @@ def _agents(project: Project, offline: bool) -> tuple[str, object]:
     return ", ".join(agents) or t("없음"), agents
 
 
+def _current_agent(project: Project, offline: bool) -> tuple[str, object]:
+    from projinit.agent_env import AGENT_NAMES, current_agent, unlisted_agent_note
+
+    agent = current_agent()
+    if agent is None:
+        return t("모름(에이전트 밖에서 실행)"), {"name": None, "listed": None}
+    listed = agent in project.config.agents
+    data = {"name": agent, "listed": listed}
+    return (AGENT_NAMES[agent] if listed else unlisted_agent_note(project.config) or AGENT_NAMES[agent]), data
+
+
 def _workflow(project: Project, offline: bool) -> tuple[str, object]:
     config = project.config
     # With the upgrade PR on, ask GitHub whether it can run (E333); None when not asked or nothing could be asked.
@@ -153,6 +164,7 @@ def _ongoing(project: Project, offline: bool) -> tuple[str, object]:
 _LINES: tuple[tuple[str, str, Callable[[Project, bool], tuple[str, object]]], ...] = (
     ("version", "upgrade", _version),
     ("agents", "agents", _agents),
+    ("current_agent", "agents", _current_agent),
     ("workflow", "workflow", _workflow),
     ("team", "team", _team),
     ("materials", "materials", _materials),
@@ -166,6 +178,7 @@ def _labels() -> dict[str, str]:
     return {
         "version": t("버전"),
         "agents": t("에이전트"),
+        "current_agent": t("지금 에이전트"),
         "workflow": t("작업 방식"),
         "team": t("팀"),
         "materials": t("자료 폴더"),
@@ -176,7 +189,7 @@ def _labels() -> dict[str, str]:
 
 
 def read_status(project: Project, offline: bool = False) -> list[StatusLine]:
-    """Return the eight lines of the status; a line that cannot be read says so and the others stay.
+    """Return the nine lines of the status; a line that cannot be read says so and the others stay.
 
     @doc: knowledge/semantic/design/Guide.md#33-projinit-status
     """

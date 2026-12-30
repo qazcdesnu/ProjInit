@@ -4,12 +4,12 @@
 
 ## 맡긴 일
 
-### I78 → core
+### M23-T3 → replay
 
-- 목표: 설정 `projinit.agents`에 없는 에이전트로 일하면 그 에이전트가 명령 출력에서 알게 한다(사용자 결정 E357).
-- 범위: 환경 변수로 지금 에이전트를 알아보는 함수를 둔다(`CLAUDECODE`가 있으면 claude, `CODEX_THREAD_ID`면 codex, `ANTIGRAVITY_CONVERSATION_ID`면 antigravity, 없으면 모름). 그 에이전트가 `agents`에 없으면 경고 한 줄을 낸다: 어느 에이전트가 빠졌는지와 더하는 명령(`init --refresh-common --agent ...`, 지금 목록에 그 에이전트를 더한 전체). 내는 곳: pre-commit과 commit-msg hook, `check`, `status`(사람용 줄과 `--json`에 새 키), 기록 명령(`task`, `event`, `issue`)의 출력. 종료 코드와 막음은 바꾸지 않는다. 같은 출력에 두 번 내지 않는다. 에이전트 hook 안(Stop, 세션 시작 등)에서는 그 에이전트가 이미 목록에 있으므로 따로 다룰 필요 없다. 메시지는 ko 원문과 `lang/en.py` 번역. 도움말 agents 주제(ko/en)와 설계 문서를 맞춘다. 규칙은 리드가 TaskRule 4.1의 6단계로 이미 넣었다(84bc61e).
-- 완료 조건: (1) 세 환경 변수 각각과 없음, 목록에 있음·없음을 단위 테스트로 지킨다. (2) 목록에 없을 때 위 명령들의 출력에 경고 한 줄이 있고 종료 코드는 그대로다. (3) `python -m tests.compat`이 사라진 항목 없이 통과한다(새 json 키는 `--add`). (4) 단위·시나리오 테스트 전체가 통과한다. 테스트가 이 저장소를 돌리는 Claude Code의 `CLAUDECODE` 환경 변수에 흔들리지 않게 한다.
-- 참고: M23-T2와 같은 파일을 건드리므로 M23-T2를 마친 뒤 한다. 리드가 실제 앱에서 확인했다: 에이전트가 돌린 명령의 환경에 `ANTIGRAVITY_AGENT=1`과 `ANTIGRAVITY_CONVERSATION_ID`가 있다. 둘 중 하나로 알아본다.
+- 목표: 재생 시나리오를 Antigravity CLI(`agy`)로도 돌릴 수 있게 하고, 시나리오 하나를 실제로 돌려 결과를 기록한다.
+- 범위: `tests/replay/agents.py`에 `AntigravityAdapter`(program `agy`)를 더하고 `ADAPTERS`와 에이전트 선택(명령줄 옵션, 시나리오 기본 프로젝트의 `--agent antigravity` 초기화)을 맞춘다. 실행은 `agy -p <프롬프트> --output-format json --print-timeout <시간>`이고, 작업 폴더는 시나리오의 임시 프로젝트다. 권한은 `--dangerously-skip-permissions`를 쓰지 않는다(사용자 원칙: 에이전트의 권한 우회 모드를 받아들이지 않는다). 대신 `--mode accept-edits`와 `--sandbox`, 그리고 이번 실행에만 쓰는 `--settings`(JSON, `permissions.allow`에 `command(git)`, `command(uv)`, `command(uvx)` 등 시나리오에 필요한 명령)를 쓴다. 승인이 필요한 동작은 막혀도 실행은 0으로 끝나고 stderr에 알림이 남으므로, 그 알림을 `notes`에 옮긴다. 출력 JSON은 `status`(SUCCESS가 아니면 돌지 못함), `response`(답), `usage`(input_tokens, output_tokens, thinking_tokens, cache_read_tokens, total_tokens)이고 비용 필드는 없다. hook은 `agy -p`에서도 돈다(리드가 확인함). skill 프롬프트의 `/이름`은 Antigravity에서 그대로 쓴다. 설계 문서 Replay.md를 맞춘다.
+- 완료 조건: (1) 어댑터의 명령 인자와 출력 읽기(성공, status 실패, JSON 아님)를 단위 테스트로 지킨다. (2) Antigravity로 시나리오 하나(가볍고 hook을 쓰는 것, 예: `first-reply`나 `doc-follows-code` 가운데 알맞은 것)를 실제로 돌려 결과를 `private/replay/`에 남기고, 통과 여부와 걸린 시간, 토큰을 보고한다. 실패하면 원인(에이전트 행동인지 어댑터인지)을 가려 보고한다. (3) 단위 테스트 `tests/unit/test_replay*.py`가 통과한다.
+- 참고: 리드가 `agy -p`로 확인한 결과는 M23-T3 진행 기록(Ongoing.md)에 있다. agy는 `~/.local/bin/agy`(1.6.5)에 있고 로그인되어 있다. 사용자의 전역 Antigravity 설정 파일(`~/.gemini/...`)은 고치지 않는다(`--settings`는 저장되지 않는다). 실제 실행은 사용자의 Antigravity 사용량을 쓰므로 시나리오 하나, 반복 1회만 돌린다.
 
 ## 공유 요약
 

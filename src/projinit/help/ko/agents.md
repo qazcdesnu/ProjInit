@@ -25,4 +25,5 @@ Claude Code, Codex, Antigravity 가운데 무엇을 쓸지 정한다. 나중에 
 - Codex는 사용자가 프로젝트와 hook을 신뢰해야(`/hooks`) hook을 실행한다. 갱신으로 hook 명령이 바뀌면 다시 신뢰해야 한다. 신뢰하지 않아도 git hook과 CI는 검사한다.
 - Antigravity를 켜면 `.agents/hooks.json`(hook)과 `.agents/skills/`가 생긴다. skill 폴더는 Codex와 같아 둘을 함께 켜도 한 벌이다. skill은 `/<이름>`으로 부른다(Codex도 켰으면 skill 설명에는 `$<이름>`으로 적힌다).
 - Antigravity는 처음 열 때 폴더를 신뢰해야 hook을 실행한다. 신뢰하지 않아도 git hook과 CI는 검사한다.
+- 목록에 없는 에이전트로 일하면 그 에이전트의 hook과 skill이 없어 검사와 안내가 자동으로 돌지 않는다. 그래서 `check`, git hook, `task`·`event`·`issue` 명령이 경고 한 줄과 더하는 명령을 알리고, `<projinit> status`의 `지금 에이전트` 줄에도 보인다. 에이전트는 환경 변수로 알아본다(Claude Code `CLAUDECODE`, Codex `CODEX_THREAD_ID`, Antigravity `ANTIGRAVITY_AGENT`).
 - 팀은 Claude Code에서만 쓴다. 그래서 팀을 켜려면 Claude Code가 켜져 있어야 한다.

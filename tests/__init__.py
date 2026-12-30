@@ -6,3 +6,7 @@
 import os
 
 os.environ["PROJINIT_LANGUAGE"] = "ko"
+
+# The agent running the tests (Claude Code sets CLAUDECODE) must not change what the commands print (I78).
+for _name in ("CLAUDECODE", "CODEX_THREAD_ID", "ANTIGRAVITY_AGENT", "ANTIGRAVITY_CONVERSATION_ID"):
+    os.environ.pop(_name, None)
