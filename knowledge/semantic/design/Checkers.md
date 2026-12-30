@@ -471,6 +471,8 @@ commit-msg(`--message-file`)로 막으면 문제마다 `check-fail` 신호를 �
 
 - [missing_earlier_prs](../../../src/projinit/check_pr_order.py#missing_earlier_prs): 루트, 열린 PR 목록(`number`, `headRefName`, `headRefOid`), 검사하는 번호를 받아, 번호가 더 작고 마지막 커밋이 `HEAD`의 조상이 아닌 PR들을 번호 순으로 돌려준다. 조상 여부는 `git merge-base --is-ancestor`로 판정한다.
 - [main](../../../src/projinit/check_pr_order.py#main): `--root`, `--pr`, `--open-prs`를 받아 빠진 PR마다 문제를 출력한다.
+- CI(`verify.yml`)는 PR 제목·브랜치 이름과 PR 순서를 일괄 검사보다 먼저 본다(M27-T2, GitHub 이슈 #72). 규칙에 어긋난 PR은 테스트를 기다리지 않고 실패한다.
+- 열린 PR 목록에서 대상 브랜치 자체를 올리는 같은 저장소의 PR은 워크플로가 `gh`의 `--jq`로 뺀다. CI가 검사하는 병합 커밋에 그때의 대상 브랜치가 이미 들어 있고, CI가 도는 동안 대상 브랜치에 커밋이 더해져도 판정이 뒤집히지 않아야 하기 때문이다. 이름이 같은 포크 브랜치의 PR(`isCrossRepository`)은 남긴다. `gh`는 기본으로 30개까지만 주므로 200개까지 받는다.
 
 ## 14. 템플릿 일치 검사기
 

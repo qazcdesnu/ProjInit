@@ -35,7 +35,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macOS 기계는 배정이 오래 걸려 PR에서는 빼고 main과 손으로 돌릴 때만 넣는다.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest","windows-latest"]' || '["ubuntu-latest","macos-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     defaults:
@@ -93,4 +94,4 @@ jobs:
             if [ $((i % 5)) = "${{ matrix.part }}" ]; then m=${f%.py}; modules="$modules ${m//\//.}"; fi
             i=$((i + 1))
           done
-          uv run python -m unittest $modules
+          uv run python -m tests.run $modules

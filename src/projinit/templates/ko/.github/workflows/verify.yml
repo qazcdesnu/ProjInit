@@ -27,10 +27,6 @@ jobs:
           enable-cache: true
       - name: git hook 경로 설정 (강제 장치 검사기용)
         run: git config core.hooksPath .githooks
-      - name: 일괄 검사 (문서, 포인터, 작업 관리, 강제 장치, 커밋 이력, 테스트)
-        env:
-          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
-        run: {{projinit}} check ${BASE:+--base "$BASE"}
       - name: PR 제목과 브랜치 이름
         if: github.event_name == 'pull_request'
         env:
@@ -42,6 +38,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_BRANCH: ${{ github.base_ref }}
         run: |
-          gh pr list --repo "$GITHUB_REPOSITORY" --state open --json number,headRefName,headRefOid > "$RUNNER_TEMP/open-prs.json"
+          # 대상 브랜치 자체를 올리는 PR은 뺀다. 그 커밋은 이 검사의 병합 커밋에 이미 들어 있다. 이름이 같은 포크의 PR은 남긴다.
+          gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 200 --json number,headRefName,headRefOid,isCrossRepository \
+            --jq 'map(select(.headRefName != env.BASE_BRANCH or .isCrossRepository))' > "$RUNNER_TEMP/open-prs.json"
           {{projinit}} pr-order --pr "$PR_NUMBER" --open-prs "$RUNNER_TEMP/open-prs.json"
+      - name: 일괄 검사 (문서, 포인터, 작업 관리, 강제 장치, 커밋 이력, 테스트)
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        run: {{projinit}} check ${BASE:+--base "$BASE"}
