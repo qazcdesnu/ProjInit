@@ -127,7 +127,7 @@
 - Codex의 Stop hook도 같다. 막으면 실패 요약이 Codex에게 이어서 할 일로 돌아가고, 이미 한 번 이어 간 뒤(`stop_hook_active`)에는 경고와 함께 허용한다. `--agent codex`면 통과할 때 `{}`를 출력한다(Codex는 종료 코드 0이면 JSON을 기대한다).
 - Codex는 프로젝트와 `.codex/` hook을 사용자가 신뢰해야(`/hooks`) 실행하고, 갱신으로 hook 명령이 바뀌면 다시 신뢰해야 한다. 신뢰하지 않아도 git hook과 CI는 검사한다.
 - Stop hook은 검사가 모두 통과하면 [자율 실행 기록](TaskRule.md#69-자율-실행-기록)을 본다. 지금 실행이 `진행`인데 범위 안에 끝나지 않은 태스크가 남았으면 남은 태스크를 알려 주며, 진척(커밋이나 끝난 태스크) 없이 설정 `workflow.stop_limit`(기본 3)번까지 막는다. 모두 끝났는데 기록을 옮기지 않았으면 마무리할 일을 알려 주며 한 번 막는다([자율 실행](TaskRule.md#411-자율-실행)). 자율 실행 기록이 없거나 형식이 틀리면(작업 관리 검사기가 보고한다) 막지 않는다.
-- 실패 요약은 검사마다 이름, 출력의 마지막 40줄, 고치는 법을 담고 끝에 Claude에게 맡기는 말을 둔다.
+- 실패 요약은 검사마다 이름, 출력의 마지막 40줄, 고치는 법을 담고 끝에 에이전트에게 맡기는 말을 둔다.
 - pre-commit은 작업 트리가 아니라 스테이징한 내용의 스냅숏을 검사한다(`check --staged`와 같다). 팀의 작업자가 일하는 중인지(`.git/projinit/team/running/`)와 관계없다. 커밋되는 것만 보므로 스테이징하지 않은 파일 때문에 막히지 않는다. 스냅숏을 만들 수 없으면(첫 커밋 전, 병합 중) 작업 트리를 검사한다.
 - 스냅숏 검사는 HEAD를 임시 worktree로 꺼내 스테이징한 내용을 올려 검사기를 돌린 뒤 지운다. 무시된 파일(가상 환경, 의존성)이 없어 프로젝트 명령(`check.commands`)은 돌리지 않고 Stop 검사와 CI가 돌린다.
 
@@ -247,7 +247,7 @@ gh pr list --state open --json number,headRefName,headRefOid > open-prs.json
 공통 규칙 문서와 강제 장치 파일(공통 파일)은 설정의 `version`에 해당하는 ProjInit 템플릿에서 만든 것이다. 문서와 검사기는 한 쌍이므로 둘이 어긋나지 않는지 검사한다.
 
 - **템플릿 일치**: 공통 파일(에이전트와 무관한 파일과, 설정의 `agents`로 켠 에이전트의 파일)마다 실행 중인 검사기의 템플릿을 설정 값으로 채운 결과(새 판)와 비교한다. [고정 파일](TaskRule.md#49-projinit-버전-올리기)은 새 판과 같아야 한다. 고칠 수 있는 파일은 새 판과 같거나, 기준본(`.projinit/base/`)이 새 판과 같으면 사용자 수정으로 받아들인다. 기준본이 새 판과 다르면(설정의 버전만 올림) `upgrade`나 `<projinit> init --refresh-common`으로 다시 만든다. 충돌 표시(`<<<<<<<`)가 남은 공통 파일과 `.projinit/questions.md`의 질문은 문제다. 빈 자리에 넣을 값이 설정에 없어도 문제다.
-- **skill 형식**: [절차 skill](TaskRule.md#416-절차-skill)마다 frontmatter의 `name`이 폴더 이름과 같고 `description`이 있어야 한다. 두 에이전트를 모두 쓰면 Claude Code skill마다 같은 이름의 Codex skill이 있고 frontmatter 뒤 본문이 같아야 한다. 팀 skill은 Claude Code에만 있어 짝을 보지 않는다.
+- **skill 형식**: [절차 skill](TaskRule.md#416-절차-skill)마다 frontmatter의 `name`이 폴더 이름과 같고 `description`이 있어야 한다. 두 에이전트를 모두 쓰면 두 폴더에 함께 있는 skill은 frontmatter 뒤 본문이 같아야 하고, 공통 skill은 두 폴더에 모두 있어야 한다. 팀 skill은 Claude Code에만 있어 짝을 보지 않는다.
 - **팀 역할 정의**: 팀을 켜면 평가자와 작업자 칸마다(`.claude/agents/evaluator.md`, `worker-1.md` ~ `worker-<slots>.md`) 설정에서 만든 내용과 같아야 한다. projinit이 만든 역할 정의(본문 첫 줄의 표시)가 지금 설정에 없는 것이면 문제다. 팀 스펙을 바꾸면 `<projinit> team`이나 리드의 편집 뒤 hook이 다시 만든다.
 - **버전 일치**: 실행 중인 검사기의 버전이 설정의 `version`과 같아야 한다. 설정에 실행 명령(`projinit.command`)이 지정되어 있으면 버전을 고정하지 않는 것으로 보고 건너뛴다.
 
@@ -289,7 +289,7 @@ gh pr list --state open --json number,headRefName,headRefOid > open-prs.json
 리드·작업자 팀을 켜면 `.claude/settings.json`에 PreToolUse, PostToolUse, SubagentStart, SubagentStop hook이 더해지고 아래 명령을 부른다([팀 규칙](TeamRule.md)). 이 hook은 템플릿에 설정에 따라 더해지는 것이므로 템플릿 일치 검사가 함께 본다. 입력은 hook의 JSON이다. 팀이 꺼져 있거나, 입력의 `agent_type`이 비었거나 역할·평가자가 아니면 아무것도 하지 않고 종료 코드 0으로 끝난다.
 
 - `<projinit> team-board`: SubagentStart와 PostToolUse에서 부른다. blackboard 내용이 그 에이전트가 마지막으로 받은 것과 다르면(시작할 때는 늘) blackboard 전문을 그 에이전트의 맥락에 넣는다. 받은 내용의 해시는 git 폴더 안(`.git/projinit/team/seen/<agent_id>`)에 두어 커밋되지 않는다. blackboard가 없으면 넣지 않는다. 작업자 칸에는 시작할 때 그 칸에 배정된 역할과 범위를 함께 넣는다. 리드가 편집 도구로 `projinit.toml`을 고치면 공통 파일과 역할 정의를 스펙에 맞게 다시 만든다.
-- `<projinit> team-guard`: PreToolUse에서 부른다. [팀 규칙의 범위](TeamRule.md#2-설정과-범위)를 강제한다. 리드는 Edit·Write·NotebookEdit을 리드 쓰기 범위 안에서만 한다. 작업자(칸 `worker-<k>`, 스펙에서 칸에 배정된 역할로 본다)는 Read·Grep·Glob을 공통 읽기와 자기 범위 안에서만, Edit·Write·NotebookEdit을 자기 `paths` 안에서만 하고, 평가자는 `private/`을 빼고 무엇이든 읽되 쓰지 못한다. 작업자와 평가자의 git 쓰기 명령(`commit`, `push`, `checkout`, `switch`, `reset`, `rebase`, `merge`, `stash`, `add`)을 막는다. 역할이 배정되지 않은 칸과 칸·평가자가 아닌 서브에이전트는 쓰지 못한다. 막으면 종료 코드 2와 이유를 낸다. 경로가 없는 Grep·Glob은 프로젝트 루트 전체로 본다.
+- `<projinit> team-guard`: PreToolUse에서 부른다. [팀 규칙의 범위](TeamRule.md#2-설정과-범위)를 강제한다. 리드는 Edit·Write·NotebookEdit을 리드 쓰기 범위 안에서만 한다. 작업자(칸 `worker-<k>`, 스펙에서 칸에 배정된 역할로 본다)는 Read·Grep·Glob을 공통 읽기와 자기 범위 안에서만, Edit·Write·NotebookEdit을 자기 `paths` 안에서만 하고, 평가자는 무엇이든 읽되 쓰지 못한다. 작업자와 평가자의 git 쓰기 명령(`commit`, `push`, `add`, `restore`, `rm` 등)을 막는다. 역할이 배정되지 않은 칸과 칸·평가자가 아닌 서브에이전트는 쓰지 못한다. 막으면 종료 코드 2와 이유를 낸다. 경로가 없는 Grep·Glob은 프로젝트 루트 전체로 본다.
 - `<projinit> team-report`: SubagentStart와 SubagentStop에서 부른다. 시작할 때는 그 작업자나 평가자를 일하는 중으로 적는다(git 폴더 안 `.git/projinit/team/running/<agent_id>`). 끝날 때는 마지막 응답을 검사해 틀리면 종료 코드 2로 막고 이유를 돌려준다. 작업자는 [보고](TeamRule.md#4-보고)의 여섯 필드, `결과` 값, blackboard에 그 역할로 맡긴 작업 ID, 바꾼 파일이 자기 `paths` 안이고 실제로 바뀌었는지, `완료`인데 검사가 비었는지를 본다. 평가자는 [평가](TeamRule.md#5-평가)의 여섯 필드(`올릴 결정`은 넣지 않아도 된다), `판정` 값, 작업자가 역할인지, 반려 권고면 반려 기준과 고칠 점을 본다. 통과하거나 `stop_hook_active`면 일하는 중 표시를 지운다.
 - 일하는 작업자나 평가자가 있으면(한 시간 넘게 바뀌지 않은 표시는 빼고) 리드의 Stop 검사는 검사를 건너뛰고 통과한다.
 
@@ -330,6 +330,6 @@ gh pr list --state open --json number,headRefName,headRefOid > open-prs.json
 | 보존 | 옛 글에 있던 명령(`projinit …`), 파일 경로, 문서 링크, 절 번호가 사라짐 | commit-msg |
 | 보호 | 첫 줄이 `<!-- projinit: 보호 -->`인 절의 글이 바뀜 | commit-msg |
 
-- 보존과 보호는 커밋 메시지에 `규칙 후보: R<n>`이 있고, 그 [검토 대기 항목](TaskRule.md#68-검토-대기-목록)이 `[x]`이며 검토 결과가 `변경`이나 `결정`이면 통과한다.
+- 보존과 보호는 커밋 메시지에 `규칙 후보: R<n>`이 있고, 그 [검토 대기 항목](TaskRule.md#68-검토-대기-목록)이 `[x]`이며 검토 결과가 `변경`이나 `결정`이면 통과한다. 후보는 끝난 커밋에서 한 번만 쓰고, `변경`이면 커밋 제목에 그 작업 ID를 넣는다.
 - `upgrade`, `init --refresh-common`처럼 공통 파일을 다시 쓰는 명령이 쓴 내용 그대로인 파일과 병합 커밋은 관문을 건너뛴다.
 - 막히면 커밋을 나누거나, 글을 줄이거나, 규칙 후보로 올려 사용자의 결정을 받는다.

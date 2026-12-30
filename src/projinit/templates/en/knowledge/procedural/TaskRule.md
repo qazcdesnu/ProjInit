@@ -240,8 +240,8 @@ Rule documents set what to keep to; skills set the steps to do that work. Puttin
 | `recall` | Finds past decisions and events and reads the original text | When starting a task, when a past decision is needed, when checking whether a report conflicts with an earlier decision | [4.1](#41-start), [memory search in the verification tools](VerificationTools.md#17-memory-search) |
 
 - When one of the times above comes, the agent uses the skill on its own; the user calls it with `/<name>` in Claude Code and `$<name>` in Codex.
-- A skill is `.claude/skills/<name>/SKILL.md` (`.agents/skills/` in Codex). Its frontmatter holds `name` (the folder name, lowercase letters, digits and `-`, up to 64 characters) and `description` (what and when, up to 1024 characters), and its body holds the steps and the rule sections (the Agent Skills standard). If both agents are used, each skill exists under the same name with the same body.
-- The skills in the table are common files, so change them only in the ProjInit template. Project-specific procedures can be made in the same format.
+- A skill is `.claude/skills/<name>/SKILL.md` (`.agents/skills/` in Codex). Its frontmatter holds `name` (the folder name, lowercase letters, digits and `-`, up to 64 characters) and `description` (what and when, up to 1024 characters), and its body holds the steps and the rule sections (the Agent Skills standard). A skill in both folders has the same body.
+- The skills in the table are common files, so change them only in the ProjInit template. Project-specific procedures can be made in the same format and may be in one folder only.
 
 ### 4.17 Feedback
 
