@@ -3,6 +3,37 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md), [M13 기록 명령과 가벼운 규칙](Done-M13.md), [M14 안전한 갱신](Done-M14.md), [M15 두 에이전트 같은 수준](Done-M15.md), [M16 추적과 어긋남, 기억 점검](Done-M16.md), [M17 긴 실행, 팀, Orca 결합](Done-M17.md), [M18 측정](Done-M18.md), [M19 배우는 고리와 개선 보고](Done-M19.md), [M20 처음 쓰는 경험과 도움말](Done-M20.md), [M21 언어를 고르는 템플릿](Done-M21.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## M23-T2 설정 `agents`에 `antigravity`를 더하고 hook 어댑터, 강제 장치 검사, 도움말, README를 맞추기
+
+- 시작일: 2026-12-30
+- 완료일: 2026-12-30
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-30: 작업을 시작했다.
+- 2026-12-30: 실제 Antigravity 앱(작업 트리 코드)으로 확인: 깨진 링크 문서를 만들자 편집 뒤 검사가 문제 2건을 도구 결과로 에이전트에 보였고, 끝내기 전 검사가 한 번 계속시켰으며 continuationActive 뒤 멈췄다. 에이전트가 돌린 명령의 환경에 ANTIGRAVITY_AGENT=1과 ANTIGRAVITY_CONVERSATION_ID가 있다
+- 2026-12-30: 완료 절차의 `facts` 절차: Codex와 Antigravity는 .agents/skills/ 한 벌을 쓰고 그 내용은 켠 조합과 무관하게 같다(E361)
+- 2026-12-30: 완료 절차의 정본 병합: Agents.md 8.3·8.6절, Templates.md 8절, Checkers.md 8·9절, help agents
+
+### 결정 사항
+- 없음
+
+### 변경 파일
+- `.projinit/base/knowledge/procedural/TaskRule.md`, `README.ko.md`, `README.md`, `knowledge/episodic/Board.md`, `knowledge/index.md`, `knowledge/procedural/TaskRule.md`, `knowledge/semantic/design/Agents.md`, `knowledge/semantic/design/Checkers.md`, `knowledge/semantic/design/Templates.md`, `knowledge/semantic/design/Upgrade.md`, `src/projinit/check_hooks.py`, `src/projinit/check_rules.py`, `src/projinit/check_template.py`, `src/projinit/config.py`, `src/projinit/help/en/agents.md`, `src/projinit/help/en/setup.md`, `src/projinit/help/en/start.md`, `src/projinit/help/en/terms.md`, `src/projinit/help/ko/agents.md`, `src/projinit/help/ko/setup.md`, `src/projinit/help/ko/start.md`, `src/projinit/help/ko/terms.md`, `src/projinit/init.py`, `src/projinit/lang/en.py`, `src/projinit/lang/ko.py`, `src/projinit/lang/table.py`, `src/projinit/run_checks.py`, `src/projinit/session_context.py`, `src/projinit/template.py`, `src/projinit/templates/en/knowledge/procedural/TaskRule.md`, `src/projinit/templates/en/projinit.toml`, `src/projinit/templates/ko/knowledge/procedural/TaskRule.md`, `src/projinit/templates/ko/projinit.toml`, `tests/unit/surface-1.0.json`, `tests/unit/test_antigravity.py`
+
+### 결과
+- 설정 agents에 antigravity를 더했다. init --agent antigravity가 .agents/hooks.json(세션 시작, 편집 뒤 검사, 끝내기 전 검사)과 Codex와 함께 쓰는 .agents/skills/를 만들고, hook은 종료 0과 JSON(injectSteps, overwriteResult, decision continue)을 낸다. 공유 skill은 Codex, Antigravity 가운데 무엇을 켰든 같고 나중에 더해도 바뀌지 않는다. README와 도움말에 Antigravity를 넣었다
+- 다시 볼 문서 절: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘 ↔ src/projinit/check_hooks.py#HOOK_ROOTS: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘 ↔ src/projinit/check_hooks.py#HOOK_SPECS: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘 ↔ src/projinit/check_hooks.py#agent_hook_command: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘 ↔ src/projinit/check_hooks.py#agent_hooks: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘 ↔ src/projinit/run_checks.py#edited_paths: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#16-세션-시작-안내 ↔ src/projinit/session_context.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/run_checks.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기 ↔ src/projinit/check_template.py#check_skills: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기 ↔ src/projinit/template.py#render_common: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행 ↔ src/projinit/check_hooks.py#hook_commands: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행 ↔ src/projinit/run_checks.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행 ↔ src/projinit/run_checks.py#stop_hook_response: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Language.md#91-언어-패키지 ↔ src/projinit/lang/en.py#MESSAGES: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Language.md#91-언어-패키지 ↔ src/projinit/lang/en.py#WORDS: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Language.md#91-언어-패키지 ↔ src/projinit/lang/ko.py#WORDS: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Language.md#91-언어-패키지 ↔ src/projinit/lang/table.py#Words: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Language.md#97-낱말-표 ↔ src/projinit/lang/en.py#WORDS: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Language.md#97-낱말-표 ↔ src/projinit/lang/ko.py#WORDS: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Language.md#97-낱말-표 ↔ src/projinit/lang/table.py#Words: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Language.md#98-메시지-표 ↔ src/projinit/lang/en.py#MESSAGES: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; … 외 13개
+
+### 검증
+- 단위 884, 시나리오 143(1 건너뜀), install-flow, tests.compat, 실제 Antigravity 앱 확인, 평가자 수락 권고
+
+
 ## M23-T1 Antigravity 앱에서 hook의 입력과 동작(도구 이름, 경로 필드, 끝내기 전 계속하기, 작업 폴더)을 실제로 확인하기
 
 - 시작일: 2026-12-30
