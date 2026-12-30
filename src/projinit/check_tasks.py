@@ -718,12 +718,66 @@ def frozen_ref(project: Project) -> str:
     return "HEAD"
 
 
+_HEAD_CACHE: dict[tuple[Path, str, str], str | None] | None = None
+
+
+def _batch_git_blobs(root: Path, ref: str, relatives: list[str]) -> dict[str, str | None]:
+    """Read multiple blobs at ref in one git cat-file --batch call."""
+    unique = list(dict.fromkeys(relatives))
+    if not unique:
+        return {}
+    queries = "".join(f"{ref}:{rel}\n" for rel in unique).encode("utf-8")
+    done = subprocess.run(["git", "-C", str(root), "cat-file", "--batch"], input=queries, capture_output=True)
+    if done.returncode != 0:
+        return {}
+    data = done.stdout
+    pos = 0
+    results: dict[str, str | None] = {}
+    for rel in unique:
+        nl = data.find(b"\n", pos)
+        if nl == -1:
+            break
+        header = data[pos:nl]
+        pos = nl + 1
+        if header.endswith(b" missing") or header.endswith(b" ambiguous"):
+            results[rel] = None
+            continue
+        parts = header.split()
+        if len(parts) < 3 or not parts[2].isdigit():
+            break
+        kind, size = parts[1], int(parts[2])
+        payload = data[pos : pos + size]
+        pos += size + 1  # trailing newline after payload
+        results[rel] = payload.decode("utf-8") if kind == b"blob" else None
+    return results
+
+
+def _prefetch_head_texts(project: Project, paths: list[Path], ref: str = "HEAD") -> None:
+    if _HEAD_CACHE is None:
+        return
+    root = project.root
+    to_fetch: list[str] = []
+    for path in paths:
+        try:
+            relative = path.resolve().relative_to(root).as_posix()
+        except ValueError:
+            continue
+        for candidate in (relative, old_doc_path(relative, project.config.knowledge)):
+            if candidate is not None and (root, ref, candidate) not in _HEAD_CACHE:
+                to_fetch.append(candidate)
+    if not to_fetch:
+        return
+    for candidate, text in _batch_git_blobs(root, ref, to_fetch).items():
+        _HEAD_CACHE[(root, ref, candidate)] = text
+
+
 def frozen_lines(project: Project, paths: list[Path]) -> dict[Path, set[str]]:
     """Return, for each document, its lines as of the frozen commit.
 
     @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     """
     ref = frozen_ref(project)
+    _prefetch_head_texts(project, paths, ref)
     result = {}
     for path in paths:
         text = _head_text(project, path, ref)
@@ -740,11 +794,20 @@ def _head_text(project: Project, path: Path, ref: str = "HEAD") -> str | None:
     for candidate in (relative, old_doc_path(relative, project.config.knowledge)):
         if candidate is None:
             continue
+        key = (project.root, ref, candidate)
+        if _HEAD_CACHE is not None and key in _HEAD_CACHE:
+            cached = _HEAD_CACHE[key]
+            if cached is not None:
+                return cached
+            continue
         shown = subprocess.run(
             ["git", "-C", str(project.root), "show", f"{ref}:{candidate}"], capture_output=True, encoding="utf-8"
         )
-        if shown.returncode == 0:
-            return shown.stdout
+        text = shown.stdout if shown.returncode == 0 else None
+        if _HEAD_CACHE is not None:
+            _HEAD_CACHE[key] = text
+        if text is not None:
+            return text
     return None
 
 
@@ -1036,6 +1099,16 @@ def collect_problems(project: Project) -> list[Problem]:
     @doc: knowledge/semantic/design/Checkers.md#6-작업-관리-검사기
     @doc: knowledge/semantic/design/Checkers.md#25-기록-명령
     """
+    global _HEAD_CACHE
+    previous_cache = _HEAD_CACHE
+    _HEAD_CACHE = {}
+    try:
+        return _collect_problems(project)
+    finally:
+        _HEAD_CACHE = previous_cache
+
+
+def _collect_problems(project: Project) -> list[Problem]:
     paths = [project.doc_path(doc) for doc in (ROADMAP_DOC, ISSUE_DOC, ONGOING_DOC, DONE_DOC)]
     missing = [Problem(path, 1, t("작업 관리 문서 없음")) for path in paths if not path.is_file()]
     if missing:
@@ -1074,15 +1147,22 @@ def collect_problems(project: Project) -> list[Problem]:
         for event_path in find_event_files(project):
             event_files[event_path], parsed_problems = parse_events(event_path)
             event_problems += parsed_problems
+        head_archive_paths = _head_archive_paths(project)
+        head_event_paths = _head_event_paths(project)
+        facts_path = project.doc_path(FACTS_DOC)
+        _prefetch_head_texts(
+            project,
+            [ongoing_path, done_path, review_path, facts_path, *archives, *head_archive_paths, *event_files, *head_event_paths],
+            "HEAD",
+        )
         frozen = frozen_lines(project, [done_path, *archives, *event_files])
-        head_event_texts = {path: text for path in _head_event_paths(project) if (text := _head_text(project, path)) is not None}
+        head_event_texts = {path: text for path in head_event_paths if (text := _head_text(project, path)) is not None}
         head_event_ids = {event.id for path, text in head_event_texts.items() for event in parse_events(path, text)[0]}
         milestones = {int(match.group(1)) for task in tasks if (match := _TASK_ID_RE.fullmatch(task.id))}
         event_ids = {event.id for events in event_files.values() for event in events}
         head_all = _head_records(project, ongoing_path) + _head_records(project, done_path) + [
-            record for path in _head_archive_paths(project) for record in _head_records(project, path)
+            record for path in head_archive_paths for record in _head_records(project, path)
         ] + [fragment_record(project, fragment) for fragment in _head_fragments(project)]
-        facts_path = project.doc_path(FACTS_DOC)
         if facts_path.is_file():
             facts, fact_problems = parse_facts(facts_path)
             known_ids = {item.id for item in items} | event_ids | {item.id for item in reviews} | {fact.id for fact in facts}

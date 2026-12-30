@@ -7,6 +7,7 @@ import argparse
 import sys
 from collections import deque
 from pathlib import Path
+from urllib.parse import unquote
 
 from projinit.fragments import fragments_dir
 from projinit.config import CLAUDE_ENTRY, ConfigError, Project, load_project, report_config_error
@@ -36,25 +37,48 @@ def check_links(project: Project) -> list[Problem]:
     """
     problems = []
     anchor_cache: dict[Path, set[str]] = {}
+    case_cache: dict[Path, list[str]] = {}
+    resolve_cache: dict[tuple[Path, str], Path] = {}
+    exists_cache: dict[Path, bool] = {}
+    root = project.root.resolve()
+    private_dir = project.private_dir.resolve()
+    material_dirs = (project.reference_dir.resolve(), project.legacy_dir.resolve(), private_dir)
     references = find_reference_docs(project)
+    reference_set = set(references)
     for doc in find_doc_files(project) + references:
+        doc_parent = doc.parent
+        doc_resolved = doc.resolve()
+        is_reference = doc in reference_set
         for link in extract_links(doc, doc.read_text(encoding="utf-8")):
             if is_external(link.target):
                 continue
-            path, anchor = resolve_link(link)
-            if project.in_private(path):
+            path_part, _, raw_anchor = link.target.partition("#")
+            if path_part:
+                key = (doc_parent, path_part)
+                path = resolve_cache.get(key)
+                if path is None:
+                    path = resolve_link(link)[0]
+                    resolve_cache[key] = path
+            else:
+                path = doc_resolved
+            anchor = unquote(raw_anchor) if raw_anchor else ""
+            if path.is_relative_to(private_dir):
                 problems.append(Problem(doc, link.line, t("로컬 자료로 링크할 수 없음: {target}. 경로는 인라인 코드로 적는다", target=link.target)))
                 continue
-            if doc in references and project.in_materials(path):
+            if is_reference and any(path.is_relative_to(folder) for folder in material_dirs):
                 # Links between materials may come from outside the project.
                 continue
-            actual = actual_case(written_path(doc.parent, link.target), project.root)
+            actual = actual_case(written_path(doc_parent, link.target), root, case_cache)
             if actual is not None:
                 problems.append(Problem(doc, link.line, t("링크 대상의 대소문자가 다름: {target} (실제: {actual})", target=link.target, actual=actual)))
                 continue
-            if path.suffix in CODE_SUFFIXES and not project.in_materials(path):
+            if path.suffix in CODE_SUFFIXES and not any(path.is_relative_to(folder) for folder in material_dirs):
                 continue
-            if not path.exists():
+            exists = exists_cache.get(path)
+            if exists is None:
+                exists = path.exists()
+                exists_cache[path] = exists
+            if not exists:
                 if link.optional:
                     continue
                 problems.append(Problem(doc, link.line, t("링크 대상 없음: {target}", target=link.target)))

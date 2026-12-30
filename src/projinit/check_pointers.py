@@ -93,13 +93,14 @@ def check_doc_pointers(root: Path, modules: dict[Path, ModuleIndex]) -> list[Pro
     """
     problems = []
     anchor_cache: dict[Path, set[str]] = {}
+    case_cache: dict[Path, list[str]] = {}
     for module in modules.values():
         for pointer in module.doc_pointers:
             target = display_path(pointer.doc, root)
             if pointer.doc.suffix != ".md" or not pointer.doc.is_file():
                 problems.append(Problem(module.path, pointer.line, t("근거 문서 없음: {target}", target=target)))
                 continue
-            actual = actual_case(pointer.written, root)
+            actual = actual_case(pointer.written, root, case_cache)
             if actual is not None:
                 problems.append(Problem(module.path, pointer.line, t("근거 문서의 대소문자가 다름: {written} (실제: {actual})", written=display_path(pointer.written, root), actual=actual)))
                 continue
@@ -114,13 +115,15 @@ def check_doc_pointers(root: Path, modules: dict[Path, ModuleIndex]) -> list[Pro
     return problems
 
 
-def check_coverage(project: Project, modules: dict[Path, ModuleIndex]) -> list[Problem]:
+def check_coverage(
+    project: Project, modules: dict[Path, ModuleIndex], code_files: list[Path] | None = None
+) -> list[Problem]:
     """Report modules and public top-level symbols in the code roots lacking a document pointer.
 
     @doc: knowledge/semantic/design/Checkers.md#4-포인터-검사기
     """
     problems = []
-    for path in find_code_files(project):
+    for path in find_code_files(project) if code_files is None else code_files:
         module = modules[path.resolve()]
         if not module.has_code:
             continue
@@ -150,15 +153,21 @@ def check_reciprocity(
     @doc: knowledge/semantic/design/Checkers.md#4-포인터-검사기
     """
     doc_pointers = [pointer for module in modules.values() for pointer in module.doc_pointers]
+    docs_by_pair: dict[tuple[Path, Path], list] = {}
+    for pointer in doc_pointers:
+        docs_by_pair.setdefault((pointer.doc, pointer.symbol.file), []).append(pointer)
+    codes_by_pair: dict[tuple[Path, Path], list[CodePointer]] = {}
+    for pointer in code_pointers:
+        codes_by_pair.setdefault((pointer.doc, pointer.symbol.file), []).append(pointer)
     problems = []
     doc_texts: dict[Path, str] = {}
     for code_pointer in code_pointers:
         # A symbol named by a document must know that document itself; the file header does not count.
+        candidates = docs_by_pair.get((code_pointer.doc, code_pointer.symbol.file), ())
         if any(
-            pointer.doc == code_pointer.doc
-            and pointer.symbol.is_related(code_pointer.symbol)
+            pointer.symbol.is_related(code_pointer.symbol)
             and (pointer.symbol.qualname or not code_pointer.symbol.qualname)
-            for pointer in doc_pointers
+            for pointer in candidates
         ):
             continue
         if code_pointer.doc not in doc_texts:
@@ -178,10 +187,8 @@ def check_reciprocity(
     for doc_pointer in doc_pointers:
         if not doc_pointer.doc.is_file():
             continue
-        if not any(
-            pointer.doc == doc_pointer.doc and pointer.symbol.is_related(doc_pointer.symbol)
-            for pointer in code_pointers
-        ):
+        candidates = codes_by_pair.get((doc_pointer.doc, doc_pointer.symbol.file), ())
+        if not any(pointer.symbol.is_related(doc_pointer.symbol) for pointer in candidates):
             problems.append(
                 Problem(
                     doc_pointer.symbol.file,
@@ -222,6 +229,24 @@ def _confirmed(lines: list[str], expected: str) -> bool:
     return False
 
 
+def _changed_files(root: Path) -> set[Path] | None:
+    """Return resolved paths that differ from HEAD (modified, staged, or untracked), or None on git error."""
+    diff = subprocess.run(
+        ["git", "-C", str(root), "-c", "core.quotePath=false", "diff", "--name-only", "-z", "HEAD"],
+        capture_output=True,
+        encoding="utf-8",
+    )
+    untracked = subprocess.run(
+        ["git", "-C", str(root), "-c", "core.quotePath=false", "ls-files", "--others", "--exclude-standard", "-z"],
+        capture_output=True,
+        encoding="utf-8",
+    )
+    if diff.returncode != 0 or untracked.returncode != 0:
+        return None
+    names = [name for output in (diff.stdout, untracked.stdout) for name in output.split("\0") if name]
+    return {(root / name).resolve() for name in names}
+
+
 def check_confirmations(
     project: Project, code_pointers: list[CodePointer], modules: dict[Path, ModuleIndex]
 ) -> list[Problem]:
@@ -232,12 +257,15 @@ def check_confirmations(
     root = project.root
     if subprocess.run(["git", "-C", str(root), "rev-parse", "--verify", "-q", "HEAD"], capture_output=True).returncode != 0:
         return []
+    changed = _changed_files(root)
     ongoing = project.doc_path(ONGOING_DOC)
     lines = ongoing.read_text(encoding="utf-8").splitlines() if ongoing.is_file() else []
     head_links: dict[Path, set[tuple[Path, str]]] = {}
     head_modules: dict[Path, ModuleIndex | None] = {}
     problems = []
     for pointer in code_pointers:
+        if changed is not None and pointer.doc not in changed:
+            continue
         symbol = pointer.symbol
         if pointer.doc not in head_links:
             head_links[pointer.doc] = _head_code_links(root, pointer.doc)
@@ -302,7 +330,8 @@ def main(argv: list[str] | None = None) -> int:
         project = load_project(root)
     except ConfigError as error:
         return report_config_error(error)
-    modules = {path.resolve(): index_module(path.resolve(), root) for path in find_code_files(project)}
+    code_files = find_code_files(project)
+    modules = {path.resolve(): index_module(path.resolve(), root) for path in code_files}
     code_pointers, pointer_problems = collect_code_pointers(project, modules)
     problems = (
         [problem for module in modules.values() for problem in module.problems]
@@ -319,7 +348,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     problems += (
         check_doc_pointers(root, modules)
-        + check_coverage(project, modules)
+        + check_coverage(project, modules, code_files)
         + check_reciprocity(root, code_pointers, modules)
         + check_confirmations(project, code_pointers, modules)
     )

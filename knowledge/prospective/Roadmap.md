@@ -239,3 +239,11 @@
 - [x] M23-T2 설정 `agents`에 `antigravity`를 더하고 hook 어댑터, 강제 장치 검사, 도움말, README를 맞추기
 - [x] M23-T3 재생 시나리오를 Antigravity로 돌리기
 - [~] M23-T4 v1.1.0 릴리스
+
+## M24 검사·CI 속도와 구조 정비
+
+- [x] M24-T1 검사기 엔진 핫스팟 최적화: `run_checks` 인프로세스 실행, `doclib`·`check_pointers` 중복 순회·캐시·인덱싱 개선
+- [ ] M24-T2 테스트 속도 개선과 `I60` 해결: 표준 라이브러리 병렬 테스트 러너, 시나리오 인프로세스 호출, 단위 테스트 기준본 재사용
+- [ ] M24-T3 CI 워크플로 최적화: `concurrency`, `setup-uv` 캐시, `os.yml` 경로 필터, Windows 샤드 균등화, 템플릿 `verify.yml` 반영
+- [ ] M24-T4 에이전트 어댑터 추상화: `claude`·`codex`·`antigravity`의 흩어진 분기를 `AgentAdapter` 레지스트리로 통합
+- [ ] M24-T5 거버넌스·보안·위생 보강: `check_rules` 승인 재사용 검토, `guard.py` 보강, `.DS_Store` 제거, 에이전트 중립 문구, `check_skills` 양방향 검사

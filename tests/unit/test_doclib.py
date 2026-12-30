@@ -56,8 +56,29 @@ class ActualCaseTest(unittest.TestCase):
         wrong = self.root / "knowledge/semantic/design/rule.md"
         if not wrong.exists():
             self.skipTest("대소문자를 구분하는 파일 시스템에서는 틀린 이름이 없는 파일이다")
-        self.assertEqual(actual_case(wrong, self.root), "knowledge/semantic/Design/Rule.md")
-        self.assertEqual(actual_case(Path("knowledge/semantic/design/../Design/rule.md"), self.root), "knowledge/semantic/Design/Rule.md")
+        cache: dict[Path, list[str]] = {}
+        self.assertEqual(actual_case(wrong, self.root, cache), "knowledge/semantic/Design/Rule.md")
+        self.assertEqual(actual_case(Path("knowledge/semantic/design/../Design/rule.md"), self.root, cache), "knowledge/semantic/Design/Rule.md")
+        self.assertTrue(cache)
+
+
+class FindCodeFilesTest(unittest.TestCase):
+    """@doc: knowledge/semantic/design/Checkers.md#2-공통-모듈"""
+
+    def test_walks_once_and_skips_pycache(self) -> None:
+        from projinit.config import Config, Project
+        from projinit.doclib import find_code_files
+
+        with tempfile.TemporaryDirectory() as holder:
+            root = Path(holder).resolve()
+            (root / "src/__pycache__").mkdir(parents=True)
+            (root / "src/__pycache__/skip.py").write_text("x = 1\n", encoding="utf-8")
+            (root / "src/a.py").write_text("x = 1\n", encoding="utf-8")
+            (root / "src/b.ts").write_text("export const x = 1;\n", encoding="utf-8")
+            (root / "src/readme.txt").write_text("ignored\n", encoding="utf-8")
+            project = Project(root, Config(code_roots=("src",)))
+            found = [p.relative_to(root).as_posix() for p in find_code_files(project)]
+            self.assertEqual(found, ["src/a.py", "src/b.ts"])
 
 
 if __name__ == "__main__":

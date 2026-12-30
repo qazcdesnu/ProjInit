@@ -7,6 +7,8 @@
 
 import argparse
 import contextlib
+import importlib
+import io
 import json
 import re
 import os
@@ -15,10 +17,11 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from dataclasses import dataclass
 from pathlib import Path
 
+from projinit import lang
 from projinit.check_rules import SOURCE_ENV
 from projinit.check_tasks import BASE_ENV, ROADMAP_DOC, RUN_LOG_DOC, parse_roadmap, parse_run_log, run_tasks
 from projinit.config import AGENTS, ConfigError, Project, load_project, report_config_error
@@ -26,7 +29,7 @@ from projinit.help import run_command
 from projinit.lang import MessageTable, t, words
 from projinit.report import running_agents
 from projinit.signals import check_fail_entries, report_signals, upgrade_fix_entries
-from projinit.system import shell_arguments, utf8_env
+from projinit.system import shell_arguments
 
 # @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
 # @doc: knowledge/semantic/design/Learning.md#122-이어-붙인-곳
@@ -75,16 +78,33 @@ class HookResponse:
     stderr: str = ""
 
 
+@contextmanager
+def _with_env(env: Mapping[str, str]) -> Iterator[None]:
+    if env is os.environ:
+        yield
+        return
+    saved = os.environ.copy()
+    os.environ.clear()
+    os.environ.update(env)
+    try:
+        yield
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+
+
 def _run_checker(name: str, module: str, root: Path, env: Mapping[str, str]) -> CheckResult:
-    completed = subprocess.run(
-        [sys.executable, "-m", module, "--root", str(root)],
-        cwd=root,
-        capture_output=True,
-        encoding="utf-8",
-        errors="replace",
-        env=utf8_env(env),
-    )
-    return CheckResult(name, completed.returncode, completed.stdout + completed.stderr)
+    output = io.StringIO()
+    before_lang = lang._current
+    try:
+        with _with_env(env), redirect_stdout(output), redirect_stderr(output):
+            try:
+                code = importlib.import_module(module).main(["--root", str(root)])
+            except SystemExit as exit_:
+                code = exit_.code if isinstance(exit_.code, int) else 1
+    finally:
+        lang.use(before_lang)
+    return CheckResult(name, code, output.getvalue())
 
 
 def run_all(project: Project, commands: bool = True) -> list[CheckResult]:

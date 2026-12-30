@@ -47,13 +47,13 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 **함수**
 
 - [find_doc_files](../../../src/projinit/doclib.py#find_doc_files): `Project`를 받아 검사 대상 문서 목록을 돌려준다. 있는 진입 문서([Project.entry_docs](../../../src/projinit/config.py#Project.entry_docs)), 루트의 [README_DOC](../../../src/projinit/doclib.py#README_DOC)(`README.md`, 있으면), 문서 디렉터리 아래의 모든 `.md` 파일이다. 고아 문서 판정은 이 목록에서 진입 문서들만 뺀다.
-- [find_code_files](../../../src/projinit/doclib.py#find_code_files): `Project`를 받아 코드 루트 아래의 모든 코드 파일 목록을 돌려준다. 없는 디렉터리는 건너뛴다.
+- [find_code_files](../../../src/projinit/doclib.py#find_code_files): `Project`를 받아 코드 루트 아래를 한 번 순회하며 모든 코드 파일 목록을 정렬해 돌려준다(`.git`, `__pycache__` 제외). 없는 디렉터리는 건너뛴다.
 - [extract_links](../../../src/projinit/doclib.py#extract_links): 문서 본문에서 링크를 찾는다. 이미지 링크(`![...](...)`), 펜스 코드 블록(```` ``` ````, `~~~`) 안, 인라인 코드 안의 링크는 제외한다.
 - [is_external](../../../src/projinit/doclib.py#is_external): `http://`, `https://`, `mailto:`로 시작하는 외부 링크인지 판정한다. 외부 링크는 검사하지 않는다.
 - [resolve_link](../../../src/projinit/doclib.py#resolve_link): 링크 대상을 (절대 경로, 앵커)로 나눈다. `#앵커`만 있는 링크는 출처 문서 자신을 가리킨다. 앵커는 URL 디코딩한다.
 - [written_path](../../../src/projinit/doclib.py#written_path): 기준 폴더와 링크 대상을 받아 적힌 그대로의 경로를 돌려준다. `.`과 `..`만 접고 `resolve()`하지 않는다. Windows의 `resolve()`는 대소문자를 실제 이름으로 고치므로, `actual_case`에는 이 경로를 넘긴다(I57).
 - [slugify](../../../src/projinit/doclib.py#slugify): 제목 문자열을 앵커로 바꾼다. 규칙은 [문서 작업 규칙](../../procedural/DocumentationRule.md#3-링크-규칙)에 있다.
-- [actual_case](../../../src/projinit/doclib.py#actual_case): 경로와 저장소 루트를 받아, 경로가 루트 안에 있고 실제로 있으며 대소문자만 다르면 디스크의 실제 이름으로 된 저장소 기준 경로를 돌려준다. 그 밖에는 `None`이다. 루트부터 경로의 각 부분을 디렉터리 목록과 정확히 비교하고, 정확한 이름이 없으면 대소문자를 무시하고 같은 이름을 찾는다. 대소문자를 구분하지 않는 파일 시스템에서는 `exists()`가 참이 되므로 디렉터리 목록으로 비교한다(M7-T2).
+- [actual_case](../../../src/projinit/doclib.py#actual_case): 경로와 저장소 루트를 받아, 경로가 루트 안에 있고 실제로 있으며 대소문자만 다르면 디스크의 실제 이름으로 된 저장소 기준 경로를 돌려준다. 그 밖에는 `None`이다. 루트부터 경로의 각 부분을 디렉터리 목록과 정확히 비교하고, 정확한 이름이 없으면 대소문자를 무시하고 같은 이름을 찾는다. 대소문자를 구분하지 않는 파일 시스템에서는 `exists()`가 참이 되므로 디렉터리 목록으로 비교한다(M7-T2). 선택 인자 `entries_cache`를 넘기면 디렉터리 목록 조회를 재사용한다(M24-T1).
 - [display_path](../../../src/projinit/doclib.py#display_path): 출력용 경로 문자열. 저장소 루트 기준 상대 경로이며, 루트 밖이면 절대 경로다. 어느 운영체제에서나 `/`로 쓴다. [Problem.format](../../../src/projinit/doclib.py#Problem.format)과 검사기 메시지가 함께 쓴다.
 - [heading_anchors](../../../src/projinit/doclib.py#heading_anchors): 문서의 모든 ATX 제목(`#` ~ `######`, 코드 블록 밖)의 앵커 집합. 같은 앵커가 반복되면 두 번째부터 `-1`, `-2`를 붙인다.
 - [section_anchor](../../../src/projinit/doclib.py#section_anchor): 문서 내용과 줄 번호를 받아, 그 줄이 속한 절(그 줄이나 그 위의 가장 가까운 제목)의 앵커를 돌려준다. 앵커는 `heading_anchors`와 같은 규칙으로 만든다. 제목이 없으면 빈 문자열이다.
@@ -95,11 +95,12 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
   - 코드가 없는 파일(`ModuleIndex.has_code`가 거짓)은 건너뛴다.
   - 파일 자체에 포인터가 없으면 1줄에 문제를 보고한다.
   - 분류가 정의이고 최상위이며 공개인 심볼마다, 같은 한정 이름의 심볼 중 하나라도 포인터를 가져야 한다. 없으면 그 심볼의 시작 줄에 문제를 보고한다.
-- [check_reciprocity](../../../src/projinit/check_pointers.py#check_reciprocity): [상호 참조 규칙](../../procedural/Traceability.md#5-상호-참조-규칙)을 두 방향 모두 검사한다. 문서가 모듈이 아닌 심볼을 가리킬 때는 모듈의 포인터를 역방향 포인터로 세지 않는다. 보고는 [어긋났을 때의 우선순위](../../procedural/Traceability.md#9-어긋났을-때의-우선순위)를 따른다.
+- [check_reciprocity](../../../src/projinit/check_pointers.py#check_reciprocity): [상호 참조 규칙](../../procedural/Traceability.md#5-상호-참조-규칙)을 두 방향 모두 검사한다. 포인터를 `(문서, 코드 파일)` 쌍으로 묶어 대조한다(M24-T1). 문서가 모듈이 아닌 심볼을 가리킬 때는 모듈의 포인터를 역방향 포인터로 세지 않는다. 보고는 [어긋났을 때의 우선순위](../../procedural/Traceability.md#9-어긋났을-때의-우선순위)를 따른다.
   - 역방향이 없는 문서 → 코드 포인터: 대상 심볼의 첫 정의 줄(모듈이면 1줄)에 `역방향 포인터 없음: <문서>:<줄>이 <심볼>을 가리킴. <심볼>에 @doc: <문서>#<앵커>를 단다`. 앵커는 `section_anchor`로 링크가 있는 절에서 구한다. 모듈이면 "파일 머리에"를 붙인다.
   - 받아 주는 문서 포인터가 없는 `@doc:`: 그 `@doc:`의 줄에 `받아 주는 문서 포인터 없음: <문서>가 <심볼> 또는 관련 심볼을 가리키지 않음. 문서가 이 심볼을 뜻하는지 문서에서 판단한다`.
 - [check_confirmations](../../../src/projinit/check_pointers.py#check_confirmations): [포인터 확인](../../procedural/Traceability.md#9-어긋났을-때의-우선순위)을 검사한다. 대상 심볼이 모듈이 아니고 `HEAD`의 그 파일 분석 결과에 그 한정 이름이 없으면 새 심볼이므로 건너뛴다(I25).
-  - `HEAD`에 있던 문서마다 `git show HEAD:<문서>`의 링크로 `HEAD`의 문서 → 코드 포인터 (문서, 파일, 한정 이름) 집합을 만든다. 지금 포인터 중 이 집합에 없는 것이 새 포인터다.
+  - 먼저 `git diff --name-only -z HEAD`와 미추적 파일 목록으로 `HEAD`와 내용이 다른 문서만 걸러, 바뀌지 않은 문서의 반복 `git show`를 생략한다(M24-T1).
+  - 바뀐 문서마다 `git show HEAD:<문서>`의 링크로 `HEAD`의 문서 → 코드 포인터 (문서, 파일, 한정 이름) 집합을 만든다. 지금 포인터 중 이 집합에 없는 것이 새 포인터다.
   - 새 포인터 D → S마다 `git show HEAD:<S의 파일>`을 `index_module`로 분석해, S와 관련 있는 심볼(S가 모듈이 아니면 모듈 제외)의 `@doc:`이 D를 가리켰는지 본다. 가리켰으면 확인이 필요하다. 파일이 `HEAD`에 없거나 분석에 실패하면 확인이 필요 없다.
   - 진행 중 문서에 [낱말 표](Language.md#97-낱말-표)의 `pointer_check`(한국어로 `- 포인터 확인: `) 뒤에 `<문서> → <파일>[#<한정 이름>]: <이유>`인 줄이 있으면 확인된 것이다. 이유가 비어 있으면 확인으로 보지 않는다. 없으면 문서 포인터의 줄에 `포인터 확인 필요`와 남길 줄을 보고한다.
   - git 저장소가 아니거나 `HEAD`가 없으면 빈 목록이다.
@@ -187,7 +188,7 @@ uv run projinit context                     # 세션 시작 안내 출력 (검�
 
 - [BASE_ENV](../../../src/projinit/check_tasks.py#BASE_ENV): 고정 기준을 받는 환경 변수 `PROJINIT_BASE`. `check --base <ref>`가 검사기 프로세스에 넘긴다.
 - [frozen_ref](../../../src/projinit/check_tasks.py#frozen_ref): 고정 기준 커밋. `BASE_ENV`가 있으면 그 ref와 `HEAD`의 merge base, 없거나 구할 수 없으면 `HEAD`다.
-- [frozen_lines](../../../src/projinit/check_tasks.py#frozen_lines): 문서 목록을 받아 문서마다 고정 기준 커밋의 줄 집합을 돌려준다(줄 끝 공백을 뗀 줄). 기준 커밋에 없는 문서는 빈 집합이다. 지식 저장소 이관 전 커밋이면 옛 `docs/`의 같은 문서를 읽는다.
+- [frozen_lines](../../../src/projinit/check_tasks.py#frozen_lines): 문서 목록을 받아 문서마다 고정 기준 커밋의 줄 집합을 돌려준다(줄 끝 공백을 뗀 줄). 기준 커밋에 없는 문서는 빈 집합이다. 지식 저장소 이관 전 커밋이면 옛 `docs/`의 같은 문서를 읽는다. `collect_problems` 실행 중에는 `git cat-file --batch`로 필요한 기준 커밋 문서를 한 번에 읽어 캐시한다(M24-T1).
 - 고정 판단은 줄 단위다. 문제가 보고된 줄(기록이면 제목 줄, 사건이면 사건 줄)이 그 문서의 고정 줄 집합에 있으면 그 문제를 뺀다. 빼는 문제는 완료·보관 기록의 필드·절 검사([check_records](../../../src/projinit/check_tasks.py#check_records), [check_archives](../../../src/projinit/check_tasks.py#check_archives)), 사건의 필드 검사(종류, 필수 필드, 날짜, 작업, 주체, 반려 필드, [check_events](../../../src/projinit/events.py#check_events)), 완료·보관 문서의 검토 항목 ID([check_references](../../../src/projinit/check_tasks.py#check_references))다. 읽기 형식 오류(기록으로 읽을 수 없는 줄, 중복 기록), 완료일 차례, 상태 일관성, 번호 차례와 중복, 보존 검사는 빼지 않는다. 이것들은 기록의 모양이 아니라 문서 전체의 사실이라, 옛 기록이 새 규칙에 걸릴 일이 없기 때문이다.
 - 보존 검사와 사건 위치 검사는 지금처럼 `HEAD`와 비교한다. 고정 기준만 CI에서 PR의 merge base로 넓힌다. 그래서 `--no-verify`로 들어온 기록도 CI에서는 형식 검사를 받는다.
 
@@ -358,7 +359,7 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 
 **함수**
 
-- [run_all](../../../src/projinit/run_checks.py#run_all): `Project`를 받아 `CHECKS`를 차례로 현재 Python 인터프리터의 하위 프로세스로, 이어서 `check.commands`를 셸로 실행해 `CheckResult` 목록을 돌려준다. 하나가 실패해도 나머지를 실행한다. 프로젝트 명령은 git hook이 자기 저장소를 위해 넣은 `GIT_INDEX_FILE`, `GIT_DIR`, `GIT_WORK_TREE`를 뺀 환경에서 돌린다. 테스트가 임시 저장소를 만들어 git을 부를 때 hook의 저장소를 건드리지 않게 하기 위해서다(I53).
+- [run_all](../../../src/projinit/run_checks.py#run_all): `Project`를 받아 `CHECKS`를 차례로 같은 Python 프로세스 안에서(환경 격리 및 표준 출력·오류 수집, M24-T1), 이어서 `check.commands`를 셸로 실행해 `CheckResult` 목록을 돌려준다. 하나가 실패해도 나머지를 실행한다. 프로젝트 명령은 git hook이 자기 저장소를 위해 넣은 `GIT_INDEX_FILE`, `GIT_DIR`, `GIT_WORK_TREE`를 뺀 환경에서 돌린다. 테스트가 임시 저장소를 만들어 git을 부를 때 hook의 저장소를 건드리지 않게 하기 위해서다(I53).
 - [staged_snapshot](../../../src/projinit/run_checks.py#staged_snapshot): 루트를 받아 스테이징한 내용의 스냅숏을 담은 임시 git 작업 폴더(worktree)를 여는 context manager다. 루트에서 `git write-tree`로 인덱스의 트리를 만들고, 임시 폴더에 `git worktree add --detach`로 HEAD를 꺼낸 뒤 `git read-tree --reset -u <트리>`로 그 트리를 올린다. 그래서 스냅숏의 인덱스와 파일이 커밋될 내용과 같고, HEAD와 이력은 원래 저장소의 것이다. 끝나면 `git worktree remove --force`로 지운다. HEAD가 없거나 인덱스에 충돌이 있어 트리를 만들 수 없으면 None을 준다. git hook이 넘기는 `GIT_INDEX_FILE`은 루트의 `write-tree`에만 쓰고, 임시 폴더의 git 명령과 검사기에서는 `GIT_DIR`, `GIT_WORK_TREE`와 함께 뺀다.
 - [run_staged](../../../src/projinit/run_checks.py#run_staged): `Project`를 받아 `staged_snapshot` 안에서 그 폴더를 루트로 `CHECKS`만 돌린 `CheckResult` 목록을 돌려준다. 검사기 환경에 원래 루트를 `PROJINIT_SOURCE_ROOT`로 넘겨, worktree마다 따로인 `MERGE_HEAD`를 규칙 변경 관문이 원래 작업 트리에서 보게 한다([배우는 고리 설계 12절](Learning.md#12-구현-m19-t3)). 프로젝트 명령은 돌리지 않는다. 스냅숏을 만들 수 없으면 None이다.
 - [FIX_HINTS](../../../src/projinit/run_checks.py#FIX_HINTS): 검사기 이름마다 고치는 법 한 줄. 프로젝트 명령에는 공통 안내를 쓴다.

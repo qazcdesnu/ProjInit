@@ -74,22 +74,27 @@ def problem_count(name: str, count: int) -> str:
     return t("{name}: 문제 {count}건", name=name, count=count)
 
 
-def actual_case(path: Path, root: Path) -> str | None:
+def actual_case(path: Path, root: Path, entries_cache: dict[Path, list[str]] | None = None) -> str | None:
     """Return the on-disk spelling of a path inside the root when it differs from the given one only in case.
 
     @doc: knowledge/semantic/design/Checkers.md#2-공통-모듈
     """
-    root = root.resolve()
+    if entries_cache is None or root not in entries_cache:
+        root = root.resolve()
     absolute = path if path.is_absolute() else root / path
     absolute = Path(os.path.normpath(absolute))
     if not absolute.is_relative_to(root) or not absolute.exists():
         return None
     current, parts, differs = root, [], False
     for part in absolute.relative_to(root).parts:
-        try:
-            entries = os.listdir(current)
-        except OSError:
-            return None
+        entries = entries_cache.get(current) if entries_cache is not None else None
+        if entries is None:
+            try:
+                entries = os.listdir(current)
+            except OSError:
+                return None
+            if entries_cache is not None:
+                entries_cache[current] = entries
         if part not in entries:
             matches = [entry for entry in entries if entry.lower() == part.lower()]
             if not matches:
@@ -160,8 +165,15 @@ def find_code_files(project: Project) -> list[Path]:
     for directory in project.code_roots:
         if not directory.is_dir():
             continue
-        for suffix in CODE_SUFFIXES:
-            files.extend(sorted(directory.rglob(f"*{suffix}")))
+        found = []
+        for current, dirnames, filenames in os.walk(directory):
+            dirnames[:] = sorted(name for name in dirnames if name not in (".git", "__pycache__"))
+            base = Path(current)
+            for name in filenames:
+                path = base / name
+                if path.suffix in LANGUAGE_SUFFIXES:
+                    found.append(path)
+        files.extend(sorted(found))
     return files
 
 
