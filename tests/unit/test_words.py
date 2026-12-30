@@ -10,6 +10,7 @@ import string
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 from projinit import lang
 from projinit.board import check_board, parse_board
@@ -20,7 +21,8 @@ from projinit.check_rules import approved_candidates, candidate_re, protected_se
 from projinit.check_tasks import collect_problems, parse_issues, parse_roadmap, parse_run_log
 from projinit.config import CONFIG_FILE, load_project
 from projinit.doclib import extract_links, heading_anchors
-from projinit.feedback import Draft, issue_body, read_draft, write_draft
+from projinit.feedback import Draft, feedback_candidates, issue_body, read_draft, write_draft
+from projinit.feedback import main as feedback_main
 from projinit.fragments import Fragment, parse_fragment, render_fragment
 from projinit.help import help_dir
 from projinit.lang import en, ko
@@ -29,6 +31,7 @@ from projinit.managed import QUESTIONS_DOC, Question, add_questions, merge_texts
 from projinit.orca import orca_yaml, worktree_include
 from projinit.records import command_main, main
 from projinit.report import check_evaluation, check_worker_report
+from projinit.rules import add_candidates, rule_candidates
 from projinit.rules import main as rules_main
 from projinit.run_checks import run_progress
 from projinit.template import template_dir
@@ -52,6 +55,15 @@ class TableTest(unittest.TestCase):
         names = {field.name for field in dataclasses.fields(Words)}
         for table in _TABLES.values():
             self.assertEqual(set(dataclasses.asdict(table)), names)
+
+    def test_counts_in_the_english_words_are_singular_for_one(self) -> None:
+        for count, times in ((1, "1 time"), (2, "2 times")):
+            with self.subTest(count=count):
+                self.assertEqual(lang.fill(en.WORDS.rules_times_text, key="K", times=count), f"K {times}")
+                self.assertEqual(lang.fill(en.WORDS.rules_times_events_text, key="K", times=count, events="E1"), f"K {times}, E1")
+                evidence = lang.fill(en.WORDS.feedback_evidence_text, kind="Rule", key="K", count=count, detail="d")
+                self.assertEqual(evidence, f"Signal: Rule 'K' {times}\nFirst problem sentence: d")
+        self.assertEqual(lang.fill(ko.WORDS.rules_times_events_text, key="K", times=1, events="E1"), "K 1번, E1")
 
     def test_no_word_is_empty(self) -> None:
         for language, table in _TABLES.items():
@@ -464,6 +476,27 @@ class EnglishRecordsTest(_EnglishProject):
         self.assertEqual(queue.count("- [ ] R"), 1)
         self.assertNotRegex(queue, _HANGUL_RE)
         self.assertEqual(self.problems(), [])
+
+    def test_a_rule_bypassed_once_is_one_time_and_is_added_once(self) -> None:
+        self.write("knowledge/procedural/CommitRule.md", "# Commit rules\n\n## 3. Message format\n\nThe format.\n")
+        self.write("knowledge/episodic/Events-M0.md", _EVENTS + "  - Rule: CommitRule#3\n")
+        self.assertEqual(
+            [(item.kind, item.key, item.count) for item in feedback_candidates(self.project)], [("Rule", "CommitRule#3", 1)]
+        )
+        output = io.StringIO()
+        # The fixture is not a git repository, so it has no place for drafts.
+        with redirect_stdout(output), mock.patch("projinit.feedback.list_drafts", return_value=[]):
+            self.assertEqual(feedback_main(["--root", str(self.root), "list"]), 0)
+        self.assertIn("Draft candidate: Rule 'CommitRule#3' 1 time\n", output.getvalue())
+        for _ in range(2):
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(rules_main(["candidates", "--add", "--root", str(self.root), "--date", "2026-11-01"]), 0)
+            queue = self.read("knowledge/prospective/ReviewQueue.md")
+            self.assertIn("  - Basis: Bypassed CommitRule#3 1 time, E1\n", queue)
+            self.assertEqual(queue.count("- [ ] R"), 1)
+        # An item an older version wrote with "1 times" still counts as the same candidate.
+        self.write("knowledge/prospective/ReviewQueue.md", queue.replace("1 time,", "1 times,"))
+        self.assertEqual(add_candidates(self.project, rule_candidates(self.project), "2026-11-02").files, {})
 
     def test_autonomous_run_log(self) -> None:
         code, output = self.run_command("run", "start", "M1-T1", "M1")

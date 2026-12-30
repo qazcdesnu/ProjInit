@@ -6,13 +6,14 @@
 import io
 import os
 import subprocess
+import unittest.mock
 from contextlib import redirect_stdout
 
 from tests.support import RepoTestCase
 from projinit.run_checks import run_all
 from projinit.config import load_config, load_project
 from projinit import lang
-from projinit.init import DATA_OFF, FileAction, codex_start_hint, data_off_notes, ensure_ignored, init_project, main, package_version, refresh_common, repository_url, start_hint
+from projinit.init import DATA_OFF, FileAction, codex_approval_notes, codex_commands, codex_start_hint, data_off_notes, ensure_ignored, init_project, main, package_version, refresh_common, repository_url, start_hint
 from projinit.config import Config
 from projinit.lang import ko
 from projinit.template import COMMON_FILES, EXECUTABLE_FILES, INITIAL_FILES, common_files
@@ -80,6 +81,55 @@ class InitTest(RepoTestCase):
         self.assertEqual(load_config(self.root).agents, ("claude", "codex"))
         self.assertTrue(self.root.joinpath(".agents/skills/guide/SKILL.md").is_file())
         self.assertIn("쓰기: .agents/skills/start/SKILL.md", output)
+
+    def edit_codex_hooks(self, old: str, new: str) -> None:
+        """Change the hooks file and its base copy, as another version would have written them."""
+        for relative in (".codex/hooks.json", ".projinit/base/.codex/hooks.json"):
+            text = self.root.joinpath(relative).read_text(encoding="utf-8")
+            self.assertIn(old, text)
+            self.write(relative, text.replace(old, new))
+
+    def test_refresh_common_asks_to_approve_codex_hooks_only_when_their_command_changed(self) -> None:
+        mark = "Trust all and continue"
+        self.run_main("--agent", "claude")
+        self.assertNotIn(mark, self.run_main("--refresh-common")[1])
+        _, output = self.run_main("--refresh-common", "--agent", "codex", "--agent", "claude")
+        self.assertEqual(output.count(mark), 1)
+        # Codex on macOS and Linux does not run the Windows command, so a change there needs no approval.
+        self.edit_codex_hooks(f"@v{package_version()} ", "@v0.0.9 ")
+        with unittest.mock.patch("projinit.system.is_windows", return_value=False):
+            for extra in (("--dry-run",), ()):
+                _, output = self.run_main("--refresh-common", *extra)
+                self.assertIn("쓰기: .codex/hooks.json", output)
+                self.assertNotIn(mark, output)
+        self.edit_codex_hooks("uvx --from", "uvx -q --from")
+        for extra in (("--dry-run",), ()):
+            _, output = self.run_main("--refresh-common", *extra)
+            self.assertEqual(output.count(mark), 1, output)
+        self.assertNotIn(mark, self.run_main("--refresh-common")[1])
+
+    def test_codex_approval_follows_the_command_of_this_computer(self) -> None:
+        self.assertEqual((codex_commands(self.root), codex_approval_notes(self.root, ["old"])), ([], []))
+        self.run_main("--agent", "codex")
+        text = self.root.joinpath(".codex/hooks.json").read_text(encoding="utf-8")
+        for windows, count in ((False, 0), (True, 1)):
+            with self.subTest(windows=windows), unittest.mock.patch("projinit.system.is_windows", return_value=windows):
+                self.write(".codex/hooks.json", text)
+                before = codex_commands(self.root)
+                self.assertEqual(len(before), 3)
+                self.write(".codex/hooks.json", text.replace(f"@v{package_version()} ", "@v0.0.9 "))
+                self.assertEqual(len(codex_approval_notes(self.root, before)), count)
+        self.write(".codex/hooks.json", "{broken")
+        self.assertEqual(codex_commands(self.root), [])
+
+    def test_codex_hints_tell_how_to_approve_in_both_languages(self) -> None:
+        self.run_main("--agent", "codex")
+        for language in lang.LANGUAGES:
+            with lang.using(language):
+                for text in (codex_start_hint(), *codex_approval_notes(self.root, [])):
+                    with self.subTest(language=language, text=text):
+                        self.assertIn(" /hooks", text)
+                        self.assertIn("Trust all and continue", text)
 
     def test_refresh_common_with_agents_refuses_a_dry_run_and_a_team_without_claude(self) -> None:
         self.run_main("--team")

@@ -26,7 +26,7 @@ from projinit.check_tasks import (
 from projinit.config import INDEX_NAME, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem, display_path, extract_links, resolve_link
 from projinit.events import Event, find_event_files, parse_events
-from projinit.lang import t, words
+from projinit.lang import fill, t, words
 from projinit.records import Change, RecordError, apply_change
 from projinit.rule_ids import RuleSection, rule_sections
 from projinit.signals import REPEAT, Signal, read_signals
@@ -225,7 +225,7 @@ def _short(text: str) -> str:
 def _signal_candidate(kind: str, key: str, times: int, sections: dict[str, RuleSection]) -> Candidate:
     basis_key = f"{kind} `{key}`"
     table = words()
-    basis = table.rules_times_text.format(key=basis_key, times=times)
+    basis = fill(table.rules_times_text, key=basis_key, times=times)
     if kind == "check-fail":
         checker, _, message = key.partition(": ")
         target = CHECKER_RULES.get(checker, "")
@@ -261,13 +261,13 @@ def rule_candidates(project: Project, signals: list[Signal] | None = None) -> li
     for (work, criterion), ids in sorted(rejected.items()):
         if len(ids) >= 2:
             basis_key = table.rules_reject_key.format(work=work, criterion=criterion)
-            basis = table.rules_times_events_text.format(key=basis_key, times=len(ids), events=", ".join(ids))
+            basis = fill(table.rules_times_events_text, key=basis_key, times=len(ids), events=", ".join(ids))
             candidates.append(Candidate(t("고치기"), "", table.rules_repeat_text.format(criterion=criterion), basis, basis_key))
     usage = _usage(history)
     for entry in usage:
         if entry.bypassed:
             basis_key = table.rules_bypass_key.format(rule=entry.id)
-            basis = table.rules_times_events_text.format(key=basis_key, times=entry.bypassed, events=", ".join(entry.events))
+            basis = fill(table.rules_times_events_text, key=basis_key, times=entry.bypassed, events=", ".join(entry.events))
             candidates.append(Candidate(t("고치기"), entry.id, entry.title, basis, basis_key))
     for entry in usage:
         if entry.unused:

@@ -4,6 +4,7 @@
 """
 
 import io
+import json
 import re
 import shutil
 import subprocess
@@ -14,8 +15,8 @@ from pathlib import Path
 
 from tests.support import RepoTestCase
 from projinit import lang
-from projinit.config import load_config
-from projinit.init import init_project, package_version
+from projinit.config import load_config, load_project
+from projinit.init import init_project, package_version, refresh_common
 from projinit.upgrade import dry_run_note, main, next_step, set_version
 
 
@@ -106,6 +107,31 @@ class UpgradeTest(RepoTestCase):
         code, output = self.run_main()
         self.assertEqual(code, 0, output)
         self.assertEqual(preview.splitlines()[1:-1], output.splitlines()[1:-1])
+
+    def test_asks_to_approve_codex_hooks_only_when_their_command_changed(self) -> None:
+        mark = "Trust all and continue"
+        settings = self.root.joinpath("projinit.toml").read_text(encoding="utf-8")
+        self.write("projinit.toml", settings.replace('agents = ["claude"]', 'agents = ["claude", "codex"]'))
+        refresh_common(load_project(self.root))
+        self.commit_all()
+        with unittest.mock.patch("projinit.system.is_windows", return_value=False):
+            for extra in (("--dry-run",), ()):
+                code, output = self.run_main(*extra)
+                self.assertEqual(code, 0, output)
+                self.assertIn("쓰기: .codex/hooks.json", output)
+                self.assertNotIn(mark, output)
+        # The hooks of a version that wrote its number into the command.
+        for relative in (".codex/hooks.json", ".projinit/base/.codex/hooks.json"):
+            table = json.loads(self.root.joinpath(relative).read_text(encoding="utf-8"))
+            for groups in table["hooks"].values():
+                handler = groups[0]["hooks"][0]
+                handler["command"] = handler.pop("commandWindows").replace(f"@v{package_version()} ", "@v0.0.9 ")
+            self.write(relative, json.dumps(table, ensure_ascii=False, indent=2) + "\n")
+        self.commit_all()
+        for extra in (("--dry-run",), ()):
+            code, output = self.run_main(*extra)
+            self.assertEqual(code, 0, output)
+            self.assertEqual(output.count(mark), 1, output)
 
     def test_adds_the_data_folder_line_once(self) -> None:
         for folder, line in (("localdata", "/localdata/"), ("var/app-data", "/var/app-data/")):

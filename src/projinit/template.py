@@ -250,7 +250,7 @@ def render_common(relative: str, config: Config, values: dict[str, str]) -> str:
         if "projinit" not in values:
             raise TemplateError(t("{relative}: 값이 없는 빈 자리: projinit", relative=relative))
         adapter = get_adapter(agent)
-        table = adapter.wrap_hooks(agent_hooks(agent, values["projinit"]))
+        table = adapter.wrap_hooks(agent_hooks(agent, values["projinit"], config))
         text = json.dumps(table, ensure_ascii=False, indent=2) + "\n"
         if adapter.supports_team and config.team.enabled:
             text = with_team_hooks(text, values["projinit"])

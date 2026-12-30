@@ -111,6 +111,22 @@ hook을 에이전트와 무관한 목록([HOOK_SPECS](../../../src/projinit/chec
 - 팀 hook(`team-guard`, `team-board`, `team-report`)은 팀이 Claude Code에만 있으므로 Claude 어댑터에만 붙는다.
 - 강제 장치 검사기는 켠 에이전트마다 정규 목록의 hook이 다 있는지 본다.
 
+#### Codex hook 명령의 버전 (M25-T2)
+
+Codex는 hook 정의의 해시로 승인을 기억하므로, 명령에 버전이 들어 있으면 ProjInit을 올릴 때마다 hook 셋을 `/hooks`에서 다시 승인해야 했다. 그래서 Codex의 `command`에는 버전을 적지 않고, 실행할 때 `projinit.toml`의 `[projinit] version`에서 읽는다.
+
+```sh
+sh -c 'cd "$(git rev-parse --show-toplevel)" && v=$(LC_ALL=C sed -n "/^\[projinit\]/,/^\[/s/^ *version *= *.\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)[^0-9A-Za-z.+-].*/\1/p" projinit.toml || :) && [ -n "$v" ] && uvx --from "<source>@v$v" projinit check --hook stop --agent codex'
+```
+
+- **승인은 사람이 한다.** 승인 기록(`hooks.state`)을 대신 쓰거나 `--dangerously-bypass-hook-trust`를 쓰지 않는다. 처음 한 번과 명령 자체가 바뀔 때만 승인이 필요하다.
+- **승인한 것보다 넓게 실행하지 않는다.** 저장소의 스크립트 파일을 부르지 않고 읽는 방법까지 명령에 담는다. 그래서 승인 뒤에 저장소가 바꿀 수 있는 것은 uvx로 받는 ProjInit의 버전 숫자뿐이고(받은 ProjInit은 지금처럼 설정의 `check.commands`를 돌린다), 출처(`source`)를 바꾸면 명령이 달라져 다시 승인해야 한다. 버전을 읽지 못하면 아무것도 실행하지 않고 종료 코드 1로 끝난다. GNU sed의 `.`은 로캘에 맞지 않는 바이트에서 멈춰 뒤의 글을 남기므로 `LC_ALL=C`로 돌린다. 파일이 없을 때 GNU sed가 2로 끝나는 것도 `|| :`로 막는다. 2는 Codex에서 턴을 막는 뜻이라 쓰지 않는다(그래서 dash가 2로 끝내는 `${v:?}`를 쓰지 않는다).
+- **셸:** Codex는 hook을 사용자의 `$SHELL -lc`로 돌린다. fish처럼 문법이 다른 셸에서도 돌게 전체를 `sh -c`의 작은따옴표 안에 둔다. 그래서 안에는 작은따옴표를 쓰지 않는다.
+- **Windows:** `sed`가 있다고 볼 수 없어 `commandWindows`에 버전을 적은 옛 모양의 명령을 둔다. Windows에서는 지금처럼 버전을 올릴 때마다 승인한다. 이 칸이 바뀌어도 macOS와 Linux의 해시는 바뀌지 않는다.
+- **버전을 적는 경우:** 설정에 실행 명령(`projinit.command`)이 있거나 버전이 `숫자.숫자.숫자` 꼴이 아니면 지금처럼 `command` 하나에 그대로 적는다.
+- `init`, `init --refresh-common`, `upgrade`는 이 컴퓨터에서 쓰는 Codex 명령이 바뀌었을 때만 `/hooks`에서 승인하라고 알린다([codex_commands](../../../src/projinit/init.py#codex_commands), [codex_approval_notes](../../../src/projinit/init.py#codex_approval_notes)). 안내는 `Hooks need review` 화면에서 고를 것, 지나쳤을 때의 `/hooks`와 `t`, 승인하지 않으면 돌지 않는다는 것을 담는다. 1.2.0으로 올릴 때는 명령의 모양이 바뀌므로 한 번 더 승인해야 한다.
+- 확인(Codex 0.175.0, macOS, `codex app-server`의 `hooks/list`): 옛 명령은 1.1.0과 1.2.0의 해시가 달랐고, 새 명령은 설정의 버전과 `commandWindows`를 바꿔도 해시가 같았다.
+
 ### 8.4 플러그인
 
 비전 결정 4는 "공통 hook·skill을 플러그인으로도 낸다"였다. 확인해 보니 프로젝트 설정으로 켠 플러그인은 자동 설치되지 않고, 사용자가 끌 수 있으며, Codex CLI의 플러그인 hook은 문서에 없다. 그래서 강제 장치(hook)를 플러그인에 맡기면 검사가 빠질 수 있다. 그래서 플러그인의 범위를 다음으로 정했다(R5, E52).
@@ -147,7 +163,7 @@ Antigravity(Google의 에이전트 앱)도 Claude Code, Codex와 같은 수준�
 | hook 실행 위치 | `.agents/` 폴더에서 돈다. 루트 환경 변수가 없어 Codex처럼 `git rev-parse --show-toplevel`로 간다. 입력의 `cwd`, `workspacePaths`는 프로젝트 루트다 |
 | 입력과 출력 | 입력은 camelCase JSON이다. 종료 코드 0과 표준 출력의 JSON만 따르고, 0이 아니거나 JSON이 아니면 기록만 하고 무시한다. 그래서 ProjInit의 Antigravity 출력은 언제나 종료 코드 0과 JSON이다 |
 | 편집 도구 | 기존 파일 고치기 `edit_file`(`args.Path`, `Target`, `Replacement`), 새 파일 `write_file`(`args.Path`, `Content`, `Overwrite`). `Path`는 절대 경로다 |
-| 폴더 신뢰 | 처음 열 때 폴더를 신뢰해야 프로젝트의 hook이 돈다 |
+| 폴더 신뢰 | 처음 열 때 폴더를 신뢰해야 프로젝트의 hook이 돈다. Codex의 `/hooks` 같은 hook마다의 승인은 없다(대화형 `agy`, M25-T1) |
 
 hook마다 출력은 다음과 같다.
 
@@ -155,6 +171,8 @@ hook마다 출력은 다음과 같다.
 - 편집 뒤 검사(`check --hook post-edit --agent antigravity`, [post_edit_response](../../../src/projinit/run_checks.py#post_edit_response)): 입력 `toolCall.args.Path`의 파일을 본다. 문제가 있으면 `{"overwriteResult": <입력 result> + 빈 줄 + <문제>}`로 도구 결과에 덧붙여 에이전트에게 보인다. Antigravity의 PostToolUse는 막을 수 없고 도구 결과만 바꿀 수 있기 때문이다. 문제가 없으면 `{}`.
 - 끝내기 전 검사(`check --hook stop --agent antigravity`): 막아야 하면(Claude의 종료 코드 2) `{"decision": "continue", "reason": <요약>}`으로 에이전트를 이어 일하게 한다. 아니면 `{}`. 입력의 `continuationActive`가 참이면 Claude의 `stop_hook_active`처럼 두 번째 멈춤으로 본다. 끝없이 이어지지 않게 하기 위해서다. 세션 ID는 입력의 `conversationId`(없으면 환경 변수 `ANTIGRAVITY_CONVERSATION_ID`)다. Claude에 사용자 알림(`systemMessage`)으로 내던 글은 Antigravity에 같은 자리가 없어 내지 않는다.
 - 변환은 [antigravity_response](../../../src/projinit/run_checks.py#antigravity_response)가 한다. 검사 결과로 만든 Claude 형식 응답을 위 형식으로 바꾸므로 판정은 세 에이전트가 같다.
+
+대화형 `agy`에서 M24 뒤의 코드로 다시 확인했다(M25-T1, 2026-12-30). 폴더를 신뢰하기 전에는 `hooks.json`을 읽지 않고 신뢰한 뒤에 읽는다. 세션 시작 안내가 첫 응답 전에 들어가고, `write_file`과 `edit_file` 뒤에는 원래 도구 결과(`Created file.` 등) 아래에 검사 실패가 붙으며, 끝내기 전 검사는 턴마다 한 번 막고 그다음에는 끝내게 둔다. 앱은 M23-T2에서 확인한 뒤 다시 돌리지 않았다.
 
 나머지는 Codex와 같다.
 
