@@ -151,7 +151,7 @@ def _check_event(event: Event, known: set[str], rules: dict[str, RuleSection] | 
         criterion = event.fields.get(table.field_reject_reason)
         if not criterion:
             report(t("{kind}에 '{field}' 필드 없음", kind=table.kind_rejected, field=table.field_reject_reason))
-        elif criterion not in table.reject_criteria:
+        elif criterion not in table.reject_criteria and criterion not in table.legacy_reject_criteria:
             report(t("모르는 {field}: {criterion} ({criteria} 중 하나)", field=table.field_reject_reason, criterion=criterion, criteria=", ".join(table.reject_criteria)))
         if not event.fields.get(table.field_to_fix):
             report(t("{kind}에 '{field}' 필드 없음", kind=table.kind_rejected, field=table.field_to_fix))

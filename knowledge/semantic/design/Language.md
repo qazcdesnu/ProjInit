@@ -94,7 +94,7 @@
 | 사건 종류 | 사용자 요청, 사용자 결정, 맡김, 보고, 수락, 반려, 사용자에게 올림, 사용자에게 알림 | User request, User decision, Assigned, Report, Accepted, Rejected, Raised to user, Told user |
 | 사건의 필드 | 날짜, 작업, 주체, 근거, 규칙, 반려 기준, 고칠 점 | Date, Task, Parties, Basis, Rule, Reject reason, To fix |
 | 사건의 주체 | 사용자, 리드 | User, Lead |
-| 반려 기준 | 보고 충돌, 지나치게 구체적, 지나치게 넓음, 결정 충돌, 근거 없음, 완료 조건 미달 | Report conflict, Too specific, Too broad, Decision conflict, No basis, Done-when unmet |
+| 반려 기준 | 완료 조건 미달, 결함, 요청 밖, 결정 충돌, 근거 없음 (구 기준: 보고 충돌, 지나치게 구체적, 지나치게 넓음) | Done-when unmet, Defect, Out of scope, Decision conflict, No basis (legacy: Report conflict, Too specific, Too broad) |
 | 사실·결정 목록 | 결정, 사실, 선호, 상태, 유효, 대체됨 | Decision, Fact, Preference, State, Valid, Replaced |
 | 검토 대기 목록 | 잠정 결정, 다른 선택지, 미룬 이유, 멈춤, 검토, 승인, 변경 | Provisional decision, Alternatives, Why deferred, Stopped, Review, Approved, Changed |
 | 자율 실행 기록 | 지금 실행, 지난 실행, 범위, 진행, 멈춘 이유, 마침 | Current run, Past runs, Scope, Running, Stop reason, Finished |
@@ -304,7 +304,7 @@
 4절을 구현한다.
 
 - [Words](../../../src/projinit/lang/table.py#Words)는 낱말마다 필드 하나를 가진 고정된 dataclass다. 필드에 기본값이 없으므로 한 언어의 표가 낱말 하나를 빠뜨리면 모듈을 불러올 때 오류가 난다. 값은 모두 글자열이다. 값이 들어갈 자리가 있는 글(머리말, 기록에 쓰는 글)은 `{이름}` 자리를 두고 `str.format`으로 채운다. 그런 이름은 `_text`, `_title`, `_intro`, `_row`, `_key`로 끝난다.
-- 여러 낱말을 묶어 쓰는 곳은 `Words`의 읽기 전용 속성으로 둔다: `record_sections`(작업 기록의 절 여섯, 기록 차례), `placeholder_lines`(자리표시 줄 둘), `event_kinds`, `reject_criteria`, `fact_kinds`, `run_states`, `fragment_states`, `feedback_fields`(개선 보고의 칸 ID → 머리).
+- 여러 낱말을 묶어 쓰는 곳은 `Words`의 읽기 전용 속성으로 둔다: `record_sections`(작업 기록의 절 여섯, 기록 차례), `placeholder_lines`(자리표시 줄 둘), `event_kinds`, `reject_criteria`(현행 반려 기준 다섯), `legacy_reject_criteria`(과거 사건 기록 호환용 구 기준 셋), `fact_kinds`, `run_states`, `fragment_states`, `feedback_fields`(개선 보고의 칸 ID → 머리).
 - [ko.WORDS](../../../src/projinit/lang/ko.py#WORDS)와 [en.WORDS](../../../src/projinit/lang/en.py#WORDS)가 두 언어의 표다. 한국어 값은 M21-T3 전의 코드에 있던 글자와 같다.
 - 코드는 [words](../../../src/projinit/lang/__init__.py#words)`()`를 쓸 때마다 부른다. 모듈 수준의 상수나 미리 만든 정규식에 낱말을 담아 두지 않는다. 그래서 낱말을 담던 상수(`EVENT_KINDS`, `REJECT_CRITERIA`, `RULE_FIELD`, `FACT_KINDS`, `PLACEHOLDER_LINES`, `RUN_STATES`, `IN_PROGRESS`, `FINISHED`, `OPTIONAL_TITLE`, `CONFIRM_PREFIX`, `PROTECT_MARK`, `CANDIDATE_RE`, `NO_REPOSITORY`, `RULE_KIND`, `TITLE_PREFIX`, `AGENT_MARK`)는 없앴고, 쓰던 곳은 표의 이름으로 부른다. 낱말이 든 정규식은 쓰는 함수 안에서 `re.escape`한 낱말로 만든다.
 - hook 목록의 항목(`check_hooks.HookSpec`)의 `status`는 글이 아니라 낱말 표의 이름(`hook_stop_status`)이다. `agent_hooks`가 지금 언어의 값을 `statusMessage`에 넣는다.

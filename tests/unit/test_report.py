@@ -75,12 +75,21 @@ class ReportTest(RepoTestCase):
 
     def test_evaluation(self) -> None:
         self.assertEqual(check_evaluation(self.project, EVALUATION), [])
+        for criterion in ("완료 조건 미달", "결함", "요청 밖", "결정 충돌", "근거 없음"):
+            with self.subTest(criterion=criterion):
+                self.assertEqual(check_evaluation(self.project, EVALUATION.replace("근거 없음", criterion)), [])
+        for retired in ("보고 충돌", "지나치게 구체적", "지나치게 넓음"):
+            with self.subTest(retired=retired):
+                self.assertEqual(
+                    check_evaluation(self.project, EVALUATION.replace("근거 없음", retired)),
+                    ["반려 권고면 반려 기준을 완료 조건 미달, 결함, 요청 밖, 결정 충돌, 근거 없음 가운데서 적어야 함"],
+                )
         bad = EVALUATION.replace("api", "web").replace("근거 없음", "마음에 안 듦").replace("테스트를 더한다", "없음")
         self.assertEqual(
             check_evaluation(self.project, bad),
             [
                 "작업자가 설정의 역할이 아님: web",
-                "반려 권고면 반려 기준을 보고 충돌, 지나치게 구체적, 지나치게 넓음, 결정 충돌, 근거 없음, 완료 조건 미달 가운데서 적어야 함",
+                "반려 권고면 반려 기준을 완료 조건 미달, 결함, 요청 밖, 결정 충돌, 근거 없음 가운데서 적어야 함",
                 "반려 권고면 고칠 점을 적어야 함",
             ],
         )

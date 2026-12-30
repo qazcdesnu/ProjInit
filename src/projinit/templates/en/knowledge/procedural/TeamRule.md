@@ -94,7 +94,7 @@ A worker ends its last answer in this format.
 
 ## 5. Evaluation
 
-The lead hands a worker's `Done` report to the evaluator. The evaluator reviews the assignment, the report and the changed files against the [reject reasons of the task management rules](TaskRule.md#414-event-records) and ends in this format.
+The lead hands a worker's `Done` report to the evaluator. The evaluator reviews the assignment, report and changed files against the five [reject reasons of the task management rules](TaskRule.md#414-event-records) and ends in this format.
 
 ```markdown
 ## Evaluation
@@ -107,11 +107,11 @@ The lead hands a worker's `Done` report to the evaluator. The evaluator reviews 
 - Checked: ran `python -m unittest tests.api` again and it passed, no conflict with S5
 ```
 
-- `Verdict` is `Accept` or `Reject`. With `Reject`, `Reject reason` gives the reasons that apply and `To fix` gives what the worker must fix.
-- The evaluator runs the report's checks again and finds conflicts with earlier decisions with the `recall` skill. The evaluator does not fix anything.
-- Hold each done criterion of the assignment against the report and the changed files. If even one is not met, recommend Reject with `Done-when unmet`.
-- `Decisions to raise` (may be left out) gives [decisions that may not be deferred](TaskRule.md#410-deferring-decisions) (public interfaces, storage layout and so on) that went into the report without asking the user. If none, `None`.
-- If the assignment has `Evaluation: light`, look only at the changed lines (`git diff`), the done criteria and the report's checks, and skip the reasons other than finding earlier decisions and changes outside the scope. If the change is not small, do not do a light evaluation; review as usual.
+- `Verdict` is `Accept` or `Reject`. With `Reject`, give `Reject reason` and `To fix`.
+- The evaluator reruns checks and checks earlier decisions with `recall`, without fixing anything.
+- Check each done criterion; if any fails, reject with `Done-when unmet`. Without a design or decision backing the expected result, do not reject as `Defect`; put it in `Decisions to raise`.
+- `Decisions to raise` (optional) lists [decisions that may not be deferred](TaskRule.md#410-deferring-decisions) (public interfaces, storage layout, etc.) made without asking. If none, `None`.
+- With `Evaluation: light`, check only changed lines (`git diff`), done criteria and check results, skipping other reasons. If not small, review as usual.
 
 ## 6. Accepting and rejecting
 
@@ -120,8 +120,8 @@ The lead takes the evaluation and accepts or rejects. It does not evaluate again
 - **Accept**: write the events (worker report, evaluator report, accept), and before assigning the next work, stage only the report's changed files and the records and commit at once. Do not wait even if other workers are at work ([7. Commits and checks](#7-commits-and-checks)).
 - A report that does not meet all done criteria is not accepted with the rest handed back as more work; it is rejected with `Done-when unmet`. Redone work must stay as a reject to be visible in the records.
 - If the evaluation has `Decisions to raise`, ask the user before accepting, whatever the [question timing](TaskRule.md#410-deferring-decisions), because these decisions may not be deferred.
-- **Reject**: write the events (worker report, evaluator report, reject with the reason, what to fix), and give the same worker what to fix with `SendMessage`.
-- If the same task was rejected twice for the same reason, before sending it back again the lead checks whether the done criteria of the assignment are written so they can be judged, and if they are broad or vague, fixes them in the blackboard. Rejects where each fix turns up a different problem usually come from broad done criteria.
+- **Reject**: write the events (worker report, evaluator report, reject with reason and what to fix) and send fixes via `SendMessage`. When redoing work after a new user decision, record it as `Assigned`, not `Rejected`.
+- After two rejects of the same task for the same reason, check whether the done criteria are judgeable and tighten broad or vague ones in the blackboard before sending it back.
 - If you decide differently from the evaluation, write why in Decisions of that task record.
 - A worker's `Blocked` is not handed to the evaluator. If the lead can decide, it decides; if the user must decide, ask or defer as the [question timing](TaskRule.md#410-deferring-decisions) says.
 - The parties in the event record are written with role names, such as `Lead → backend`, `backend → Lead`, `evaluator → Lead` ([event records](TaskRule.md#610-event-records)).

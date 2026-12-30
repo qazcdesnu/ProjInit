@@ -9,6 +9,13 @@
 - 범위: `tests/run.py` 신설(표준 라이브러리 병렬 모듈 러너), `tests/scenario/project.py`의 `assert_caught` 단일 검사기 실행과 인프로세스 CLI 도우미, `tests/scenario/test_commit_rules.py` 인프로세스 전환, `tests/unit/test_upgrade.py`·`tests/unit/test_managed.py` 기준본 재사용, `tests/unit/test_replay.py`의 `VerifyTest` 시나리오 병렬화, `knowledge/semantic/design/Checkers.md#5-테스트`·`#51-시나리오-테스트` 업데이트. (`projinit.toml`과 `Architecture.md`는 리드가 갱신)
 - 완료 조건: `uv run --offline python -m tests.run` 전체 통과 및 실행 시간 실측, `check_pointers`/`check_docs`/`test_system`(`PortableSourceTest`) 통과
 - 참고: `knowledge/semantic/design/Checkers.md#5-테스트`, `knowledge/semantic/Architecture.md#3-테스트`, S5(새 의존성 금지), 모든 `read_text`/`write_text`에 `encoding="utf-8"` 필수
+- 고칠 점: (1) `VerifyTest.test_every_scenario_can_tell_answers_apart`의 `"start"` 검사를 별도 복사본에서 실행해 `start.root` 병렬 `copytree` 경합 제거, (2) `FirstRunTest.failed`에서 `_play`가 `BuildError`를 내도 `start.folder / script.stem`을 `remove_tree`로 정리, (3) `tests/run.py`에서 무거운 모듈(`test_replay`, `test_records`, `test_task_rules`, `test_words`, `test_check_rules`)을 `TestCase` 클래스 단위로 펼쳐 30~45초대 목표 달성
+
+### M24-T4 → metrics
+- 목표: 8개 모듈에 흩어진 `claude`·`codex`·`antigravity` 에이전트별 분기를 단일 `AgentAdapter` 레지스트리(`src/projinit/agents.py`)로 통합한다.
+- 범위: `src/projinit/agents.py`(신설), `src/projinit/check_hooks.py`, `src/projinit/template.py`, `src/projinit/run_checks.py`, `src/projinit/init.py`, `src/projinit/check_template.py`, `src/projinit/check_rules.py`, `src/projinit/session_context.py`, `tests/unit/test_agents.py`(신설), `knowledge/semantic/design/Agents.md`.
+- 완료 조건: 기존 공개 심볼·호환성 표면(`tests.compat`) 유지, `test_agents`·`test_antigravity`·`test_check_hooks`·`test_template`·`test_check_template`·`test_init`·`test_run_checks`·`test_check_rules`·`test_system` 및 `check_docs`·`check_pointers` 통과
+- 참고: `knowledge/semantic/design/Agents.md`, `tests/unit/surface-1.0.json`, `Checkers.md`는 M24-T2가 사용 중이므로 건드리지 말 것
 
 ## 공유 요약
 

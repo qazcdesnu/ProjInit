@@ -4,6 +4,7 @@
 """
 
 from tests.support import RepoTestCase
+from projinit import lang
 from projinit.check_tasks import Record, WorkItem, check_decision_events, current_milestones
 from projinit.events import check_event_placement, event_milestone, check_event_preservation, check_events, parse_events
 
@@ -57,10 +58,27 @@ class EventsTest(RepoTestCase):
                 "E1: 날짜 형식 오류: 어제",
                 "E1: 로드맵·이슈에 없는 작업: M9-T9",
                 "E1: 주체 형식 오류: '<누가> → <누구에게>'여야 함",
-                "E2: 모르는 반려 기준: 싫음 (보고 충돌, 지나치게 구체적, 지나치게 넓음, 결정 충돌, 근거 없음, 완료 조건 미달 중 하나)",
+                "E2: 모르는 반려 기준: 싫음 (완료 조건 미달, 결함, 요청 밖, 결정 충돌, 근거 없음 중 하나)",
                 "E2: 반려에 '고칠 점' 필드 없음",
             ],
         )
+
+    def test_accepts_new_and_legacy_reject_criteria(self) -> None:
+        for language in ("ko", "en"):
+            with self.subTest(language=language), lang.using(language):
+                table = lang.words()
+                lines = []
+                for number, criterion in enumerate(table.reject_criteria + table.legacy_reject_criteria, start=1):
+                    lines.append(
+                        f"- E{number} {table.kind_rejected}: case {number}\n"
+                        f"  - {table.field_date}: 2026-11-02\n"
+                        f"  - {table.field_task}: M1-T1\n"
+                        f"  - {table.field_parties}: {table.actor_lead} → alpha\n"
+                        f"  - {table.field_reject_reason}: {criterion}\n"
+                        f"  - {table.field_to_fix}: fix {number}\n"
+                    )
+                files = self.parse("Events-M1.md", "".join(lines))
+                self.assertEqual(check_events(files, {"M1-T1"}, {1}), [])
 
     def test_reports_missing_required_fields(self) -> None:
         files = self.parse("Events-M1.md", "- E1 보고: 끝냈다\n")

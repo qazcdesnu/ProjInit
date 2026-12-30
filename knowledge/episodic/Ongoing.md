@@ -53,3 +53,17 @@
 
 ### 진행 기록
 - 2026-12-30: 작업을 시작했다.
+
+
+## M24-T4 에이전트 어댑터 추상화: `claude`·`codex`·`antigravity`의 흩어진 분기를 `AgentAdapter` 레지스트리로 통합
+
+- 시작일: 2026-12-30
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- claude·codex·antigravity의 흩어진 분기를 AgentAdapter 레지스트리(src/projinit/agents.py)로 통합한다.
+
+### 진행 기록
+- 2026-12-30: 작업을 시작했다.

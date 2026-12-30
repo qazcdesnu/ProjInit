@@ -418,7 +418,7 @@ An event record (`knowledge/episodic/Events-M<n>.md`) may be absent. If it exist
 - An event line is an unindented `- E<n> <kind>: <summary>`. The kind is one of `User request`, `User decision`, `Assigned`, `Report`, `Accepted`, `Rejected`, `Raised to user` and `Told user`.
 - Event numbers go up in order from 1 across all event records with no gaps, and within one document they are in rising order.
 - It must have `Date` (`YYYY-MM-DD`), `Task` (a task ID in the roadmap or the issues) and `Parties` (`<who> → <to whom>`). `Basis` (links) may be added. For an event where the user decided against a rule or a rule was bypassed, write `Rule` (the rule item ID `<rule document name>#<section number>`, for example `TaskRule#4.10`). It is a basis for picking rule candidates.
-- `Rejected` must have `Reject reason` and `To fix`. The reject reason is one of `Report conflict` (conflicts with another report), `Too specific` (more than the request), `Too broad` (wider than the request), `Decision conflict` (conflicts with an earlier decision), `No basis` (no check results or changed files) and `Done-when unmet`.
+- `Rejected` must have `Reject reason` and `To fix`. The reject reason is one of `Done-when unmet`, `Defect` (wrong behavior), `Out of scope` (not asked for), `Decision conflict` (conflicts with a decision or accepted report) and `No basis` (no basis or rerun differs).
 - The document is named `Events-M<n>.md`, and milestone n must be in the roadmap.
 - A new event that was not in the last commit (`HEAD`) must be in the event record chosen as in [4.14](#414-event-records).
 - An event that was in `HEAD` must have every line as it was in the same document (compared as in [6.5](#65-record-keeping-check)).
