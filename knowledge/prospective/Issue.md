@@ -215,3 +215,5 @@
   - 등록일: 2026-12-30
   - 경량: projinit.toml에 agents = ["claude", "antigravity"]를 설정하고 init --refresh-common으로 .agents/hooks.json과 .agents/skills/를 생성했다.
   - 완료일: 2026-12-30
+- [~] I80 1.2.x(속도와 편의성)의 목표, 할 일, 1.3.0으로 넘어갈 기준을 비전 문서로 정한다
+  - 등록일: 2026-12-30
