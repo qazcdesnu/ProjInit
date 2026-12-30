@@ -3,6 +3,38 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md), [M13 기록 명령과 가벼운 규칙](Done-M13.md), [M14 안전한 갱신](Done-M14.md), [M15 두 에이전트 같은 수준](Done-M15.md), [M16 추적과 어긋남, 기억 점검](Done-M16.md), [M17 긴 실행, 팀, Orca 결합](Done-M17.md), [M18 측정](Done-M18.md), [M19 배우는 고리와 개선 보고](Done-M19.md), [M20 처음 쓰는 경험과 도움말](Done-M20.md), [M21 언어를 고르는 템플릿](Done-M21.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## M23-T3 재생 시나리오를 Antigravity로 돌리기
+
+- 시작일: 2026-12-30
+- 완료일: 2026-12-30
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-30: 작업을 시작했다.
+- 2026-12-30: agy 1.6.5(로그인됨)로 확인: agy -p는 폴더 신뢰를 묻지 않고 프로젝트의 .agents/hooks.json을 돌린다(SessionStart, PostToolUse, Stop). Stop의 continue도 먹힌다. --output-format json은 conversation_id, status(SUCCESS 등), response, duration_seconds, num_turns, usage(input_tokens, output_tokens, thinking_tokens, cache_read_tokens, total_tokens)를 내고 비용은 없다. 종료 코드 0
+- 2026-12-30: 리드 결정: 어댑터가 출력 형식을 json 대신 stream-json으로 한 것을 받아들인다. json 결과는 거부된 명령을 알려 주지 않아 실패 원인을 가릴 수 없기 때문이다. 실제 실행을 1회가 아니라 3회 한 것도 앞의 두 번이 어댑터 허용 목록 문제였으므로 받아들인다
+- 2026-12-30: 완료 절차의 `facts` 절차: 없음
+- 2026-12-30: 완료 절차의 정본 병합: Replay.md 3·6절, Measurements.md
+
+### 결정 사항
+- 없음
+
+### 변경 파일
+- `knowledge/episodic/Board.md`, `knowledge/semantic/Measurements.md`, `knowledge/semantic/design/Agents.md`, `knowledge/semantic/design/Guide.md`, `knowledge/semantic/design/Replay.md`, `src/projinit/agent_env.py`, `src/projinit/cli.py`, `src/projinit/help/en/agents.md`, `src/projinit/help/ko/agents.md`, `src/projinit/lang/en.py`, `src/projinit/status.py`, `tests/__init__.py`, `tests/replay/agents.py`, `tests/replay/process.py`, `tests/replay/runner.py`, `tests/replay/scenario.py`, `tests/replay/scenarios/doc-follows-code/scenario.toml`, `tests/unit/surface-1.0.json`, `tests/unit/test_agent_env.py`, `tests/unit/test_replay.py`, `tests/unit/test_status.py`
+
+### 결과
+- 재생 실행기에 Antigravity 어댑터(agy -p, stream-json, accept-edits, sandbox, 실행 한정 허용 목록, 권한 우회 없음)를 더하고 doc-follows-code를 실제로 돌려 통과했다
+- 다시 볼 문서 절: knowledge/semantic/design/Checkers.md#1-실행-방법 ↔ src/projinit/cli.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Guide.md#122-상태-보기와-명령-목록-m20-t3 ↔ src/projinit/cli.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Guide.md#122-상태-보기와-명령-목록-m20-t3 ↔ src/projinit/status.py#main: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Guide.md#122-상태-보기와-명령-목록-m20-t3 ↔ src/projinit/status.py#unknown: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Guide.md#32-projinit---help와-명령의-종류 ↔ src/projinit/cli.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Language.md#91-언어-패키지 ↔ src/projinit/lang/en.py#MESSAGES: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Language.md#98-메시지-표 ↔ src/projinit/cli.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Language.md#98-메시지-표 ↔ src/projinit/lang/en.py#MESSAGES: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Learning.md#122-이어-붙인-곳 ↔ src/projinit/cli.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Replay.md#7-구현 ↔ tests/replay/agents.py#AgentRun: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Replay.md#7-구현 ↔ tests/replay/agents.py#ClaudeAdapter: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Replay.md#7-구현 ↔ tests/replay/agents.py#CodexAdapter: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Replay.md#7-구현 ↔ tests/replay/agents.py#Request: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Replay.md#7-구현 ↔ tests/replay/agents.py#run_agent: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Replay.md#7-구현 ↔ tests/replay/runner.py#Job: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Replay.md#7-구현 ↔ tests/replay/runner.py#compare_results: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Replay.md#7-구현 ↔ tests/replay/runner.py#run_jobs: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다
+
+### 검증
+- test_replay와 test_replay_judges 65개, 실제 실행 통과(163.5초), 평가자 수락 권고(E374)
+
+
 ## I78 설정 agents에 없는 에이전트로 일해도 그 에이전트가 알지 못하고 아무도 알리지 않는다
 
 - 시작일: 2026-12-30
