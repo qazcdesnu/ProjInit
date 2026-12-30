@@ -177,6 +177,7 @@ WORDS = Words(
     help_command_line="- Command: ",
     help_say_line="- Say: ",
     hook_stop_status="Running verification checks",
+    skill_shared_call="${name} (Codex) or /{name} (Antigravity)",
     agent_mark="<!-- projinit makes this from [team] in projinit.toml. Do not edit it by hand; change it with projinit team. -->",
     agent_evaluator_text=(
         "The evaluator of a lead and worker team. Reviews a worker's report that the lead hands over against "
@@ -656,6 +657,13 @@ MESSAGES: dict[str, str] = {
     "--feedback은 새로 초기화할 때 쓴다. 바꾸려면 projinit feedback --mode <값>": "--feedback is for a new init. To change it: projinit feedback --mode <value>",
     "--language는 새로 초기화할 때 쓴다. 만든 뒤에 언어를 바꾸는 것은 지원하지 않는다": "--language is for a new init. Changing the language after init is not supported",
     "--refresh-common이 바꿀 것만 보여 준다": "only show what --refresh-common would change",
+    "에이전트 목록: 지금 {name}로 일하는데 설정 projinit.agents에 {agent}가 없어 이 에이전트의 hook과 skill이 없다. 사용자에게 알리고, 더하려면 {command}를 실행한다.": "Agent list: you are working in {name}, but the setting projinit.agents lacks {agent}, so this agent has no hooks or skills. Tell the user; to add it, run {command}.",
+    "모름(에이전트 밖에서 실행)": "unknown (run outside an agent)",
+    "지금 에이전트": "Current agent",
+    "Antigravity에서는 이 폴더를 열고 폴더를 신뢰한 뒤(신뢰해야 hook이 돈다) /start를 입력하면 첫 작업을 시작합니다.": "In Antigravity, open this folder and trust it (hooks run only in a trusted folder), then type /start to begin the first task.",
+    "Antigravity hook 설정 없음: {antigravity_hooks}": "No Antigravity hook settings: {antigravity_hooks}",
+    "Antigravity {event} hook에 명령 없음: {expected}": "No command in the Antigravity {event} hook: {expected}",
+    "출력 형식을 맞출 에이전트": "the agent whose output form to use",
     "Codex에서는 이 폴더를 열어 프로젝트를 신뢰하고, /hooks에서 이 프로젝트의 hook을 신뢰한 뒤 $start를 입력하면 첫 작업을 시작합니다.": "In Codex, open this folder and trust the project, trust this project's hooks in /hooks, then type $start to start the first task.",
     "git 저장소가 아니라 미리 볼 수 없다": "Not a git repository, so there is nothing to preview",
     "init: 공통 문서 {count}개가 바뀐다 (미리 보기, 아무것도 바꾸지 않았다)": "init: {count} common documents would change (preview; nothing changed)",

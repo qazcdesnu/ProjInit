@@ -46,17 +46,40 @@ def _lazy(module: str, args: list[str]) -> int:
     return import_module(f"projinit.{module}").main(args)
 
 
-def _use_project_language(args: list[str]) -> None:
-    # The subcommand builds its --help and argument errors before it reads the settings, so read the language first.
-    root = Path(".")
+def _project_root(args: list[str]) -> Path:
     for index, argument in enumerate(args):
         # Both forms argparse takes: --root <path> and --root=<path>.
         if argument == "--root" and index + 1 < len(args):
-            root = Path(args[index + 1])
-            break
+            return Path(args[index + 1])
         if argument.startswith("--root="):
-            root = Path(argument.removeprefix("--root="))
-            break
+            return Path(argument.removeprefix("--root="))
+    return Path(".")
+
+
+# The commands an agent runs by hand or through git, where it reads the output (I78); status shows it on its own line.
+_AGENT_CHECKED = ("check", "commit-msg", "task", "event", "issue")
+
+
+def _warn_unlisted_agent(name: str, args: list[str]) -> None:
+    # An agent's own hooks run only when the agent is listed, so they need no warning.
+    if name not in _AGENT_CHECKED or (name == "check" and any(hook in args for hook in ("stop", "post-edit", "--hook=stop", "--hook=post-edit"))):
+        return
+    root = _project_root(args)
+    if not (root / CONFIG_FILE).is_file():
+        return
+    from projinit.agent_env import unlisted_agent_note
+
+    try:
+        note = unlisted_agent_note(load_config(root))
+    except (ConfigError, OSError, UnicodeDecodeError):
+        return
+    if note:
+        print(note, file=sys.stderr)
+
+
+def _use_project_language(args: list[str]) -> None:
+    # The subcommand builds its --help and argument errors before it reads the settings, so read the language first.
+    root = _project_root(args)
     if (root / CONFIG_FILE).is_file():
         try:
             load_config(root)
@@ -77,6 +100,7 @@ def main(argv: list[str] | None = None) -> int:
     @doc: knowledge/semantic/design/Learning.md#122-이어-붙인-곳
     @doc: knowledge/semantic/design/Guide.md#32-projinit---help와-명령의-종류
     @doc: knowledge/semantic/design/Language.md#98-메시지-표
+    @doc: knowledge/semantic/design/Agents.md#87-목록에-없는-에이전트-알리기-i78
     """
     use_utf8_streams()
     arguments = sys.argv[1:] if argv is None else list(argv)
@@ -92,7 +116,9 @@ def main(argv: list[str] | None = None) -> int:
         print(unknown_command(name), end="", file=sys.stderr)
         return 2
     _use_project_language(rest)
-    return _SUBCOMMANDS[name](rest)
+    code = _SUBCOMMANDS[name](rest)
+    _warn_unlisted_agent(name, rest)
+    return code
 
 
 if __name__ == "__main__":

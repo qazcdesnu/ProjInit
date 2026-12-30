@@ -26,6 +26,11 @@ COMMIT_MSG_HOOK = ".githooks/commit-msg"
 HOOKS_PATH = ".githooks"
 # @doc: knowledge/semantic/design/Checkers.md#8-강제-장치-검사기
 CODEX_HOOKS = ".codex/hooks.json"
+# @doc: knowledge/semantic/design/Agents.md#86-antigravity-m23
+# @doc: knowledge/semantic/design/Checkers.md#8-강제-장치-검사기
+ANTIGRAVITY_HOOKS = ".agents/hooks.json"
+# @doc: knowledge/semantic/design/Agents.md#86-antigravity-m23
+ANTIGRAVITY_ENTRY = "projinit"
 
 
 @dataclass(frozen=True)
@@ -43,6 +48,9 @@ class HookCommands:
     codex_stop: str
     codex_session_start: str
     codex_post_edit: str
+    antigravity_stop: str = ""
+    antigravity_session_start: str = ""
+    antigravity_post_edit: str = ""
 
 
 @dataclass(frozen=True)
@@ -62,13 +70,17 @@ class HookSpec:
 # @doc: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘
 HOOK_SPECS = (
     HookSpec("session_start", "context", 120),
-    HookSpec("post_edit", "check --hook post-edit", 60, (("claude", "Edit|Write|MultiEdit"), ("codex", "apply_patch"))),
+    HookSpec("post_edit", "check --hook post-edit", 60, (("claude", "Edit|Write|MultiEdit"), ("codex", "apply_patch"), ("antigravity", "edit_file|write_file"))),
     HookSpec("stop", "check --hook stop", 180, status="hook_stop_status"),
 )
 # @doc: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘
 HOOK_EVENTS = {"session_start": "SessionStart", "post_edit": "PostToolUse", "stop": "Stop"}
 # @doc: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘
-HOOK_ROOTS = {"claude": 'cd "$CLAUDE_PROJECT_DIR"', "codex": 'cd "$(git rev-parse --show-toplevel)"'}
+HOOK_ROOTS = {
+    "claude": 'cd "$CLAUDE_PROJECT_DIR"',
+    "codex": 'cd "$(git rev-parse --show-toplevel)"',
+    "antigravity": 'cd "$(git rev-parse --show-toplevel)"',
+}
 
 
 def agent_hook_command(agent: str, spec: HookSpec, command: str) -> str:
@@ -76,7 +88,9 @@ def agent_hook_command(agent: str, spec: HookSpec, command: str) -> str:
 
     @doc: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘
     """
-    suffix = " --agent codex" if agent == "codex" and spec.args.startswith("check ") else ""
+    # Codex reads the checks' output in its own form; Antigravity reads every hook's output as JSON.
+    formatted = (agent == "codex" and spec.args.startswith("check ")) or agent == "antigravity"
+    suffix = f" --agent {agent}" if formatted else ""
     return f"{HOOK_ROOTS[agent]} && {command} {spec.args}{suffix}"
 
 
@@ -89,10 +103,11 @@ def agent_hooks(agent: str, command: str) -> dict:
     hooks: dict = {}
     for spec in HOOK_SPECS:
         entry: dict = {"type": "command", "command": agent_hook_command(agent, spec, command), "timeout": spec.timeout}
-        if spec.status:
+        if spec.status and agent != "antigravity":
             entry["statusMessage"] = getattr(words(), spec.status)
-        group: dict = {"hooks": [entry]}
         matcher = dict(spec.matchers).get(agent)
+        # Antigravity lists the handlers of an event without a matcher directly, not in a group.
+        group: dict = entry if agent == "antigravity" and not matcher else {"hooks": [entry]}
         if matcher:
             group = {"matcher": matcher, **group}
         hooks.setdefault(HOOK_EVENTS[spec.event], []).append(group)
@@ -129,6 +144,9 @@ def hook_commands(config: Config) -> HookCommands | None:
         codex_stop=agent_hook_command("codex", specs["stop"], command),
         codex_session_start=agent_hook_command("codex", specs["session_start"], command),
         codex_post_edit=agent_hook_command("codex", specs["post_edit"], command),
+        antigravity_stop=agent_hook_command("antigravity", specs["stop"], command),
+        antigravity_session_start=agent_hook_command("antigravity", specs["session_start"], command),
+        antigravity_post_edit=agent_hook_command("antigravity", specs["post_edit"], command),
     )
 
 
@@ -207,6 +225,46 @@ def check_codex_hooks(project: Project, commands: HookCommands) -> list[Problem]
         if expected not in _hook_commands(settings, event):
             problems.append(Problem(path, 1, t("Codex {event} hook에 명령 없음: {expected}", event=event, expected=expected)))
     return problems
+
+
+def check_antigravity_hooks(project: Project, commands: HookCommands) -> list[Problem]:
+    """Report a missing or malformed Antigravity hooks file, or a missing Stop, SessionStart or PostToolUse hook.
+
+    @doc: knowledge/semantic/design/Agents.md#86-antigravity-m23
+    @doc: knowledge/semantic/design/Checkers.md#8-강제-장치-검사기
+    """
+    path = project.root / ANTIGRAVITY_HOOKS
+    if not path.is_file():
+        return [Problem(path, 1, t("Antigravity hook 설정 없음: {antigravity_hooks}", antigravity_hooks=ANTIGRAVITY_HOOKS))]
+    try:
+        settings = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        return [Problem(path, error.lineno, t("JSON 형식 오류: {detail}", detail=error.msg))]
+    expected_hooks = (
+        ("Stop", commands.antigravity_stop),
+        ("SessionStart", commands.antigravity_session_start),
+        ("PostToolUse", commands.antigravity_post_edit),
+    )
+    problems = []
+    for event, expected in expected_hooks:
+        if expected not in _antigravity_commands(settings, event):
+            problems.append(Problem(path, 1, t("Antigravity {event} hook에 명령 없음: {expected}", event=event, expected=expected)))
+    return problems
+
+
+def _antigravity_commands(settings: object, event: str) -> list[object]:
+    """Return the commands of one event across every named entry that is on, handlers listed directly or in groups."""
+    commands: list[object] = []
+    entries = settings.values() if isinstance(settings, dict) else ()
+    for entry in entries:
+        if not isinstance(entry, dict) or entry.get("enabled", True) is False:
+            continue
+        for item in entry.get(event, []) if isinstance(entry.get(event), list) else []:
+            if not isinstance(item, dict):
+                continue
+            handlers = item.get("hooks") if isinstance(item.get("hooks"), list) else [item]
+            commands += [handler.get("command") for handler in handlers if isinstance(handler, dict) and handler.get("type", "command") == "command"]
+    return commands
 
 
 def check_pre_commit(project: Project, expected: str) -> list[Problem]:
@@ -298,6 +356,8 @@ def main(argv: list[str] | None = None) -> int:
             )
         if "codex" in project.config.agents:
             problems += check_codex_hooks(project, commands)
+        if "antigravity" in project.config.agents:
+            problems += check_antigravity_hooks(project, commands)
         problems += check_pre_commit(project, commands.pre_commit) + check_commit_msg_hook(project, commands.commit_msg)
     problems += check_hooks_path(root)
     for problem in problems:

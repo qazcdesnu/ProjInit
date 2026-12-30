@@ -4,13 +4,14 @@
 """
 
 import argparse
+import json
 import subprocess
 import sys
 from pathlib import Path
 
 from projinit.check_hooks import HOOKS_PATH
 from projinit.check_materials import REFERENCE_DOC, material_files, unlisted_files
-from projinit.config import Project, load_project
+from projinit.config import AGENTS, Project, load_project
 from projinit.doclib import display_path, iter_prose_lines
 from projinit.handoff import handoff_context
 from projinit.lang import t, words
@@ -99,7 +100,9 @@ def main(argv: list[str] | None = None) -> int:
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("."))
-    root = parser.parse_args(argv).root.resolve()
+    parser.add_argument("--agent", choices=AGENTS, default="claude", help=t("출력 형식을 맞출 에이전트"))
+    args = parser.parse_args(argv)
+    root = args.root.resolve()
     parts = [ensure_hooks_path(root)]
     for build in (handoff_context, reference_context, private_context):
         try:
@@ -107,9 +110,21 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:  # noqa: BLE001 - the session must start even when a part cannot be built
             continue
     text = "\n\n".join(part for part in parts if part)
-    if text:
+    if args.agent == "antigravity":
+        print(antigravity_context(text))
+    elif text:
         print(text)
     return 0
+
+
+def antigravity_context(text: str) -> str:
+    """Return the session context as Antigravity's SessionStart output: a system message step, or {} when empty.
+
+    @doc: knowledge/semantic/design/Agents.md#86-antigravity-m23
+    """
+    if not text:
+        return "{}"
+    return json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": text}}]}, ensure_ascii=False)
 
 
 if __name__ == "__main__":

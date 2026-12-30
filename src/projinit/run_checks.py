@@ -6,6 +6,7 @@
 """
 
 import argparse
+import contextlib
 import json
 import re
 import os
@@ -203,11 +204,16 @@ def summarize(results: list[CheckResult], command: str = "projinit") -> str:
 
 
 def edited_paths(payload: object) -> list[str]:
-    """Return the files an edit tool touched: Claude Code's file_path, or the paths named in a Codex apply_patch.
+    """Return the files an edit tool touched: Claude Code's file_path, the paths named in a Codex apply_patch, or Antigravity's Path.
 
     @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
     @doc: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘
     """
+    tool_call = payload.get("toolCall") if isinstance(payload, dict) else None
+    if isinstance(tool_call, dict):
+        args = tool_call.get("args")
+        path = args.get("Path") if isinstance(args, dict) else None
+        return [path] if isinstance(path, str) else []
     tool_input = payload.get("tool_input") if isinstance(payload, dict) else None
     if not isinstance(tool_input, dict):
         return []
@@ -239,12 +245,33 @@ def _with_notice(text: str, notice: str) -> str:
     return f"{text}\n\n{notice}" if notice else text
 
 
+def antigravity_response(response: HookResponse, result: object = None) -> HookResponse:
+    """Turn a hook answer in Claude Code's form into Antigravity's: always exit 0 with JSON on stdout.
+
+    A block (exit 2) becomes a continue with the reason for Stop, or, when the tool result is given,
+    the result with the problem appended for PostToolUse. Anything else becomes {}.
+
+    @doc: knowledge/semantic/design/Agents.md#86-antigravity-m23
+    @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
+    """
+    if response.exit_code != 2:
+        return HookResponse(0, stdout="{}")
+    if result is not None:
+        shown = result if isinstance(result, str) else json.dumps(result, ensure_ascii=False)
+        return HookResponse(0, stdout=json.dumps({"overwriteResult": f"{shown}\n\n{response.stderr}"}, ensure_ascii=False))
+    return HookResponse(0, stdout=json.dumps({"decision": "continue", "reason": response.stderr}, ensure_ascii=False))
+
+
 def post_edit_response(project: Project, payload: object, agent: str = "claude") -> HookResponse:
     """Run the quick checks after the agent edits a document and report failures back to it.
 
     @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
     @doc: knowledge/semantic/design/Learning.md#102-신호를-적는-곳
+    @doc: knowledge/semantic/design/Agents.md#86-antigravity-m23
     """
+    if agent == "antigravity":
+        result = payload.get("result", "") if isinstance(payload, dict) else ""
+        return antigravity_response(post_edit_response(project, payload), "" if result is None else result)
     quiet = HookResponse(0, stdout="{}" if agent == "codex" else "")
     cwd = payload.get("cwd") if isinstance(payload, dict) and isinstance(payload.get("cwd"), str) else str(project.root)
     documents = []
@@ -438,15 +465,17 @@ def stop_hook_response(
 
 
 def _read_stop_input() -> tuple[str, bool]:
-    """Return the session ID and stop_hook_active of the Stop hook input."""
+    """Return the session ID and whether this is a repeated stop, from the Stop hook input of any agent."""
     try:
         payload = json.loads(sys.stdin.read() or "{}")
     except json.JSONDecodeError:
         payload = None
     if not isinstance(payload, dict):
         return "", False
-    session_id = payload.get("session_id")
-    return session_id if isinstance(session_id, str) else "", bool(payload.get("stop_hook_active"))
+    # Antigravity names them conversationId and continuationActive, and also gives the conversation in the environment.
+    session_id = payload.get("session_id") or payload.get("conversationId") or os.environ.get("ANTIGRAVITY_CONVERSATION_ID", "")
+    repeated = payload.get("stop_hook_active") or payload.get("continuationActive")
+    return session_id if isinstance(session_id, str) else "", bool(repeated)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -467,10 +496,17 @@ def main(argv: list[str] | None = None) -> int:
         # The checkers run as child processes and read the frozen base from their environment.
         os.environ[BASE_ENV] = args.base
     root = args.root.resolve()
+    antigravity_hook = args.agent == "antigravity" and args.hook in ("stop", "post-edit")
     try:
         project = load_project(root)
     except ConfigError as error:
-        return report_config_error(error)
+        if not antigravity_hook:
+            return report_config_error(error)
+        # Antigravity ignores a hook that exits non-zero or prints no JSON; the error goes to its log instead.
+        with contextlib.redirect_stdout(sys.stderr):
+            report_config_error(error)
+        print("{}")
+        return 0
     if args.hook == "post-edit":
         try:
             payload = json.loads(sys.stdin.read() or "{}")
@@ -494,6 +530,8 @@ def main(argv: list[str] | None = None) -> int:
         elif response.exit_code == 2:
             notice = report_signals(project, failure_entries(results))
             response = HookResponse(response.exit_code, response.stdout, _with_notice(response.stderr, notice))
+        if args.agent == "antigravity":
+            response = antigravity_response(response)
         if response.stdout:
             print(response.stdout)
         if response.stderr:

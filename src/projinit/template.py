@@ -8,11 +8,11 @@ import re
 from pathlib import Path
 
 from projinit import lang
-from projinit.check_hooks import agent_hooks, projinit_command
+from projinit.check_hooks import ANTIGRAVITY_ENTRY, agent_hooks, projinit_command
 from projinit.orca import ORCA_YAML, WORKTREE_INCLUDE, orca_yaml, worktree_include
 from projinit.config import AGENTS, Config, Project, slot_names
 from projinit.team import EVALUATOR, shared_read
-from projinit.lang import t
+from projinit.lang import t, words
 
 # @doc: knowledge/semantic/design/Language.md#9-구현
 TEMPLATES_ROOT = Path(__file__).resolve().parent / "templates"
@@ -73,6 +73,8 @@ AGENT_FILES = {
         ".agents/skills/guide/SKILL.md",
     ),
 }
+# Antigravity reads the same skill folder as Codex; with both on, the folder is made once.
+AGENT_FILES["antigravity"] = (".agents/hooks.json",) + tuple(relative for relative in AGENT_FILES["codex"] if relative.startswith(".agents/skills/"))
 
 
 # @doc: knowledge/semantic/design/Templates.md#8-구현
@@ -85,7 +87,7 @@ CLAUDE_SKILL_FIELDS = {
     "workflow": ('argument-hint: "[--pr-unit task|milestone] [--questions now|batch] [--upgrade-pr on|off]"',),
 }
 # @doc: knowledge/semantic/design/Templates.md#8-구현
-HOOK_FILES = {".claude/settings.json": "claude", ".codex/hooks.json": "codex"}
+HOOK_FILES = {".claude/settings.json": "claude", ".codex/hooks.json": "codex", ".agents/hooks.json": "antigravity"}
 # @doc: knowledge/semantic/design/Templates.md#8-구현
 ORCA_FILES = (ORCA_YAML, WORKTREE_INCLUDE)
 # @doc: knowledge/semantic/design/Templates.md#8-구현
@@ -103,7 +105,8 @@ def common_files(config: Config) -> tuple[str, ...]:
     team = TEAM_FILES if config.team.enabled else ()
     upgrade = UPGRADE_FILES if config.upgrade_pr else ()
     orca = ORCA_FILES if config.orca else ()
-    return COMMON_FILES + upgrade + orca + tuple(relative for agent in agents for relative in AGENT_FILES[agent]) + team
+    files = tuple(dict.fromkeys(relative for agent in agents for relative in AGENT_FILES[agent]))
+    return COMMON_FILES + upgrade + orca + files + team
 
 
 # @doc: knowledge/semantic/design/Templates.md#8-구현
@@ -208,6 +211,28 @@ def _agent(name: str, description: str, tools: str, model: str, body: str) -> st
 CLAUDE_ONLY_SKILLS = ("team-setup", "team-assign", "team-review")
 
 
+_CALL_MARK = "@@call@@"
+
+
+def shared_call(name: str) -> str:
+    """Return how a skill in .agents/skills is called in the current language, naming both Codex ($) and Antigravity (/).
+
+    The Korean text ends with the particle that fits after "Antigravity"; the one that followed the name is dropped.
+
+    @doc: knowledge/semantic/design/Agents.md#86-antigravity-m23
+    @doc: knowledge/semantic/design/Templates.md#8-구현
+    """
+    return words().skill_shared_call.format(name=name)
+
+
+# The name, then the particle a Korean sentence puts right after it (any non-ASCII letters before a space).
+_CALL_RE = re.compile(re.escape(_CALL_MARK) + r"([a-z0-9-]+)[^\x00-\x7f\s]*")
+
+
+def _shared_calls(text: str) -> str:
+    return _CALL_RE.sub(lambda match: shared_call(match.group(1)), text)
+
+
 def skill_source(relative: str) -> tuple[str, str] | None:
     """Return the one skill template and the call prefix behind an agent's SKILL.md, or None for other files.
 
@@ -228,9 +253,14 @@ def render_common(relative: str, config: Config, values: dict[str, str]) -> str:
     skill = skill_source(relative)
     if skill is not None:
         source, call = skill
-        text = render(source, {**values, "call": call})
+        claude = relative.startswith(".claude/")
+        if claude:
+            text = render(source, {**values, "call": call})
+        else:
+            # Codex and Antigravity share .agents/skills and either may be added later, so it names both calls (E361).
+            text = _shared_calls(render(source, {**values, "call": _CALL_MARK}))
         name = source.split("/")[1]
-        extra = CLAUDE_SKILL_FIELDS.get(name, ()) if call == "/" else ()
+        extra = CLAUDE_SKILL_FIELDS.get(name, ()) if claude else ()
         if extra:
             head, _, body = text[4:].partition("\n---\n")
             text = "---\n" + head + "\n" + "\n".join(extra) + "\n---\n" + body
@@ -245,7 +275,10 @@ def render_common(relative: str, config: Config, values: dict[str, str]) -> str:
     if agent is not None:
         if "projinit" not in values:
             raise TemplateError(t("{relative}: 값이 없는 빈 자리: projinit", relative=relative))
-        text = json.dumps({"hooks": agent_hooks(agent, values["projinit"])}, ensure_ascii=False, indent=2) + "\n"
+        hooks = agent_hooks(agent, values["projinit"])
+        # Antigravity names each hook definition at the top; Claude Code and Codex keep a hooks table.
+        table = {ANTIGRAVITY_ENTRY: hooks} if agent == "antigravity" else {"hooks": hooks}
+        text = json.dumps(table, ensure_ascii=False, indent=2) + "\n"
         if agent == "claude" and config.team.enabled:
             text = with_team_hooks(text, values["projinit"])
         return text

@@ -18,7 +18,7 @@
 ## 바꾸는 법
 
 - 명령: `<projinit> init --root <폴더>`
-- 명령: Codex도 쓰려면 `--agent claude --agent codex`, 팀을 켜고 시작하려면 `--team`, 원격 저장소가 있으면 `--repository <주소>`를 붙인다.
+- 명령: Codex도 쓰려면 `--agent claude --agent codex`(Antigravity는 `--agent antigravity`), 팀을 켜고 시작하려면 `--team`, 원격 저장소가 있으면 `--repository <주소>`를 붙인다.
 - 명령: 설정을 고친 뒤 공통 파일을 다시 만들려면 `<projinit> init --refresh-common`
 - 말로: "이 폴더를 ProjInit으로 초기화해 줘"
 - 말로: 초기화한 뒤에는 `/start`

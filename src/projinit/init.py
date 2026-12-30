@@ -60,6 +60,13 @@ def codex_start_hint() -> str:
     """Return how to start the first task in Codex, printed after init."""
     return t("Codex에서는 이 폴더를 열어 프로젝트를 신뢰하고, /hooks에서 이 프로젝트의 hook을 신뢰한 뒤 $start를 입력하면 첫 작업을 시작합니다.")
 
+
+# @doc: knowledge/semantic/design/Agents.md#86-antigravity-m23
+# @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
+def antigravity_start_hint() -> str:
+    """Return how to start the first task in Antigravity, printed after init."""
+    return t("Antigravity에서는 이 폴더를 열고 폴더를 신뢰한 뒤(신뢰해야 hook이 돈다) /start를 입력하면 첫 작업을 시작합니다.")
+
 T = TypeVar("T")
 
 
@@ -516,9 +523,9 @@ def main(argv: list[str] | None = None) -> int:
             from projinit.workflow import upgrade_pr_hint
 
             print(upgrade_pr_hint())
-            print(start_hint() if "claude" in agents else codex_start_hint())
-            if "claude" in agents and "codex" in agents:
-                print(codex_start_hint())
+            hints = {"claude": start_hint, "codex": codex_start_hint, "antigravity": antigravity_start_hint}
+            for agent in [agent for agent in AGENTS if agent in agents] or ["claude"]:
+                print(hints[agent]())
     except ConfigError as error:
         return report_config_error(error)
     except (InitError, TemplateError) as error:

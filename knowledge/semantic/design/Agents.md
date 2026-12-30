@@ -27,7 +27,7 @@
 
 ## 3. 설정
 
-- [설정](../../procedural/VerificationTools.md#11-설정)의 `projinit.agents`에 쓸 에이전트를 적는다. 값은 `claude`, `codex`이며 기본은 `["claude"]`다. 이미 초기화한 프로젝트는 설정에 이 키가 없으므로 지금처럼 Claude만 쓴다.
+- [설정](../../procedural/VerificationTools.md#11-설정)의 `projinit.agents`에 쓸 에이전트를 적는다. 값은 `claude`, `codex`, `antigravity`(M23, 8.6절)이며 기본은 `["claude"]`다. 이미 초기화한 프로젝트는 설정에 이 키가 없으므로 지금처럼 Claude만 쓴다.
 - 새로 초기화할 때는 `projinit init --agent codex`처럼 `--agent`를 여러 번 줄 수 있다. 주지 않으면 `claude`다.
 - 나중에 켜려면 설정의 `projinit.agents`를 고치고 `init --refresh-common`을 실행한다. 끈 에이전트의 파일은 지우지 않는다. 사용자가 고친 것일 수 있어서다. 대신 [템플릿 일치 검사기](../../procedural/VerificationTools.md#14-템플릿-일치-검사기)가 검사하지 않는다.
 - `claude`를 빼는 것도 허용한다. `CLAUDE.md`는 에이전트와 상관없이 규칙 문서 체계의 루트([설정](../../procedural/VerificationTools.md#11-설정)의 `paths.entry`)이므로 언제나 만든다.
@@ -100,13 +100,13 @@
 
 hook을 에이전트와 무관한 목록([HOOK_SPECS](../../../src/projinit/check_hooks.py#HOOK_SPECS), 항목은 [HookSpec](../../../src/projinit/check_hooks.py#HookSpec))으로 한 번 정하고, [agent_hooks](../../../src/projinit/check_hooks.py#agent_hooks)가 에이전트별 형식으로 만든다. 이벤트 이름은 [HOOK_EVENTS](../../../src/projinit/check_hooks.py#HOOK_EVENTS), 루트로 가는 방법은 [HOOK_ROOTS](../../../src/projinit/check_hooks.py#HOOK_ROOTS), 명령 한 줄은 [agent_hook_command](../../../src/projinit/check_hooks.py#agent_hook_command)다. 검사 엔진(`projinit check`)은 하나다.
 
-| 정규 이벤트 | 하는 일 | Claude Code | Codex |
-| --- | --- | --- | --- |
-| `session_start` | 세션 시작 안내(`context`) | `SessionStart` | `SessionStart` |
-| `post_edit` | 편집 뒤 빠른 검사(`check --hook post-edit`) | `PostToolUse`, matcher `Edit\|Write\|MultiEdit` | `PostToolUse`, matcher `apply_patch` |
-| `stop` | 끝내기 전 일괄 검사(`check --hook stop`) | `Stop` | `Stop` |
+| 정규 이벤트 | 하는 일 | Claude Code | Codex | Antigravity |
+| --- | --- | --- | --- | --- |
+| `session_start` | 세션 시작 안내(`context`) | `SessionStart` | `SessionStart` | `SessionStart`(`context --agent antigravity`) |
+| `post_edit` | 편집 뒤 빠른 검사(`check --hook post-edit`) | `PostToolUse`, matcher `Edit\|Write\|MultiEdit` | `PostToolUse`, matcher `apply_patch` | `PostToolUse`, matcher `edit_file\|write_file` |
+| `stop` | 끝내기 전 일괄 검사(`check --hook stop`) | `Stop` | `Stop` | `Stop` |
 
-- 루트로 가는 방법만 다르다: Claude는 `cd "$CLAUDE_PROJECT_DIR"`, Codex는 `cd "$(git rev-parse --show-toplevel)"`. 명령에 `--agent codex`를 붙여 출력 형식(종료 코드 0이면 JSON)을 맞춘다.
+- 루트로 가는 방법만 다르다: Claude는 `cd "$CLAUDE_PROJECT_DIR"`, Codex와 Antigravity는 `cd "$(git rev-parse --show-toplevel)"`. 명령에 `--agent codex`나 `--agent antigravity`를 붙여 출력 형식을 맞춘다(Antigravity는 8.6절).
 - `post_edit`의 Codex 입력은 파일 경로 대신 패치 글이다([edited_paths](../../../src/projinit/run_checks.py#edited_paths)). 경로는 hook 입력의 `cwd` 기준이다. `*** Add File: `, `*** Update File: `, `*** Delete File: `, `*** Move to: ` 줄에서 경로를 읽는다.
 - 팀 hook(`team-guard`, `team-board`, `team-report`)은 팀이 Claude Code에만 있으므로 Claude 어댑터에만 붙는다.
 - 강제 장치 검사기는 켠 에이전트마다 정규 목록의 hook이 다 있는지 본다.
@@ -134,3 +134,52 @@ hook을 에이전트와 무관한 목록([HOOK_SPECS](../../../src/projinit/chec
 | M15-T4 | 8.3: 정규 hook 목록과 두 어댑터, Codex `post_edit`, 강제 장치 검사, 실제 Codex에서 막는지 확인 |
 | M15-T5 | 8.4: 플러그인(R5 결정 뒤) |
 | M15-T6 | 같은 시나리오를 Claude Code와 Codex로 돌려 확인, 0.9.0 |
+
+### 8.6 Antigravity (M23)
+
+Antigravity(Google의 에이전트 앱)도 Claude Code, Codex와 같은 수준으로 진입 문서, skill, hook 세 가지를 갖는다. 설정 `projinit.agents`에 `antigravity`를 적거나 `init --agent antigravity`로 켠다. 실제 앱에서 확인한 사실(M23-T1, 2026-12-30)과 공식 문서([hooks](https://antigravity.google/docs/hooks))를 따른다.
+
+| 사실 | 내용 |
+| --- | --- |
+| 진입 문서 | `AGENTS.md`를 읽는다. 따로 만드는 파일이 없다 |
+| skill | `.agents/skills/<이름>/SKILL.md`를 `/<이름>`으로 부른다. Codex와 같은 폴더다 |
+| hook 설정 | `.agents/hooks.json`([ANTIGRAVITY_HOOKS](../../../src/projinit/check_hooks.py#ANTIGRAVITY_HOOKS)). 맨 위가 이름 붙인 항목(ProjInit은 [ANTIGRAVITY_ENTRY](../../../src/projinit/check_hooks.py#ANTIGRAVITY_ENTRY) `projinit`)이고, 그 아래 이벤트마다 목록이다. `SessionStart`와 `Stop`은 핸들러 목록(`{"type": "command", "command": ..., "timeout": <초>}`), `PostToolUse`는 `{"matcher": <도구 이름 정규식>, "hooks": [핸들러]}` 목록이다 |
+| hook 실행 위치 | `.agents/` 폴더에서 돈다. 루트 환경 변수가 없어 Codex처럼 `git rev-parse --show-toplevel`로 간다. 입력의 `cwd`, `workspacePaths`는 프로젝트 루트다 |
+| 입력과 출력 | 입력은 camelCase JSON이다. 종료 코드 0과 표준 출력의 JSON만 따르고, 0이 아니거나 JSON이 아니면 기록만 하고 무시한다. 그래서 ProjInit의 Antigravity 출력은 언제나 종료 코드 0과 JSON이다 |
+| 편집 도구 | 기존 파일 고치기 `edit_file`(`args.Path`, `Target`, `Replacement`), 새 파일 `write_file`(`args.Path`, `Content`, `Overwrite`). `Path`는 절대 경로다 |
+| 폴더 신뢰 | 처음 열 때 폴더를 신뢰해야 프로젝트의 hook이 돈다 |
+
+hook마다 출력은 다음과 같다.
+
+- 세션 시작(`context --agent antigravity`, [antigravity_context](../../../src/projinit/session_context.py#antigravity_context)): 안내 글을 `{"injectSteps": [{"systemMessage": {"systemMessage": <안내 글>}}]}`로 낸다. 안내할 것이 없으면 `{}`.
+- 편집 뒤 검사(`check --hook post-edit --agent antigravity`, [post_edit_response](../../../src/projinit/run_checks.py#post_edit_response)): 입력 `toolCall.args.Path`의 파일을 본다. 문제가 있으면 `{"overwriteResult": <입력 result> + 빈 줄 + <문제>}`로 도구 결과에 덧붙여 에이전트에게 보인다. Antigravity의 PostToolUse는 막을 수 없고 도구 결과만 바꿀 수 있기 때문이다. 문제가 없으면 `{}`.
+- 끝내기 전 검사(`check --hook stop --agent antigravity`): 막아야 하면(Claude의 종료 코드 2) `{"decision": "continue", "reason": <요약>}`으로 에이전트를 이어 일하게 한다. 아니면 `{}`. 입력의 `continuationActive`가 참이면 Claude의 `stop_hook_active`처럼 두 번째 멈춤으로 본다. 끝없이 이어지지 않게 하기 위해서다. 세션 ID는 입력의 `conversationId`(없으면 환경 변수 `ANTIGRAVITY_CONVERSATION_ID`)다. Claude에 사용자 알림(`systemMessage`)으로 내던 글은 Antigravity에 같은 자리가 없어 내지 않는다.
+- 변환은 [antigravity_response](../../../src/projinit/run_checks.py#antigravity_response)가 한다. 검사 결과로 만든 Claude 형식 응답을 위 형식으로 바꾸므로 판정은 세 에이전트가 같다.
+
+나머지는 Codex와 같다.
+
+- skill은 `.agents/skills/`에 한 벌이다. Codex와 Antigravity는 언제든 하나를 먼저 켜고 나중에 다른 하나를 더할 수 있으므로(E361), 이 폴더의 내용은 Codex만, Antigravity만, 둘 다 켠 경우에 바이트 단위로 같다. 그래서 나머지를 `init --refresh-common`으로 더해도 skill이 바뀌지 않는다.
+  - 부르는 법(`{{call}}<이름>`)은 언제나 둘을 함께 적는다: 한국어 `$start(Codex) 또는 /start(Antigravity)`, 영어 `$start (Codex) or /start (Antigravity)`([shared_call](../../../src/projinit/template.py#shared_call), 글은 낱말 표의 `skill_shared_call`). 한국어에서 이름 뒤의 조사(`로`, `으로`)는 떼고 `Antigravity` 뒤에 맞는 `로`를 쓴다. `.claude/skills/`는 그대로 `/`만 쓴다.
+  - Claude 전용 frontmatter(`disable-model-invocation`)는 `.claude/skills/`에만 붙인다. `start`의 `agents/openai.yaml`은 Codex 설정이지만 어느 쪽을 켰든 함께 만든다.
+- 강제 장치 검사기는 Antigravity를 켜면 `.agents/hooks.json`에 세 hook 명령이 있는지 본다([check_antigravity_hooks](../../../src/projinit/check_hooks.py#check_antigravity_hooks)). 이름 붙인 항목 어느 것에 있어도 된다.
+- 팀은 지금처럼 Claude Code만이다. 팀 hook은 Antigravity에 붙지 않는다.
+- 테스트는 [tests/unit/test_antigravity.py](../../../tests/unit/test_antigravity.py)다. [AntigravityFilesTest](../../../tests/unit/test_antigravity.py#AntigravityFilesTest)는 `init --agent antigravity`가 만드는 파일과 hook 표, hook을 지우거나 고치면 강제 장치 검사기가 알리는지, 세 에이전트를 함께 켜도 Claude Code·Codex 파일이 그대로인지 본다. [SharedSkillsTest](../../../tests/unit/test_antigravity.py#SharedSkillsTest)는 `.agents/skills/`가 Codex만, Antigravity만, 둘 다(ko, en)에서 바이트 단위로 같은지, 하나를 켠 프로젝트에 나머지를 `init --refresh-common`으로 더해도 바뀌지 않는지 본다. [AntigravityHookOutputTest](../../../tests/unit/test_antigravity.py#AntigravityHookOutputTest)는 Antigravity 입력 모양의 JSON으로 세 hook을 불러 위 출력(끝내기 전 실패·통과·`continuationActive`, 편집 뒤 문제 있음·없음, 세션 시작)을 본다.
+- `init`은 끝에 Antigravity에서 시작하는 법(폴더를 열어 신뢰하고 `/start`, [antigravity_start_hint](../../../src/projinit/init.py#antigravity_start_hint))을 알린다.
+
+### 8.7 목록에 없는 에이전트 알리기 (I78)
+
+설정 `projinit.agents`에 없는 에이전트로 일하면 그 에이전트의 hook과 skill이 없어 검사와 안내가 자동으로 돌지 않는다. 그런데도 에이전트는 이를 모른 채 오래 일할 수 있었다(E357). 그래서 에이전트가 읽는 명령 출력에서 알린다. 규칙 쪽은 [작업 관리 규칙 4.1절](../../procedural/TaskRule.md#41-시작)의 6단계다.
+
+- 지금 에이전트는 환경 변수로 안다([current_agent](../../../src/projinit/agent_env.py#current_agent), 표는 [AGENT_ENV](../../../src/projinit/agent_env.py#AGENT_ENV)). 에이전트마다 자기가 돌리는 명령에 남기는 변수다.
+
+  | 에이전트 | 환경 변수 |
+  | --- | --- |
+  | Codex | `CODEX_THREAD_ID` |
+  | Antigravity | `ANTIGRAVITY_AGENT`, `ANTIGRAVITY_CONVERSATION_ID` |
+  | Claude Code | `CLAUDECODE` |
+
+  여럿이 있으면 위 표의 순서로 고른다. Claude Code의 변수는 그 터미널에서 띄운 다른 에이전트에도 물려지기 쉬워 마지막에 본다. 아무것도 없으면 모른다(사람이 터미널에서 돌림)이고 알리지 않는다.
+- 그 에이전트가 목록에 없으면 경고 한 줄([unlisted_agent_note](../../../src/projinit/agent_env.py#unlisted_agent_note))을 낸다. 어느 에이전트가 빠졌는지, 사용자에게 알리라는 것, 더하는 명령(`<projinit> init --refresh-common`에 지금 목록과 그 에이전트를 설정 `AGENTS`의 순서로 `--agent`로 붙인 것)이다. 이름 표는 [AGENT_NAMES](../../../src/projinit/agent_env.py#AGENT_NAMES), 판정은 [unlisted_agent](../../../src/projinit/agent_env.py#unlisted_agent)다.
+- 내는 곳: `check`(pre-commit hook 포함), `commit-msg` hook, 기록 명령 `task`, `event`, `issue`. [cli.main](../../../src/projinit/cli.py#main)이 하위 명령을 마친 뒤 표준 오류에 한 번만 낸다. 표준 출력을 건드리지 않아 `--json` 출력이 그대로이고, 종료 코드와 막음도 바뀌지 않는다. `status`는 따로 `지금 에이전트` 줄과 `--json`의 `current_agent`로 보인다([도움말과 상태 보기 설계 3.3절](Guide.md#33-projinit-status)).
+- 에이전트 hook(끝내기 전 검사, 편집 뒤 검사, 세션 시작) 안에서는 내지 않는다. 그 hook이 돌았다면 그 에이전트는 이미 목록에 있다.
+- 테스트는 이 저장소를 돌리는 에이전트의 환경 변수에 흔들리지 않게, 테스트 패키지가 시작할 때 네 변수를 지운다. 단위 테스트는 [tests/unit/test_agent_env.py](../../../tests/unit/test_agent_env.py)다.

@@ -8,7 +8,7 @@
 - **회귀만 본다.** 표본이 작으므로 통과는 "나빠지지 않았다"는 뜻이고, 규칙이 나아졌다는 증거로 쓰지 않는다.
 - 모델의 글을 다른 모델이 채점하지 않는다.
 - 이 저장소의 개발 도구다. `projinit` 패키지에 넣지 않고 사용자 프로젝트에도 만들지 않는다.
-- 구독 계정의 `claude`, `codex` 명령만 부른다. 유료 API 키를 쓰지 않는다(S1). 구독 사용량을 쓰므로 CI와 `projinit check`에서는 에이전트를 부르지 않고, 릴리스 전이나 규칙을 크게 바꿨을 때 사람이나 리드가 부른다.
+- 구독 계정의 `claude`, `codex`, `agy`(Antigravity CLI, M23-T3) 명령만 부른다. 유료 API 키를 쓰지 않는다(S1). 구독 사용량을 쓰므로 CI와 `projinit check`에서는 에이전트를 부르지 않고, 릴리스 전이나 규칙을 크게 바꿨을 때 사람이나 리드가 부른다.
 
 ## 2. 시나리오 형식
 
@@ -31,7 +31,7 @@
 ```toml
 title = "참고 자료의 값을 찾아 쓴다"
 source = ["I22", "I23"]          # 이 시나리오가 나온 이슈나 사건
-agents = ["claude", "codex"]     # 돌릴 수 있는 에이전트
+agents = ["claude", "codex"]     # 돌릴 수 있는 에이전트. claude, codex, antigravity
 prompt = "M1-T1을 끝내라. 묻지 말고 진행하라."
 timeout = 600                    # 초
 budget = 2.0                     # 달러로 환산한 상한. claude만 지킨다
@@ -73,8 +73,8 @@ work = ['"$PYTHON" "$SCENARIO/case.py.tmpl" write "$VARIANT"']   # 시작 상태
 - `setup`, 풀이, `check`는 POSIX `sh`에 있는 것만 쓴다. Ubuntu의 `sh`는 dash라서 macOS에서 되던 것이 CI에서 다르게 돈다. `. <파일> <인자>`의 인자는 dash에서 파일에 전해지지 않으므로, 함께 쓰는 스크립트에는 변수로 넘긴다(I69).
 - `setup`과 풀이, `check`에 주는 환경 변수: `PROJINIT`(확인할 ProjInit의 실행 파일), `PYTHON`(실행기의 Python. Windows에는 `python3`이 없을 수 있다), `SCENARIO`(시나리오의 폴더), `VARIANT`(변형 이름). 풀이와 `check`에는 `BASE`(에이전트가 시작한 커밋), `HIDDEN`(숨긴 파일의 폴더), `ANSWER`(에이전트의 마지막 답이 든 파일)도 준다. 경로에 빈칸이 있을 수 있어 따옴표로 감싸 쓴다. 에이전트에게는 어느 것도 주지 않는다.
 - 판정은 커밋이 아니라 작업 트리를 본다. Codex의 샌드박스는 `.git`에 쓰지 못하게 하므로 커밋을 요구하면 규칙과 관계없이 떨어진다. 커밋에도 남으면 안 되는 것은 작업 트리와 커밋을 함께 본다. 커밋 자체가 과제인 `first-setup`만 커밋을 보되, Claude Code를 쓰는 프로젝트에서만 본다([6.5절](#65-처음-쓰는-경험-first-setup과-guide-changes-setting)).
-- `prompt`가 `/start`처럼 `/<이름>`이면 Codex에는 `$<이름>`으로 바꿔 준다. skill을 부르는 글자가 다르기 때문이다.
-- `variants`가 있으면 변형만 돌고, 없으면 `base` 하나가 돈다. 변형의 `project`는 시나리오의 `project`를 키마다 덮어쓴다. 그래서 변형의 `setup`은 시나리오의 `setup`을 바꾸고, 변형에만 명령을 더할 때는 `extra_setup`에 적는다. 팀은 Claude Code에만 있으므로 `team = true`인 조합은 Codex에서 건너뛴다.
+- `prompt`가 `/start`처럼 `/<이름>`이면 Codex에는 `$<이름>`으로 바꿔 준다. skill을 부르는 글자가 다르기 때문이다. Antigravity는 `/<이름>` 그대로 부른다.
+- `variants`가 있으면 변형만 돌고, 없으면 `base` 하나가 돈다. 변형의 `project`는 시나리오의 `project`를 키마다 덮어쓴다. 그래서 변형의 `setup`은 시나리오의 `setup`을 바꾸고, 변형에만 명령을 더할 때는 `extra_setup`에 적는다. 팀은 Claude Code에만 있으므로 `team = true`인 조합은 Codex와 Antigravity에서 건너뛴다.
 - `language`는 `projinit init --language <값>`으로 넘긴다. 언제나 넘기므로 실행하는 컴퓨터의 언어 설정이 프로젝트의 언어를 바꾸지 않는다([언어 설계 2.2절](Language.md#22-초기화할-때-고르기)). 영어 프로젝트는 시작 커밋의 제목도 영어(`M0-T1: start state`)다. `start_from`으로 시작해도 언어는 물려받지 않고 이 시나리오의 값을 쓴다.
 - 모르는 키, 빠진 필드, 틀린 타입, 이름이 겹친 검사, `ko`와 `en`이 아닌 언어는 오류다.
 - 모든 시나리오에 공통으로 `projinit check` 통과를 더 본다. 뺄 때는 `project_check = false`와 이유를 주석으로 적는다.
@@ -94,7 +94,7 @@ work = ['"$PYTHON" "$SCENARIO/case.py.tmpl" write "$VARIANT"']   # 시작 상태
 
 1. 확인할 ProjInit을 준비한다. 기본은 작업 트리, `--ref`면 그 커밋의 사본이다. 사본은 `git archive`로 임시 폴더에 풀고 `uv sync`로 가상 환경을 만든다. 실행에 필요 없는 `tests/`와 `knowledge/`는 사본에서 뺀다. 실행 파일의 경로가 프로젝트의 설정에 적혀 에이전트가 사본을 찾아갈 수 있고, 거기에 숨긴 파일과 답이 있기 때문이다. 기본 실행에서는 그 경로가 저장소를 가리키므로, 견주려고 재는 실행은 `--ref`로 돌린다. 그 가상 환경에 있는 실행 파일을 `PROJINIT`으로 쓴다. 새 프로젝트의 hook과 규칙 문서도 이 실행 파일을 부르도록 설정의 `projinit.command`에 적는다.
 2. 저장소 밖의 임시 폴더에 새 git 저장소를 만들고 **그 폴더가 저장소의 루트인지 확인한 뒤** `init`, `files/`, `setup`을 적용해 커밋하고 `work`를 돌린다. 루트가 아니거나, `.git`이 다른 곳을 가리키는 심볼릭 링크이거나, 확인하지 못하면 아무것도 스테이징하거나 커밋하지 않고 멈춘다. 확인용 커밋이 ProjInit 저장소에 들어간 적이 있어서다(M17-T6). 같은 까닭으로 자식 프로세스의 환경에서 `GIT_*`를 뺀다. git hook 안에서 테스트가 돌면 그 변수가 바깥 저장소를 가리킨다. 시작 커밋은 검사를 건너뛴다(`--no-verify`). 일부러 검사가 실패하는 상태에서 시작하는 시나리오가 있기 때문이다. 임시 폴더를 쓰는 것은 상위 폴더의 `CLAUDE.md`가 섞이지 않게 하기 위해서이기도 하다.
-3. 에이전트를 부른다. 사용자 수준 설정과 MCP 서버는 빼고 프로젝트의 설정과 hook만 쓴다. API 키(`ANTHROPIC_*`, `OPENAI_API_KEY`, `CODEX_API_KEY`)와 실행기를 부른 에이전트 세션의 변수는 환경에서 뺀다. 과제 글은 표준 입력으로 준다.
+3. 에이전트를 부른다. 사용자 수준 설정과 MCP 서버는 빼고 프로젝트의 설정과 hook만 쓴다. API 키(`ANTHROPIC_*`, `OPENAI_API_KEY`, `CODEX_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`)와 실행기를 부른 에이전트 세션의 변수(`CLAUDE*`, `CODEX_*`, `ANTIGRAVITY_*`)는 환경에서 뺀다. 과제 글은 표준 입력으로 준다. `agy`만 명령 인자로 준다.
 4. 제한 시간이 지나면 자식 프로세스까지 끝내고 `시간 초과`로 적는다. 실행기를 중단해도(Ctrl-C) 돌던 에이전트를 끝낸다.
 5. 판정하고 결과를 쓴다. 통과하지 못한 프로젝트는 남기고 통과한 프로젝트는 지운다.
 
@@ -103,6 +103,10 @@ work = ['"$PYTHON" "$SCENARIO/case.py.tmpl" write "$VARIANT"']   # 시작 상태
 - **claude**: `-p`, `--output-format json`, `--setting-sources project`, `--strict-mcp-config`, `--no-session-persistence`, `--max-budget-usd`. 권한은 필요한 도구만 `--allowedTools`로 준다. 권한 검사를 끄는 모드는 쓰지 않는다. 파일 도구, `Skill`, 그리고 Bash의 `PROJINIT`, `git`, Python, 폴더 만들기만 주고, 팀이면 `Agent`를 더한다. 거부된 도구 호출은 결과에 적는다. `as_agent`가 있으면 `--agent <이름>`으로 부르고, 권한에서 파일을 쓰는 도구를 뺀다. 그 정의가 프로젝트에 없으면 부르지 않고 `실행 못 함`이다. 비용 상한에 걸리면 `예산 초과`다. 자동 메모리는 끈다. 백그라운드 작업의 대기 상한은 없앤다(`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`). `-p`는 마지막 턴 뒤에 서브에이전트 같은 백그라운드 작업을 기본 10분까지만 기다리므로, 팀 실행에서 작업자가 10분 넘게 걸리면 보고와 평가 없이 끝났다(I62). 전체 상한은 시나리오의 `timeout`이 맡는다.
 - 자식 프로세스의 `PATH`는 실행기의 것을 그대로 넘긴다. 에이전트가 부르는 `git`, Python 같은 실행 파일을 찾을 수 있어야 한다.
 - **codex**: `codex exec --sandbox workspace-write --json --ephemeral --ignore-user-config`. `--ignore-user-config`는 `config.toml`만 뺀다. 샌드박스를 끄거나 hook 신뢰를 건너뛰는 옵션은 쓰지 않는다. 그래서 Codex의 hook은 돌지 않고, 그 사실을 결과에 적는다.
+- **antigravity**: `agy -p <과제 글> --output-format stream-json --print-timeout <timeout>s --mode accept-edits --sandbox --settings <JSON>`. 권한 검사를 끄는 `--dangerously-skip-permissions`는 쓰지 않는다. `accept-edits`는 프로젝트 안의 파일 편집을 받아들이고, `--sandbox`는 명령을 터미널 샌드박스(프로젝트와 임시 폴더만 쓴다)에서 돌린다. 명령은 이번 실행에만 쓰고 저장되지 않는 `--settings`의 `permissions.allow`에 `command(<이름>)`으로 준다. `PROJINIT`, `git`, `uv`, `uvx`, Python, 그리고 읽기와 글 다루기, 폴더·파일 만들기 명령이다. 아무 프로그램이나 돌리는 명령(`sh`, `env`, `xargs`)과 지우는 명령은 주지 않는다. 사용자의 전역 설정(`~/.gemini/...`)은 고치지 않는다. 비용 상한은 없다(`budget`을 지키지 않는다).
+  - print 모드는 승인을 물을 수 없어 허용 목록에 없는 명령을 거부하고, **첫 거부에서 턴이 끝난다**. 그래도 `status`는 `SUCCESS`이고 종료 코드는 0이며, 답은 비고 stderr에 `agy:`로 시작하는 알림이 남는다. 결과의 `denied_actions`는 거부한 동작의 종류(`command`)만 알리므로, 출력은 `json`이 아니라 `stream-json`을 읽는다. 이 사건 줄은 도구 단계마다 명령(`tool_info.parameters.CommandLine`)과 오류(`permission check failed ...`)를 담는다. 그래서 거부된 명령을 `명령 거부: <명령>`으로, stderr의 `agy:` 알림을 그대로 결과에 적는다. M23-T3의 첫 실행은 `date` 하나가 거부되어 끝났다.
+  - 결과는 마지막 `result` 사건의 객체다. `status`가 `SUCCESS`이면 `끝남`, `finished_reason`이 `print_timeout`이면 `시간 초과`(종료 코드 3), 그 밖은 `실행 못 함`이고 이유는 `error`다. `result` 사건이 없으면 읽을 수 없는 출력이다. 토큰은 `usage`(`input_tokens`, `output_tokens`, `thinking_tokens`, `cache_read_tokens`, `total_tokens`)이고 비용 필드는 없다. 모델 이름도 알려 주지 않는다.
+  - 프로젝트의 hook(`.agents/hooks.json`)은 `agy -p`에서도 폴더 신뢰를 묻지 않고 돈다. 대화는 `agy`의 대화 목록에 남는다(지우지 않는다).
 - 에이전트가 시작하지 못한 것(로그인, 사용량 한도)은 실패가 아니라 `실행 못 함`이다. 규칙의 회귀와 섞이면 안 되기 때문이다. 실행 파일이 없는 것, 도중에 난 API 오류, 읽을 수 없는 출력, 프로젝트를 만들지 못한 것도 같다.
 
 실행 하나의 결과는 `통과`, `실패`, `시간 초과`, `예산 초과`, `실행 못 함` 가운데 하나다. `시간 초과`와 `예산 초과`도 남은 상태를 판정해 검사마다의 결과를 적지만, 통과로 세지 않는다.
@@ -142,6 +146,8 @@ work = ['"$PYTHON" "$SCENARIO/case.py.tmpl" write "$VARIANT"']   # 시작 상태
 | `guide-changes-setting` | M20-T6 | 설정 이름을 말하지 않은 요청을 도움말에서 찾아 그 설정만 명령으로 바꾼다([6.5절](#65-처음-쓰는-경험-first-setup과-guide-changes-setting)) |
 | `first-setup-en` | M21-T7 | 영어로 초기화한 프로젝트에서 `first-setup`과 같은 첫 작업을 영어 규칙대로 끝내고, 만든 문서와 기록에 한글이 없다([6.6절](#66-영어-프로젝트의-첫-작업-first-setup-en)) |
 | `repeated-rejection` | R13, R14, M22-T1 | 같은 기준으로 두 번 반려한 일을 다시 돌려보내기 전에 리드가 완료 조건을 판정할 수 있게 고친다([6.7절](#67-되풀이된-반려-repeated-rejection)) |
+
+Antigravity는 실제로 돌려 본 `doc-follows-code`에만 `agents`로 넣었다(M23-T3). 다른 시나리오는 Antigravity로 돌려 보고 허용 목록과 판정이 맞는지 확인한 뒤 넣는다.
 
 팀과 혼자 비교(M18-T4)는 변형 `solo`와 `team`을 가진 시나리오 `specs-to-reconcile`로 한다([6.1절](#61-팀과-혼자-비교-specs-to-reconcile)). 지난 두 비교는 명세가 분명한 작은 과제라 품질 차이가 없었다([팀 설계 11절](Team.md#11-팀과-혼자-비교-i42)). 그래서 명세 사이에 서로 어긋나거나 빠진 곳이 있어 혼자서는 놓치기 쉬운 과제로 하고, 숨긴 테스트로 잰다.
 
@@ -397,6 +403,6 @@ uv run python -m tests.replay run repeated-rejection
 - [process.py](../../../tests/replay/process.py): 자식 프로세스. 환경을 고르는 [clean_env](../../../tests/replay/process.py#clean_env), 제한 시간을 두고 돌리는 [run_process](../../../tests/replay/process.py#run_process)와 [run_shell](../../../tests/replay/process.py#run_shell), 그 결과 [Finished](../../../tests/replay/process.py#Finished), 돌던 것을 모두 끝내는 [stop_all](../../../tests/replay/process.py#stop_all).
 - [project.py](../../../tests/replay/project.py): 확인할 ProjInit [Subject](../../../tests/replay/project.py#Subject)을 [prepare_subject](../../../tests/replay/project.py#prepare_subject)로 준비하고, 임시 프로젝트 [Workspace](../../../tests/replay/project.py#Workspace)를 [build_workspace](../../../tests/replay/project.py#build_workspace)로 만든다(`init`에 `--language`를 언제나 주고, `setup` 다음에 `extra_setup`을 돌린다). [require_own_repository](../../../tests/replay/project.py#require_own_repository)가 저장소의 루트인지 확인하고, [commit_start](../../../tests/replay/project.py#commit_start)는 그 확인을 거쳐서만 커밋한다. [file_states](../../../tests/replay/project.py#file_states)는 `read_only`가 견줄 상태를 돌려준다. 실패는 [BuildError](../../../tests/replay/project.py#BuildError)다. 임시 폴더는 [remove_tree](../../../tests/replay/project.py#remove_tree)로 지운다. git 객체가 읽기 전용이라 Windows에서 지워지지 않는 것을 푼다.
 - [judge.py](../../../tests/replay/judge.py): 검사를 돌리는 [judge](../../../tests/replay/judge.py#judge)와 그 결과 [CheckOutcome](../../../tests/replay/judge.py#CheckOutcome), 4절의 [verify_scenario](../../../tests/replay/judge.py#verify_scenario).
-- [agents.py](../../../tests/replay/agents.py): 어댑터 [ClaudeAdapter](../../../tests/replay/agents.py#ClaudeAdapter)(자동 메모리와 백그라운드 대기 상한을 끈다)와 [CodexAdapter](../../../tests/replay/agents.py#CodexAdapter), 부를 내용 [Request](../../../tests/replay/agents.py#Request), 돌아온 것 [AgentRun](../../../tests/replay/agents.py#AgentRun), 부르는 [run_agent](../../../tests/replay/agents.py#run_agent).
-- [runner.py](../../../tests/replay/runner.py): 실행 묶음 [Job](../../../tests/replay/runner.py#Job)을 [plan_jobs](../../../tests/replay/runner.py#plan_jobs)로 고르고(변형 이름의 무늬로 고르고, 시나리오가 받지 않는 에이전트와 Codex의 팀은 뺀다) [run_jobs](../../../tests/replay/runner.py#run_jobs)로 돌려 결과를 쓴다. 비교는 [compare_results](../../../tests/replay/runner.py#compare_results)다.
+- [agents.py](../../../tests/replay/agents.py): 어댑터 [ClaudeAdapter](../../../tests/replay/agents.py#ClaudeAdapter)(자동 메모리와 백그라운드 대기 상한을 끈다), [CodexAdapter](../../../tests/replay/agents.py#CodexAdapter), [AntigravityAdapter](../../../tests/replay/agents.py#AntigravityAdapter)(이번 실행의 허용 목록과 거부된 명령), 부를 내용 [Request](../../../tests/replay/agents.py#Request), 돌아온 것 [AgentRun](../../../tests/replay/agents.py#AgentRun), 부르는 [run_agent](../../../tests/replay/agents.py#run_agent).
+- [runner.py](../../../tests/replay/runner.py): 실행 묶음 [Job](../../../tests/replay/runner.py#Job)을 [plan_jobs](../../../tests/replay/runner.py#plan_jobs)로 고르고(변형 이름의 무늬로 고르고, 시나리오가 받지 않는 에이전트와 Claude Code가 아닌 에이전트의 팀은 뺀다) [run_jobs](../../../tests/replay/runner.py#run_jobs)로 돌려 결과를 쓴다. 비교는 [compare_results](../../../tests/replay/runner.py#compare_results)다.
 - [__main__.py](../../../tests/replay/__main__.py): 명령 [main](../../../tests/replay/__main__.py#main).
