@@ -3,6 +3,37 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md), [M13 기록 명령과 가벼운 규칙](Done-M13.md), [M14 안전한 갱신](Done-M14.md), [M15 두 에이전트 같은 수준](Done-M15.md), [M16 추적과 어긋남, 기억 점검](Done-M16.md), [M17 긴 실행, 팀, Orca 결합](Done-M17.md), [M18 측정](Done-M18.md), [M19 배우는 고리와 개선 보고](Done-M19.md), [M20 처음 쓰는 경험과 도움말](Done-M20.md), [M21 언어를 고르는 템플릿](Done-M21.md), [M23 Antigravity 지원](Done-M23.md), [M24 검사·CI 속도와 구조 정비](Done-M24.md), [M22 v1.0](Done-M22.md), [M25 v1.2.0](Done-M25.md), [M27 v1.2.1 검사와 CI 개선](Done-M27.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## M28-T1 Codex와 Antigravity의 서브에이전트에서 hook이 도는지, 어느 작업자인지 알 수 있는지, 도구를 막을 수 있는지, 모델과 작업 공간을 고를 수 있는지 실제 세션에서 확인하기
+
+- 시작일: 2026-12-31
+- 완료일: 2026-12-31
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-31: 작업을 시작했다.
+- 2026-12-31: Antigravity(agy 1.6.6) 확인: 하위 에이전트의 도구 호출, 세션 시작, 끝내기에서 프로젝트 hook이 돈다. conversationId와 rootConversationId가 다르면 하위 에이전트이고, 역할은 리드의 invoke_subagent 결과(conversationId와 TypeName)로 잇는다. PreToolUse의 deny로 파일 쓰기를 막고 Stop의 continue로 끝내기를 막는다. 리드의 Stop 입력 fullyIdle이 false면 하위 에이전트가 일하는 중이다. 역할 정의에 tools를 적지 않으면 쓰기 도구가 없다. Workspace branch와 share는 둘 다 git worktree를 만들고 그 안에서도 hook이 돌며, 커밋하지 않은 새 파일도 옮겨졌다. hook이 오류로 끝나면 막지 않는다. 보고는 끝내기 전에 send_message로 리드에게 먼저 간다
+- 2026-12-31: Codex 0.180.0(codex exec, 사용자가 시험 폴더의 hook을 승인) 확인: 서브에이전트의 PreToolUse와 PostToolUse에도 agent_id와 agent_type이 들어오고, 종료 코드 2로 셸 쓰기를 막고, SubagentStop의 block으로 끝내기를 막는다. 작업자는 파일을 모두 셸로 썼다
+- 2026-12-31: 완료 절차의 `facts` 절차: S20
+- 2026-12-31: 완료 절차의 정본 병합: Team.md 18절
+
+### 결정 사항
+- 없음
+
+### 변경 파일
+- `knowledge/index.md`, `knowledge/semantic/design/Team.md`
+
+### 결과
+- Codex와 Antigravity 모두 하위 에이전트에서 hook이 돌고, 작업자를 구분하고, 쓰기와 끝내기를 막을 수 있음을 실제 세션에서 확인했다. 비교표와 방향을 설계에 적었다
+
+### 검증
+- `projinit check` 통과.
+
+
 ## M26-T2 팀 기능을 Codex와 Antigravity로 넓히기: 역할 정의, 맡기기와 되돌려 보내기, 범위 제한, 도움말
 
 - 시작일: 2026-12-30

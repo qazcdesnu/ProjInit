@@ -419,3 +419,38 @@ v0.6.1까지는 작업자를 동시에 띄우는 장치(작업자 칸, 백그라
 - 숨긴 정답도 한 작성자의 해석이다. 이 시험 환경은 해석이 갈리는 곳을 사용자가 정하는 실제 개발과 달라, 어느 쪽이 나은지를 가리기에 정교하지 않다(E180).
 - 원안보다 확실히 낫지 않으므로 원안의 평가자 정의와 팀 규칙으로 되돌리고, `second_agent` 설정과 `team counterexamples` 명령도 뺐다. 다시 시험하려면 위 커밋에서 가져온다. 시험 중 찾은 실행기 문제(I62, `claude -p`의 백그라운드 대기 상한)의 수정은 남겼다.
 - 다음에 시험할 만한 것: 해석이 필요한 반례를 반려하지 않고 사용자 결정으로 올리는 것, 작업자가 설계의 판정 기준을 새로 쓰는 것을 결정으로 다루는 것. 실제 사용자 결정이 있는 환경에서 재야 한다.
+
+## 18. 세 에이전트의 서브에이전트 (M28-T1)
+
+Codex와 Antigravity에서 팀을 강제할 수 있는지 2026-12-31에 macOS에서 실제 세션으로 확인했다(E461). 시험 프로젝트의 hook이 입력을 모두 적고, 금지한 파일의 쓰기를 막고, 서브에이전트의 첫 끝내기를 한 번 막게 했다. 리드는 서브에이전트 하나를 띄우고, 보고를 받고, 이어서 한 번 더 지시했다. 문서는 [Codex hooks](https://learn.chatgpt.com/docs/hooks), [Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents), [Antigravity hooks](https://antigravity.google/docs/hooks), [Antigravity subagents](https://antigravity.google/docs/subagents)다.
+
+### 18.1 확인한 것
+
+| | Claude Code | Codex 0.180.0(`codex exec`) | Antigravity(`agy -p` 1.6.6) |
+| --- | --- | --- | --- |
+| 역할 정의 | `.claude/agents/<이름>.md` | `.codex/agents/<이름>.toml`(`name`, `description`, `developer_instructions`) | `.agents/agents/<이름>.md`. `tools`를 적지 않으면 쓰기 도구가 없다 |
+| 띄우기 / 이어서 지시하기 | Agent / `SendMessage` | `spawn_agent`(`agent_type`) / `followup_task`, 기다리기 `wait_agent` | `invoke_subagent`(`TypeName`) / `send_message` |
+| 서브에이전트의 도구 호출에서 PreToolUse, PostToolUse | 돈다 | 돈다 | 돈다 |
+| 어느 작업자인지 | `agent_id`, `agent_type` | `agent_id`, `agent_type`. 도구 호출에도 들어온다(문서에는 없다) | `conversationId`가 `rootConversationId`와 다르면 서브에이전트다. 이름은 없다 |
+| 쓰기 막기 | 종료 코드 2 | 종료 코드 2 | 종료 코드 0과 `{"decision": "deny", "reason": …}` |
+| 시작과 끝 이벤트 | SubagentStart, SubagentStop | SubagentStart, SubagentStop | 따로 없다. 서브에이전트에서도 SessionStart와 Stop이 돈다 |
+| 끝내기 막기 | 종료 코드 2 | `{"decision": "block", "reason": …}` | `{"decision": "continue", "reason": …}` |
+| 다시 끝내는지 | `stop_hook_active` | `stop_hook_active` | `continuationActive` |
+| 보고가 있는 곳 | 마지막 응답 | `last_assistant_message` | `send_message`의 `Message`. 끝내기 전에 리드에게 먼저 간다 |
+| 리드의 Stop이 작업자가 일하는지 아는 법 | 실행 표시 파일(7절) | 실행 표시 파일을 그대로 쓸 수 있다 | 입력의 `fullyIdle`이 `false`다 |
+| 모델 | 이름 | 이름(`model`) | 등급(`inherit`, `flash`, `pro`) |
+| 작업 폴더 나누기 | `isolation: "worktree"` | 없다 | `Workspace`: `inherit`, `branch`, `share` |
+
+- **Codex의 작업자는 셸로 파일을 썼다.** 새 파일 셋을 모두 `apply_patch`가 아니라 `printf … > 파일`로 만들었다. 편집 도구의 경로만 보는 범위 검사로는 막지 못한다.
+- **Antigravity의 hook은 실패하면 통과시킨다.** 기록 폴더가 없어 hook이 오류로 끝나자 금지한 파일이 써졌다. 범위 검사는 자기 오류를 잡아 언제나 종료 코드 0과 판정을 내야 한다.
+- **Antigravity의 `branch`와 `share`는 `agy -p`에서 같게 동작했다.** 둘 다 `~/.gemini/antigravity-cli/worktrees/`에 브랜치와 git worktree를 만들고, 그 안에서도 hook이 돌았다. 커밋하지 않은 새 파일도 옮겨졌다. 끝난 뒤 worktree가 남는다.
+- **Antigravity의 보고 검사는 두 곳이 필요하다.** 끝내기에서만 막으면 리드가 고치기 전의 보고를 먼저 받고 같은 보고를 두 번 받는다.
+- 확인하지 않은 것: 두 도구의 데스크톱 앱, Windows, 서브에이전트 여럿이 함께 일할 때, Codex 역할 파일의 `model`.
+
+### 18.2 정한 방향
+
+- 세 에이전트 모두 hook으로 범위와 보고를 강제할 수 있다. worktree 격리는 강제의 대체가 아니라 지금처럼 고르는 선택지로 둔다.
+- 팀 hook의 판정(범위, 보고, 일하는 작업자)은 하나로 두고, 입력을 읽고 응답을 쓰는 곳만 [에이전트 어댑터](Agents.md#88-에이전트-어댑터-레지스트리-m24-t4)로 나눈다.
+- Antigravity의 작업자 이름은 리드의 `invoke_subagent` 뒤 PostToolUse에서 얻는다. 결과의 `conversationId`와 인자의 `TypeName`을 실행 표시 파일에 적고, 작업자의 hook은 자기 `conversationId`로 찾는다. 찾지 못한 서브에이전트는 역할이 아닌 것으로 본다.
+- 셸로 쓴 파일은 도구 호출에서 다 가려낼 수 없으므로, 작업자가 끝낼 때 바뀐 파일이 쓰는 곳 안인지 보는 검사로 메운다.
+- `[team] isolation`의 `none`은 Antigravity의 `inherit`, `worktree`는 `branch`다. Codex에는 `worktree`가 없어 `none`만 쓴다.
