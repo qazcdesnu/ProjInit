@@ -237,7 +237,7 @@ The PR body template is `.github/pull_request_template.md`.
 To keep "merging in PR number order causes no conflicts" of the [PR rules](PullRequestRule.md#4-merge), this checks that the PR being checked holds all commits of the open PRs with lower numbers. It is used only in CI runs on PRs.
 
 ```sh
-gh pr list --state open --json number,headRefName,headRefOid > open-prs.json
+gh pr list --state open --limit 200 --json number,headRefName,headRefOid > open-prs.json
 <projinit> pr-order --pr <PR number> --open-prs open-prs.json
 ```
 
