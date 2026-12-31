@@ -154,6 +154,8 @@ def init_project(root: Path, repository: str | None, agents: tuple[str, ...] = (
 
 # @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
 GITIGNORE = ".gitignore"
+# @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
+CLAUDE_WORKTREES = ".claude/worktrees"
 
 
 def tracked_data(project: Project) -> list[str]:
@@ -187,6 +189,7 @@ def ensure_ignored(project: Project) -> bool:
     """Make the root .gitignore ignore the private and data folders; return whether the file changed.
 
     The data folder line is left out while git tracks files in it, so they are not silently dropped.
+    With worktree isolation on, the folder where Claude Code puts the workers' worktrees is ignored too.
 
     @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
     """
@@ -194,6 +197,9 @@ def ensure_ignored(project: Project) -> bool:
     original = path.read_text(encoding="utf-8") if path.is_file() else ""
     text = original
     folders = [project.config.private] + ([project.config.data] if not tracked_data(project) else [])
+    team = project.config.team
+    if team.enabled and team.isolation == "worktree" and "claude" in project.config.agents:
+        folders.append(CLAUDE_WORKTREES)
     for folder in folders:
         name = folder.strip("/")
         if not name or {f"/{name}/", f"{name}/", f"/{name}", name} & {line.strip() for line in text.splitlines()}:

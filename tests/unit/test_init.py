@@ -180,6 +180,19 @@ class InitTest(RepoTestCase):
         self.assertTrue(ensure_ignored(load_project(self.root)))
         self.assertEqual((self.root / ".gitignore").read_text(encoding="utf-8"), "a\n/private/\n/localdata/\n/secret-docs/\n")
 
+    def test_ensure_ignored_adds_the_worktree_folder_of_an_isolated_team(self) -> None:
+        for agents, team, added in (
+            ("claude", 'enabled = true\nisolation = "worktree"\n', True),
+            ("claude", 'enabled = true\nisolation = "none"\n', False),
+            ("claude", 'enabled = false\nisolation = "worktree"\n', False),
+            ("antigravity", 'enabled = true\nisolation = "worktree"\n', False),
+        ):
+            with self.subTest(agents=agents, team=team):
+                self.write("projinit.toml", f'[projinit]\nagents = ["{agents}"]\n[team]\n{team}')
+                self.write(".gitignore", "/private/\n/localdata/\n")
+                self.assertEqual(ensure_ignored(load_project(self.root)), added)
+                self.assertEqual("/.claude/worktrees/\n" in (self.root / ".gitignore").read_text(encoding="utf-8"), added)
+
     def test_ensure_ignored_adds_the_data_folder_once(self) -> None:
         for folder, line in (("", "/localdata/"), ('[paths]\ndata = "var/app-data/"\n', "/var/app-data/")):
             with self.subTest(line=line):

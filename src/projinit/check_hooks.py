@@ -360,8 +360,25 @@ def _index_mode(root: Path, relative: str) -> str:
     return listed.stdout.partition(" ")[0] if listed.returncode == 0 else ""
 
 
+def _names_our_hooks(root: Path, configured: str) -> bool:
+    """Return whether an absolute hooks path is the hooks directory of this working tree or of the main one.
+
+    Claude Code rewrites the relative path to an absolute one when it makes a worktree for an isolated subagent.
+    """
+    path = Path(configured)
+    if not path.is_absolute():
+        return False
+    shown = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, encoding="utf-8"
+    )
+    trees = [root] + ([Path(shown.stdout.strip()).parent] if shown.returncode == 0 else [])
+    return path.is_dir() and any(path.resolve() == (tree / HOOKS_PATH).resolve() for tree in trees)
+
+
 def check_hooks_path(root: Path) -> list[Problem]:
     """Report when git is not configured to use the repository's hooks directory.
+
+    An absolute path to the same directory counts too.
 
     @doc: knowledge/semantic/design/Checkers.md#8-강제-장치-검사기
     """
@@ -373,7 +390,7 @@ def check_hooks_path(root: Path) -> list[Problem]:
     configured = subprocess.run(
         ["git", "-C", str(root), "config", "--get", "core.hooksPath"], capture_output=True, encoding="utf-8"
     ).stdout.strip()
-    if configured != HOOKS_PATH:
+    if configured != HOOKS_PATH and not _names_our_hooks(root, configured):
         return [
             Problem(root, 1, t("git core.hooksPath가 {hooks_path}가 아님 (git config core.hooksPath {hooks_path})", hooks_path=HOOKS_PATH))
         ]

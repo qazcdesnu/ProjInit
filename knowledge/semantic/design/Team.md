@@ -366,6 +366,14 @@ v0.6.1까지는 작업자를 동시에 띄우는 장치(작업자 칸, 백그라
 4. 수락하면 작업자의 worktree(`git worktree list`)에서 보고의 바꾼 파일을 주 작업 트리로 가져와 평소처럼 커밋한다. 작업자는 커밋하지 못하므로 변경은 worktree에 커밋되지 않은 채 있다. 가져오기는 `git -C <worktree> add -N -- <파일>…` 뒤 `git -C <worktree> diff --binary -- <파일>… | git apply`다. 그 뒤 `git worktree unlock <worktree>`, `git worktree remove --force <worktree>`, `git branch -D <worktree 브랜치>`로 지운다. 반려하면 같은 작업자를 `SendMessage`로 이어 같은 worktree에서 고치게 한다.
 5. 평가자에게 맡길 때 작업자의 worktree 경로를 함께 준다. 평가자는 그 worktree에서 `git -C <worktree> status`·`diff`로 바뀐 파일을 보고 검사를 그 안에서 다시 돌린다. 가져오기(4)는 수락한 뒤에만 한다. 반려된 변경이 주 작업 트리에 섞이지 않게 하기 위해서다.
 
+**실제로 써 보고 확인한 것**(M28-T5, 2026-12-31, Claude Code에서 `core`와 `english` 작업자를 함께 띄움):
+
+- worktree는 `.claude/worktrees/agent-<agent_id>/`에 `worktree-agent-<agent_id>` 브랜치로 만들어졌고, `baseRef = "head"`로 마일스톤 브랜치의 마지막 커밋에서 갈라졌다. 끝나면 알림이 worktree 경로와 브랜치를 알려 준다.
+- 범위 hook, blackboard 넣기, 보고 검사가 worktree 안에서 그대로 됐고, 평가자도 그 안에서 검사를 돌렸다. 두 작업자는 서로 막지 않았고, 일하는 동안 리드의 검사도 통과했다.
+- **고친 것:** Claude Code가 worktree를 만들며 저장소의 `core.hooksPath`를 절대 경로로 바꿔 적어, 그 뒤의 커밋이 모두 [강제 장치 검사기](Checkers.md#8-강제-장치-검사기)에 막혔다. 같은 폴더를 가리키는 절대 경로를 받는다.
+- **고친 것:** `.claude/worktrees/`가 git에서 무시되지 않아 `git add -A`에 들어갈 수 있었다. 격리를 켜면 `.gitignore`에 넣는다.
+- 잠금은 작업자가 끝나면 풀려 있을 수 있다. 그때 `git worktree unlock`의 오류는 넘어간다.
+
 ### 16.3 자동 반려
 
 작업자 칸의 SubagentStop에서 보고 형식에 문제가 없고 `결과: 완료`면, 보고 hook이 리드를 거치지 않고 다음을 본다([auto_reject](../../../src/projinit/report.py#auto_reject)).

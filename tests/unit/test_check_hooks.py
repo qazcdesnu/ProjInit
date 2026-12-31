@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -336,8 +337,21 @@ class CheckHooksTest(RepoTestCase):
         (self.root / ".githooks/commit-msg").unlink()
         self.assertIn("commit-msg hook 없음: .githooks/commit-msg", self.messages())
 
+    def test_accepts_an_absolute_path_to_the_same_hooks(self) -> None:
+        self.git("config", "core.hooksPath", str(self.root / HOOKS_PATH))
+        self.assertEqual(check_hooks_path(self.root), [])
+        with tempfile.TemporaryDirectory() as folder:
+            linked = Path(folder) / "linked"
+            self.git("add", "-A")
+            self.git("-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "x")
+            self.git("worktree", "add", "-q", "-b", "linked", str(linked))
+            self.assertEqual(check_hooks_path(linked), [])
+
     def test_reports_hooks_path_problems(self) -> None:
         self.git("config", "--unset", "core.hooksPath")
         self.assertTrue(any(message.startswith("git core.hooksPath가") for message in self.messages()))
+        for wrong in ("other", str(self.root / "other"), str(self.root.parent / HOOKS_PATH)):
+            self.git("config", "core.hooksPath", wrong)
+            self.assertTrue(any(message.startswith("git core.hooksPath가") for message in self.messages()), wrong)
         subprocess.run(["rm", "-rf", str(self.root / ".git")], check=True)
         self.assertIn("git 저장소가 아님", self.messages())
