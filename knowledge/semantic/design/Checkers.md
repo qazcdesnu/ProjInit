@@ -599,9 +599,16 @@ commit-msg(`--message-file`)로 막으면 문제마다 `check-fail` 신호를 �
 - [write_team_agents](../../../src/projinit/init.py#write_team_agents): 역할 정의를 쓰고, 표시가 있는데 지금 설정에 없는 역할 정의를 지운 뒤 바뀐 파일마다의 동작([FileAction](../../../src/projinit/init.py#FileAction))을 돌려준다. [refresh_actions](../../../src/projinit/init.py#refresh_actions)와, 역할을 바꾼 뒤의 [team.main](../../../src/projinit/team.py#main)이 부른다.
 - [check_team_agents](../../../src/projinit/check_template.py#check_team_agents): 역할 정의가 없거나 설정에서 만든 내용과 다르거나, 표시가 있는데 설정에 없는 역할이면 문제다. 템플릿 일치 검사기의 `main`이 부른다.
 - [guard](../../../src/projinit/guard.py#guard): `Project`와 PreToolUse 입력을 받아, 막을 때 이유를, 아니면 None을 돌려준다. [검증 도구의 팀 hook](../../procedural/VerificationTools.md#18-팀-hook)의 `team-guard` 규칙대로다. 도구 입력의 `file_path`, `notebook_path`, `path`를 루트 기준 상대 경로로 바꿔 [matches](../../../src/projinit/team.py#matches)로 본다. 루트 밖 경로는 작업자와 평가자에게 막는다.
+- [find_git_write](../../../src/projinit/git_writes.py#find_git_write): 셸 명령 한 줄을 받아 처음 찾은 git 쓰기 명령의 이름을, 없으면 None을 돌려준다([팀 운영 설계 4절](Team.md#4-범위-강제)). `guard`가 Bash 판정에 쓴다. [src/projinit/git_writes.py](../../../src/projinit/git_writes.py)는 명령을 셸처럼 낱말로 읽는다.
+  - 따옴표 안의 글과 주석은 가린 뒤 git 명령을 찾는다. 한 낱말만 따옴표로 묶은 것(`git "commit"`)은 셸처럼 그 낱말로 본다. 다만 따옴표로 묶은 `git`은 명령 자리에 있을 때만 git으로 본다(`grep "git" commit.py`는 허용). 큰따옴표 안이라도 `$(…)`와 백틱 안은 명령으로 본다.
+  - 글을 명령으로 실행하는 자리가 명령 어디에든 있으면, 어느 글이 그리로 가는지 따지지 않고 따옴표와 here-document 안의 글을 모두 다시 명령으로 읽는다. 그 자리는 셋이다. 글을 받아 실행하는 명령(`eval`, `trap`, `alias`, `su`, `ssh`, `watch` 등), `-c`나 `-s`가 있거나 실행할 파일이 없거나 그 파일이 `/dev/`, `/proc/` 아래인 셸(`sh`, `bash`, `zsh`, `$SHELL` 등), 같은 조건의 `source`와 `.`이다. 읽을 때 글 안의 `\n`은 줄바꿈으로(`printf`), 맨 앞의 `이름=`은 없는 것으로(변수, `alias`) 본다. 셸이 파일을 실행하는 것(`bash run.sh`)은 그 자리가 아니다. `grep`이나 `echo` 같은 명령의 인자로 쓴 셸 이름도 아니다.
+  - 여덟 겹보다 깊으면 따옴표를 무시하고 낱말만으로 판정한다.
+  - 그런 자리가 없으면 here-document의 본문은 자료로 보고, 따옴표 없는 구분자의 본문에 `$(…)`나 백틱이 있을 때만 글 그대로 찾는다.
+  - 따옴표가 닫히지 않으면 무엇이 따옴표 안인지 알 수 없으므로 글 그대로도 찾는다. 읽는 시간은 명령 길이에 비례한다.
+  - 잡지 못하는 것은 [팀 운영 설계 4절](Team.md#4-범위-강제)대로 규칙으로 지킨다: 다른 언어에 넣은 명령(`python -c`, `node -e`, `perl -e`, awk `system()`), 변수나 파일로 만들어 부르는 명령, 글을 셸에 넘기는 다른 도구(`entr -s`, `npx -c`, `git submodule foreach`, `git -c alias.x='!…'`, `make 'X=…'`), 명령 자리에 있지 않거나 경로를 붙인 `ssh`·`su`·`watch`(`timeout 5 ssh …`, `/usr/bin/ssh …`).
 - [team_guard_main](../../../src/projinit/guard.py#team_guard_main): stdin의 JSON을 읽어 `guard`가 이유를 돌려주면 stderr에 쓰고 종료 코드 2로 끝난다. 입력을 읽지 못하거나 설정 오류면 0이다.
 
-[tests/unit/test_guard.py](../../../tests/unit/test_guard.py)가 역할 정의 생성·지우기·검사와 범위 강제 규칙을 확인한다.
+[tests/unit/test_guard.py](../../../tests/unit/test_guard.py)가 역할 정의 생성·지우기·검사와 범위 강제 규칙을 확인한다. [tests/unit/test_git_writes.py](../../../tests/unit/test_git_writes.py)는 git 쓰기 명령을 찾는 규칙을 확인한다.
 
 ## 22. 보고와 평가 검사
 

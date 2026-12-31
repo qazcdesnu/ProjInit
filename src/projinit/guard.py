@@ -11,37 +11,13 @@ from pathlib import Path
 
 from projinit.board import team_state_dir
 from projinit.config import ConfigError, Project, load_project, role_of, slot_names
+from projinit.git_writes import find_git_write
 from projinit.team import EVALUATOR, lead_paths, matches, shared_read
 from projinit.lang import t, words
 
 _READ_TOOLS = ("Read", "Grep", "Glob")
 _WRITE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 _PATH_KEYS = ("file_path", "notebook_path", "path")
-# Words of one command: a newline ends the command unless a backslash continues the line.
-_GAP = r"(?:[ \t]|\\\r?\n)+"
-# The alternatives never overlap, so long inputs cannot backtrack exponentially.
-_VALUE = r"""(?:"(?:\\.|[^"\\])*"|'[^']*'|\$\([^()]*\)|\\.|[^\s;&|()<>'"\\])+"""
-_GIT_VALUE_OPTIONS = r"(?:git-dir|work-tree|namespace|config-env|attr-source|super-prefix)"
-# --help and --version only print, whatever follows them.
-_GIT_OPTION = (
-    rf"(?:-[Cc]{_GAP}{_VALUE}|-[pP]|--{_GIT_VALUE_OPTIONS}(?:=|{_GAP}){_VALUE}"
-    rf"|--(?!(?:help|version|{_GIT_VALUE_OPTIONS})\b)[a-z-]+(?:={_VALUE})?)"
-)
-# Display options and redirections do not decide the mode: `git tag --sort=x v1` still creates a tag.
-_TAG_NEUTRAL = (
-    rf"(?:{_GAP}(?:--(?:sort|format)(?:=|{_GAP}){_VALUE}|--(?:no-)?(?:column|color)(?:={_VALUE})?|--ignore-case|--omit-empty|-i)(?![\w-])"
-    rf"|(?:{_GAP}\d*)?[<>]+&?(?:{_GAP})?{_VALUE})"
-)
-_TAG_READ = (
-    rf"{_TAG_NEUTRAL}*(?:{_GAP}(?:-i?[hlnv]|--(?:list|(?:no-)?(?:contains|merged)|points-at|verify|help)\b)"
-    rf"|(?:{_GAP})?(?:[;&|()\r\n]|$)|{_GAP}#)"
-)
-_GIT_WRITE_RE = re.compile(
-    rf"(?:^|[;&|()\s])(?:/[^\s;&|()]+/)?git(?:{_GAP}{_GIT_OPTION})*{_GAP}"
-    r"(commit|push|checkout|switch|reset|rebase|merge|stash|add|restore|clean|cherry-pick|apply|am|mv|rm"
-    rf"|branch(?={_GAP}(?:-[dDmMf]|--(?:delete|move|force)\b))"
-    rf"|tag(?={_GAP})(?!{_TAG_READ}))\b"
-)
 
 
 def guard(project: Project, event: dict) -> str | None:
@@ -71,9 +47,9 @@ def guard(project: Project, event: dict) -> str | None:
         return None
     if tool == "Bash":
         if is_slot or agent_type == EVALUATOR:
-            found = _GIT_WRITE_RE.search(tool_input.get("command") or "")
+            found = find_git_write(tool_input.get("command") or "")
             if found:
-                return t("{agent_type}는 git {command}을 하지 않는다. 커밋과 브랜치는 리드가 한다.", agent_type=agent_type, command=found.group(1))
+                return t("{agent_type}는 git {command}을 하지 않는다. 커밋과 브랜치는 리드가 한다.", agent_type=agent_type, command=found)
         return None
     if tool not in _READ_TOOLS + _WRITE_TOOLS:
         return None

@@ -87,6 +87,8 @@ class GuardTest(RepoTestCase):
             "git restore src/api/a.py",
             "git clean -fd",
             "git cherry-pick abc123",
+            "git revert abc123",
+            "sh -c 'git commit -m y'",
             "git apply a.patch",
             "git am 0001.patch",
             "git mv a.py b.py",
@@ -106,6 +108,8 @@ class GuardTest(RepoTestCase):
         allowed = (
             "git status",
             "git diff",
+            "git clean -nd",
+            "sh -c 'git status'",
             "git log -n 5",
             "git branch",
             "git branch -a",
