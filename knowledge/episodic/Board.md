@@ -4,7 +4,20 @@
 
 ## 맡긴 일
 
-없음
+### M28-T5 → core
+
+- 목표: 읽기만 하는 git 명령(`git merge-base`, `git merge-tree`)이 `merge`로 읽혀 막히지 않게 한다
+- 범위: `src/projinit/git_writes.py`의 `_GIT_WRITE_RE`와 `tests/unit/test_git_writes.py`, 필요하면 Checkers.md 21절의 `find_git_write` 설명 한 줄. worktree 격리를 켠 첫 실행이므로 자기 worktree에서만 일한다
+- 완료 조건: (1) `git merge-base …`는 `--is-ancestor`가 있어도 통과한다. (2) `git merge-tree`는 통과한다. 작업 트리의 파일을 바꾸는 `git merge-file`은 `-p`나 `--stdout`이 없으면 막고, 명령 이름 뒤에 `-`가 이어지는 다른 이름을 잘못 읽지 않는다. (3) `git merge x`와 지금 막는 다른 명령은 그대로 막는다. (4) `test_git_writes`와 `test_guard`가 통과한다
+- 참고: `git checkout-index`, `git commit-tree`, `git apply`처럼 이름이 이어지거나 저장소에 쓰는 명령을 새로 풀지 않는다. 보고에 지금 폴더(`pwd`)와 `git log --oneline -1`을 적는다
+
+### M28-T5 → english
+
+- 목표: 영어 검증 도구 규칙의 PR 순서 검사 예시를 한국어 원본과 같게 한다
+- 범위: `src/projinit/templates/en/knowledge/procedural/VerificationTools.md` 13절의 `gh pr list` 한 줄. worktree 격리를 켠 첫 실행이므로 자기 worktree에서만 일한다
+- 완료 조건: (1) `--state open` 뒤에 `--limit 200`이 있고 한국어 원본의 줄과 같다. (2) `uv run python -m unittest tests.unit.test_language_parity tests.unit.test_template`이 통과한다
+- 평가: 간단
+- 참고: 보고에 지금 폴더(`pwd`)와 `git log --oneline -1`을 적는다
 
 ## 공유 요약
 

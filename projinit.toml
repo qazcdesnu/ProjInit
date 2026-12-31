@@ -21,7 +21,7 @@ lead_paths = ["knowledge/prospective/**", "knowledge/episodic/**", "knowledge/se
 shared_read = ["AGENTS.md", "CLAUDE.md", "knowledge/index.md", "knowledge/procedural/**", "knowledge/episodic/Board.md", "projinit.toml", "knowledge/semantic/**", "src/**", "tests/**", "README.md", "pyproject.toml"]
 evaluator_model = ""
 slots = 4
-isolation = "none"
+isolation = "worktree"
 
 [team.roles.replay]
 description = "재생 시나리오: 실행기, 에이전트 어댑터, 시나리오와 판정"
