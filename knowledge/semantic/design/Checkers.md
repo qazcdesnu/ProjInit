@@ -608,6 +608,7 @@ commit-msg(`--message-file`)로 막으면 문제마다 `check-fail` 신호를 �
 - [find_git_write](../../../src/projinit/git_writes.py#find_git_write): 셸 명령 한 줄을 받아 처음 찾은 git 쓰기 명령의 이름을, 없으면 None을 돌려준다([팀 운영 설계 4절](Team.md#4-범위-강제)). `guard`가 Bash 판정에 쓴다. [src/projinit/git_writes.py](../../../src/projinit/git_writes.py)는 명령을 셸처럼 낱말로 읽는다.
   - 따옴표 안의 글과 주석은 가린 뒤 git 명령을 찾는다. 한 낱말만 따옴표로 묶은 것(`git "commit"`)은 셸처럼 그 낱말로 본다. 다만 따옴표로 묶은 `git`은 명령 자리에 있을 때만 git으로 본다(`grep "git" commit.py`는 허용). 큰따옴표 안이라도 `$(…)`와 백틱 안은 명령으로 본다.
   - 글을 명령으로 실행하는 자리가 명령 어디에든 있으면, 어느 글이 그리로 가는지 따지지 않고 따옴표와 here-document 안의 글을 모두 다시 명령으로 읽는다. 그 자리는 셋이다. 글을 받아 실행하는 명령(`eval`, `trap`, `alias`, `su`, `ssh`, `watch` 등), `-c`나 `-s`가 있거나 실행할 파일이 없거나 그 파일이 `/dev/`, `/proc/` 아래인 셸(`sh`, `bash`, `zsh`, `$SHELL` 등), 같은 조건의 `source`와 `.`이다. 읽을 때 글 안의 `\n`은 줄바꿈으로(`printf`), 맨 앞의 `이름=`은 없는 것으로(변수, `alias`) 본다. 셸이 파일을 실행하는 것(`bash run.sh`)은 그 자리가 아니다. `grep`이나 `echo` 같은 명령의 인자로 쓴 셸 이름도 아니다.
+  - `git merge-base`와 `git merge-tree`는 `merge`로 읽지 않고 허용한다. `git merge-file`은 작업 트리의 파일을 바꾸므로 막되, 결과를 출력만 하는 `-p`나 `--stdout`이 있으면 허용한다. 그 밖에 이름이 `-`로 이어지는 명령(`checkout-index`, `commit-tree`, `merge-index` 등)은 앞 이름의 쓰기 명령으로 보고 막는다.
   - 여덟 겹보다 깊으면 따옴표를 무시하고 낱말만으로 판정한다.
   - 그런 자리가 없으면 here-document의 본문은 자료로 보고, 따옴표 없는 구분자의 본문에 `$(…)`나 백틱이 있을 때만 글 그대로 찾는다.
   - 따옴표가 닫히지 않으면 무엇이 따옴표 안인지 알 수 없으므로 글 그대로도 찾는다. 읽는 시간은 명령 길이에 비례한다.

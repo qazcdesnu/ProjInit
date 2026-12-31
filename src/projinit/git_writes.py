@@ -28,10 +28,16 @@ _TAG_READ = (
 )
 _GIT_WRITE_RE = re.compile(
     rf"(?:^|[;&|()\s])(?:/[^\s;&|()]+/)?git(?:{_GAP}{_GIT_OPTION})*{_GAP}"
-    r"(commit|push|checkout|switch|reset|rebase|merge|stash|add|restore|clean|cherry-pick|revert|apply|am|mv|rm"
+    r"(commit|push|checkout|switch|reset|rebase|merge-file(?![\w-])|merge(?!-(?:base|tree)(?![\w-]))|stash|add|restore|clean|cherry-pick|revert|apply|am|mv|rm"
     rf"|branch(?={_GAP}(?:-[dDmMf]|--(?:delete|move|force)\b))"
     rf"|tag(?={_GAP})(?!{_TAG_READ}))\b"
 )
+# Commands that write nothing with one option: its letter, its long name, the start of what turns it off,
+# and the letter and the long name of the option that takes the next word as its value.
+_PRINT_ONLY = {
+    "clean": ("n", "--dry-run", "--no-d", "e", "--exclude"),
+    "merge-file": ("p", "--stdout", "--no-s", "L", None),
+}
 _SHELL_RE = re.compile(r"(?:.*/)?(?:ba|z|da|k|c|tc|fi)?sh|\$\{?(?:SHELL|BASH)\b.*", re.DOTALL)
 _SHELL_VALUE_OPTIONS = ("--rcfile", "--init-file")
 # Commands that run the text they are given, or hand it to a shell.
@@ -124,35 +130,37 @@ def find_git_write(command: str) -> str | None:
 def _search(plain: str) -> str | None:
     position = 0
     while found := _GIT_WRITE_RE.search(plain, position):
-        if found.group(1) != "clean":
-            return found.group(1)
+        name = found.group(1)
+        if name not in _PRINT_ONLY:
+            return name
         rest = _COMMAND_REST_RE.match(plain, found.end())
-        if not _is_dry_run(rest.group()):
-            return "clean"
+        if not _only_prints(name, rest.group()):
+            return name
         position = rest.end()
     return None
 
 
-def _is_dry_run(arguments: str) -> bool:
-    """Return whether the arguments of `git clean` make it only print what it would remove."""
-    dry = skip = False
+def _only_prints(name: str, arguments: str) -> bool:
+    """Return whether the arguments of a command in `_PRINT_ONLY` make it only print its result."""
+    letter, long_name, off, value_letter, value_name = _PRINT_ONLY[name]
+    prints = skip = False
     for word in _REDIRECT_RE.sub(" ", re.sub(r"\\\r?\n", " ", arguments)).split():
         if skip:
             skip = False
         elif word == "--":
             break
-        elif word == "--dry-run":
-            dry = True
-        elif word.startswith("--no-d"):
-            dry = False
-        elif word == "--exclude":
+        elif word == long_name:
+            prints = True
+        elif word.startswith(off):
+            prints = False
+        elif word == value_name:
             skip = True
         elif re.fullmatch(r"-[A-Za-z]+", word):
-            # -e takes the rest of the word, or the next word, as its pattern.
-            flags, exclude, pattern = word[1:].partition("e")
-            dry = dry or "n" in flags
-            skip = bool(exclude) and not pattern
-    return dry
+            # The rest of the word, or the next word, is the value.
+            flags, takes_value, value = word[1:].partition(value_letter)
+            prints = prints or letter in flags
+            skip = bool(takes_value) and not value
+    return prints
 
 
 def _runs_text(words: list[str]) -> bool:

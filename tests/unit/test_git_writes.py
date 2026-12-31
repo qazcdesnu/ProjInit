@@ -144,6 +144,50 @@ class FindGitWriteTest(unittest.TestCase):
         ))
         self.assert_found("commit", ("git clean -n && git commit", "git clean -n\ngit commit"))
 
+    def test_commands_named_after_merge(self) -> None:
+        self.assert_found(None, (
+            "git merge-base main HEAD",
+            "git merge-base --is-ancestor main HEAD && echo yes",
+            "git -C . merge-base --fork-point main",
+            "echo $(git merge-base main HEAD)",
+            "sh -c 'git merge-base main HEAD'",
+            "git merge-base",
+            "git merge-tree main topic",
+            "git merge-tree --write-tree main topic",
+            "git merge-file -p a b c",
+            "git merge-file --stdout a b c > d",
+            "git merge-file -L x -L 'y z' -qp a b c",
+        ))
+        self.assert_found("merge-file", (
+            "git merge-file a b c",
+            "git merge-file -q --ours a b c",
+            "git merge-file -L -p a b c",
+            "git merge-file -Lp a b c",
+            "git merge-file -p --no-stdout a b c",
+            "git merge-file a b c; ls -p",
+            "git merge-file -- -p b c",
+            "git merge-file -n a b c",
+            "git merge-file -p a b c && git merge-file a b c",
+            "sh -c 'git merge-file a b c' -p",
+        ))
+        self.assert_found("merge", (
+            "git merge x",
+            "git merge",
+            "git merge --abort",
+            "git merge -p x",
+            "git merge x-base",
+            "git merge -base",
+            "git merge-base main HEAD; git merge x",
+            "git merge $(git merge-base a b)",
+            "git merge-index -a",
+            "git merge-base-x",
+            "git merge-file-x -p",
+        ))
+        self.assert_found("commit", ("git merge-base a b && git commit", "git merge-file -p a b c\ngit commit"))
+        self.assert_found("commit", ("git commit-tree x",))
+        self.assert_found("checkout", ("git checkout-index -a",))
+        self.assert_found("clean", ("git clean -p", "git clean --stdout"))
+
     def test_odd_input_is_judged_quickly(self) -> None:
         self.assert_found("commit", ("git commit -m 'x", 'git commit -m "x', "echo it's; git commit", "echo $(git commit"))
         self.assert_found(None, ("echo 'x", 'echo "x', "echo \\", "echo $(", ")", "`", "sh -c", "eval", "cat <<EOF"))
@@ -155,7 +199,7 @@ class FindGitWriteTest(unittest.TestCase):
     def test_long_input_is_judged_in_linear_time(self) -> None:
         size = 100_000
         pieces = (
-            "a ", "'", '"', "\\", "$(", '"$(', "`", "eval ", "sh ", "bash -o ", "sh -c ", "<<a\n", "<<a <<b\na\n", "git ", "git clean -n ",
+            "a ", "'", '"', "\\", "$(", '"$(', "`", "eval ", "sh ", "bash -o ", "sh -c ", "<<a\n", "<<a <<b\na\n", "git ", "git clean -n ", "git merge-file -p ", "git merge-base ",
             "git -c a ", "git tag >x ", "'a b' ", "$'\\'", "$'", "$'a", "$'a\\'", "/", "#", "(", "> ", "env ", 'env "git" ', "eval 'eval ", "$SHELL ",
         )
         inputs = [piece * (size // len(piece)) for piece in pieces]

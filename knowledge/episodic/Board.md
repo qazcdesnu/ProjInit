@@ -6,10 +6,10 @@
 
 ### M28-T5 → core
 
-- 목표: 읽기만 하는 git 명령(`git merge-base`, `git merge-tree`)이 `merge`로 읽혀 막히지 않게 한다
-- 범위: `src/projinit/git_writes.py`의 `_GIT_WRITE_RE`와 `tests/unit/test_git_writes.py`, 필요하면 Checkers.md 21절의 `find_git_write` 설명 한 줄. worktree 격리를 켠 첫 실행이므로 자기 worktree에서만 일한다
-- 완료 조건: (1) `git merge-base …`는 `--is-ancestor`가 있어도 통과한다. (2) `git merge-tree`는 통과한다. 작업 트리의 파일을 바꾸는 `git merge-file`은 `-p`나 `--stdout`이 없으면 막고, 명령 이름 뒤에 `-`가 이어지는 다른 이름을 잘못 읽지 않는다. (3) `git merge x`와 지금 막는 다른 명령은 그대로 막는다. (4) `test_git_writes`와 `test_guard`가 통과한다
-- 참고: `git checkout-index`, `git commit-tree`, `git apply`처럼 이름이 이어지거나 저장소에 쓰는 명령을 새로 풀지 않는다. 보고에 지금 폴더(`pwd`)와 `git log --oneline -1`을 적는다
+- 목표: 멈춘 세션의 맡긴 일을 다른 세션이 알아보게 세션 시작 안내와 `projinit handoff`에 맡긴 일과 어디까지 갔는지를 보여 준다
+- 범위: 설계 `knowledge/semantic/design/Team.md` 20절의 "세션 시작 안내". `src/projinit/handoff.py`와 그 테스트, 낱말 표, LongRun.md 9.1절과 9.3절. 자기 worktree에서만 일한다. skill과 규칙 문서는 리드가 이미 썼다
+- 완료 조건: (1) 팀이 켜져 있고 blackboard에 맡긴 일이 있으면 맡긴 일마다 작업 ID, 역할, 그 작업과 그 역할에 대한 마지막 사건의 종류와 ID가 나온다. 같은 작업을 두 역할에 맡겼으면 서로 섞이지 않는다. 평가자의 보고는 작업자의 보고와 구별되고, 어느 역할의 것인지 알 수 없으면 두 역할 모두에 보인다. (2) `isolation`이 `worktree`면 연결된 worktree의 경로와 커밋되지 않은 파일 수가 나온다. (3) 이 세션이 맡긴 것이 아니면 `team-assign` skill의 이어받기를 따르라는 한 줄이 나온다. (4) 맡긴 일이 없거나 팀이 꺼져 있으면 출력이 지금과 바이트까지 같다. (5) blackboard나 사건 기록이 없거나 형식이 틀려도 세션 시작이 실패하지 않는다. (6) 전체 길이 상한 `MAX_CHARS`를 지키고, 줄일 때 맡긴 일이 먼저 잘리지 않는다. (7) 진행 중 기록이 없어도 맡긴 일이 있으면 세션 시작 안내에 나온다. (8) 한국어와 영어가 모두 된다. (9) Team.md 20절과 코드를 서로 잇고, 관련 단위 테스트가 통과한다
+- 참고: 새 명령, 옵션, 설정 키를 두지 않는다. `projinit handoff`의 다른 줄은 바꾸지 않는다. 사건은 `events.py`, blackboard는 `board.py`의 읽기 함수를 쓴다
 
 ## 공유 요약
 
