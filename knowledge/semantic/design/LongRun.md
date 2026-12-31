@@ -270,6 +270,9 @@ Stop hook은 검사를 먼저 돌린다.
 ```text
 맥락 인계(기록에서 계산함):
 - 브랜치: m2-payment
+- 맡긴 일: M2-T3 → backend, 마지막 사건: E41 보고(evaluator)
+- 이 세션이 맡긴 일이 아니면 `team-assign` skill의 이어받기를 따른다.
+- worktree: .claude/worktrees/agent-a1, 커밋되지 않은 파일 3개
 - 자율 실행: M2-T1 ~ M2, 상태 진행, 남은 태스크 M2-T3, M2-T4
 - 진행 중: M2-T3 결제 API 오류 처리
   - 마지막 진행 기록: 2026-12-18: 재시도까지 구현
@@ -279,6 +282,7 @@ Stop hook은 검사를 먼저 돌린다.
 ```
 
 - 진행 중인 작업은 진행 중 기록과, [기록 조각](Orca.md#4-작업별-기록-조각) 가운데 상태가 `진행`인 것이다. 조각은 딸린 worktree에서 기록 명령이 쓰고, 병합한 뒤 합치기 전에는 주 작업 트리에도 있으므로 어디서든 조각 폴더에 있으면 보인다. 같은 작업의 진행 중 기록이 있으면 그 기록만 보인다. 읽을 수 없는 조각은 뺀다(작업 관리 검사기가 보고한다). 조각이 없는 프로젝트는 진행 중 기록만 보므로 전과 같다.
+- 맡긴 일 줄부터 worktree 줄까지는 팀이 켜져 있고 blackboard에 맡긴 일이 있을 때만 나온다. worktree 줄은 `isolation`이 `worktree`일 때만이고 8개까지다. 무엇을 보여 주는지는 [팀 운영 설계 20절](Team.md#20-멈춘-세션의-일을-이어받기-m28-t5)이 정한다. 길어서 자를 때 먼저 잘리지 않도록 브랜치 바로 뒤에 둔다.
 - 해당하는 것이 없는 줄은 뺀다. 진행 중인 작업이 없으면 `- 진행 중: 없음`이다. 자율 실행이 `멈춤`이면 멈춘 이유를 함께 적는다.
 - 진행 기록은 작업마다 마지막 하나, 결정은 마지막 세 개다. 들여 쓴 아래 줄은 그 항목에 이어 붙인다. 링크는 표시 이름만 남긴다. 기록 문서 기준의 상대 경로라 밖에서는 맞지 않기 때문이다.
 - 다음에 시작할 수 있는 작업은 `projinit tasks --ready --json`의 `result`다. 그 모듈이 없거나 실패하면 줄을 뺀다.
@@ -286,7 +290,7 @@ Stop hook은 검사를 먼저 돌린다.
 
 ### 9.2 세션 시작 안내에 넣기
 
-- [세션 시작 안내](Checkers.md#16-세션-시작-안내)는 진행 중인 작업(진행 중 기록이나 `진행` 조각)이 있거나 자율 실행이 있을 때(`멈춤` 포함)만 이 내용을 넣는다. SessionStart hook은 새 세션, 이어 열기, 지우기, 압축 뒤에 모두 돈다.
+- [세션 시작 안내](Checkers.md#16-세션-시작-안내)는 진행 중인 작업(진행 중 기록이나 `진행` 조각)이 있거나 자율 실행이 있을 때(`멈춤` 포함), 또는 팀이 켜져 있고 blackboard에 맡긴 일이 있을 때만 이 내용을 넣는다. SessionStart hook은 새 세션, 이어 열기, 지우기, 압축 뒤에 모두 돈다.
 - 자료 목록보다 앞에 둔다. 자료가 많아 출력이 잘려도 인계가 남게 하기 위해서다.
 - 안내 하나를 만들다 실패해도 나머지 안내는 출력한다.
 
@@ -297,7 +301,7 @@ Stop hook은 검사를 먼저 돌린다.
 - [MAX_CHARS](../../../src/projinit/handoff.py#MAX_CHARS): 전체 길이의 상한 2,000자.
 - [ready_tasks](../../../src/projinit/handoff.py#ready_tasks): `Project`를 받아 시작할 수 있는 작업의 `<ID> <제목>` 목록을 돌려준다. 알 수 없으면 빈 목록이다.
 - [handoff_text](../../../src/projinit/handoff.py#handoff_text): `Project`를 받아 9.1의 글을 돌려준다.
-- [handoff_context](../../../src/projinit/handoff.py#handoff_context): 진행 중 기록이나 자율 실행이 있으면 `handoff_text`, 없으면 빈 문자열이다.
+- [handoff_context](../../../src/projinit/handoff.py#handoff_context): 진행 중인 작업이나 자율 실행, 맡긴 일이 있으면 `handoff_text`, 없으면 빈 문자열이다.
 - [main](../../../src/projinit/handoff.py#main): `--root`를 받아 `handoff_text`를 출력한다. 설정 오류면 종료 코드 1이다.
 - [session_context.main](../../../src/projinit/session_context.py#main): `handoff_context`를 git hook 안내 뒤, 자료 안내 앞에 출력한다.
 

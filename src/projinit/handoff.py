@@ -13,6 +13,7 @@ import sys
 from importlib import import_module
 from pathlib import Path
 
+from projinit.board import BOARD_DOC, Assignment, parse_board
 from projinit.check_tasks import (
     ONGOING_DOC,
     REVIEW_DOC,
@@ -25,9 +26,14 @@ from projinit.check_tasks import (
     parse_run_log,
 )
 from projinit.config import ConfigError, Project, load_project, report_config_error
+from projinit.doclib import display_path
+from projinit.events import Event, find_event_files, parse_events
 from projinit.fragments import list_fragments
+from projinit.guard import linked_worktrees
 from projinit.lang import t, words
 from projinit.run_checks import run_progress
+from projinit.team import EVALUATOR
+from projinit.team_state import changed_files
 
 # @doc: knowledge/semantic/design/LongRun.md#93-구현
 MAX_CHARS = 2000
@@ -151,15 +157,103 @@ def ready_tasks(project: Project) -> list[str]:
         return []
 
 
+def _assignments(project: Project) -> list[Assignment]:
+    """Return the work on the blackboard of a team that is on, or nothing when it cannot be read."""
+    path = project.doc_path(BOARD_DOC)
+    if not project.config.team.enabled or not path.is_file():
+        return []
+    try:
+        return parse_board(path)[0]
+    except (OSError, UnicodeDecodeError):
+        return []
+
+
+def _events(project: Project) -> list[Event]:
+    """Return the events of every record that can be read, in the order they happened."""
+    events: list[Event] = []
+    for path in find_event_files(project):
+        try:
+            events += parse_events(path)[0]
+        except (OSError, UnicodeDecodeError):
+            continue
+    return sorted(events, key=lambda event: event.number)
+
+
+def _parties(event: Event) -> tuple[str, str]:
+    source, _, target = event.fields.get(words().field_parties, "").partition(" → ")
+    return source.strip(), target.strip()
+
+
+def _last_events(events: list[Event], assigned: set[str]) -> dict[str, str]:
+    """Describe the last event of each role, given the events of one work item in order and its roles on the blackboard.
+
+    An evaluator's event names no role, so it goes to the roles whose report still waits for one.
+    """
+    table = words()
+    # A role that is no longer on the blackboard can still be the one an evaluation is about.
+    roles = (assigned | {_parties(event)[1] for event in events if event.kind == table.kind_assigned}) - {EVALUATOR, ""}
+    last: dict[str, str] = {}
+    waiting: set[str] = set()
+    evaluated: set[str] = set()
+    for event in events:
+        source, target = _parties(event)
+        label = f"{event.id} {event.kind}"
+        if source == EVALUATOR:
+            about = waiting or evaluated or roles
+            # Only an evaluation that can be of one role settles that role's report.
+            if len(about) == 1:
+                waiting = set()
+            evaluated = evaluated | about
+            last.update(dict.fromkeys(about, f"{label}({EVALUATOR})"))
+            continue
+        for role in {source, target} & roles:
+            last[role] = label
+            evaluated = evaluated - {role}
+            waiting = waiting | {role} if role == source and event.kind == table.kind_report else waiting - {role}
+    return last
+
+
+def _assignment_lines(project: Project, assignments: list[Assignment]) -> list[str]:
+    events = _events(project)
+    table = words()
+    lines = []
+    for work_id, role in dict.fromkeys((item.id, item.role) for item in assignments):
+        about = [event for event in events if event.fields.get(table.field_task) == work_id]
+        last = _last_events(about, {found.role for found in assignments if found.id == work_id})
+        lines.append(t("- 맡긴 일: {id} → {role}, 마지막 사건: {event}", id=_clip(work_id, _MAX_TITLE), role=_clip(role, _MAX_TITLE), event=_clip(last.get(role, t("없음")), _MAX_TITLE)))
+    lines.append(t("- 이 세션이 맡긴 일이 아니면 `team-assign` skill의 이어받기를 따른다."))
+    return lines + _worktree_lines(project)
+
+
+def _worktree_lines(project: Project) -> list[str]:
+    if project.config.team.isolation != "worktree":
+        return []
+    lines = []
+    try:
+        for root in linked_worktrees(project):
+            # The main working tree has a .git folder; a linked one has a .git file.
+            changed = changed_files(root) if (root / ".git").is_file() else None
+            if changed is not None:
+                lines.append(t("- worktree: {path}, 커밋되지 않은 파일 {count}개", path=display_path(root, project.root), count=len(changed)))
+    except (OSError, UnicodeDecodeError):
+        return lines
+    more = len(lines) - _MAX_ITEMS
+    return lines[:_MAX_ITEMS] + ([t("- 다른 worktree {count}개", count=more)] if more > 0 else [])
+
+
 def handoff_text(project: Project) -> str:
-    """Describe the branch, the run, the work in progress, open reviews and the next tasks.
+    """Describe the branch, the assigned work, the run, the work in progress, open reviews and the next tasks.
 
     @doc: knowledge/semantic/design/LongRun.md#91-내용
+    @doc: knowledge/semantic/design/Team.md#20-멈춘-세션의-일을-이어받기-m28-t5
     """
     lines = [t("맥락 인계(기록에서 계산함):")]
     branch = _branch(project.root)
     if branch:
         lines.append(t("- 브랜치: {branch}", branch=branch))
+    assignments = _assignments(project)
+    if assignments:
+        lines += _assignment_lines(project, assignments)
     run = current_run(project)
     if run is not None:
         lines.append(_run_line(project, run))
@@ -196,8 +290,10 @@ def handoff_context(project: Project) -> str:
     """Return the handoff for the session start, or an empty string when no work is under way.
 
     @doc: knowledge/semantic/design/LongRun.md#92-세션-시작-안내에-넣기
+    @doc: knowledge/semantic/design/Team.md#20-멈춘-세션의-일을-이어받기-m28-t5
     """
-    return handoff_text(project) if ongoing_records(project) or current_run(project) is not None else ""
+    under_way = ongoing_records(project) or current_run(project) is not None or _assignments(project)
+    return handoff_text(project) if under_way else ""
 
 
 def main(argv: list[str] | None = None) -> int:
