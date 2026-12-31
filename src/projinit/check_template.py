@@ -14,7 +14,7 @@ from projinit.config import CONFIG_FILE, ConfigError, Project, load_project, rep
 from projinit.doclib import Problem, problem_count
 from projinit.init import package_version
 from projinit.managed import QUESTIONS_DOC, has_conflict_markers, is_fixed, read_base, read_questions
-from projinit.template import AGENTS_DIR, CLAUDE_ONLY_SKILLS, TemplateError, common_files, render_common, render_values, team_agent_files, template_dir
+from projinit.template import TemplateError, common_files, made_team_agents, render_common, render_values, team_agent_files, template_dir
 from projinit.lang import t
 
 _SKILL_NAME_RE = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
@@ -119,10 +119,9 @@ def check_team_agents(project: Project) -> list[Problem]:
             problems.append(Problem(path, 1, t("역할 정의 없음 (projinit team이나 init --refresh-common으로 만든다)")))
         elif path.read_text(encoding="utf-8") != text:
             problems.append(Problem(path, 1, t("설정에서 만든 역할 정의와 다름 (init --refresh-common으로 다시 만든다)")))
-    agents_dir = project.root / AGENTS_DIR
-    for path in sorted(agents_dir.glob("*.md")) if agents_dir.is_dir() else []:
-        if path.relative_to(project.root).as_posix() not in expected and lang.words().agent_mark in path.read_text(encoding="utf-8"):
-            problems.append(Problem(path, 1, t("설정에 없는 역할의 역할 정의 (init --refresh-common이 지운다)")))
+    for relative in made_team_agents(project):
+        if relative not in expected:
+            problems.append(Problem(project.root / relative, 1, t("설정에 없는 역할의 역할 정의 (init --refresh-common이 지운다)")))
     return problems
 
 
@@ -175,7 +174,7 @@ def check_skills(project: Project) -> list[Problem]:
     # Codex and Antigravity share .agents/skills, so either one makes it compared with the Claude Code skills.
     if "claude" in agents and shared_dir and any(ADAPTERS[agent].uses_shared_skills for agent in agents if agent in ADAPTERS):
         # check_common_files reports a missing common skill; a project's own skill may live in one folder only.
-        for name in sorted((bodies[claude_dir].keys() & bodies[shared_dir].keys()) - set(CLAUDE_ONLY_SKILLS)):
+        for name in sorted(bodies[claude_dir].keys() & bodies[shared_dir].keys()):
             path, body = bodies[shared_dir][name]
             if body != bodies[claude_dir][name][1]:
                 problems.append(Problem(path, 1, t("본문이 Claude Code skill과 다름: {skill_dirs}/{name}/SKILL.md", skill_dirs=claude_dir, name=name)))

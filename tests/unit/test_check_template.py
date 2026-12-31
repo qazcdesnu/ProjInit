@@ -124,12 +124,15 @@ class CheckTemplateTest(RepoTestCase):
         with redirect_stdout(io.StringIO()):
             self.assertEqual(main(["--root", str(self.root)]), 0)
 
-    def test_team_skills_need_no_codex_twin(self) -> None:
+    def test_team_skills_are_the_same_for_every_agent(self) -> None:
         config = self.root / "projinit.toml"
         text = config.read_text(encoding="utf-8").replace('agents = ["claude"]', 'agents = ["claude", "codex"]')
         config.write_text(text.rstrip("\n") + "\n\n[team]\nenabled = true\n", encoding="utf-8")
         refresh_common(load_project(self.root))
         self.assertTrue((self.root / ".claude/skills/team-assign/SKILL.md").is_file())
-        self.assertFalse((self.root / ".agents/skills/team-assign").exists())
+        shared = self.root / ".agents/skills/team-assign/SKILL.md"
+        self.assertTrue(shared.is_file())
         self.assertEqual(self.skill_messages(), [])
         self.assertEqual(self.messages(), [])
+        shared.write_text(shared.read_text(encoding="utf-8") + "\n더함\n", encoding="utf-8")
+        self.assertEqual(len(self.skill_messages()), 1)

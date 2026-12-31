@@ -19,14 +19,15 @@ from typing import TypeVar
 
 from projinit import lang, system
 from projinit.agents import ADAPTERS
-from projinit.check_hooks import CODEX_HOOKS, HOOK_EVENTS, HOOK_SPECS
+from projinit.check_hooks import CODEX_HOOKS, HOOK_SPECS
 from projinit.config import AGENTS, CONFIG_FILE, FEEDBACK_MODES, Config, ConfigError, Project, load_project, report_config_error
 from projinit.signals import note_upgrade
 from projinit.managed import Question, git_env, add_questions, is_fixed, managed_texts, merge_texts, read_base, remove_base, write_base, written_by_projinit
 from projinit.template import (
-    AGENTS_DIR,
     EXECUTABLE_FILES,
     INITIAL_FILES,
+    is_team_agent,
+    made_team_agents,
     TemplateError,
     common_files,
     RETIRED_FILES,
@@ -56,15 +57,15 @@ def start_hint() -> str:
     return t("이 폴더에서 Claude Code를 열고 /start를 입력하면 첫 작업을 시작합니다.")
 
 
-def _codex_approval() -> str:
-    return t("'Hooks need review' 화면이 나오면 'Trust all and continue'를 고릅니다(ProjInit의 hook은 {count}개입니다. 화면을 지나쳤으면 /hooks를 입력하고 t). 승인하지 않으면 hook이 돌지 않습니다.", count=len(HOOK_SPECS))
+def _codex_approval(count: int) -> str:
+    return t("'Hooks need review' 화면이 나오면 'Trust all and continue'를 고릅니다(ProjInit의 hook은 {count}개입니다. 화면을 지나쳤으면 /hooks를 입력하고 t). 승인하지 않으면 hook이 돌지 않습니다.", count=count)
 
 
 # @doc: knowledge/semantic/design/Templates.md#9-초기화-명령
 # @doc: knowledge/semantic/design/Language.md#98-메시지-표
-def codex_start_hint() -> str:
-    """Return how to start the first task in Codex, printed after init."""
-    return t("Codex에서는 이 폴더를 열어 프로젝트를 신뢰하고, {approval} 그다음 $start를 입력하면 첫 작업을 시작합니다.", approval=_codex_approval())
+def codex_start_hint(hooks: int = len(HOOK_SPECS)) -> str:
+    """Return how to start the first task in Codex, printed after init, with the number of hooks to approve."""
+    return t("Codex에서는 이 폴더를 열어 프로젝트를 신뢰하고, {approval} 그다음 $start를 입력하면 첫 작업을 시작합니다.", approval=_codex_approval(hooks))
 
 
 # @doc: knowledge/semantic/design/Agents.md#86-antigravity-m23
@@ -261,7 +262,7 @@ def refresh_actions(project: Project, strict_origin: bool = False, trusted: froz
     actions = [
         action
         for relative, text in texts.items()
-        if not relative.startswith(f"{AGENTS_DIR}/")
+        if not is_team_agent(relative)
         if (action := _apply_file(project.root, relative, text, strict_origin, questions, relative in trusted))
     ]
     retired = RETIRED_FILES + (() if project.config.team.enabled else TEAM_FILES) + (() if project.config.upgrade_pr else UPGRADE_FILES) + (() if project.config.orca else ORCA_FILES)
@@ -311,7 +312,9 @@ def codex_commands(root: Path) -> list[object]:
     except (OSError, ValueError):
         return []
     windows = system.is_windows()
-    return [command for event in HOOK_EVENTS.values() for command in ADAPTERS["codex"].extract_hook_commands(settings, event, windows)]
+    table = settings.get("hooks") if isinstance(settings, dict) else None
+    events = table if isinstance(table, dict) else ()
+    return [command for event in events for command in ADAPTERS["codex"].extract_hook_commands(settings, event, windows)]
 
 
 def codex_approval_notes(root: Path, before: list[object]) -> list[str]:
@@ -319,9 +322,10 @@ def codex_approval_notes(root: Path, before: list[object]) -> list[str]:
 
     @doc: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘
     """
-    if codex_commands(root) in ([], before):
+    commands = codex_commands(root)
+    if commands in ([], before):
         return []
-    return [t("Codex의 hook이 새로 생기거나 바뀌어 승인해야 합니다. Codex에서 이 폴더를 열고, {approval}", approval=_codex_approval())]
+    return [t("Codex의 hook이 새로 생기거나 바뀌어 승인해야 합니다. Codex에서 이 폴더를 열고, {approval}", approval=_codex_approval(len(commands)))]
 
 
 def _refresh_with_notes(root: Path) -> tuple[list[FileAction], list[str]]:
@@ -436,15 +440,12 @@ def refresh_common(project: Project) -> list[str]:
 def set_agents(root: Path, agents: tuple[str, ...]) -> tuple[str, ...]:
     """Write the coding agents of an initialized project into its settings and return them in the fixed order.
 
-    The refresh that follows adds the files of a newly chosen agent. Nothing is written when the team is on and Claude Code is left out.
+    The refresh that follows adds the files of a newly chosen agent.
 
     @doc: knowledge/semantic/design/Guide.md#52-절차
     """
     chosen = tuple(agent for agent in AGENTS if agent in agents)
     project = load_project(root)
-    team = project.config.team
-    if team is not None and team.enabled and not any(ADAPTERS[agent].supports_team for agent in chosen):
-        raise InitError(t("팀은 Claude Code에서만 쓴다: 팀을 끄거나 --agent claude를 함께 준다"))
     path = project.root / CONFIG_FILE
     lines = path.read_text(encoding="utf-8").splitlines()
     entry = f"agents = {json.dumps(list(chosen))}"
@@ -481,16 +482,13 @@ def write_team_agents(project: Project) -> list[FileAction]:
 
 
 def _write_agents(project: Project, texts: dict[str, str], strict: bool, questions: list[Question]) -> list[FileAction]:
-    agents = {relative: text for relative, text in texts.items() if relative.startswith(f"{AGENTS_DIR}/")}
+    agents = {relative: text for relative, text in texts.items() if is_team_agent(relative)}
     actions = [
         action for relative, text in agents.items() if (action := _apply_file(project.root, relative, text, strict, questions))
     ]
-    agents_dir = project.root / AGENTS_DIR
-    for path in sorted(agents_dir.glob("*.md")) if agents_dir.is_dir() else []:
-        relative = path.relative_to(project.root).as_posix()
-        if relative not in agents and lang.words().agent_mark in path.read_text(encoding="utf-8"):
-            if action := _retire_file(project.root, relative, questions):
-                actions.append(action)
+    for relative in made_team_agents(project):
+        if relative not in agents and (action := _retire_file(project.root, relative, questions)):
+            actions.append(action)
     return actions
 
 
@@ -508,7 +506,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--language", choices=lang.LANGUAGES, help=t("프로젝트의 언어. 주지 않으면 컴퓨터의 언어 설정을 따른다"))
     parser.add_argument("--refresh-common", action="store_true")
     parser.add_argument("--dry-run", action="store_true", help=t("--refresh-common이 바꿀 것만 보여 준다"))
-    parser.add_argument("--team", action="store_true", help=t("리드·작업자 팀을 켜고 초기화한다(Claude Code만)"))
+    parser.add_argument("--team", action="store_true", help=t("리드·작업자 팀을 켜고 초기화한다"))
     parser.add_argument("--feedback", choices=FEEDBACK_MODES, help=t("개선 보고 모드를 정해 초기화한다(기본 off)"))
     args = parser.parse_args(argv)
     try:
@@ -539,8 +537,6 @@ def main(argv: list[str] | None = None) -> int:
             raise InitError(t("--dry-run은 --refresh-common과 함께 쓴다"))
         else:
             agents = tuple(args.agents or ("claude",))
-            if args.team and not any(ADAPTERS[agent].supports_team for agent in agents):
-                raise InitError(t("팀은 Claude Code에서만 쓴다: --agent claude가 있어야 함"))
             language = args.language or lang.detect()
             created = init_project(args.root, args.repository, agents, language)
             if args.team:
@@ -558,9 +554,11 @@ def main(argv: list[str] | None = None) -> int:
             from projinit.workflow import upgrade_pr_hint
 
             print(upgrade_pr_hint())
-            hints = {"claude": start_hint, "codex": codex_start_hint, "antigravity": antigravity_start_hint}
+            hints = {"claude": start_hint, "antigravity": antigravity_start_hint}
             for agent in [agent for agent in ADAPTERS if agent in agents] or ["claude"]:
-                if agent in hints:
+                if agent == "codex":
+                    print(codex_start_hint(len(codex_commands(args.root.resolve()))))
+                elif agent in hints:
                     print(hints[agent]())
     except ConfigError as error:
         return report_config_error(error)

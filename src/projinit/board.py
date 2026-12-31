@@ -6,15 +6,16 @@
 import hashlib
 import json
 import re
-import subprocess
-import sys
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
+from projinit.agents import get_adapter
 from projinit.config import CONFIG_FILE, ConfigError, Project, load_project, role_of, slot_names
 from projinit.doclib import Problem
 from projinit.lang import t, words
+from projinit.team_events import TeamCall, hand_text, let_through, run_team_hook
+from projinit.team_state import is_member, refresh_mark, remember_conversation, team_state_dir
 
 # @doc: knowledge/semantic/design/Checkers.md#20-blackboard
 BOARD_DOC = "Board.md"
@@ -23,6 +24,7 @@ _ASSIGN_RE = re.compile(r"^### (\S+) → (\S+)\s*$")
 _FIELD_RE = re.compile(r"^- ([^:]+): (.*)$")
 _FENCE_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 _EVALUATOR = "evaluator"
+_CONVERSATION_RE = re.compile(r'"conversationId"\s*:\s*"([^"]+)"')
 
 
 @dataclass(frozen=True)
@@ -184,20 +186,6 @@ def _slot_header(project: Project, slot: str) -> str:
     return "\n".join(lines)
 
 
-def team_state_dir(project: Project) -> Path:
-    """Return the folder inside the git directory where the team hooks keep their state.
-
-    @doc: knowledge/semantic/design/Checkers.md#20-blackboard
-    """
-    found = subprocess.run(
-        ["git", "-C", str(project.root), "rev-parse", "--git-dir"], capture_output=True, encoding="utf-8"
-    )
-    git_dir = Path(found.stdout.strip()) if found.returncode == 0 and found.stdout.strip() else Path(".git")
-    if not git_dir.is_absolute():
-        git_dir = project.root / git_dir
-    return git_dir / "projinit" / "team"
-
-
 def sync_team_spec(project: Project, event: dict) -> list[str]:
     """Rewrite the common files when an edit tool changed the team spec; return the changed paths.
 
@@ -206,12 +194,9 @@ def sync_team_spec(project: Project, event: dict) -> list[str]:
     if event.get("tool_name") not in _SPEC_EDIT_TOOLS:
         return []
     tool_input = event.get("tool_input") or {}
-    raw = tool_input.get("file_path") or tool_input.get("notebook_path")
-    if not isinstance(raw, str) or not raw:
-        return []
-    target = Path(raw) if Path(raw).is_absolute() else project.root / raw
+    raw = tool_input.get("file_paths") or [tool_input.get("file_path") or tool_input.get("notebook_path")]
     config = project.root / CONFIG_FILE
-    if target.resolve() != config.resolve():
+    if config.resolve() not in [(project.root / path).resolve() for path in raw if isinstance(path, str) and path]:
         return []
     from projinit.init import refresh_common
     from projinit.team import replace_team_section
@@ -225,36 +210,82 @@ def sync_team_spec(project: Project, event: dict) -> list[str]:
     return changed + refresh_common(project)
 
 
+def _spec_notes(call: TeamCall) -> list[str]:
+    """Rewrite the common files after the team spec changed and return what to tell the agent."""
+    try:
+        changed = sync_team_spec(load_project(call.root), call.event)
+    except ConfigError as error:
+        if call.event.get("tool_name") not in _SPEC_EDIT_TOOLS:
+            return []
+        return [t("{config}:{line}: 설정 오류: {error}. 팀 스펙을 고친다. 고칠 때까지 .claude/는 그대로다.", config=CONFIG_FILE, line=error.line, error=error)]
+    return [t("팀 스펙에 맞춰 다시 만들었다: {changed}", changed=", ".join(changed))] if changed else []
+
+
+def _judge_board(call: TeamCall) -> int:
+    from projinit.template import TemplateError
+
+    try:
+        notes = _spec_notes(call)
+        try:
+            project = load_project(call.root)
+        except ConfigError:
+            return hand_text(call, "\n\n".join(notes))
+        event = call.event
+        if event.get("hook_event_name") != "SubagentStart":
+            # Claude Code runs this after the end too: SubagentStop comes inside the tool that hands the report back.
+            refresh_mark(project, event)
+        if get_adapter(call.agent).json_only_protocol:
+            notes += _antigravity_notes(project, call)
+        elif board := board_context(project, event):
+            notes.append(board)
+    except TemplateError:
+        return let_through(call.agent)
+    return hand_text(call, "\n\n".join(notes))
+
+
+def _antigravity_notes(project: Project, call: TeamCall) -> list[str]:
+    """Remember the workers a lead just started, or return the role and the blackboard for a worker's tool result."""
+    event, payload = call.event, call.payload
+    if not project.config.team.enabled:
+        return []
+    if "agent_id" not in event:
+        for conversation, agent_type in _started_agents(payload).items():
+            remember_conversation(project.root, conversation, agent_type, str(payload.get("conversationId") or ""))
+        return []
+    # The check after an edit rewrites the results of the edit tools, and a failed tool has none to add to.
+    if event.get("tool_name") in _SPEC_EDIT_TOOLS or payload.get("error") or not is_member(project, event):
+        return []
+    told = team_state_dir(project) / "told" / re.sub(r"[^A-Za-z0-9_.-]", "_", event["agent_id"])
+    starting = not told.is_file()
+    board = board_context(project, {**event, "hook_event_name": "SubagentStart"} if starting else event)
+    if starting:
+        told.parent.mkdir(parents=True, exist_ok=True)
+        told.touch()
+    return [board] if board else []
+
+
+def _started_agents(payload: dict) -> dict[str, str]:
+    """Return the agent type of each conversation an invoke_subagent call started; empty when they cannot be matched."""
+    call = payload.get("toolCall")
+    if not isinstance(call, dict) or call.get("name") != "invoke_subagent" or not isinstance(call.get("args"), dict):
+        return {}
+    given = call["args"].get("Subagents")
+    specs = given if isinstance(given, list) else [call["args"]]
+    types = [spec.get("TypeName") for spec in specs if isinstance(spec, dict)]
+    result = payload.get("result")
+    started = _CONVERSATION_RE.findall(result if isinstance(result, str) else json.dumps(result))
+    if len(set(types)) == 1:
+        types = types[:1] * len(started)
+    if len(types) != len(started):
+        return {}
+    return {conversation: name for conversation, name in zip(started, types) if isinstance(name, str) and name}
+
+
 def team_board_main(argv: list[str] | None = None) -> int:
     """Run the team-board hook on the JSON from stdin; always return 0.
 
     @doc: knowledge/semantic/design/Checkers.md#20-blackboard
     @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
+    @doc: knowledge/semantic/design/Team.md#183-구현-m28-t7
     """
-    from projinit.template import TemplateError
-
-    try:
-        event = json.loads(sys.stdin.read() or "{}")
-        root = Path(argv[0] if argv else event.get("cwd") or ".")
-    except ValueError:
-        return 0
-    notes: list[str] = []
-    try:
-        project = load_project(root)
-        changed = sync_team_spec(project, event)
-        if changed:
-            project = load_project(root)
-            notes.append(t("팀 스펙에 맞춰 다시 만들었다: {changed}", changed=", ".join(changed)))
-        board = board_context(project, event)
-        if board:
-            notes.append(board)
-    except ConfigError as error:
-        if event.get("tool_name") in _SPEC_EDIT_TOOLS:
-            notes.append(t("{config}:{line}: 설정 오류: {error}. 팀 스펙을 고친다. 고칠 때까지 .claude/는 그대로다.", config=CONFIG_FILE, line=error.line, error=error))
-    except (OSError, TemplateError):
-        return 0
-    text = "\n\n".join(notes)
-    if text:
-        output = {"hookSpecificOutput": {"hookEventName": event.get("hook_event_name", "PostToolUse"), "additionalContext": text}}
-        print(json.dumps(output, ensure_ascii=False))
-    return 0
+    return run_team_hook(argv, _judge_board)

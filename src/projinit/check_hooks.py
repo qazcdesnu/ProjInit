@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from projinit import system
-from projinit.agents import ADAPTERS, AgentAdapter, get_adapter
+from projinit.agents import ADAPTERS, AgentAdapter, TeamHook, get_adapter
 from projinit.config import CONFIG_FILE, Config, ConfigError, Project, load_project, report_config_error
 from projinit.doclib import Problem, problem_count
 from projinit.lang import t, words
@@ -137,6 +137,16 @@ def agent_hooks(agent: str, command: str, config: Config | None = None) -> dict:
         lambda key: getattr(words(), key),
         version_free,
     )
+
+
+def agent_team_hooks(agent: str, command: str, config: Config | None = None) -> list[tuple[TeamHook, dict[str, object]]]:
+    """Return the team hooks of an agent, each with its entry in the agent's hook table.
+
+    @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
+    """
+    adapter = get_adapter(agent)
+    version_free = _version_free_command(agent, config) if config is not None else None
+    return [(hook, adapter.team_hook_group(hook, command, version_free)) for hook in adapter.team_hooks]
 
 
 def projinit_command(config: Config) -> str | None:
@@ -289,6 +299,29 @@ def check_agent_hooks(project: Project, agent: str, commands: HookCommands) -> l
     return _check_adapter_hooks(project, get_adapter(agent), commands.for_agent(agent))
 
 
+def check_team_hooks(project: Project, agent: str) -> list[Problem]:
+    """Report the team hooks missing from the hook settings of one agent while the team is on.
+
+    @doc: knowledge/semantic/design/Checkers.md#8-강제-장치-검사기
+    """
+    command = projinit_command(project.config)
+    adapter = get_adapter(agent)
+    path = project.root / adapter.hook_file
+    if not project.config.team.enabled or command is None:
+        return []
+    try:
+        settings = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []  # check_agent_hooks reports the file
+    problems = []
+    for hook, group in agent_team_hooks(agent, command, project.config):
+        entries = group["hooks"] if isinstance(group.get("hooks"), list) else [group]
+        expected = entries[0]["command"]
+        if expected not in adapter.extract_hook_commands(settings, hook.event):
+            problems.append(Problem(path, 1, t("{agent} {event}에 팀 hook 없음: {expected}", agent=adapter.display_name, event=hook.event, expected=expected)))
+    return problems
+
+
 def check_pre_commit(project: Project, expected: str) -> list[Problem]:
     """Report a missing, non-executable or unrelated git pre-commit hook.
 
@@ -371,7 +404,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         problems = []
         for agent in project.config.agents:
-            problems += check_agent_hooks(project, agent, commands)
+            problems += check_agent_hooks(project, agent, commands) + check_team_hooks(project, agent)
         problems += check_pre_commit(project, commands.pre_commit) + check_commit_msg_hook(project, commands.commit_msg)
     problems += check_hooks_path(root)
     for problem in problems:

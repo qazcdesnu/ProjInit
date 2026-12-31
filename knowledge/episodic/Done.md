@@ -3,6 +3,37 @@
 이 문서는 끝난 작업의 상세 기록이다. 최신 기록이 맨 위에 온다. 기록 형식은 [작업 관리 규칙](../procedural/TaskRule.md#5-기록-형식)을 따르며, 할 일 목록은 [로드맵](../prospective/Roadmap.md)과 [이슈](../prospective/Issue.md)에 있다. 닫힌 마일스톤의 기록은 [작업 관리 규칙](../procedural/TaskRule.md#47-완료-기록-보관)에 따라 보관 문서로 옮긴다. 보관 문서: [M0 규칙 체계 정비](Done-M0.md), [M1 검사기 패키지](Done-M1.md), [M2 초기화](Done-M2.md), [M3 갱신](Done-M3.md), [M4 첫 적용](Done-M4.md), [M5 갱신](Done-M5.md), [M6 자료 폴더](Done-M6.md), [M7 테스트 체계](Done-M7.md), [M8 Codex 지원](Done-M8.md), [M9 리드·작업자 팀](Done-M9.md), [M10 긴 자율 작업](Done-M10.md), [M11 장기 메모리](Done-M11.md), [M12 v1.0 비전](Done-M12.md), [M13 기록 명령과 가벼운 규칙](Done-M13.md), [M14 안전한 갱신](Done-M14.md), [M15 두 에이전트 같은 수준](Done-M15.md), [M16 추적과 어긋남, 기억 점검](Done-M16.md), [M17 긴 실행, 팀, Orca 결합](Done-M17.md), [M18 측정](Done-M18.md), [M19 배우는 고리와 개선 보고](Done-M19.md), [M20 처음 쓰는 경험과 도움말](Done-M20.md), [M21 언어를 고르는 템플릿](Done-M21.md), [M23 Antigravity 지원](Done-M23.md), [M24 검사·CI 속도와 구조 정비](Done-M24.md), [M22 v1.0](Done-M22.md), [M25 v1.2.0](Done-M25.md), [M27 v1.2.1 검사와 CI 개선](Done-M27.md). 전체 문서 목록은 [문서 인덱스](../index.md)에서 확인한다.
 
 
+## M28-T4 리드에게 전달되지 않은 보고와 평가를 리드가 다시 읽을 수 있게 하기
+
+- 시작일: 2026-12-31
+- 완료일: 2026-12-31
+- 근거 문서: 없음
+- 참고 자료: 없음
+- 관련 이슈: 없음
+
+### 계획
+- 아직 없음
+
+### 진행 기록
+- 2026-12-31: 작업을 시작했다.
+- 2026-12-31: 세션 기록의 보고 204번을 봤다. 잃은 7번은 한 번 실행에 보고가 하나만 전달되는데 두 번 보낸 것이고, 39번은 보고 검사가 여러 줄로 쓴 필드를 읽지 못해 돌려보낸 것이 많았다(29번). 새 명령 대신 까닭을 없앤다
+- 2026-12-31: 완료 절차의 `facts` 절차: 없음
+- 2026-12-31: 완료 절차의 정본 병합: Team.md 19절, Checkers.md 22절
+
+### 결정 사항
+- 없음
+
+### 변경 파일
+- `knowledge/episodic/Board.md`, `knowledge/semantic/design/Checkers.md`, `knowledge/semantic/design/Team.md`, `src/projinit/git_writes.py`, `src/projinit/guard.py`, `tests/unit/test_git_writes.py`, `tests/unit/test_guard.py`
+
+### 결과
+- 보고가 빠지거나 헛되이 돌아가던 까닭을 찾아 없앴다. 작업자는 한 번 일하면 한 번만 보고하고, 보고 검사는 여러 줄로 쓴 필드를 읽는다. 새 명령은 두지 않았다
+- 다시 볼 문서 절: knowledge/semantic/design/Agents.md#83-hook-정규-이벤트-하나-어댑터-둘 ↔ src/projinit/run_checks.py#edited_paths: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Agents.md#86-antigravity-m23 ↔ tests/unit/test_antigravity.py#SharedSkillsTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Agents.md#88-에이전트-어댑터-레지스트리-m24-t4 ↔ src/projinit/agents.py#ADAPTERS: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Agents.md#88-에이전트-어댑터-레지스트리-m24-t4 ↔ src/projinit/agents.py#AgentAdapter: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Agents.md#88-에이전트-어댑터-레지스트리-m24-t4 ↔ tests/unit/test_agents.py#AgentAdapterRegistryTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#11-설정 ↔ src/projinit/config.py#load_config: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#14-템플릿-일치-검사기 ↔ src/projinit/check_template.py#check_common_files: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#19-팀-설정 ↔ src/projinit/config.py#load_config: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#19-팀-설정 ↔ src/projinit/team.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#19-팀-설정 ↔ tests/unit/test_team.py#TeamSettingsTest: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제 ↔ src/projinit/check_template.py#check_team_agents: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제 ↔ src/projinit/init.py#refresh_actions: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제 ↔ src/projinit/team.py#main: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제 ↔ src/projinit/team.py#matches: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/board.py#parse_board: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#22-보고와-평가-검사 ↔ src/projinit/report.py#report_path: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기 ↔ src/projinit/team.py#set_team_enabled: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기 ↔ src/projinit/template.py#render: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기 ↔ src/projinit/workflow.py#branch_problem: 문서 절이 바뀌었다. 구현이 아직 맞는지 다시 본다; knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화 ↔ src/projinit/board.py#sync_team_spec: 심볼이 바뀌었다. 문서 절이 아직 맞는지 다시 본다; … 외 41개
+
+### 검증
+- 세션 기록의 보고 204번을 보고 까닭을 나눔, 평가자가 보고 모양 40여 가지로 확인, 작업자의 전체 검사 통과
+
+
 ## M28-T3 팀 가드의 빈 곳(`sh -c`, `git revert`)과 과한 막기(`git clean -n`)를 고치기
 
 - 시작일: 2026-12-31

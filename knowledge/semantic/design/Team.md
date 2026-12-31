@@ -192,14 +192,14 @@ blackboard는 리드가 작업자에게 주는 팀의 작업 기억이다. 리�
 
 - 설정을 바꾸는 명령은 역할 정의와 hook을 다시 만든다(`init --refresh-common`과 같은 생성기). `upgrade`도 다시 만든다. 리드가 `projinit.toml`을 편집 도구로 고치면 PostToolUse hook(`team-board`)이 같은 생성기를 돌려 `.claude/`를 맞춘다.
 - 역할과 범위는 `team-setup` skill로 리드가 정하고, 사용자에게는 알리기만 한다(I43, E22). 사용자가 구성을 지시하면 그대로 따른다. 역할과 범위는 칸으로 띄우므로 세션 중에 바꾸거나 더해도 곧바로 쓸 수 있다(3절). 팀을 처음 켜거나 칸 수를 늘린 것만 다음 세션부터 적용된다.
-- `team-setup` skill은 팀을 켜기 전에 쓰므로 Claude Code 공통 파일로 늘 있다.
-- 만드는 파일: `.claude/agents/evaluator.md`(평가자, 늘), `.claude/agents/worker-<k>.md`(작업자 칸, `slots`개. frontmatter `name`, `description`, `tools`; 본문은 프로젝트 루트, 칸과 역할의 관계, blackboard의 지위, 보고 형식, 금지 사항), `.claude/settings.json`의 팀 hook(PreToolUse, PostToolUse, SubagentStart, SubagentStop), `.claude/skills/team-review/`, `.claude/skills/team-assign/`, `.claude/skills/team-setup/`. 팀 규칙 문서 `knowledge/procedural/TeamRule.md`는 팀을 켜지 않아도 공통 규칙 문서로 늘 만든다. 인덱스와 진입 문서의 링크가 팀 설정에 따라 바뀌지 않게 하기 위해서다.
+- `team-setup` skill은 팀을 켜기 전에 쓰므로 켠 에이전트의 공통 파일로 늘 있다.
+- 만드는 파일(Claude Code. Codex와 Antigravity는 [18.3절](#183-구현-m28-t7)): `.claude/agents/evaluator.md`(평가자, 늘), `.claude/agents/worker-<k>.md`(작업자 칸, `slots`개. frontmatter `name`, `description`, `tools`; 본문은 프로젝트 루트, 칸과 역할의 관계, blackboard의 지위, 보고 형식, 금지 사항), `.claude/settings.json`의 팀 hook(PreToolUse, PostToolUse, SubagentStart, SubagentStop), `.claude/skills/team-review/`, `.claude/skills/team-assign/`, `.claude/skills/team-setup/`. 팀 규칙 문서 `knowledge/procedural/TeamRule.md`는 팀을 켜지 않아도 공통 규칙 문서로 늘 만든다. 인덱스와 진입 문서의 링크가 팀 설정에 따라 바뀌지 않게 하기 위해서다.
 - Codex와 Antigravity에서 만드는 파일은 18.3절에 있다.
 
 ## 9. 검사기
 
 - 팀 설정: 역할 이름 형식, `paths`가 비지 않음, 어느 역할에도 속하지 않는 추적 파일(경고가 아니라 안내로 출력).
-- 역할 정의: 평가자와 작업자 칸마다 `.claude/agents/<이름>.md`가 생성한 내용과 같다(템플릿 일치 검사기에 더한다). 역할 이름이 `evaluator`나 `worker-<숫자>`면, 칸이 범위 밖이거나 겹치면, 역할이 칸보다 많으면 설정 오류다.
+- 역할 정의: 켠 에이전트마다, 평가자와 작업자 칸마다 역할 정의(`.claude/agents/<이름>.md` 등)가 생성한 내용과 같다(템플릿 일치 검사기에 더한다). 역할 이름이 `evaluator`나 `worker-<숫자>`면, 칸이 범위 밖이거나 겹치면, 역할이 칸보다 많으면 설정 오류다.
 - blackboard 형식(5절).
 - hook: 팀이 켜져 있으면 설정 파일이 팀 hook 넷을 더한 결과와 같아야 한다(템플릿 일치 검사).
 
@@ -332,7 +332,7 @@ v0.6.1까지는 작업자를 동시에 띄우는 장치(작업자 칸, 백그라
 
 ### 16.1 정식 편입과 비용 안내
 
-- M17-T4에서는 팀을 실험 기능으로 두었으나, v1.2.0에서 정식 편입했다(E380, [호환성 약속 설계 2·3절](Compatibility.md#2-약속하는-것)). `[team]` 설정, `team` 명령과 옵션, `init --team`, `status --json`의 `team`, `Board.md` 경로와 맡긴 일 기본 형식은 1.x 호환성 약속에 든다. 역할 본문(`.claude/agents/*.md`), 평가 방식, 보고·평가 문구, 내부 팀 hook 명령(`team-board`, `team-guard`, `team-report`), `TeamRule.md` 문장은 계속 약속 밖에 두어 1.x 안에서 바뀔 수 있게 한다.
+- M17-T4에서는 팀을 실험 기능으로 두었으나, v1.2.0에서 정식 편입했다(E380, [호환성 약속 설계 2·3절](Compatibility.md#2-약속하는-것)). `[team]` 설정, `team` 명령과 옵션, `init --team`, `status --json`의 `team`, `Board.md` 경로와 맡긴 일 기본 형식은 1.x 호환성 약속에 든다. 역할 본문(에이전트마다의 역할 정의), 평가 방식, 보고·평가 문구, 내부 팀 hook 명령(`team-board`, `team-guard`, `team-report`), `TeamRule.md` 문장은 계속 약속 밖에 두어 1.x 안에서 바뀔 수 있게 한다.
 - 기본 꺼짐은 유지한다. Claude Code 전용이던 것은 v1.2.2에서 넓혔다(18절).
 - 비용 안내: `team` 명령의 출력 첫 줄([cost_notice](../../../src/projinit/team.py#cost_notice), `team on`과 값 없는 `team`이 모두 출력한다), 팀 skill 셋(`team-setup`, `team-assign`, `team-review`)의 첫 문단, 팀 규칙 문서, 도움말, README에서 "혼자 할 때보다 비용이 약 2배 든다. 작고 순서가 정해진 일은 혼자가 낫다."를 알린다.
 
@@ -460,7 +460,7 @@ Codex와 Antigravity에서 팀을 강제할 수 있는지 2026-12-31에 macOS에
 
 **팀을 쓰는 에이전트.** 설정에 새 키를 두지 않는다. `[team] enabled = true`면 `projinit.agents`에 적힌 에이전트 모두에 역할 정의, 팀 skill, 팀 hook을 만든다(E463). `claude`가 없어도 팀을 켤 수 있다. 팀이 꺼져 있으면 만드는 파일이 지금과 바이트까지 같다. 다만 `team-setup` skill은 팀을 켜기 전에 쓰므로 `.agents/skills/`에도 늘 둔다.
 
-**입력 맞추기.** 판정 함수(`guard`, `board_context`, `team_report_main`의 검사)는 하나로 둔다. 에이전트마다의 입력을 Claude Code의 이름(`hook_event_name`, `agent_id`, `agent_type`, `tool_name`, `tool_input`, `cwd`, `stop_hook_active`, `last_assistant_message`)으로 바꾸는 곳과, 판정을 에이전트의 응답으로 바꾸는 곳만 새로 둔다. 명령에는 다른 hook처럼 `--agent <이름>`을 붙인다. Claude Code의 명령과 응답은 바꾸지 않는다.
+**입력 맞추기.** 판정 함수(`guard`, `board_context`, `team_report_main`의 검사)는 하나로 둔다([team_guard_main](../../../src/projinit/guard.py#team_guard_main), [team_board_main](../../../src/projinit/board.py#team_board_main), [구현 설명](Checkers.md#26-세-에이전트의-팀-hook-m28-t7)). 시험은 [CodexTeamHookTest](../../../tests/unit/test_team_agents.py#CodexTeamHookTest)와 [AntigravityTeamHookTest](../../../tests/unit/test_team_agents.py#AntigravityTeamHookTest)다. 에이전트마다의 입력을 Claude Code의 이름(`hook_event_name`, `agent_id`, `agent_type`, `tool_name`, `tool_input`, `cwd`, `stop_hook_active`, `last_assistant_message`)으로 바꾸는 곳과, 판정을 에이전트의 응답으로 바꾸는 곳만 새로 둔다. 명령에는 다른 hook처럼 `--agent <이름>`을 붙인다. Claude Code의 명령과 응답은 바꾸지 않는다.
 
 | | Codex | Antigravity |
 | --- | --- | --- |
@@ -475,9 +475,9 @@ Codex와 Antigravity에서 팀을 강제할 수 있는지 2026-12-31에 macOS에
 - **모델은 Claude Code의 역할 정의에만 적는다.** 설정의 `model`과 `evaluator_model`은 Claude Code의 이름이다. 다른 두 에이전트는 리드의 모델을 물려받는다. 등급으로 나누는 것은 M29-T4다.
 - **Codex hook 명령**은 [Agents.md 8.3절](Agents.md#83-hook-정규-이벤트-하나-어댑터-둘)의 버전 없는 모양을 쓴다. 팀 hook이 더해진 갱신은 `codex_approval_notes`가 승인하라고 알린다.
 
-**Antigravity의 작업자 이름.** 리드의 `invoke_subagent` 뒤 PostToolUse에서 결과의 `conversationId`마다 이름(`TypeName`), 리드의 대화 ID, 프로젝트 루트를 git 공통 폴더(`git rev-parse --git-common-dir`)의 `projinit/team/conversations/<conversationId>`에 적는다. `branch`로 띄운 작업자의 hook은 다른 worktree에서 돌므로 worktree마다의 git 폴더에 두면 찾지 못한다.
+**Antigravity의 작업자 이름.** 리드의 `invoke_subagent` 뒤 PostToolUse에서 결과의 `conversationId`마다 이름(`TypeName`), 리드의 대화 ID, 프로젝트 루트를 git 공통 폴더(`git rev-parse --git-common-dir`)의 `projinit/team/conversations/<conversationId>`에 적는다([remember_conversation](../../../src/projinit/team_state.py#remember_conversation)). `branch`로 띄운 작업자의 hook은 다른 worktree에서 돌므로 worktree마다의 git 폴더에 두면 찾지 못한다.
 
-- 작업자의 hook은 `conversationId`가 `rootConversationId`와 다를 때 이 기록을 찾아, 적힌 루트의 프로젝트로 판정한다. hook은 저마다 다른 프로세스라 기록보다 먼저 돌 수 있으므로 없으면 2초까지 기다린다.
+- 작업자의 hook은 `conversationId`가 `rootConversationId`와 다를 때([is_antigravity_subagent](../../../src/projinit/team_events.py#is_antigravity_subagent)) 이 기록을 찾아([find_conversation](../../../src/projinit/team_state.py#find_conversation)), 적힌 루트의 프로젝트로 판정한다. hook은 저마다 다른 프로세스라 기록보다 먼저 돌 수 있으므로 없으면 2초까지 기다린다.
 - 그래도 없으면 이름 없는 서브에이전트로 보고 편집 도구의 쓰기를 막는다. 기록이 늦거나 깨졌을 때 범위 검사가 조용히 풀리지 않게 하기 위해서다.
 - 역할과 blackboard는 작업자의 첫 도구 결과에 `overwriteResult`로 덧붙인다. `SessionStart` 때는 이름이 아직 없을 수 있다. 편집 도구의 결과는 `post-edit` 검사가 고치므로 편집 도구에서는 덧붙이지 않고 다음 도구를 기다린다.
 
@@ -486,11 +486,11 @@ Codex와 Antigravity에서 팀을 강제할 수 있는지 2026-12-31에 macOS에
 - 문제가 있으면 `deny`로 돌려보낸다. 같은 작업자의 보고를 형식 문제로 돌려보내는 것은 끝내기 하나에 한 번이다(`stop_hook_active`와 같은 뜻). 완료 조건 때문에 돌려보내는 자동 반려는 지금처럼 셋까지다.
 - 통과하면 보고했다고 적는다. `Stop`에서 적힌 것이 있으면 일하는 표시와 함께 지우고 끝내게 둔다. 없으면 보고를 `send_message`로 보내라고 한 번 이어 가게 한다(`continuationActive`면 그대로 끝낸다).
 
-**일하는 표시.** 이어서 지시한 작업자에게는 시작 이벤트가 다시 오지 않는다(Codex에서 확인했다). 그래서 작업자와 평가자의 도구 호출마다 표시가 없으면 만들고 있으면 시각을 새로 한다. 한 시간 넘게 일하는 작업자의 표시가 사라지던 것도 함께 없어진다. 리드의 Stop은 세 에이전트 모두 표시가 있으면 검사를 건너뛴다. Antigravity에서는 `fullyIdle`이 `false`여도 건너뛴다.
+**일하는 표시.** 이어서 지시한 작업자에게는 시작 이벤트가 다시 오지 않는다(Codex에서 확인했다). 그래서 작업자와 평가자가 도구를 쓰기 전(PreToolUse)마다 표시가 없으면 만들고 있으면 시각을 새로 한다. 도구를 쓴 뒤(PostToolUse)에는 있는 표시의 시각만 새로 한다. 끝난 뒤에 오는 PostToolUse가 표시를 되살리지 않게 하기 위해서다([Checkers.md 26절](Checkers.md#26-세-에이전트의-팀-hook-m28-t7)). 한 시간 넘게 일하는 작업자의 표시가 사라지던 것도 함께 없어진다. 리드의 Stop은 세 에이전트 모두 표시가 있으면 검사를 건너뛴다. Antigravity에서는 `fullyIdle`이 `false`여도 건너뛴다.
 
 **셸로 쓴 파일.** 세 에이전트 모두, 표시를 만들 때 그때 바뀌어 있던 파일과 내용의 해시를 함께 적고, 작업자가 `완료`로 끝낼 때 그 뒤에 바뀐 파일을 본다.
 
-- 자기 역할의 `paths`, 리드의 `lead_paths`, 지금 일하는 다른 작업자의 `paths` 밖에서 바뀐 파일이 있으면 형식 문제처럼 한 번 돌려보낸다.
+- 자기 역할의 `paths`, 리드의 `lead_paths`, 지금 일하거나 함께 일하다 먼저 끝난 다른 작업자의 `paths` 밖에서 바뀐 파일이 있으면 형식 문제처럼 한 번 돌려보낸다.
 - 사용자나 다른 프로그램이 바꾼 것일 수도 있다. 그래서 자기가 바꾼 것이면 자기가 바꾼 부분만 되돌리고, 아니면 건드리지 말고 보고의 `막힌 점`에 적으라고 한다. 두 번째에는 통과시키고 평가자와 리드가 본다.
 - worktree에서 일한 작업자는 지금처럼 자동 반려가 본다.
 
@@ -501,13 +501,13 @@ Codex와 Antigravity에서 팀을 강제할 수 있는지 2026-12-31에 macOS에
 - **잃은 보고 7번: 한 번 실행에 보고는 하나다.** Claude Code는 서브에이전트가 한 번 실행되는 동안 보고(`SubagentHandback`)를 하나만 전달하고 그 뒤의 것은 거절한다. 작업자가 두 번째를 보낸 까닭은 다음과 같다.
   - 보고한 뒤에 자기가 백그라운드로 돌린 명령이 끝나 다시 깨어났다. 전체 테스트가 도는 중에 먼저 보고하고, 끝난 뒤 결과를 고쳐 보낸 경우다.
   - 리드가 일하는 중인 작업자에게 다음 일을 보냈다. 두 일이 한 번의 실행에 묶여 두 번째 일의 보고가 거절됐다(I74, I77).
-- **늦어진 보고 39번: 우리 보고 검사가 돌려보냈다.** 작업자는 고쳐 다시 보냈으므로 잃지는 않았지만 시간과 토큰을 썼다. 그 가운데 29번은 `필드 없음`이었는데, 29번 모두 필드가 보고에 있었고 검사가 읽지 못했다. `parse_section`은 `- 검사:`와 같은 줄의 글만 읽어, 아래에 목록으로 적은 값을 빈 것으로 본다. `바꾼 파일`의 백틱 안에 적은 이름과 glob도 경로로 보아 범위 밖이라고 했다.
+- **늦어진 보고 39번: 우리 보고 검사가 돌려보냈다.** 작업자는 고쳐 다시 보냈으므로 잃지는 않았지만 시간과 토큰을 썼다. 그 가운데 29번은 `필드 없음`이었는데, 29번 모두 필드가 보고에 있었고 검사가 읽지 못했다. `parse_section`은 `- 검사:`와 같은 줄의 글만 읽어, 아래에 목록으로 적은 값을 빈 것으로 보았다. `바꾼 파일`의 백틱 안에 적은 이름과 glob도 경로로 보아 범위 밖이라고 했다.
 
 고치는 방법은 다음과 같다. 남겨 둔 보고를 읽는 새 명령은 두지 않는다. 까닭을 없애면 필요가 적고, 거절된 보고가 있으면 Claude Code의 끝남 알림이 그것을 알려 다시 달라고 할 수 있기 때문이다.
 
 1. **작업자와 평가자는 한 번 일하면 한 번 보고한다.** 역할 정의에 적는다: 백그라운드로 돌린 명령이 모두 끝난 뒤에 보고하고, 보고한 뒤에 깨어나면 다시 보고하지 않는다.
 2. **리드는 일하는 중인 작업자에게 다음 일을 보내지 않는다.** 끝났다는 알림을 받은 뒤에 보낸다. 고칠 점이나 범위의 변경처럼 지금 하는 일에 드는 것은 보내도 된다. 끝남 알림에 거절된 보고가 있다고 나오면 같은 보고를 다시 달라고 한다. `team-assign`과 `team-review` skill에 적는다.
-3. **보고 검사는 읽을 수 있는 것을 모두 읽는다.**
+3. **보고 검사는 읽을 수 있는 것을 모두 읽는다.** [parse_section](../../../src/projinit/report.py#parse_section)과 [check_worker_report](../../../src/projinit/report.py#check_worker_report)가 한다.
    - 필드의 값은 다음 필드나 제목 전까지 들여 쓴 줄을 모두 포함한다. 필드 이름과 값을 감싼 `**`는 뗀다.
    - `바꾼 파일`은 `/`가 들었거나 저장소에 실제로 있는 것만 경로로 본다. 폴더와 glob은 그 안에 바뀐 파일이 하나라도 있으면 맞다고 본다.
    - 경로를 하나도 읽지 못하면 돌려보낸다.

@@ -10,7 +10,6 @@ import contextlib
 import importlib
 import io
 import json
-import re
 import os
 import shutil
 import subprocess
@@ -30,10 +29,11 @@ from projinit.config import AGENTS, ConfigError, Project, load_project, report_c
 from projinit.help import run_command
 from projinit.lang import MessageTable, t, words
 from projinit.local_state import read_state, state_file, write_state
-from projinit.report import running_agents
 from projinit.reuse import content_key, content_state, forget, passed, remember
 from projinit.signals import check_fail_entries, report_signals, upgrade_fix_entries
 from projinit.system import shell_arguments
+from projinit.team_events import is_antigravity_subagent, patch_paths
+from projinit.team_state import running_agents
 
 # @doc: knowledge/semantic/design/Checkers.md#9-일괄-실행과-자동-실행
 # @doc: knowledge/semantic/design/Learning.md#122-이어-붙인-곳
@@ -56,7 +56,6 @@ _STOP_FILE = "stop.json"
 # @doc: knowledge/semantic/design/Learning.md#122-이어-붙인-곳
 FIX_HINTS: Mapping[str, str] = MessageTable(lambda: _fix_hints())
 _POST_EDIT_CHECKS = ("check_docs", "check_tasks")
-_PATCH_PATH_RE = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -284,7 +283,7 @@ def edited_paths(payload: object) -> list[str]:
         patch = "\n".join(str(part) for part in patch)
     if not isinstance(patch, str):
         return []
-    return [match.group(1).strip() for match in _PATCH_PATH_RE.finditer(patch)]
+    return patch_paths(patch)
 
 
 def failure_entries(results: list[CheckResult]) -> list[tuple[str, str, str]]:
@@ -495,14 +494,24 @@ def stop_hook_response(
     return HookResponse(2, stderr=f"{guide}\n\n{summarize(results, command)}")
 
 
-def _read_stop_input() -> tuple[str, bool]:
-    """Return the session ID and whether this is a repeated stop, from the Stop hook input of any agent."""
+def _read_stop_input() -> dict:
     try:
         payload = json.loads(sys.stdin.read() or "{}")
     except json.JSONDecodeError:
         payload = None
-    if not isinstance(payload, dict):
-        return "", False
+    return payload if isinstance(payload, dict) else {}
+
+
+def _team_at_work(project: Project, payload: dict) -> bool:
+    """Return whether team agents still edit the tree, so that the lead's stop is not the time to check it."""
+    if not project.config.team.enabled:
+        return False
+    # Antigravity runs Stop for its subagents too, where team-report answers, and tells the lead that some still run.
+    return is_antigravity_subagent(payload) or payload.get("fullyIdle") is False or bool(running_agents(project))
+
+
+def _stop_session(payload: dict) -> tuple[str, bool]:
+    """Return the session ID and whether this is a repeated stop, from the Stop hook input of any agent."""
     # Antigravity names them conversationId and continuationActive, and also gives the conversation in the environment.
     session_id = payload.get("session_id") or payload.get("conversationId") or os.environ.get("ANTIGRAVITY_CONVERSATION_ID", "")
     repeated = payload.get("stop_hook_active") or payload.get("continuationActive")
@@ -552,10 +561,13 @@ def main(argv: list[str] | None = None) -> int:
             print(response.stderr, file=sys.stderr)
         return response.exit_code
     if args.hook == "stop":
-        if adapter.supports_team and project.config.team.enabled and running_agents(project):
+        payload = _read_stop_input()
+        if adapter.supports_team and _team_at_work(project, payload):
             # Workers and the evaluator are editing the tree; the lead checks once they report.
+            if adapter.json_on_ok:
+                print("{}")
             return 0
-        session_id, stop_hook_active = _read_stop_input()
+        session_id, stop_hook_active = _stop_session(payload)
         results = run_all(project, reuse=project.config.reuse_passed)
         response = stop_hook_response(results, stop_hook_active, args.agent, run_command(project.config))
         if all(result.returncode == 0 for result in results):

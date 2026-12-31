@@ -1,0 +1,22 @@
+# 역할 정의에서 에이전트마다 다른 문장. 이름은 그 에이전트의 도구 이름이다.
+
+[claude]
+start = "일을 시작할 때 hook이 역할 이름과 쓰는 곳, 읽는 곳을 맥락에 넣는다."
+edit = ""
+shell = "Bash"
+web = "웹 검색(WebSearch)과 웹 페이지 읽기(WebFetch)를 쓸 수 있다."
+send = "끝낼 때 마지막 응답을 이 형식으로 끝낸다."
+
+[codex]
+start = "일을 시작할 때 hook이 역할 이름과 쓰는 곳, 읽는 곳을 맥락에 넣는다."
+edit = " 파일은 셸이 아니라 `apply_patch`로 쓴다. 그래야 hook이 범위 밖 쓰기를 그 자리에서 알려 준다."
+shell = "셸"
+web = "웹 검색 도구가 있으면 쓸 수 있다."
+send = "끝낼 때 마지막 응답을 이 형식으로 끝낸다."
+
+[antigravity]
+start = "hook이 첫 도구 결과의 아래에 역할 이름과 쓰는 곳, 읽는 곳, blackboard를 덧붙인다(`edit_file`과 `write_file`의 결과에는 붙지 않는다). 그래서 맨 먼저 `read_file`로 blackboard를 읽는다."
+edit = " 파일은 셸이 아니라 `edit_file`과 `write_file`로 쓴다. 그래야 hook이 범위 밖 쓰기를 그 자리에서 알려 준다."
+shell = "`run_command`"
+web = "웹 검색(`search_web`)을 쓸 수 있다."
+send = "끝낼 때 이 형식의 글을 `send_message`로 이 에이전트를 띄운 리드에게 보낸다. 리드에게 다른 메시지는 보내지 않는다. hook이 형식을 검사해 틀리면 보내지 않고 이유를 돌려주므로 고쳐 다시 보낸다. 보낸 뒤에는 곧바로 끝낸다."

@@ -352,9 +352,6 @@ def load_config(root: Path) -> Config:
     feedback = values.get("feedback", "off")
     if feedback not in FEEDBACK_MODES:
         raise ConfigError(t("모르는 개선 보고 모드: {feedback} ({feedback_modes} 중에서 고른다)", feedback=feedback, feedback_modes=', '.join(FEEDBACK_MODES)))
-    team = values.get("team")
-    if isinstance(team, TeamConfig) and team.enabled and "claude" not in values.get("agents", ("claude",)):
-        raise ConfigError(t("팀은 Claude Code에서만 쓴다: projinit.agents에 claude가 있어야 함"))
     lang.use(language)
     return Config(**values)
 

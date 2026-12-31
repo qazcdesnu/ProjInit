@@ -14,6 +14,7 @@ from projinit.config import load_project
 from projinit.init import init_project
 from projinit.init import main as init_main
 from projinit.run_checks import CheckResult
+from projinit.team import set_team_enabled
 from tests.support import RepoTestCase
 
 _HOOKS = ".agents/hooks.json"
@@ -106,6 +107,17 @@ class SharedSkillsTest(RepoTestCase):
         # Claude Code keeps its own call.
         claude = (self.root / "ko" / "claude-codex-antigravity" / ".claude/skills/start/SKILL.md").read_text(encoding="utf-8")
         self.assertIn("사용자가 /start로 부를 때만", claude)
+
+    def test_the_shared_team_skills_are_the_same_whichever_agent_is_on(self) -> None:
+        made = []
+        for agents in (("codex",), ("antigravity",), ("claude", "codex", "antigravity")):
+            root = self.root / "-".join(agents)
+            _quiet(init_project, root, None, agents, "ko")
+            _quiet(set_team_enabled, load_project(root), True)
+            made.append(self.skills(root))
+        self.assertIn("team-assign/SKILL.md", made[0])
+        self.assertEqual(made[1], made[0])
+        self.assertEqual(made[2], made[0])
 
     def test_adding_the_other_agent_later_leaves_the_shared_skills_alone(self) -> None:
         for first, then in (("codex", "antigravity"), ("antigravity", "codex")):

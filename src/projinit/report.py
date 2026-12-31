@@ -7,22 +7,34 @@ import json
 import os
 import posixpath
 import re
-import subprocess
-import sys
-import time
 from pathlib import Path
 
-from projinit.board import BOARD_DOC, parse_board, team_state_dir
-from projinit.config import ConfigError, Project, Role, load_project, role_of, slot_names
+from projinit.agents import get_adapter
+from projinit.board import BOARD_DOC, parse_board
+from projinit.config import Project, Role, load_project, role_of
 from projinit.guard import agent_worktree, locate
 from projinit.lang import t, words
 from projinit.signals import report_signals
 from projinit.tasks import CriterionResult, run_criteria
 from projinit.team import EVALUATOR, matches
+from projinit.team_events import TeamCall, hold_back, let_through, run_team_hook
+from projinit.team_state import (
+    REPORTED,
+    SENT_BACK,
+    add_note,
+    changed_files,
+    finish_working,
+    has_note,
+    is_member,
+    mark_working,
+    outside_changes,
+    running_agents as running_agents,
+    team_state_dir,
+)
 
-_FIELD_RE = re.compile(r"^\s*- ([^:]+):\s*(.*)$")
+_FIELD_RE = re.compile(r"^(\s*)[-*] ([^:]+):\s*(.*)$")
 _CODE_PATH_RE = re.compile(r"`([^`]+)`")
-_STALE_SECONDS = 3600
+_GLOB_RE = re.compile(r"[*?]+")
 # @doc: knowledge/semantic/design/Team.md#163-자동-반려
 AUTO_REJECT_LIMIT = 3
 
@@ -30,20 +42,54 @@ AUTO_REJECT_LIMIT = 3
 def parse_section(text: str, title: str) -> dict[str, str] | None:
     """Return the fields of the last section with this title, or None.
 
+    A value goes on over the indented lines below its field. Bold marks around a name or a value are dropped.
+
     @doc: knowledge/semantic/design/Checkers.md#22-보고와-평가-검사
+    @doc: knowledge/semantic/design/Team.md#19-보고가-리드에게-오지-않은-까닭-m28-t4
     """
     lines = text.splitlines()
     starts = [index for index, line in enumerate(lines) if line.strip() == f"## {title}"]
     if not starts:
         return None
-    fields: dict[str, str] = {}
+    fields: dict[str, list[str]] = {}
+    value: list[str] | None = None
+    level = None
     for line in lines[starts[-1] + 1 :]:
         if line.startswith("#"):
             break
+        if not line.strip():
+            continue
+        indent = len(line) - len(line.lstrip())
         match = _FIELD_RE.match(line)
-        if match:
-            fields[match.group(1).strip()] = match.group(2).strip()
-    return fields
+        if match and (level is None or indent <= level):
+            level = indent
+            name, first = _bold_name(match.group(2).strip(), match.group(3).strip())
+            value = fields[name] = [first] if first else []
+        elif value is not None and level is not None and indent > level:
+            value.append(line.strip())
+        else:
+            value = None
+    return {name: _plain("\n".join(found)) for name, found in fields.items()}
+
+
+def _bold_name(name: str, value: str) -> tuple[str, str]:
+    """Return a field's name and value without the bold marks around the name, wherever the colon stands."""
+    if not name.startswith("**"):
+        return name, value
+    name = name[2:]
+    if name.endswith("**"):
+        return name[:-2].strip(), value
+    return name.strip(), value.removeprefix("**").strip()
+
+
+def _plain(value: str) -> str:
+    """Return a value without its empty items, the list mark of a single item and the bold marks around the whole of it."""
+    value = "\n".join(line for line in value.split("\n") if line.strip("-* "))
+    if "\n" not in value and value.startswith(("- ", "* ")):
+        value = value[2:].strip()
+    if len(value) > 4 and value.startswith("**") and value.endswith("**") and "**" not in value[2:-2]:
+        value = value[2:-2].strip()
+    return value
 
 
 def _missing(fields: dict[str, str], names: tuple[str, ...]) -> list[str]:
@@ -76,16 +122,61 @@ def check_worker_report(project: Project, role: Role, text: str, worktree: Path 
         problems.append(t("blackboard에 {work} → {name}로 맡긴 일이 없음", work=work, name=role.name))
     changed_text = fields.get(table.field_changed, "")
     if changed_text and changed_text != table.none:
-        changed = _changed_files(worktree or project.root)
-        for path in _CODE_PATH_RE.findall(changed_text) or [part.strip() for part in changed_text.split(",")]:
-            path = report_path(project, path, worktree)
-            if not matches(path, role.paths):
-                problems.append(t("바꾼 파일이 범위 밖: {path}", path=path))
-            elif changed is not None and path not in changed:
-                problems.append(t("바꾼 파일이 git에서 바뀌지 않음: {path}", path=path))
+        problems += _changed_file_problems(project, role, changed_text, worktree)
     if result == table.done and fields.get(table.field_checks, "") in ("", table.none):
         problems.append(t("{result}가 {done}면 {checks}에 실행한 명령과 결과를 적어야 함", result=table.field_result, done=table.done, checks=table.field_checks))
     return problems
+
+
+def _changed_file_problems(project: Project, role: Role, text: str, worktree: Path | None) -> list[str]:
+    root = worktree or project.root
+    changed = changed_files(root)
+    paths = _reported_paths(project, text, worktree, changed or set())
+    if not paths:
+        return [
+            t("{field}에서 경로를 읽지 못함: 프로젝트 루트 기준 경로를 백틱 안에 적는다. 바꾼 파일이 없으면 '{none}'", field=words().field_changed, none=words().none)
+        ]
+    problems = []
+    for path in paths:
+        files = _files_under(path, changed or set())
+        # What a folder or a glob would hold tells its scope when nothing inside it changed.
+        example = _GLOB_RE.sub("x", path) if _GLOB_RE.search(path) else f"{path}/x" if (root / path).is_dir() else path
+        if not any(matches(file, role.paths) for file in files or [example]):
+            problems.append(t("바꾼 파일이 범위 밖: {path}", path=path))
+        elif changed is not None and not files:
+            problems.append(t("바꾼 파일이 git에서 바뀌지 않음: {path}", path=path))
+    return problems
+
+
+def _files_under(path: str, changed: set[str]) -> list[str]:
+    """Return the changed files a reported path stands for: the file itself, those in the folder, or those the glob matches."""
+    if path in changed:
+        return [path]
+    if _GLOB_RE.search(path):
+        return [file for file in changed if matches(file, (path,))]
+    return [file for file in changed if path == "." or file.startswith(f"{path}/")]
+
+
+def _reported_paths(project: Project, text: str, worktree: Path | None, changed: set[str]) -> list[str]:
+    """Return the paths of a changed-files value, leaving out names that only look like one (a symbol, a file's bare name)."""
+    root = worktree or project.root
+
+    def read(raw: str) -> str | None:
+        if not raw.strip():
+            return None
+        path = report_path(project, raw, worktree)
+        try:
+            return path if "/" in raw or path in changed or (root / path).exists() else None
+        except OSError:
+            return None
+
+    found = [path for raw in _CODE_PATH_RE.findall(text) if (path := read(raw))]
+    if not found:
+        for part in re.split(r"[,\n]", text.replace("`", "")):
+            part = re.sub(r"^[-*] ", "", part.strip())
+            whole = read(part) if not re.search(r"\s", part) or (root / part).is_file() or part in changed else None
+            found += [whole] if whole else [path for word in part.split() if (path := read(word.strip("():;")))]
+    return list(dict.fromkeys(found))
 
 
 def report_path(project: Project, raw: str, worktree: Path | None = None) -> str:
@@ -109,23 +200,6 @@ def report_path(project: Project, raw: str, worktree: Path | None = None) -> str
     return posixpath.normpath(inner) if inner else text
 
 
-def _changed_files(root: Path) -> set[str] | None:
-    listed = subprocess.run(
-        ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
-        capture_output=True,
-        encoding="utf-8",
-    )
-    if listed.returncode != 0:
-        return None
-    changed = set()
-    for line in listed.stdout.splitlines():
-        path = line[3:]
-        if " -> " in path:
-            path = path.split(" -> ", 1)[1]
-        changed.add(path.strip().strip('"'))
-    return changed
-
-
 def auto_reject(project: Project, role: Role, fields: dict[str, str], worktree: Path | None = None) -> str | None:
     """Return why a finished worker goes back without the lead, or None; count the times per role and work item.
 
@@ -144,7 +218,7 @@ def auto_reject(project: Project, role: Role, fields: dict[str, str], worktree: 
     failures = [result.describe() for result in failed]
     signals = [("auto-reject", f"{role.name}: {result.command}", result.describe().splitlines()[0]) for result in failed]
     if worktree is not None:
-        changed = _changed_files(worktree) or set()
+        changed = changed_files(worktree) or set()
         outside = [t("역할 범위 밖 파일이 worktree에서 바뀜: {path}", path=path) for path in sorted(changed) if not matches(path, role.paths)]
         failures += outside
         signals += [("auto-reject", t("{name}: 역할 범위 밖 파일", name=role.name), outside[0])] if outside else []
@@ -217,7 +291,8 @@ def check_evaluation(project: Project, text: str) -> list[str]:
     if worker and worker not in {role.name for role in project.config.team.roles}:
         problems.append(t("{field}가 설정의 역할이 아님: {worker}", field=table.field_worker, worker=worker))
     if verdict == table.verdict_reject:
-        criteria = [part.strip() for part in fields.get(table.field_reject_reason, "").split(",") if part.strip()]
+        parts = re.split(r"[,\n]", fields.get(table.field_reject_reason, ""))
+        criteria = [criterion for part in parts if (criterion := part.strip("-* "))]
         if not criteria or any(criterion not in table.reject_criteria for criterion in criteria):
             problems.append(t("{reject}면 {field}을 {criteria} 가운데서 적어야 함", reject=table.verdict_reject, field=table.field_reject_reason, criteria=", ".join(table.reject_criteria)))
         if fields.get(table.field_to_fix, "") in ("", table.none):
@@ -255,65 +330,92 @@ def last_message(event: dict) -> str:
     return last
 
 
-def _running_dir(project: Project) -> Path:
-    return team_state_dir(project) / "running"
+def _send_back_reason(project: Project, event: dict, text: str, sent_back: bool) -> tuple[str | None, bool]:
+    """Return why the answer of a finishing agent goes back, or None, and whether that is for its form.
 
-
-def _marker(project: Project, agent_id: str) -> Path:
-    return _running_dir(project) / re.sub(r"[^A-Za-z0-9_.-]", "_", agent_id)
-
-
-def running_agents(project: Project) -> list[str]:
-    """Return the IDs of the team agents at work.
-
-    @doc: knowledge/semantic/design/Checkers.md#22-보고와-평가-검사
+    Its form, and files changed outside the scope, send an answer back only once; the done criteria count their own times.
     """
-    folder = _running_dir(project)
-    if not folder.is_dir():
-        return []
-    now = time.time()
-    return sorted(path.name for path in folder.iterdir() if path.is_file() and now - path.stat().st_mtime < _STALE_SECONDS)
-
-
-def team_report_main(argv: list[str] | None = None) -> int:
-    """Run the team-report hook on the JSON from stdin; return 2 to send the agent back.
-
-    @doc: knowledge/semantic/design/Checkers.md#22-보고와-평가-검사
-    @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
-    @doc: knowledge/semantic/design/Team.md#163-자동-반려
-    """
-    try:
-        event = json.loads(sys.stdin.read() or "{}")
-        project = load_project(Path(argv[0] if argv else event.get("cwd") or "."))
-    except (ConfigError, OSError, ValueError):
-        return 0
-    team = project.config.team
-    agent_type = event.get("agent_type") or ""
-    agent_id = event.get("agent_id") or ""
-    if not team.enabled or not agent_id or (agent_type not in slot_names(team) and agent_type != EVALUATOR):
-        return 0
-    marker = _marker(project, agent_id)
-    if event.get("hook_event_name") == "SubagentStart":
-        marker.parent.mkdir(parents=True, exist_ok=True)
-        marker.write_text(agent_type + "\n", encoding="utf-8", newline="\n")
-        return 0
-    text = last_message(event)
-    role = role_of(team, agent_type)
+    agent_type = event["agent_type"]
+    role = role_of(project.config.team, agent_type)
     worktree = agent_worktree(project, event) if role else None
+    table = words()
+    fields = (parse_section(text, table.section_report) or {}) if role else {}
     if agent_type == EVALUATOR:
         problems = check_evaluation(project, text)
     else:
         problems = check_worker_report(project, role, text, worktree) if role else []
-    who = f"{role.name}({agent_type})" if role else agent_type
-    if problems and not event.get("stop_hook_active"):
-        print(t("team-report: {who}의 마지막 응답을 고쳐 다시 끝낸다.", who=who), file=sys.stderr)
-        for problem in problems:
-            print(f"- {problem}", file=sys.stderr)
-        return 2
+    if not sent_back:
+        outside = []
+        if role and worktree is None and fields.get(table.field_result) != table.blocked:
+            outside = outside_changes(project, event["agent_id"], role)
+        found = problems + (
+            [
+                t("맡은 범위 밖에서 바뀐 파일: {paths}. 직접 바꾼 것이면 직접 바꾼 부분만 되돌린다. 아니면 건드리지 말고 '{field}'에 적는다", paths=", ".join(outside), field=table.field_blockers)
+            ]
+            if outside
+            else []
+        )
+        if found:
+            who = f"{role.name}({agent_type})" if role else agent_type
+            head = t("team-report: {who}의 마지막 응답을 고쳐 다시 끝낸다.", who=who)
+            return "\n".join([head, *(f"- {problem}" for problem in found)]), True
     if role and not problems:
-        reason = auto_reject(project, role, parse_section(text, words().section_report) or {}, worktree)
-        if reason:
-            print(reason, file=sys.stderr)
-            return 2
-    marker.unlink(missing_ok=True)
-    return 0
+        return auto_reject(project, role, fields, worktree), False
+    return None, False
+
+
+def _judge_report(call: TeamCall) -> int:
+    event, name = call.event, call.event.get("hook_event_name")
+    project = load_project(call.root)
+    if not is_member(project, event):
+        return let_through(call.agent, name)
+    if name == "SubagentStart":
+        mark_working(project, event, restart=True)
+        return let_through(call.agent, name)
+    if get_adapter(call.agent).json_only_protocol:
+        return _judge_message(project, call) if name == "PreToolUse" else _judge_stop(project, call)
+    reason, _ = _send_back_reason(project, event, last_message(event), bool(event.get("stop_hook_active")))
+    if reason:
+        return hold_back(call.agent, name, reason)
+    finish_working(project, event["agent_id"])
+    return let_through(call.agent, name)
+
+
+def _judge_message(project: Project, call: TeamCall) -> int:
+    """Check the message an Antigravity agent sends its lead: the report arrives there before the agent stops."""
+    tool = call.payload.get("toolCall")
+    args = tool.get("args") if isinstance(tool, dict) and tool.get("name") == "send_message" else None
+    if not isinstance(args, dict) or args.get("Recipient") != call.payload.get("rootConversationId"):
+        return let_through(call.agent)
+    agent_id = call.event["agent_id"]
+    mark_working(project, call.event)
+    reason, for_form = _send_back_reason(project, call.event, str(args.get("Message") or ""), has_note(project, agent_id, SENT_BACK))
+    if reason:
+        if for_form:
+            add_note(project, agent_id, SENT_BACK)
+        return hold_back(call.agent, "PreToolUse", reason)
+    add_note(project, agent_id, REPORTED)
+    return let_through(call.agent)
+
+
+def _judge_stop(project: Project, call: TeamCall) -> int:
+    """Let an Antigravity agent stop once its report is with the lead; ask for the report once when it is not."""
+    agent_id = call.event["agent_id"]
+    if not has_note(project, agent_id, REPORTED):
+        if call.payload.get("fullyIdle") is False:
+            return let_through(call.agent)  # its own background work goes on, so it wakes up again and reports then
+        if not call.event.get("stop_hook_active"):
+            return hold_back(call.agent, "Stop", t("team-report: 리드가 아직 보고를 받지 못했다. 역할 정의의 형식으로 `send_message`로 리드에게 보낸 뒤 끝낸다."))
+    finish_working(project, agent_id)
+    return let_through(call.agent)
+
+
+def team_report_main(argv: list[str] | None = None) -> int:
+    """Run the team-report hook on the JSON from stdin; send the agent back in its own form when its report has problems.
+
+    @doc: knowledge/semantic/design/Checkers.md#22-보고와-평가-검사
+    @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
+    @doc: knowledge/semantic/design/Team.md#163-자동-반려
+    @doc: knowledge/semantic/design/Team.md#183-구현-m28-t7
+    """
+    return run_team_hook(argv, _judge_report)

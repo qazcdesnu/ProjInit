@@ -248,12 +248,17 @@ def main(argv: list[str] | None = None) -> int:
         return report_config_error(error)
     team = project.config.team
     if args.command in ("on", "off"):
+        from projinit.init import codex_approval_notes, codex_commands
+
+        before = codex_commands(root)
         try:
             changed = set_team_enabled(project, args.command == "on")
         except ConfigError as error:
             return report_config_error(error)
         for relative in changed:
             print(t("다시 씀: {relative}", relative=relative))
+        for note in codex_approval_notes(root, before):
+            print(note)
         project = load_project(root)
     if args.command == "set":
         changes = {

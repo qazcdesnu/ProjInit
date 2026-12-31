@@ -57,9 +57,7 @@ class TeamSettingsTest(RepoTestCase):
                 self.config_with(text)
             self.assertEqual(str(caught.exception), message)
         self.write("projinit.toml", '[projinit]\nagents = ["codex"]\n\n[team]\nenabled = true\n')
-        with self.assertRaises(ConfigError) as caught:
-            load_config(self.root)
-        self.assertEqual(str(caught.exception), "팀은 Claude Code에서만 쓴다: projinit.agents에 claude가 있어야 함")
+        self.assertTrue(load_config(self.root).team.enabled)
 
     def test_globs_and_default_scopes(self) -> None:
         self.assertTrue(matches("src/api/a.py", ("src/api/**",)))
@@ -223,8 +221,9 @@ class TeamSwitchTest(RepoTestCase):
         other = self.root / "codex-only"
         other.mkdir()
         with redirect_stdout(io.StringIO()) as printed:
-            self.assertEqual(init_main(["--root", str(other), "--agent", "codex", "--team"]), 1)
-        self.assertIn("팀은 Claude Code에서만 쓴다", printed.getvalue())
+            self.assertEqual(init_main(["--root", str(other), "--agent", "codex", "--team"]), 0)
+        self.assertIn("만듦: .codex/agents/evaluator.toml", printed.getvalue())
+        self.assertFalse((other / ".claude").exists())
 
 
 class TeamSpecSyncTest(RepoTestCase):

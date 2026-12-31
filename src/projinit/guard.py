@@ -3,17 +3,17 @@
 @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
 """
 
-import json
 import re
 import subprocess
-import sys
 from pathlib import Path
 
-from projinit.board import team_state_dir
+from projinit.agents import get_adapter
 from projinit.config import ConfigError, Project, load_project, role_of, slot_names
 from projinit.git_writes import find_git_write
 from projinit.team import EVALUATOR, lead_paths, matches, shared_read
 from projinit.lang import t, words
+from projinit.team_events import TeamCall, hold_back, let_through, run_team_hook
+from projinit.team_state import mark_working, team_state_dir
 
 _READ_TOOLS = ("Read", "Grep", "Glob")
 _WRITE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
@@ -34,7 +34,13 @@ def guard(project: Project, event: dict) -> str | None:
     tool_input = event.get("tool_input") or {}
     agent_type = event.get("agent_type")
     has_agent = "agent_id" in event or "agent_type" in event
+    if isinstance(tool_input.get("file_paths"), list):
+        # One patch may write several files; any of them outside the scope blocks it all.
+        targets = [{"file_path": path} for path in tool_input["file_paths"]] or ([{}] if has_agent else [])
+        return next((reason for target in targets if (reason := guard(project, {**event, "tool_input": target}))), None)
     if has_agent and not agent_type:
+        if event.get("unnamed") and tool in _WRITE_TOOLS:
+            return t("어느 작업자인지 알 수 없는 서브에이전트는 쓰지 않는다. 리드에게 막힘으로 보고한다.")
         return None
     is_slot = agent_type in slot_names(team)
     if is_slot and team.isolation == "worktree":
@@ -213,18 +219,26 @@ def _readable(relative: str, globs: tuple[str, ...]) -> bool:
     return any(matches(folder + "x", (glob,)) for glob in globs if "**" in glob)
 
 
+def _judge_tool(call: TeamCall) -> int:
+    name = call.event.get("hook_event_name")
+    try:
+        project = load_project(call.root)
+        reason = guard(project, call.event)
+        # Before the tool runs, so that what it writes counts as written by this worker.
+        mark_working(project, call.event)
+    except ConfigError:
+        raise
+    except Exception as error:  # noqa: BLE001 - an agent that ignores a failed hook must not write unjudged
+        if not get_adapter(call.agent).json_only_protocol or "agent_id" not in call.event or call.event.get("tool_name") not in _WRITE_TOOLS:
+            raise
+        reason = t("범위를 판정하지 못해 쓰지 못하게 한다: {error}. 막힘으로 보고한다.", error=error)
+    return hold_back(call.agent, name, f"team-guard: {reason}") if reason else let_through(call.agent, name)
+
+
 def team_guard_main(argv: list[str] | None = None) -> int:
-    """Run the team-guard hook on the JSON from stdin; return 2 to block.
+    """Run the team-guard hook on the JSON from stdin; block in the agent's own form.
 
     @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
+    @doc: knowledge/semantic/design/Team.md#183-구현-m28-t7
     """
-    try:
-        event = json.loads(sys.stdin.read() or "{}")
-        root = Path(argv[0] if argv else event.get("cwd") or ".")
-        reason = guard(load_project(root), event)
-    except (ConfigError, OSError, ValueError):
-        return 0
-    if reason:
-        print(f"team-guard: {reason}", file=sys.stderr)
-        return 2
-    return 0
+    return run_team_hook(argv, _judge_tool)

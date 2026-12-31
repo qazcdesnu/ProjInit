@@ -1,0 +1,22 @@
+# Sentences of the role definitions that differ between agents. The names are the tool names of that agent.
+
+[claude]
+start = "When work starts, a hook puts the role name and where it writes and reads into the context."
+edit = ""
+shell = "Bash"
+web = "You may use web search (WebSearch) and reading web pages (WebFetch)."
+send = "When you finish, end your last answer in this format."
+
+[codex]
+start = "When work starts, a hook puts the role name and where it writes and reads into the context."
+edit = " Write files with `apply_patch`, not with the shell, so that a hook can tell you at once about a write outside the scope."
+shell = "the shell"
+web = "You may use web search if you have a tool for it."
+send = "When you finish, end your last answer in this format."
+
+[antigravity]
+start = "A hook adds the role name, where it writes and reads, and the blackboard below your first tool result (not below a result of `edit_file` or `write_file`). So first of all read the blackboard with `read_file`."
+edit = " Write files with `edit_file` and `write_file`, not with the shell, so that a hook can tell you at once about a write outside the scope."
+shell = "`run_command`"
+web = "You may use web search (`search_web`)."
+send = "When you finish, send a text in this format with `send_message` to the lead who started you. Send the lead no other message. A hook checks the format; if it is wrong, the message is not sent and you get the reason back, so fix it and send it again. End right after it is sent."

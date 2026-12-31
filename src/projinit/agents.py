@@ -16,6 +16,22 @@ class _HookSpecLike(Protocol):
     status: str
 
 
+@dataclass(frozen=True)
+class TeamHook:
+    """One team hook of an agent: its event in the agent's names, the subcommand, its tools and its time limit.
+
+    @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
+    """
+
+    event: str
+    name: str
+    matcher: str | None = None
+    timeout: int = 60
+
+
+# @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
+TEAM_REPORT_TIMEOUT = 1800
+
 _GIT_ROOT = 'cd "$(git rev-parse --show-toplevel)"'
 _BASE_SKILLS = ("start", "workflow", "review", "facts", "events", "recall", "feedback", "guide")
 _TEAM_SKILLS = ("start", "workflow", "review", "facts", "events", "recall", "team-setup", "feedback", "guide")
@@ -47,6 +63,10 @@ class AgentAdapter:
     supports_team: bool
     # The agent asks the user to approve a hook again whenever its command changes.
     hook_version_from_settings: bool = False
+    # The path of a role definition, with {name} for the slot or the evaluator.
+    team_agent_file: str = ""
+    team_hooks: tuple[TeamHook, ...] = ()
+    team_hook_argument: str = ""
 
     def matcher_for(self, event: str) -> str | None:
         """Return the tool matcher for a canonical hook event, or None."""
@@ -87,6 +107,19 @@ class AgentAdapter:
                 group = {"matcher": matcher, **group}
             hooks.setdefault(events[spec.event], []).append(group)
         return hooks
+
+    def team_hook_group(self, hook: TeamHook, command: str, version_free: str | None = None) -> dict[str, object]:
+        """Return the hook table entry of one team hook, from the version-free command if given."""
+
+        def line(run: str) -> str:
+            return f"{self.hook_root} && {run} {hook.name} {self.team_hook_argument or f'--agent {self.name}'}"
+
+        entry: dict[str, object] = {"type": "command", "command": line(command) if version_free is None else f"sh -c '{line(version_free)}'", "timeout": hook.timeout}
+        if version_free is not None:
+            entry["commandWindows"] = line(command)
+        if hook.matcher is not None:
+            return {"matcher": hook.matcher, "hooks": [entry]}
+        return entry if self.hook_flat_unmatched else {"hooks": [entry]}
 
     def wrap_hooks(self, hooks: dict[str, list[dict[str, object]]]) -> dict[str, object]:
         """Wrap a hook table under this agent's top-level JSON key."""
@@ -150,6 +183,16 @@ ADAPTERS: dict[str, AgentAdapter] = {
         json_only_protocol=False,
         env_vars=("CLAUDECODE",),
         supports_team=True,
+        team_agent_file=".claude/agents/{name}.md",
+        team_hooks=(
+            TeamHook("PreToolUse", "team-guard", "Read|Grep|Glob|Edit|Write|MultiEdit|NotebookEdit|Bash"),
+            TeamHook("PostToolUse", "team-board", "*"),
+            TeamHook("SubagentStart", "team-board"),
+            TeamHook("SubagentStart", "team-report"),
+            # The report hook runs the task's done criteria; a hook that times out lets the worker through unchecked.
+            TeamHook("SubagentStop", "team-report", timeout=TEAM_REPORT_TIMEOUT),
+        ),
+        team_hook_argument='"$CLAUDE_PROJECT_DIR"',
     ),
     "codex": AgentAdapter(
         name="codex",
@@ -168,8 +211,16 @@ ADAPTERS: dict[str, AgentAdapter] = {
         json_on_ok=True,
         json_only_protocol=False,
         env_vars=("CODEX_THREAD_ID",),
-        supports_team=False,
+        supports_team=True,
         hook_version_from_settings=True,
+        team_agent_file=".codex/agents/{name}.toml",
+        team_hooks=(
+            TeamHook("PreToolUse", "team-guard", "apply_patch|Bash"),
+            TeamHook("PostToolUse", "team-board", "*"),
+            TeamHook("SubagentStart", "team-board"),
+            TeamHook("SubagentStart", "team-report"),
+            TeamHook("SubagentStop", "team-report", timeout=TEAM_REPORT_TIMEOUT),
+        ),
     ),
     "antigravity": AgentAdapter(
         name="antigravity",
@@ -188,7 +239,15 @@ ADAPTERS: dict[str, AgentAdapter] = {
         json_on_ok=True,
         json_only_protocol=True,
         env_vars=("ANTIGRAVITY_AGENT", "ANTIGRAVITY_CONVERSATION_ID"),
-        supports_team=False,
+        supports_team=True,
+        team_agent_file=".agents/agents/{name}.md",
+        team_hooks=(
+            TeamHook("PreToolUse", "team-guard", "edit_file|write_file|run_command"),
+            # A worker's report is a message to the lead, there before the worker stops.
+            TeamHook("PreToolUse", "team-report", "send_message", TEAM_REPORT_TIMEOUT),
+            TeamHook("PostToolUse", "team-board", "*"),
+            TeamHook("Stop", "team-report"),
+        ),
     ),
 }
 

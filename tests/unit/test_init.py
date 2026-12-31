@@ -131,12 +131,9 @@ class InitTest(RepoTestCase):
                         self.assertIn(" /hooks", text)
                         self.assertIn("Trust all and continue", text)
 
-    def test_refresh_common_with_agents_refuses_a_dry_run_and_a_team_without_claude(self) -> None:
+    def test_refresh_common_with_agents_refuses_a_dry_run(self) -> None:
         self.run_main("--team")
         before = self.root.joinpath("projinit.toml").read_text(encoding="utf-8")
-        code, output = self.run_main("--refresh-common", "--agent", "codex")
-        self.assertEqual(code, 1)
-        self.assertIn("팀은 Claude Code에서만 쓴다", output)
         code, output = self.run_main("--refresh-common", "--dry-run", "--agent", "codex")
         self.assertEqual(code, 1)
         self.assertIn("--dry-run과 함께 쓰지 않는다", output)
@@ -157,6 +154,7 @@ class InitTest(RepoTestCase):
                 ".agents/skills/facts/SKILL.md",
                 ".agents/skills/events/SKILL.md",
                 ".agents/skills/recall/SKILL.md",
+                ".agents/skills/team-setup/SKILL.md",
                 ".agents/skills/feedback/SKILL.md",
                 ".agents/skills/guide/SKILL.md",
             ],

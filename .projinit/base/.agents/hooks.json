@@ -17,6 +17,16 @@
             "timeout": 60
           }
         ]
+      },
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$(git rev-parse --show-toplevel)\" && uv run projinit team-board --agent antigravity",
+            "timeout": 60
+          }
+        ]
       }
     ],
     "Stop": [
@@ -24,6 +34,33 @@
         "type": "command",
         "command": "cd \"$(git rev-parse --show-toplevel)\" && uv run projinit check --hook stop --agent antigravity",
         "timeout": 180
+      },
+      {
+        "type": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && uv run projinit team-report --agent antigravity",
+        "timeout": 60
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "edit_file|write_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$(git rev-parse --show-toplevel)\" && uv run projinit team-guard --agent antigravity",
+            "timeout": 60
+          }
+        ]
+      },
+      {
+        "matcher": "send_message",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$(git rev-parse --show-toplevel)\" && uv run projinit team-report --agent antigravity",
+            "timeout": 1800
+          }
+        ]
       }
     ]
   }

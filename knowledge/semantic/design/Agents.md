@@ -92,7 +92,7 @@
 - 켠 에이전트마다 위치에 만든다: Claude는 `.claude/skills/<이름>/SKILL.md`, Codex는 `.agents/skills/<이름>/SKILL.md`. 본문은 같고, 에이전트 전용 설정만 다르다.
   - Claude Code: 명시 호출만 쓸 skill은 frontmatter에 `disable-model-invocation: true`를 더한다.
   - Codex: 같은 skill에 `agents/openai.yaml`(`policy.allow_implicit_invocation: false`)을 둔다.
-- Claude의 사용자 명령 `/start`, `/workflow`, `/review`(`.claude/commands/`)도 skill로 옮긴다. Claude Code에서 skill은 `/<이름>`으로 부를 수 있으므로 사용자가 부르는 방법은 같다. 그래서 두 에이전트의 skill 목록이 같아진다(팀 skill은 Claude만, [7절](#7-작업-범위)과 팀 설계). 옛 명령 파일은 관리 파일에서 빠지므로 갱신이 지운다(고쳤으면 질문).
+- Claude의 사용자 명령 `/start`, `/workflow`, `/review`(`.claude/commands/`)도 skill로 옮긴다. Claude Code에서 skill은 `/<이름>`으로 부를 수 있으므로 사용자가 부르는 방법은 같다. 그래서 두 에이전트의 skill 목록이 같아진다(팀 skill도 v1.2.2부터 같다, [팀 운영 설계 18.3절](Team.md#183-구현-m28-t7)). 옛 명령 파일은 관리 파일에서 빠지므로 갱신이 지운다(고쳤으면 질문).
 - 템플릿 일치 검사의 skill 검사에 표준의 필수 규칙을 넣는다: 이름 형식과 길이, 폴더 이름과 같음, 설명이 있고 1024자 이하. `skills-ref`에 기대지 않고 명세를 직접 검사한다. 표준에 없는 필드는 막지 않는다. Claude Code 전용 필드(`disable-model-invocation` 등)를 쓰는 프로젝트 skill이 많고, 표준은 그런 필드를 금지하지 않기 때문이다.
 - 원본의 설명과 본문에서 부르는 방법은 `{{call}}`로 쓰고, Claude 위치에서는 `/`, Codex 위치에서는 `$`로 채운다.
 
@@ -124,7 +124,7 @@ sh -c 'cd "$(git rev-parse --show-toplevel)" && v=$(LC_ALL=C sed -n "/^\[projini
 - **셸:** Codex는 hook을 사용자의 `$SHELL -lc`로 돌린다. fish처럼 문법이 다른 셸에서도 돌게 전체를 `sh -c`의 작은따옴표 안에 둔다. 그래서 안에는 작은따옴표를 쓰지 않는다.
 - **Windows:** `sed`가 있다고 볼 수 없어 `commandWindows`에 버전을 적은 옛 모양의 명령을 둔다. Windows에서는 지금처럼 버전을 올릴 때마다 승인한다. 이 칸이 바뀌어도 macOS와 Linux의 해시는 바뀌지 않는다.
 - **버전을 적는 경우:** 설정에 실행 명령(`projinit.command`)이 있거나 버전이 `숫자.숫자.숫자` 꼴이 아니면 지금처럼 `command` 하나에 그대로 적는다.
-- `init`, `init --refresh-common`, `upgrade`는 이 컴퓨터에서 쓰는 Codex 명령이 바뀌었을 때만 `/hooks`에서 승인하라고 알린다([codex_commands](../../../src/projinit/init.py#codex_commands), [codex_approval_notes](../../../src/projinit/init.py#codex_approval_notes)). 안내는 `Hooks need review` 화면에서 고를 것, 지나쳤을 때의 `/hooks`와 `t`, 승인하지 않으면 돌지 않는다는 것을 담는다. 1.2.0으로 올릴 때는 명령의 모양이 바뀌므로 한 번 더 승인해야 한다.
+- `init`, `init --refresh-common`, `upgrade`, `team on`, `team off`는 이 컴퓨터에서 쓰는 Codex 명령이 바뀌었을 때만 `/hooks`에서 승인하라고 알린다([codex_commands](../../../src/projinit/init.py#codex_commands), [codex_approval_notes](../../../src/projinit/init.py#codex_approval_notes)). 안내는 `Hooks need review` 화면에서 고를 것, 지나쳤을 때의 `/hooks`와 `t`, 승인하지 않으면 돌지 않는다는 것을 담는다. 1.2.0으로 올릴 때는 명령의 모양이 바뀌므로 한 번 더 승인해야 한다.
 - 확인(Codex 0.175.0, macOS, `codex app-server`의 `hooks/list`): 옛 명령은 1.1.0과 1.2.0의 해시가 달랐고, 새 명령은 설정의 버전과 `commandWindows`를 바꿔도 해시가 같았다.
 
 ### 8.4 플러그인
@@ -211,7 +211,8 @@ hook마다 출력은 다음과 같다.
   - 파일과 skill: `hook_file`, `skill_dir`, `skill_call`, `uses_shared_skills`, `extra_files`
   - hook 생성과 해석: `hook_root`, `post_edit_matcher`, `hook_top_key`, `hook_flat_unmatched`, `hook_supports_status`, `hook_agent_arg_events`
   - 실행 프로토콜: `json_on_ok`, `json_only_protocol`
-  - 메서드: `matcher_for`(이벤트별 matcher), `hook_command`(루트 이동과 `--agent` 인자를 붙인 명령 한 줄), `build_hooks`(정규 hook 목록에서 에이전트별 hook 표 생성), `wrap_hooks`(`hook_top_key`로 최상위 JSON 감싸기), `extract_hook_commands`(hook JSON에서 이벤트별 명령 목록 추출), `common_files`(그 에이전트의 공통 파일 목록).
+  - 팀: `team_agent_file`(역할 정의의 경로), `team_hooks`([팀 hook](Checkers.md#23-팀-켜고-끄기) 목록), `team_hook_argument`(팀 hook 명령의 끝, 비면 `--agent <이름>`)
+  - 메서드: `matcher_for`(이벤트별 matcher), `hook_command`(루트 이동과 `--agent` 인자를 붙인 명령 한 줄), `build_hooks`(정규 hook 목록에서 에이전트별 hook 표 생성), `wrap_hooks`(`hook_top_key`로 최상위 JSON 감싸기), `team_hook_group`(팀 hook 하나의 설정 항목), `extract_hook_commands`(hook JSON에서 이벤트별 명령 목록 추출), `common_files`(그 에이전트의 공통 파일 목록).
 - [ADAPTERS](../../../src/projinit/agents.py#ADAPTERS): `claude`, `codex`, `antigravity` 순서로 등록한 레지스트리다(`config.AGENTS`와 같은 순서). 조회는 [get_adapter](../../../src/projinit/agents.py#get_adapter)가 한다.
 - 공통 파생 함수: [adapter_files](../../../src/projinit/agents.py#adapter_files)(에이전트별 공통 파일 목록), [hook_files](../../../src/projinit/agents.py#hook_files)(hook 파일 경로 → 에이전트 이름), [skill_dirs](../../../src/projinit/agents.py#skill_dirs)(중복을 뺀 skill 폴더 → 기본 호출 접두사).
 - 기존 모듈은 공개 이름과 출력 형식을 그대로 유지하면서 위 레지스트리에서 표와 분기를 유도한다.
@@ -220,5 +221,5 @@ hook마다 출력은 다음과 같다.
   - `check_rules.py`: `CHECK_CONFIG_GLOBS`의 hook 파일과 `_RULE_FOLDERS`의 skill 폴더를 `hook_files()`, `skill_dirs()`에서 유도한다.
   - `check_template.py`: skill 폴더 목록과 공유 skill 짝 검사를 `ADAPTERS`와 `skill_dirs()`에서 유도한다.
   - `agent_env.py`: `AGENT_ENV`(Claude Code는 상속 가능성이 높아 마지막)와 `AGENT_NAMES`를 `ADAPTERS`에서 유도한다.
-  - `run_checks.py`, `session_context.py`, `init.py`: JSON 전용 프로토콜(`json_only_protocol`), 통과 시 JSON 출력(`json_on_ok`), 팀 지원 여부(`supports_team`)를 어댑터 속성으로 판별한다.
+  - `run_checks.py`, `session_context.py`, `init.py`: JSON 전용 프로토콜(`json_only_protocol`), 통과 시 JSON 출력(`json_on_ok`), 팀 지원 여부(`supports_team`, v1.2.2부터 셋 모두 참)를 어댑터 속성으로 판별한다. `apply_patch` 글의 경로는 [patch_paths](../../../src/projinit/team_events.py#patch_paths)가 뽑는다([8.3절](#83-hook-정규-이벤트-하나-어댑터-둘)).
 - 단위 테스트는 [tests/unit/test_agents.py](../../../tests/unit/test_agents.py)다. [AgentAdapterRegistryTest](../../../tests/unit/test_agents.py#AgentAdapterRegistryTest)는 `ADAPTERS`가 `config.AGENTS`의 모든 에이전트를 순서대로 덮는지와 세 에이전트의 파일·skill 폴더·hook 명령·JSON 감싸기가 기존 기대와 같은지 보고, [MockAdapterTest](../../../tests/unit/test_agents.py#MockAdapterTest)는 가짜 어댑터를 등록했을 때 명령 생성·hook 표·파일 목록·hook 검사가 그대로 동작하는지 본다.

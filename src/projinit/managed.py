@@ -13,7 +13,7 @@ from pathlib import Path
 
 from projinit.config import CONFIG_FILE, Project
 from projinit.lang import t, words
-from projinit.template import AGENTS_DIR, common_files, render_common, render_values, team_agent_files
+from projinit.template import is_team_agent, common_files, render_common, render_values, team_agent_files
 
 # @doc: knowledge/semantic/design/Templates.md#103-관리-파일과-기준본
 BASE_DIR = ".projinit/base"
@@ -39,7 +39,7 @@ def is_fixed(relative: str) -> bool:
 
     @doc: knowledge/semantic/design/Templates.md#103-관리-파일과-기준본
     """
-    return relative in FIXED_FILES or relative.startswith(f"{AGENTS_DIR}/")
+    return relative in FIXED_FILES or is_team_agent(relative)
 
 
 def managed_texts(project: Project) -> dict[str, str]:

@@ -5,11 +5,12 @@
 
 import json
 import re
+import tomllib
 from pathlib import Path
 
 from projinit import lang
 from projinit.agents import ADAPTERS, adapter_files, get_adapter, hook_files, skill_dirs
-from projinit.check_hooks import agent_hooks, projinit_command
+from projinit.check_hooks import agent_hooks, agent_team_hooks, projinit_command
 from projinit.orca import ORCA_YAML, WORKTREE_INCLUDE, orca_yaml, worktree_include
 from projinit.config import AGENTS, Config, Project, slot_names
 from projinit.team import EVALUATOR, shared_read
@@ -66,7 +67,7 @@ ORCA_FILES = (ORCA_YAML, WORKTREE_INCLUDE)
 # @doc: knowledge/semantic/design/Templates.md#8-구현
 UPGRADE_FILES = (".github/workflows/projinit-upgrade.yml",)
 # @doc: knowledge/semantic/design/Templates.md#8-구현
-TEAM_FILES = (".claude/skills/team-assign/SKILL.md", ".claude/skills/team-review/SKILL.md")
+TEAM_FILES = tuple(f"{folder}/{name}/SKILL.md" for folder in SKILL_DIRS for name in ("team-assign", "team-review"))
 
 
 def common_files(config: Config) -> tuple[str, ...]:
@@ -75,7 +76,8 @@ def common_files(config: Config) -> tuple[str, ...]:
     @doc: knowledge/semantic/design/Templates.md#8-구현
     """
     agents = [agent for agent in AGENTS if agent in config.agents]
-    team = TEAM_FILES if config.team.enabled else ()
+    folders = tuple(f"{ADAPTERS[agent].skill_dir}/" for agent in agents)
+    team = tuple(relative for relative in TEAM_FILES if relative.startswith(folders)) if config.team.enabled else ()
     upgrade = UPGRADE_FILES if config.upgrade_pr else ()
     orca = ORCA_FILES if config.orca else ()
     files = tuple(dict.fromkeys(relative for agent in agents for relative in AGENT_FILES[agent]))
@@ -131,57 +133,93 @@ def render(relative: str, values: dict[str, str]) -> str:
     return _PLACEHOLDER_RE.sub(lambda match: values[match.group(1)], text)
 
 
-# @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
-AGENTS_DIR = ".claude/agents"
-
 # @doc: knowledge/semantic/design/Templates.md#11-규칙-문서-크기-예산
 RULE_DOCS_BUDGET: dict[str, int] = {"ko": 162_705, "en": 155_000}
 
-_WORKER_TOOLS = "Read, Grep, Glob, Edit, Write, Bash, Skill, WebSearch, WebFetch"
-_EVALUATOR_TOOLS = "Read, Grep, Glob, Bash, Skill"
+# The tools each agent's role definitions name, for a worker and for the evaluator, who gets no tool that writes files.
+_AGENT_TOOLS = {
+    "claude": (
+        ("Read", "Grep", "Glob", "Edit", "Write", "Bash", "Skill", "WebSearch", "WebFetch"),
+        ("Read", "Grep", "Glob", "Bash", "Skill"),
+    ),
+    # A subagent of Antigravity may hang on a tool name it does not know, so only names its documents give are here.
+    "antigravity": (
+        ("read_file", "edit_file", "write_file", "run_command", "search_web", "send_message"),
+        ("read_file", "run_command", "send_message"),
+    ),
+}
+
+
+def is_team_agent(relative: str) -> bool:
+    """Return whether a relative path lies where an agent keeps the role definitions of the team.
+
+    @doc: knowledge/semantic/design/Templates.md#103-관리-파일과-기준본
+    @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
+    """
+    return any(relative.startswith(f"{_agents_dir(agent)}/") for agent in ADAPTERS if ADAPTERS[agent].team_agent_file)
+
+
+def _agents_dir(agent: str) -> str:
+    return ADAPTERS[agent].team_agent_file.rpartition("/")[0]
+
+
+def made_team_agents(project: Project) -> list[str]:
+    """Return the role definitions ProjInit made that are in the project, those of every agent when the team is off.
+
+    The files of an agent the settings no longer name stay as they are while the team is on.
+
+    @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
+    """
+    config = project.config
+    made = []
+    for agent in config.agents if config.team.enabled else ADAPTERS:
+        pattern = ADAPTERS[agent].team_agent_file.rpartition("/")[2].replace("{name}", "*")
+        for path in sorted((project.root / _agents_dir(agent)).glob(pattern)) if pattern else ():
+            if words().agent_mark in path.read_text(encoding="utf-8"):
+                made.append(path.relative_to(project.root).as_posix())
+    return made
 
 
 def team_agent_files(project: Project) -> dict[str, str]:
-    """Return the role definition files of the team (the evaluator and the worker slots), by relative path.
+    """Return the role definition files of the team (the evaluator and the worker slots) for every configured agent, by relative path.
 
     @doc: knowledge/semantic/design/Checkers.md#21-역할-정의와-범위-강제
     @doc: knowledge/semantic/design/Checkers.md#24-작업자-칸과-팀-스펙-동기화
     @doc: knowledge/semantic/design/Team.md#15-작업자의-웹-도구-i51
+    @doc: knowledge/semantic/design/Team.md#183-구현-m28-t7
     """
     team = project.config.team
     if not team.enabled:
         return {}
     shared = ", ".join(f"`{glob}`" for glob in shared_read(project))
-    files = {
-        f"{AGENTS_DIR}/{EVALUATOR}.md": _agent(
-            EVALUATOR,
-            lang.words().agent_evaluator_text,
-            _EVALUATOR_TOOLS,
-            team.evaluator_model,
-            render("team/evaluator.md", {}),
+    phrases = tomllib.loads((template_dir() / "team/agents.toml").read_text(encoding="utf-8"))
+    files = {}
+    for agent in [agent for agent in AGENTS if agent in project.config.agents]:
+        path = ADAPTERS[agent].team_agent_file
+        files[path.format(name=EVALUATOR)] = _agent(
+            agent, EVALUATOR, words().agent_evaluator_text, 1, team.evaluator_model, render("team/evaluator.md", phrases[agent])
         )
-    }
-    for slot in slot_names(team):
-        body = render("team/worker.md", {"slot": slot, "reads": shared})
-        files[f"{AGENTS_DIR}/{slot}.md"] = _agent(
-            slot,
-            lang.words().agent_worker_text,
-            _WORKER_TOOLS,
-            "",
-            body,
-        )
+        for slot in slot_names(team):
+            body = render("team/worker.md", {**phrases[agent], "slot": slot, "reads": shared})
+            files[path.format(name=slot)] = _agent(agent, slot, words().agent_worker_text, 0, "", body)
     return files
 
 
-def _agent(name: str, description: str, tools: str, model: str, body: str) -> str:
-    lines = ["---", f"name: {name}", f"description: {json.dumps(description, ensure_ascii=False)}", f"tools: {tools}"]
-    if model:
-        lines.append(f"model: {model}")
+def _agent(agent: str, name: str, description: str, kind: int, model: str, body: str) -> str:
+    quoted = json.dumps(description, ensure_ascii=False)
+    if agent == "codex":
+        text = f"'''\n{body}'''" if "'''" not in body else json.dumps(body, ensure_ascii=False)
+        return f"name = {json.dumps(name)}\ndescription = {quoted}\ndeveloper_instructions = {text}\n"
+    tools = _AGENT_TOOLS[agent][kind]
+    lines = ["---", f"name: {name}", f"description: {quoted}"]
+    if agent == "antigravity":
+        lines += ["tools:", *(f"  - {tool}" for tool in tools), "mainAgent: false"]
+    else:
+        lines.append(f"tools: {', '.join(tools)}")
+        # The settings hold the names of Claude Code's models; the other agents take the lead's.
+        if model:
+            lines.append(f"model: {model}")
     return "\n".join(lines + ["---", ""]) + "\n" + body
-
-
-# @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
-CLAUDE_ONLY_SKILLS = ("team-setup", "team-assign", "team-review")
 
 
 _CALL_MARK = "@@call@@"
@@ -253,35 +291,18 @@ def render_common(relative: str, config: Config, values: dict[str, str]) -> str:
         table = adapter.wrap_hooks(agent_hooks(agent, values["projinit"], config))
         text = json.dumps(table, ensure_ascii=False, indent=2) + "\n"
         if adapter.supports_team and config.team.enabled:
-            text = with_team_hooks(text, values["projinit"])
+            text = with_team_hooks(text, values["projinit"], agent, config)
         return text
     return render(relative, values)
 
 
-# @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
-TEAM_REPORT_TIMEOUT = 1800
-
-
-def with_team_hooks(text: str, command: str) -> str:
-    """Return the Claude Code settings JSON with the team hooks added.
+def with_team_hooks(text: str, command: str, agent: str = "claude", config: Config | None = None) -> str:
+    """Return the hook settings JSON of an agent with the team hooks added.
 
     @doc: knowledge/semantic/design/Checkers.md#23-팀-켜고-끄기
     """
     settings = json.loads(text)
-    hooks = settings.setdefault("hooks", {})
-
-    def entry(name: str, matcher: str | None = None, timeout: int = 60) -> dict:
-        command = {"type": "command", "command": f'cd "$CLAUDE_PROJECT_DIR" && {command_line} {name} "$CLAUDE_PROJECT_DIR"', "timeout": timeout}
-        group: dict = {"hooks": [command]}
-        if matcher is not None:
-            group = {"matcher": matcher, **group}
-        return group
-
-    command_line = command
-    hooks.setdefault("PreToolUse", []).append(entry("team-guard", "Read|Grep|Glob|Edit|Write|MultiEdit|NotebookEdit|Bash"))
-    hooks.setdefault("PostToolUse", []).append(entry("team-board", "*"))
-    hooks.setdefault("SubagentStart", []).extend([entry("team-board"), entry("team-report")])
-    # The report hook runs the task's done criteria; a hook that times out lets the worker through unchecked.
-    hooks.setdefault("SubagentStop", []).append(entry("team-report", timeout=TEAM_REPORT_TIMEOUT))
+    hooks = settings.setdefault(get_adapter(agent).hook_top_key, {})
+    for hook, group in agent_team_hooks(agent, command, config):
+        hooks.setdefault(hook.event, []).append(group)
     return json.dumps(settings, ensure_ascii=False, indent=2) + "\n"
-
