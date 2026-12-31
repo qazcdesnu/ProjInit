@@ -1,6 +1,6 @@
 # 팀 운영 상세 설계
 
-이 문서는 한 Claude Code 세션(리드)이 일을 나눠 서브에이전트(작업자)에게 맡기고, 평가 서브에이전트(평가자)가 검토한 작업자의 보고를 받아들이는 리드·작업자 팀의 운영 방법을 정한다(M9, I27, I35). M9-T1의 확인 결과, [긴 자율 작업 설계](LongRun.md), [장기 메모리 설계](Memory.md)를 바탕으로 한다. 전체 문서 목록은 [문서 인덱스](../../index.md)에서 확인한다.
+이 문서는 한 에이전트 세션(리드)이 일을 나눠 서브에이전트(작업자)에게 맡기고, 평가 서브에이전트(평가자)가 검토한 작업자의 보고를 받아들이는 리드·작업자 팀의 운영 방법을 정한다(M9, I27, I35). M9-T1의 확인 결과, [긴 자율 작업 설계](LongRun.md), [장기 메모리 설계](Memory.md)를 바탕으로 한다. 전체 문서 목록은 [문서 인덱스](../../index.md)에서 확인한다.
 
 ## 1. 목표와 원칙
 
@@ -9,7 +9,7 @@
 - **작업자는 맡은 범위만 본다**: 작업자는 blackboard와 규칙, 자기 범위만 읽고 자기 범위만 쓴다. 다른 범위의 내용은 리드가 blackboard에 요약해 준다(S3).
 - **기억이 아니라 장치로 지킨다**: 범위, 보고 형식, 커밋 금지는 hook이 막는다. hook이 막을 수 없는 Bash 읽기·쓰기는 규칙으로 지키고 리드가 보고를 검토할 때 확인한다.
 - **검토는 평가자가 먼저 한다**: 팀에는 작업자의 일을 검토하는 평가자가 반드시 하나 있다. 리드는 평가자의 판정을 확인해 수락·반려를 정하므로 직접 검토할 일이 줄어든다(E18).
-- **팀은 Claude Code에서만 쓴다**: Codex는 지금처럼 혼자 일한다(E14).
+- **팀은 켠 에이전트 모두에서 쓴다**: v1.2.2부터 Claude Code, Codex, Antigravity가 같은 역할과 범위로 일한다(E463, 18절). 그 전에는 Claude Code에서만 썼다(E14).
 
 ## 2. 구성
 
@@ -64,12 +64,13 @@ PreToolUse hook 하나(`<projinit> team-guard`)가 도구 입력의 `agent_type`
 | 부르는 쪽 | Read·Grep·Glob | Edit·Write·NotebookEdit | Bash |
 | --- | --- | --- | --- |
 | 리드(`agent_type` 없음) | 모두 허용 | `lead_paths`만 | git 명령 허용. 그 밖은 규칙 |
-| 작업자 칸(`worker-<k>`) | 공통 읽기, 칸에 배정된 역할의 `paths`, `read` | 그 역할의 `paths`만. 배정된 역할이 없으면 막는다 | git 쓰기 명령(`commit`, `push`, `checkout`, `switch`, `reset`, `rebase`, `merge`, `stash`, `add`, `restore`, `clean`, `cherry-pick`, `apply`, `am`, `mv`, `rm`, 지우거나 옮기는 `branch`, 만들거나 지우는 `tag`)을 막는다. 그 밖은 규칙 |
+| 작업자 칸(`worker-<k>`) | 공통 읽기, 칸에 배정된 역할의 `paths`, `read` | 그 역할의 `paths`만. 배정된 역할이 없으면 막는다 | git 쓰기 명령(`commit`, `push`, `checkout`, `switch`, `reset`, `rebase`, `merge`, `stash`, `add`, `restore`, `clean`, `cherry-pick`, `apply`, `am`, `mv`, `rm`, 지우거나 옮기는 `branch`, 만들거나 지우는 `tag`, `revert`)을 막는다. 아무것도 바꾸지 않는 `clean -n`은 허용한다. 그 밖은 규칙 |
 | 평가자(`evaluator`) | 모두 허용(`private/` 포함, I72) | 막는다 | git 쓰기 명령을 막는다. 검사·테스트 실행은 허용 |
 | 작업자 칸·평가자가 아닌 서브에이전트 | 모두 허용 | 막는다 | 규칙 |
 | 빈 `agent_type` | 검사하지 않는다(내부 서브에이전트) | 검사하지 않는다 | 검사하지 않는다 |
 
 - 경로는 도구 입력의 `file_path`, `path`, `notebook_path`이고, Grep·Glob의 `path`가 없으면 프로젝트 루트로 본다. 작업자가 루트 전체를 찾는 것은 막고 자기 범위를 지정하라고 알린다.
+- git 쓰기 명령은 셸에 글로 넘긴 명령 안에서도 찾는다(M28-T3): `sh -c '…'`, `bash -lc "…"`, `zsh -c`, `eval "…"`의 따옴표 안, 그 안에 다시 든 셸까지 본다. `echo "git commit"`처럼 글로만 쓴 것과 `git log --grep=commit`은 막지 않는다. 변수나 파일로 만들어 부르는 명령은 가려낼 수 없어 규칙으로 지킨다. `clean`은 `-n`이나 `--dry-run`이 있으면(묶은 `-nd` 포함) 허용한다. `-n`과 `-f`가 함께 있어도 git은 지우지 않는다.
 - Bash의 파일 읽기·쓰기는 hook이 가려낼 수 없으므로 막지 않는다. 역할 정의 본문이 범위 밖을 Bash로 읽거나 쓰지 말라고 적고, 리드가 보고의 바꾼 파일과 `git status`를 대조한다(6절).
 - 평가자의 `private/` 예외는 I72에서 없앴다. 리드, 작업자, 평가자가 모두 로컬 자료를 읽는다. 에이전트가 읽으면 안 되는 비밀값은 저장소 밖에 둔다([자료 폴더 설계 3절](Materials.md#3-폴더의-뜻과-비밀값의-자리)).
 - 팀이 꺼져 있으면 hook은 아무것도 하지 않는다.
@@ -193,7 +194,7 @@ blackboard는 리드가 작업자에게 주는 팀의 작업 기억이다. 리�
 - 역할과 범위는 `team-setup` skill로 리드가 정하고, 사용자에게는 알리기만 한다(I43, E22). 사용자가 구성을 지시하면 그대로 따른다. 역할과 범위는 칸으로 띄우므로 세션 중에 바꾸거나 더해도 곧바로 쓸 수 있다(3절). 팀을 처음 켜거나 칸 수를 늘린 것만 다음 세션부터 적용된다.
 - `team-setup` skill은 팀을 켜기 전에 쓰므로 Claude Code 공통 파일로 늘 있다.
 - 만드는 파일: `.claude/agents/evaluator.md`(평가자, 늘), `.claude/agents/worker-<k>.md`(작업자 칸, `slots`개. frontmatter `name`, `description`, `tools`; 본문은 프로젝트 루트, 칸과 역할의 관계, blackboard의 지위, 보고 형식, 금지 사항), `.claude/settings.json`의 팀 hook(PreToolUse, PostToolUse, SubagentStart, SubagentStop), `.claude/skills/team-review/`, `.claude/skills/team-assign/`, `.claude/skills/team-setup/`. 팀 규칙 문서 `knowledge/procedural/TeamRule.md`는 팀을 켜지 않아도 공통 규칙 문서로 늘 만든다. 인덱스와 진입 문서의 링크가 팀 설정에 따라 바뀌지 않게 하기 위해서다.
-- `agents`에 `codex`가 있어도 Codex 파일은 바뀌지 않는다(E14). `claude`가 없으면 팀을 켜지 않는다.
+- Codex와 Antigravity에서 만드는 파일은 18.3절에 있다.
 
 ## 9. 검사기
 
@@ -332,7 +333,7 @@ v0.6.1까지는 작업자를 동시에 띄우는 장치(작업자 칸, 백그라
 ### 16.1 정식 편입과 비용 안내
 
 - M17-T4에서는 팀을 실험 기능으로 두었으나, v1.2.0에서 정식 편입했다(E380, [호환성 약속 설계 2·3절](Compatibility.md#2-약속하는-것)). `[team]` 설정, `team` 명령과 옵션, `init --team`, `status --json`의 `team`, `Board.md` 경로와 맡긴 일 기본 형식은 1.x 호환성 약속에 든다. 역할 본문(`.claude/agents/*.md`), 평가 방식, 보고·평가 문구, 내부 팀 hook 명령(`team-board`, `team-guard`, `team-report`), `TeamRule.md` 문장은 계속 약속 밖에 두어 1.x 안에서 바뀔 수 있게 한다.
-- 기본 꺼짐과 Claude Code 전용 정책은 유지한다.
+- 기본 꺼짐은 유지한다. Claude Code 전용이던 것은 v1.2.2에서 넓혔다(18절).
 - 비용 안내: `team` 명령의 출력 첫 줄([cost_notice](../../../src/projinit/team.py#cost_notice), `team on`과 값 없는 `team`이 모두 출력한다), 팀 skill 셋(`team-setup`, `team-assign`, `team-review`)의 첫 문단, 팀 규칙 문서, 도움말, README에서 "혼자 할 때보다 비용이 약 2배 든다. 작고 순서가 정해진 일은 혼자가 낫다."를 알린다.
 
 ### 16.2 worktree 격리
@@ -454,3 +455,41 @@ Codex와 Antigravity에서 팀을 강제할 수 있는지 2026-12-31에 macOS에
 - Antigravity의 작업자 이름은 리드의 `invoke_subagent` 뒤 PostToolUse에서 얻는다. 결과의 `conversationId`와 인자의 `TypeName`을 실행 표시 파일에 적고, 작업자의 hook은 자기 `conversationId`로 찾는다. 찾지 못한 서브에이전트는 역할이 아닌 것으로 본다.
 - 셸로 쓴 파일은 도구 호출에서 다 가려낼 수 없으므로, 작업자가 끝낼 때 바뀐 파일이 쓰는 곳 안인지 보는 검사로 메운다.
 - `[team] isolation`의 `none`은 Antigravity의 `inherit`, `worktree`는 `branch`다. Codex에는 `worktree`가 없어 `none`만 쓴다.
+
+### 18.3 구현 (M28-T7)
+
+**팀을 쓰는 에이전트.** 설정에 새 키를 두지 않는다. `[team] enabled = true`면 `projinit.agents`에 적힌 에이전트 모두에 역할 정의, 팀 skill, 팀 hook을 만든다(E463). `claude`가 없어도 팀을 켤 수 있다. 팀이 꺼져 있으면 만드는 파일이 지금과 바이트까지 같다. 다만 `team-setup` skill은 팀을 켜기 전에 쓰므로 `.agents/skills/`에도 늘 둔다.
+
+**입력 맞추기.** 판정 함수(`guard`, `board_context`, `team_report_main`의 검사)는 하나로 둔다. 에이전트마다의 입력을 Claude Code의 이름(`hook_event_name`, `agent_id`, `agent_type`, `tool_name`, `tool_input`, `cwd`, `stop_hook_active`, `last_assistant_message`)으로 바꾸는 곳과, 판정을 에이전트의 응답으로 바꾸는 곳만 새로 둔다. 명령에는 다른 hook처럼 `--agent <이름>`을 붙인다. Claude Code의 명령과 응답은 바꾸지 않는다.
+
+| | Codex | Antigravity |
+| --- | --- | --- |
+| 역할 정의 | `.codex/agents/<칸>.toml`, `.codex/agents/evaluator.toml` | `.agents/agents/<칸>.md`, `.agents/agents/evaluator.md`. `tools`에 `send_message`를 꼭 넣고, 평가자에게는 쓰기 도구를 넣지 않는다 |
+| 쓰기 도구 | `apply_patch`. 패치 글에서 경로를 모두 뽑아(`edited_paths`) 하나라도 범위 밖이면 막는다 | `write_file`, `edit_file`의 `args.Path` |
+| 셸 | `Bash`의 `command` | `run_command`의 `args.CommandLine` |
+| 막는 응답 | 종료 코드 2와 stderr | 종료 코드 0과 `{"decision": "deny", "reason": …}` |
+| 시작 | `SubagentStart` | 리드의 `invoke_subagent` 뒤 PostToolUse |
+| 보고 검사 | `SubagentStop` | 작업자가 리드(`Recipient`가 `rootConversationId`)에게 보내는 `send_message`의 PreToolUse |
+
+- **읽기 범위는 Claude Code에서만 막는다.** Codex의 작업자는 셸로 읽고, Antigravity의 읽기 도구는 인자 이름을 확인하지 않았다. 두 에이전트에서는 역할 정의의 글로 지킨다.
+- **모델은 Claude Code의 역할 정의에만 적는다.** 설정의 `model`과 `evaluator_model`은 Claude Code의 이름이다. 다른 두 에이전트는 리드의 모델을 물려받는다. 등급으로 나누는 것은 M29-T4다.
+- **Codex hook 명령**은 [Agents.md 8.3절](Agents.md#83-hook-정규-이벤트-하나-어댑터-둘)의 버전 없는 모양을 쓴다. 팀 hook이 더해진 갱신은 `codex_approval_notes`가 승인하라고 알린다.
+
+**Antigravity의 작업자 이름.** 리드의 `invoke_subagent` 뒤 PostToolUse에서 결과의 `conversationId`마다 이름(`TypeName`), 리드의 대화 ID, 프로젝트 루트를 git 공통 폴더(`git rev-parse --git-common-dir`)의 `projinit/team/conversations/<conversationId>`에 적는다. `branch`로 띄운 작업자의 hook은 다른 worktree에서 돌므로 worktree마다의 git 폴더에 두면 찾지 못한다.
+
+- 작업자의 hook은 `conversationId`가 `rootConversationId`와 다를 때 이 기록을 찾아, 적힌 루트의 프로젝트로 판정한다. hook은 저마다 다른 프로세스라 기록보다 먼저 돌 수 있으므로 없으면 2초까지 기다린다.
+- 그래도 없으면 이름 없는 서브에이전트로 보고 편집 도구의 쓰기를 막는다. 기록이 늦거나 깨졌을 때 범위 검사가 조용히 풀리지 않게 하기 위해서다.
+- 역할과 blackboard는 작업자의 첫 도구 결과에 `overwriteResult`로 덧붙인다. `SessionStart` 때는 이름이 아직 없을 수 있다. 편집 도구의 결과는 `post-edit` 검사가 고치므로 편집 도구에서는 덧붙이지 않고 다음 도구를 기다린다.
+
+**Antigravity의 보고.** 보고가 끝내기보다 먼저 리드에게 가므로 `send_message`에서 검사한다.
+
+- 문제가 있으면 `deny`로 돌려보낸다. 같은 작업자의 보고를 형식 문제로 돌려보내는 것은 끝내기 하나에 한 번이다(`stop_hook_active`와 같은 뜻). 완료 조건 때문에 돌려보내는 자동 반려는 지금처럼 셋까지다.
+- 통과하면 보고했다고 적는다. `Stop`에서 적힌 것이 있으면 일하는 표시와 함께 지우고 끝내게 둔다. 없으면 보고를 `send_message`로 보내라고 한 번 이어 가게 한다(`continuationActive`면 그대로 끝낸다).
+
+**일하는 표시.** 이어서 지시한 작업자에게는 시작 이벤트가 다시 오지 않는다(Codex에서 확인했다). 그래서 작업자와 평가자의 도구 호출마다 표시가 없으면 만들고 있으면 시각을 새로 한다. 한 시간 넘게 일하는 작업자의 표시가 사라지던 것도 함께 없어진다. 리드의 Stop은 세 에이전트 모두 표시가 있으면 검사를 건너뛴다. Antigravity에서는 `fullyIdle`이 `false`여도 건너뛴다.
+
+**셸로 쓴 파일.** 세 에이전트 모두, 표시를 만들 때 그때 바뀌어 있던 파일과 내용의 해시를 함께 적고, 작업자가 `완료`로 끝낼 때 그 뒤에 바뀐 파일을 본다.
+
+- 자기 역할의 `paths`, 리드의 `lead_paths`, 지금 일하는 다른 작업자의 `paths` 밖에서 바뀐 파일이 있으면 형식 문제처럼 한 번 돌려보낸다.
+- 사용자나 다른 프로그램이 바꾼 것일 수도 있다. 그래서 자기가 바꾼 것이면 자기가 바꾼 부분만 되돌리고, 아니면 건드리지 말고 보고의 `막힌 점`에 적으라고 한다. 두 번째에는 통과시키고 평가자와 리드가 본다.
+- worktree에서 일한 작업자는 지금처럼 자동 반려가 본다.

@@ -108,7 +108,7 @@ hook을 에이전트와 무관한 목록([HOOK_SPECS](../../../src/projinit/chec
 
 - 루트로 가는 방법만 다르다: Claude는 `cd "$CLAUDE_PROJECT_DIR"`, Codex와 Antigravity는 `cd "$(git rev-parse --show-toplevel)"`. 명령에 `--agent codex`나 `--agent antigravity`를 붙여 출력 형식을 맞춘다(Antigravity는 8.6절).
 - `post_edit`의 Codex 입력은 파일 경로 대신 패치 글이다([edited_paths](../../../src/projinit/run_checks.py#edited_paths)). 경로는 hook 입력의 `cwd` 기준이다. `*** Add File: `, `*** Update File: `, `*** Delete File: `, `*** Move to: ` 줄에서 경로를 읽는다.
-- 팀 hook(`team-guard`, `team-board`, `team-report`)은 팀이 Claude Code에만 있으므로 Claude 어댑터에만 붙는다.
+- 팀 hook(`team-guard`, `team-board`, `team-report`)은 팀을 켠 프로젝트에서 켠 에이전트마다 붙는다([팀 운영 설계 18.3절](Team.md#183-구현-m28-t7)).
 - 강제 장치 검사기는 켠 에이전트마다 정규 목록의 hook이 다 있는지 본다.
 
 #### Codex hook 명령의 버전 (M25-T2)
@@ -180,7 +180,7 @@ hook마다 출력은 다음과 같다.
   - 부르는 법(`{{call}}<이름>`)은 언제나 둘을 함께 적는다: 한국어 `$start(Codex) 또는 /start(Antigravity)`, 영어 `$start (Codex) or /start (Antigravity)`([shared_call](../../../src/projinit/template.py#shared_call), 글은 낱말 표의 `skill_shared_call`). 한국어에서 이름 뒤의 조사(`로`, `으로`)는 떼고 `Antigravity` 뒤에 맞는 `로`를 쓴다. `.claude/skills/`는 그대로 `/`만 쓴다.
   - Claude 전용 frontmatter(`disable-model-invocation`)는 `.claude/skills/`에만 붙인다. `start`의 `agents/openai.yaml`은 Codex 설정이지만 어느 쪽을 켰든 함께 만든다.
 - 강제 장치 검사기는 Antigravity를 켜면 `.agents/hooks.json`에 세 hook 명령이 있는지 본다([check_antigravity_hooks](../../../src/projinit/check_hooks.py#check_antigravity_hooks)). 이름 붙인 항목 어느 것에 있어도 된다.
-- 팀은 지금처럼 Claude Code만이다. 팀 hook은 Antigravity에 붙지 않는다.
+- 팀을 켜면 역할 정의(`.agents/agents/`)와 팀 hook이 붙는다([팀 운영 설계 18.3절](Team.md#183-구현-m28-t7)).
 - 테스트는 [tests/unit/test_antigravity.py](../../../tests/unit/test_antigravity.py)다. [AntigravityFilesTest](../../../tests/unit/test_antigravity.py#AntigravityFilesTest)는 `init --agent antigravity`가 만드는 파일과 hook 표, hook을 지우거나 고치면 강제 장치 검사기가 알리는지, 세 에이전트를 함께 켜도 Claude Code·Codex 파일이 그대로인지 본다. [SharedSkillsTest](../../../tests/unit/test_antigravity.py#SharedSkillsTest)는 `.agents/skills/`가 Codex만, Antigravity만, 둘 다(ko, en)에서 바이트 단위로 같은지, 하나를 켠 프로젝트에 나머지를 `init --refresh-common`으로 더해도 바뀌지 않는지 본다. [AntigravityHookOutputTest](../../../tests/unit/test_antigravity.py#AntigravityHookOutputTest)는 Antigravity 입력 모양의 JSON으로 세 hook을 불러 위 출력(끝내기 전 실패·통과·`continuationActive`, 편집 뒤 문제 있음·없음, 세션 시작)을 본다.
 - `init`은 끝에 Antigravity에서 시작하는 법(폴더를 열어 신뢰하고 `/start`, [antigravity_start_hint](../../../src/projinit/init.py#antigravity_start_hint))을 알린다.
 

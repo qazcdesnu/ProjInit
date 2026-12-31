@@ -4,7 +4,12 @@
 
 ## 맡긴 일
 
-없음
+### M28-T3 → core
+
+- 목표: 팀 가드가 놓치는 `sh -c 'git commit …'`과 `git revert`를 막고, 아무것도 지우지 않는 `git clean -n`은 허용한다
+- 범위: 팀 가드 모듈의 git 쓰기 판정과 그 단위 테스트. 설계는 `knowledge/semantic/design/Team.md` 4절(리드가 고쳤다). 역할마다의 판정이나 hook 입력을 읽는 부분은 M28-T7에서 바꾸므로 건드리지 않는다
+- 완료 조건: (1) `git revert`를 막는다. (2) `sh`, `bash`, `zsh`의 `-c`(묶은 `-lc` 포함)와 `eval`에 따옴표로 넘긴 git 쓰기 명령을 막고, 셸 안의 셸도 막는다. (3) `git clean -n`, `git clean -nd`, `git clean --dry-run`은 허용하고 `-n`이 없는 `clean`은 지금처럼 막는다. (4) `echo "git commit"`, `git log --grep=commit`, `sh -c 'git status'`처럼 쓰지 않는 명령을 막지 않는다. (5) 지금 막거나 허용하는 경우의 테스트가 그대로 통과한다. (6) 이상한 입력(닫히지 않은 따옴표, 매우 긴 명령)에서 오류나 눈에 띄는 느려짐이 없다. (7) 관련 단위 테스트, `uv run python -m projinit.check_pointers`, `uv run python -m projinit.check_docs` 통과
+- 참고: 의존성을 더하지 않는다(S5). 표준 라이브러리 `shlex`는 써도 된다
 
 ## 공유 요약
 
