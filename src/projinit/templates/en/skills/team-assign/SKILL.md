@@ -24,3 +24,16 @@ For the tools that handle subagents, follow the line of the agent you are.
 6. Start the role's slot (`slot`, shown by `{{projinit}} team`). If the same role has already finished, continue it. Do not send the next work to a worker still at work; wait for the notice that it ended, because only one report is delivered per run. If the role has a `model`, pass it only in Claude Code. Keep the order short: only "do the `<task ID> → <role>` section of the blackboard". Start the workers of tasks picked together all in one answer (in the background in Claude Code).
 7. When a worker tries to end with `Result: Done`, a hook runs the done criteria of the task, and if they fail it sends the worker back without going through the lead (auto reject, up to 3 times). The lead waits.
 8. When a report comes, move on to the `team-review` skill.
+
+## Taking over
+
+If the session start notes show `Assignments` that this session did not give, another session may have given them and stopped.
+
+1. If you do not know whether that session is still working, ask the user. If it is, leave the work alone, because two sessions would change the same files.
+2. Look at the uncommitted changes with `git status` and in the workers' worktrees named in the notes. Do not undo or delete them.
+3. Continue from the last event of that work (the event log of the milestone in progress). A worker of another session cannot be continued, so start a new one.
+   - `Assigned` or `Rejected`: write the files already changed in the `Notes` of the assignment and start a new worker. Have it check those changes against the done criteria first.
+   - A worker's `Report`: the full report is only in that session. Have a new worker check the changed files against the done criteria and report, then hand it to the evaluator.
+   - The evaluator's `Report`: follow the recommendation written there. For Accept, see that the changed files are still there and accept. For Reject, reject and start a new worker.
+   - `Accepted`: commit any uncommitted files and remove the assignment from the blackboard.
+4. Tell the user what you took over and what is left.
