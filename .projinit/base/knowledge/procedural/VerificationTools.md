@@ -237,7 +237,7 @@ PR 본문 템플릿은 `.github/pull_request_template.md`다.
 [PR 규칙](PullRequestRule.md#4-병합)의 "PR 번호 순서대로 병합하면 충돌이 없다"를 지키기 위해, 검사하는 PR이 번호가 앞선 열린 PR의 커밋을 모두 포함하는지 확인한다. CI의 PR 실행에서만 쓴다.
 
 ```sh
-gh pr list --state open --json number,headRefName,headRefOid > open-prs.json
+gh pr list --state open --limit 200 --json number,headRefName,headRefOid > open-prs.json
 <projinit> pr-order --pr <PR 번호> --open-prs open-prs.json
 ```
 
