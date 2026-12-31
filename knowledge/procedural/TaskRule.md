@@ -452,4 +452,4 @@ ProjInit 자체의 문제(공통 검사기·규칙·갱신)가 되풀이되면 P
 
 ## 7. 검증
 
-작업을 시작하거나 끝낼 때, 작업 관리 문서를 고칠 때마다 [검증 도구](VerificationTools.md#1-실행-방법)의 일괄 검사 `<projinit> check`를 실행한다. 이 규칙은 [작업 관리 검사기](VerificationTools.md#6-작업-관리-검사기)가 검사한다.
+일하는 중에는 관련 검사만 돌린다. [일괄 검사](VerificationTools.md#1-실행-방법) `<projinit> check`는 작업을 끝낼 때(`task done`이 돌린다)와 PR 전에 돌린다. 이 규칙은 [작업 관리 검사기](VerificationTools.md#6-작업-관리-검사기)가 검사한다.

@@ -420,6 +420,24 @@ Stop hook이 두 번째 종료를 허용하는 이유는 [코드 작업 규칙](
 - [src/projinit/local_state.py](../../../src/projinit/local_state.py): git 폴더의 작은 JSON 파일을 다룬다. 자율 실행의 멈춤 횟수([긴 자율 작업 설계 8.3절](LongRun.md#83-구현))와 함께 쓴다. [state_file](../../../src/projinit/local_state.py#state_file)이 위치를, [read_state](../../../src/projinit/local_state.py#read_state)가 내용을(읽을 수 없으면 빈 것) 돌려주고, [write_state](../../../src/projinit/local_state.py#write_state)가 바꿔치기해 쓴다.
 - [run_all](../../../src/projinit/run_checks.py#run_all)은 다시 쓸지(`reuse`, 기본 거짓)를 받는다. `main`의 `--hook stop`만 설정이 켜져 있을 때 참으로 부른다. [CheckResult](../../../src/projinit/run_checks.py#CheckResult)에 다시 쓴 결과인지(`reused`)를 더한다.
 
+### 9.1.1 경로 조건이 있는 프로젝트 명령 (M28-T8)
+
+문서만 고친 턴에도 전체 테스트가 도는 프로젝트가 많다(I81, GitHub #84). 열쇠가 저장소 전체의 내용이라 무엇이든 바뀌면 달라지기 때문이다. 그래서 명령마다 기대는 경로를 적을 수 있게 한다.
+
+```toml
+[check]
+commands = [
+  "uv run pytest",                                        # 무엇이든 바뀌면 돈다
+  { run = "npm --prefix web test", paths = ["web/**"] },  # web/ 안이 바뀌었을 때만 돈다
+]
+```
+
+- `commands`의 항목은 문자열이거나 `run`(문자열)과 `paths`(비지 않은 glob 목록)만 있는 표다. 둘을 섞어 쓸 수 있고, 문자열만 쓴 설정의 동작은 바뀌지 않는다. glob은 팀의 역할 `paths`와 같은 뜻이다.
+- **건너뛰는 때**: Stop hook에서, 그 경로에 맞는 파일들의 내용이 그 명령이 마지막으로 통과했을 때와 같으면 건너뛴다. 열쇠는 맞는 파일의 이름과 내용, 명령, 경로 목록, 루트의 위치, ProjInit 버전이고 `HEAD`는 넣지 않는다. 문서만 커밋해도 다시 돌지 않게 하기 위해서다. 한 번도 통과한 적이 없거나 마지막에 실패했으면 경로 밖만 바뀌었어도 돈다. "지난 턴에서 바뀐 파일"로 정하지 않는 것은, 실패한 채로 다음 턴을 넘기면 놓치기 때문이다.
+- **늘 도는 때**: 직접 친 `check`, `task done`, CI. PR을 올리기 전의 전체 검사도 조건과 관계없이 모두 돌린다.
+- `check.reuse_passed = false`면 경로 조건도 쓰지 않고 늘 돌린다. 내용을 잴 수 없을 때도 돌린다.
+- 경로를 좁게 적어 놓치는 것은 PR 전 검사와 CI가 잡는다. 문서만 바뀌면 무조건 건너뛰는 기본값은 두지 않는다. 문서를 읽는 테스트가 있는 프로젝트에서는 틀리기 때문이다.
+
 ### 9.2 검사마다 걸린 시간 (M27-T3)
 
 - [CheckResult](../../../src/projinit/run_checks.py#CheckResult)에 걸린 시간(`seconds`)을 더한다. 검사기와 프로젝트 명령을 하나씩 잰다.

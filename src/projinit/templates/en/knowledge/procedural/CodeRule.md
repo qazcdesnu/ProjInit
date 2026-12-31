@@ -80,7 +80,7 @@ Tests are split into three kinds by what they run and how widely. Keep only the 
 ### 5.3 Running
 
 - Put every kind in the project commands of the batch check, so they run whenever work is finished.
-- The batch check runs every time the agent ends a turn ([verification tools](VerificationTools.md#9-batch-and-automatic-runs)). So tests must be fast. If a slow kind appears, first look for ways to make it fast (shared setup, parallel runs). If it is still hard to run every time, decide to run that kind only in CI and write that decision in the architecture document.
+- The batch check runs every time the agent ends a turn ([verification tools](VerificationTools.md#9-batch-and-automatic-runs)). So tests must be fast. Give a command that depends only on some paths its `paths`, so it runs only when they change. If a slow kind appears, first look for ways to make it fast (shared setup, parallel runs). If it is still hard to run every time, decide to run that kind only in CI and write that decision in the architecture document.
 
 ## 6. Verification and done criteria
 

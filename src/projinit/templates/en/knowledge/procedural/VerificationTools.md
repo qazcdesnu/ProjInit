@@ -127,7 +127,7 @@ The checkers run automatically. Each tool closes a different hole (with Codex, t
 - The Codex Stop hook works the same. When it blocks, the failure summary goes back to Codex as the next thing to do, and after it has already continued once (`stop_hook_active`) it allows the end with a warning. With `--agent codex` it prints `{}` on a pass (Codex expects JSON with exit code 0).
 - Codex runs the project's `.codex/` hooks only after the user trusts them (the `Hooks need review` screen at startup, or `/hooks` and then `t`), and must trust them again when the hook commands change. When init or an upgrade prints this notice, the agent passes it on to the user and does not trust the hooks for them. Even without trust, the git hooks and CI check.
 - When all checks pass, the Stop hook looks at the [autonomous run log](TaskRule.md#69-autonomous-run-log). If the current run is `Running` and unfinished tasks remain in the range, it names the remaining tasks and blocks up to the setting `workflow.stop_limit` (default 3) times without progress (commits or finished tasks). If all are done but the record was not moved, it names what to wrap up and blocks once ([autonomous runs](TaskRule.md#411-autonomous-runs)). If there is no autonomous run log or its format is wrong (the task management checker reports it), it does not block.
-- With the setting `check.reuse_passed` true (the default), the Stop hook does not rerun a project command that passed if the repository content has not changed since. The checkers, a `check` run by hand, `task done` and CI always run fresh.
+- With the setting `check.reuse_passed` true (the default), the Stop hook does not rerun a project command that passed if the repository content has not changed since. A command with `paths` looks only at those paths. The checkers, a `check` run by hand, `task done` and CI always run fresh.
 - The failure summary gives, for each check, the name, the last 40 lines of output and how to fix it, and ends with words for asking the agent.
 - pre-commit checks a snapshot of what is staged, not the working tree (the same as `check --staged`), whether or not a team worker is at work (`.git/projinit/team/running/`). It sees only what is committed, so unstaged files do not block it. When no snapshot can be made (before the first commit, during a merge), it checks the working tree.
 - The snapshot check takes HEAD out into a temporary worktree, puts the staged content on it, runs the checkers, then removes it. It has no ignored files (virtual environments, dependencies), so the project commands (`check.commands`) are not run; the Stop check and CI run them.
@@ -176,7 +176,7 @@ legacy = "legacy"        # Legacy folder
 private = "private"      # Local material folder (left out of git)
 
 [check]
-commands = []            # Project commands check runs after the checkers (tests and so on)
+commands = []            # Project commands check runs after the checkers (tests and so on). An entry may be { run = "...", paths = ["web/**"] }
 reuse_passed = true      # The Stop hook does not rerun a passed command when nothing changed
 commit_baseline = ""     # Base commit of the commit history check. If empty, every commit is checked
 

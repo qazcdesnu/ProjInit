@@ -452,4 +452,4 @@ The facts list (`knowledge/semantic/Facts.md`) may be absent. If it exists, it f
 
 ## 7. Verification
 
-Run the batch check `<projinit> check` of the [verification tools](VerificationTools.md#1-how-to-run) when you start or finish a task and whenever you change a task management document. The [task management checker](VerificationTools.md#6-task-management-checker) checks this rule.
+While working, run only the related checks. Run the [batch check](VerificationTools.md#1-how-to-run) `<projinit> check` when you finish a task (`task done` runs it) and before a PR. The [task management checker](VerificationTools.md#6-task-management-checker) checks this rule.

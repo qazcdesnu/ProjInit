@@ -75,7 +75,7 @@ Commands written in `[check] commands` of `projinit.toml`, such as the project's
 
 How to fix: read the output and fix the code or tests.
 
-When the agent ends its turn and nothing changed since a command last passed, the command is not run again and that result is used. The checkers always run anew, and `<projinit> check` run by hand, `<projinit> task done` and CI always run these commands anew too.
+When the agent ends its turn and nothing changed since a command last passed, the command is not run again and that result is used. A command with paths, like `{ run = "npm --prefix web test", paths = ["web/**"] }`, is not run again at the end of a turn while the files in those paths are as they were when it last passed. Use it so that a turn that only changed documents does not run the web tests. The checkers always run anew, and `<projinit> check` run by hand, `<projinit> task done` and CI always run these commands anew too.
 
 Changes in files git ignores (`.env`, installed packages), databases, outside services or the date cannot be seen. If your tests depend on these, turn this off with `reuse_passed = false` under `[check]` in `projinit.toml`. It is on when not written.
 
