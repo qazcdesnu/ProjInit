@@ -40,7 +40,7 @@ cd ~/my-project
 claude
 ```
 
-Then type `/start` (`$start` in Codex). Codex runs only the hooks you have trusted. After you trust the folder, the 'Hooks need review' screen appears: choose 'Trust all and continue' (ProjInit has 3 hooks; if someone else made the repository or the number differs, look at the commands under 'Review hooks' first). If you skipped the screen, type `/hooks` and press `t`. In Antigravity, open the folder, trust it (hooks run only in a trusted folder), then type `/start`. The first run downloads ProjInit and its grammar packages, so it takes a while. Later runs use the cache.
+Then type `/start` (`$start` in Codex). Codex runs only the hooks you have trusted. After you trust the folder, the 'Hooks need review' screen appears: choose 'Trust all and continue' (ProjInit has 3 hooks, or 8 with the team on; if someone else made the repository or the number differs, look at the commands under 'Review hooks' first). If you skipped the screen, type `/hooks` and press `t`. In Antigravity, open the folder, trust it (hooks run only in a trusted folder), then type `/start`. The first run downloads ProjInit and its grammar packages, so it takes a while. Later runs use the cache.
 
 Useful options: `--agent claude --agent codex` to use Codex too (`--agent antigravity` for Antigravity; give every agent you use), and `--repository <address>` if you already have a remote repository. Without it, set `template.repository` in `projinit.toml` later and run `projinit init --refresh-common`.
 
@@ -75,7 +75,7 @@ The agent commits the first task and opens a PR.
 | Task documents | `knowledge/index.md`, `knowledge/prospective/Roadmap.md`, `knowledge/prospective/Issue.md`, `knowledge/episodic/Ongoing.md`, `knowledge/episodic/Done.md` |
 | Settings | `projinit.toml` |
 | Automatic checks | hooks in `.claude/settings.json` (`.codex/hooks.json` for Codex, `.agents/hooks.json` for Antigravity), `.githooks/pre-commit`, `.githooks/commit-msg`, `.github/workflows/verify.yml`, `.github/pull_request_template.md` |
-| Skills | `start`, `guide`, `workflow`, `review`, `facts`, `events`, `recall`, `feedback` in `.claude/skills/` (`.agents/skills/` for Codex and Antigravity, one shared set), and `team-setup` for Claude Code only |
+| Skills | `start`, `guide`, `workflow`, `review`, `facts`, `events`, `recall`, `feedback` in `.claude/skills/` (`.agents/skills/` for Codex and Antigravity, one shared set), and `team-setup` |
 | Team (when on) | the evaluator and worker slots in `.claude/agents/`, the team hooks, the `team-assign` and `team-review` skills |
 
 The knowledge store `knowledge/` has four folders: `procedural/` (rules), `semantic/` (facts and designs), `episodic/` (task records and events) and `prospective/` (roadmap, issues, review queue).
@@ -232,13 +232,13 @@ Claude Code on the web and cloud sessions of the mobile app work as they are, be
 
 ## Working as a team
 
-> Off by default and Claude Code only. It costs about twice as much as working alone. Small or sequential tasks are better done alone.
+> Off by default. When on, it works in every agent you use: Claude Code, Codex and Antigravity. It costs about twice as much as working alone. Small or sequential tasks are better done alone.
 
-One Claude Code session (the lead) splits the work and hands it to subagents (workers). An evaluator subagent reviews each worker's report before the lead accepts and commits it. Codex and Antigravity work alone.
+One session (the lead) splits the work and hands it to subagents (workers). An evaluator subagent reviews each worker's report before the lead accepts and commits it.
 
 **Use it only for big milestones.** On tasks one agent finishes in a few minutes, three comparisons showed the same quality at 1.9 to 2.6 times the cost ([team design](knowledge/semantic/design/Team.md), section 11).
 
-Say "Let's work as a team" (`/team-setup`). The lead sets roles and scopes, turns the team on, and tells you what it decided. **Only the first time, open the Claude Code session again**, because worker slots and team hooks load at session start. Then say "Work on M2".
+Say "Let's work as a team" (`/team-setup`). The lead sets roles and scopes, turns the team on, and tells you what it decided. **Only the first time, open the session again**, because worker slots and team hooks load at session start. In Codex, approve the team hooks once in `/hooks`. Then say "Work on M2".
 
 - The lead writes assigned work in `knowledge/episodic/Board.md` and starts workers whose write scopes do not overlap at the same time. So turning the team on sets the PR unit to `milestone`.
 - Hooks keep each worker inside its role's scope and block git writes. Only the lead commits.

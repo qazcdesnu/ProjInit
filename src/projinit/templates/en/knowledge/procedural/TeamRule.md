@@ -1,24 +1,24 @@
 # Team rules
 
-This document sets the rules of the lead and worker team: one Claude Code session (the lead) splits up work and hands it to subagents (workers), and the lead accepts reports that an evaluation subagent (the evaluator) has reviewed. It applies only when the team is turned on in the settings (`[team] enabled = true`), and works only in Claude Code. It costs about twice as much as working alone. Small or sequential tasks are better done alone. The full list of documents is in the [document index](../index.md).
+This document sets the rules of the lead and worker team: one session (the lead) splits up work and hands it to subagents (workers), and the lead accepts reports that an evaluation subagent (the evaluator) has reviewed. It applies only when the team is turned on in the settings (`[team] enabled = true`). It costs about twice as much as working alone. Small or sequential tasks are better done alone. The full list of documents is in the [document index](../index.md).
 
 ## 1. Setup
 
 | Part | Who | Does | Does not |
 | --- | --- | --- | --- |
 | Lead | The main session the user opened | Talks with the user, splits up work, writes the [blackboard](#3-blackboard), starts workers and the evaluator and gives them follow-up orders, accepts or rejects after the evaluation, records, checks, commits, opens PRs | Write in a role's scope (code, design) itself |
-| Worker | A subagent started from a worker slot (`.claude/agents/worker-<k>.md`). It works as the role given to the slot | Does the assigned work inside its scope and ends with a [4. Report](#4-report) | Read or write outside its scope, write with git, ask the user |
+| Worker | A subagent started from a worker slot (`worker-<k>`). It works as the role given to the slot | Does the assigned work inside its scope and ends with a [4. Report](#4-report) | Read or write outside its scope, write with git, ask the user |
 | Evaluator | A subagent started as the fixed role `evaluator` | Reviews the worker's report and changed files and ends with a [5. Evaluation](#5-evaluation) | Write files, write with git, ask the user |
 
-- The lead starts a role's slot with the Agent tool (`subagent_type` is the role's `slot`). If the role has a `model`, pass that model. Workers whose write scopes do not overlap are started together in the background. Do not start the same role twice.
+- The lead starts a role's `slot` as a subagent. The tools of each agent are in the `team-assign` skill. A role's `model` is passed only in Claude Code. Workers whose write scopes do not overlap are started together in the background. Do not start the same role twice.
 - Assigning together: each time the lead assigns work, it also looks at the other tasks in the roadmap and issues that can start now. Tasks that do not depend on earlier tasks and whose write scopes do not overlap with roles at work or assigned together are started together, each assigned, and their workers started together in one answer. Assigning one task at a time keeps only one worker busy. The team uses the milestone as the [PR unit](PullRequestRule.md#6-pr-unit), so tasks started together go onto one milestone branch together.
 - When to assign: do not assign a task that hangs on a question still being discussed with the user until the answer is settled. If the goal or scope changes after assigning, the worker spins on the old work. Other tasks that do not hang on it may be assigned.
-- To give a finished worker or the evaluator the next work or what to fix, continue the same agent with `SendMessage`.
+- To give a finished worker or the evaluator the next work or what to fix, continue the same agent.
 - A team always has one evaluator. The lead does not review in place of starting the evaluator.
 
 ## 2. Settings and scope
 
-The source of the team spec is the `[team]` table of `projinit.toml` ([settings in the verification tools](VerificationTools.md#11-settings)). The lead changes this table directly or with the `{{projinit}} team` command. The role definitions and team hooks in `.claude/` are made from the spec, and when the lead changes the spec a hook remakes them automatically, so do not touch them. The steps for setting roles and turning the team on and off are the `team-setup` skill.
+The source of the team spec is the `[team]` table of `projinit.toml` ([settings in the verification tools](VerificationTools.md#11-settings)). The lead changes this table directly or with the `{{projinit}} team` command. The role definitions and team hooks are made from the spec, and when the lead changes the spec a hook remakes them automatically, so do not touch them. The steps for setting roles and turning the team on and off are the `team-setup` skill.
 
 - Worker slots: when the team is turned on, general worker slots `worker-1` to `worker-<slots>` (4 by default) appear. Each role gets one slot (`slot`; if empty, it gets the next free slot), and every time a hook is called it reads the spec and turns the slot into the role. So roles added or changed during a session can be started at once. Only more slots and turning the team on for the first time need the session to be opened again.
 
@@ -29,19 +29,19 @@ The team setup (adding and removing roles, a role's scope, description and model
 - When a milestone starts, decide the roles and scopes at once from the module list in the architecture and the tasks of that milestone, and change them with the `team` command. Splitting roles or moving slots during work puts assignments and notices out of line, so change them only as an exception, when no role fits or a scope does not match.
 - After a change, say in one or two sentences what changed and why, and write it as a `Told user` event (`Lead → User`). Do not wait for an answer.
 - If the user asks for a change, make it and write it as a `User request`. If after that a change would go against the user's order, do not make it; raise it to the user.
-- Hooks read the spec every time they are called, so a changed setup applies at once. If there are not enough slots, add slots (from the next session), and until then remove an unused role or hand over another role's slot.
+- If there are not enough slots, add slots (from the next session), and until then remove an unused role or hand over another role's slot.
 
-- Isolation: with `team set --isolation worktree`, workers are started with `isolation: "worktree"` of the Agent tool and work in a git worktree. A worker branches off from what the lead committed, so commit before assigning. The default is `none` (the same working tree).
+- Isolation: with `team set --isolation worktree`, workers work in a git worktree (Codex has no such option and works as with `none`). A worker branches off from what the lead committed, so commit before assigning. The default is `none` (the same working tree).
 - Auto reject: when a worker tries to end with `Result: Done`, the [done criteria](TaskRule.md#61-roadmap) of the task are run, and if they fail (in a worktree, also changes outside the role's scope) the worker is sent back without going through the lead. Up to 3 times; after that, the lead sees it through the `Auto reject` line of the report.
-- On and off: `{{projinit}} team on`, `team off`. To turn it on at the first init, use `init --team`. Turning it on makes the role definitions of the evaluator and worker slots (`.claude/agents/`), the team hooks (`.claude/settings.json`) and the lead's team skills; turning it off removes them. When turned on, a PR unit of `task` changes to `milestone`, because a branch per task cannot take several tasks assigned together.
+- On and off: `{{projinit}} team on`, `team off`. To turn it on at the first init, use `init --team`. Turning it on makes the role definitions of the evaluator and worker slots, the team hooks and the lead's team skills for each agent in use; turning it off removes them. When turned on, a PR unit of `task` changes to `milestone`, because a branch per task cannot take several tasks assigned together.
 
 - Where the lead writes is `team.lead_paths`; if empty, the task management documents and records (`knowledge/prospective/`, `knowledge/episodic/`, the facts list, the index) and the team spec (`projinit.toml`).
 - A worker writes only in its role's `paths`, and reads only the shared reads (`team.shared_read`; if empty, the entry document, the index, `knowledge/procedural/`, the blackboard, the settings) and its own `paths` and `read`.
-- Workers may use web search (WebSearch) and reading web pages (WebFetch). Hand work that needs research to a role too; the lead does not search and pass it on instead. Only when the session cannot use web tools does the lead pass material in the `Notes` of the assignment. The evaluator has no web tools.
+- Workers may use web search and reading web pages. Hand work that needs research to a role too; the lead does not search and pass it on instead. Only when the session cannot use web tools does the lead pass material in the `Notes` of the assignment. The evaluator has no web tools.
 - The design documents of the code a role owns (under `knowledge/semantic/design/`) go in that role's `paths`, because writing the basis document before the code ([documents-first principle](DocumentationRule.md#1-documents-first-principle)) is also the worker's job. Documents that span several roles (the architecture and so on) go in the lead's scope (`team set --lead-paths`) or are given to one role.
 - Do not start roles with overlapping scopes at the same time.
 - The lead puts files that belong to no role in `lead_paths` or gives them to one role (2.1). `{{projinit}} team` shows how many such files there are.
-- Hooks block Read, Grep, Glob, Edit, Write and git write commands. They cannot block reading and writing files through Bash, so workers and the evaluator do not read or write outside their scope with Bash.
+- Hooks block edit tools outside the scope and git write commands, and in Claude Code also read tools. They cannot block reading and writing through the shell, so do not read or write outside the scope with the shell. If files outside the scope changed when a worker ends, it is sent back.
 
 ## 3. blackboard
 
@@ -74,7 +74,7 @@ The blackboard (`knowledge/episodic/Board.md`) is the team's working memory that
 
 ## 4. Report
 
-A worker ends its last answer in this format.
+A worker ends its last answer (in Antigravity, the message it sends to the lead) in this format.
 
 ```markdown
 ## Report
@@ -117,10 +117,10 @@ The lead hands a worker's `Done` report to the evaluator. The evaluator reviews 
 
 The lead takes the evaluation and accepts or rejects. It does not evaluate again; it only checks that the grounds of the verdict cover the done criteria of the assignment.
 
-- **Accept**: write the events (worker report, evaluator report, accept), and before assigning the next work, stage only the report's changed files and the records and commit at once. Do not wait even if other workers are at work ([7. Commits and checks](#7-commits-and-checks)).
+- **Accept**: write the events (worker report, evaluator report, accept), and before assigning the next work, stage only the report's changed files and the records and commit at once.
 - A report that does not meet all done criteria is not accepted with the rest handed back as more work; it is rejected with `Done-when unmet`. Redone work must stay as a reject to be visible in the records.
 - If the evaluation has `Decisions to raise`, ask the user before accepting, whatever the [question timing](TaskRule.md#410-deferring-decisions), because these decisions may not be deferred.
-- **Reject**: write the events (worker report, evaluator report, reject with reason and what to fix) and send fixes via `SendMessage`. When redoing work after a new user decision, record it as `Assigned`, not `Rejected`.
+- **Reject**: write the events (worker report, evaluator report, reject with reason and what to fix) and send the fixes to the same worker. When redoing work after a new user decision, record it as `Assigned`, not `Rejected`.
 - After two rejects of the same task for the same reason, check whether the done criteria are judgeable and tighten broad or vague ones in the blackboard before sending it back.
 - If you decide differently from the evaluation, write why in Decisions of that task record.
 - A worker's `Blocked` is not handed to the evaluator. If the lead can decide, it decides; if the user must decide, ask or defer as the [question timing](TaskRule.md#410-deferring-decisions) says.

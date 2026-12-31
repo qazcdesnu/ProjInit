@@ -250,7 +250,7 @@ gh pr list --state open --json number,headRefName,headRefOid > open-prs.json
 
 - **템플릿 일치**: 공통 파일(에이전트와 무관한 파일과, 설정의 `agents`로 켠 에이전트의 파일)마다 실행 중인 검사기의 템플릿을 설정 값으로 채운 결과(새 판)와 비교한다. [고정 파일](TaskRule.md#49-projinit-버전-올리기)은 새 판과 같아야 한다. 고칠 수 있는 파일은 새 판과 같거나, 기준본(`.projinit/base/`)이 새 판과 같으면 사용자 수정으로 받아들인다. 기준본이 새 판과 다르면(설정의 버전만 올림) `upgrade`나 `<projinit> init --refresh-common`으로 다시 만든다. 충돌 표시(`<<<<<<<`)가 남은 공통 파일과 `.projinit/questions.md`의 질문은 문제다. 빈 자리에 넣을 값이 설정에 없어도 문제다.
 - **skill 형식**: [절차 skill](TaskRule.md#416-절차-skill)마다 frontmatter의 `name`이 폴더 이름과 같고 `description`이 있어야 한다. 두 에이전트를 모두 쓰면 두 폴더에 함께 있는 skill은 frontmatter 뒤 본문이 같아야 하고, 공통 skill은 두 폴더에 모두 있어야 한다. 팀 skill은 Claude Code에만 있어 짝을 보지 않는다.
-- **팀 역할 정의**: 팀을 켜면 평가자와 작업자 칸마다(`.claude/agents/evaluator.md`, `worker-1.md` ~ `worker-<slots>.md`) 설정에서 만든 내용과 같아야 한다. projinit이 만든 역할 정의(본문 첫 줄의 표시)가 지금 설정에 없는 것이면 문제다. 팀 스펙을 바꾸면 `<projinit> team`이나 리드의 편집 뒤 hook이 다시 만든다.
+- **팀 역할 정의**: 팀을 켜면 켠 에이전트의 역할 정의(`.claude/agents/`, `.codex/agents/`, `.agents/agents/`의 `evaluator`, `worker-<k>`)가 설정에서 만든 내용과 같아야 한다. projinit이 만든 역할 정의(본문 첫 줄의 표시)가 지금 설정에 없는 것이면 문제다. 팀 스펙을 바꾸면 `<projinit> team`이나 리드의 편집 뒤 hook이 다시 만든다.
 - **버전 일치**: 실행 중인 검사기의 버전이 설정의 `version`과 같아야 한다. 설정에 실행 명령(`projinit.command`)이 지정되어 있으면 버전을 고정하지 않는 것으로 보고 건너뛴다.
 
 ## 15. 자료 폴더 검사기
@@ -288,7 +288,7 @@ gh pr list --state open --json number,headRefName,headRefOid > open-prs.json
 
 ## 18. 팀 hook
 
-리드·작업자 팀을 켜면 `.claude/settings.json`에 PreToolUse, PostToolUse, SubagentStart, SubagentStop hook이 더해지고 아래 명령을 부른다([팀 규칙](TeamRule.md)). 이 hook은 템플릿에 설정에 따라 더해지는 것이므로 템플릿 일치 검사가 함께 본다. 입력은 hook의 JSON이다. 팀이 꺼져 있거나, 입력의 `agent_type`이 비었거나 역할·평가자가 아니면 아무것도 하지 않고 종료 코드 0으로 끝난다.
+리드·작업자 팀을 켜면 켠 에이전트의 hook 설정에 팀 hook이 더해지고 아래 명령을 부른다. 이벤트와 응답은 Claude Code의 이름으로 적었다. Antigravity는 보고를 리드에게 보낼 때 검사한다([팀 규칙](TeamRule.md)). 이 hook은 템플릿에 설정에 따라 더해지는 것이므로 템플릿 일치 검사가 함께 본다. 입력은 hook의 JSON이다. 팀이 꺼져 있거나, 입력의 `agent_type`이 비었거나 역할·평가자가 아니면 아무것도 하지 않고 종료 코드 0으로 끝난다.
 
 - `<projinit> team-board`: SubagentStart와 PostToolUse에서 부른다. blackboard 내용이 그 에이전트가 마지막으로 받은 것과 다르면(시작할 때는 늘) blackboard 전문을 그 에이전트의 맥락에 넣는다. 받은 내용의 해시는 git 폴더 안(`.git/projinit/team/seen/<agent_id>`)에 두어 커밋되지 않는다. blackboard가 없으면 넣지 않는다. 작업자 칸에는 시작할 때 그 칸에 배정된 역할과 범위를 함께 넣는다. 리드가 편집 도구로 `projinit.toml`을 고치면 공통 파일과 역할 정의를 스펙에 맞게 다시 만든다.
 - `<projinit> team-guard`: PreToolUse에서 부른다. [팀 규칙의 범위](TeamRule.md#2-설정과-범위)를 강제한다. 리드는 Edit·Write·NotebookEdit을 리드 쓰기 범위 안에서만 한다. 작업자(칸 `worker-<k>`, 스펙에서 칸에 배정된 역할로 본다)는 Read·Grep·Glob을 공통 읽기와 자기 범위 안에서만, Edit·Write·NotebookEdit을 자기 `paths` 안에서만 하고, 평가자는 무엇이든 읽되 쓰지 못한다. 작업자와 평가자의 git 쓰기 명령(`commit`, `push`, `add`, `restore`, `rm` 등)을 막는다. 역할이 배정되지 않은 칸과 칸·평가자가 아닌 서브에이전트는 쓰지 못한다. 막으면 종료 코드 2와 이유를 낸다. 경로가 없는 Grep·Glob은 프로젝트 루트 전체로 본다.

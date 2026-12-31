@@ -40,7 +40,7 @@ cd ~/my-project
 claude
 ```
 
-그다음 `/start`를 입력한다(Codex는 `$start`). Codex는 사용자가 승인한 hook만 돌린다. 폴더를 신뢰한 뒤 'Hooks need review' 화면이 나오면 'Trust all and continue'를 고른다(ProjInit의 hook은 3개다. 남이 만든 저장소이거나 수가 다르면 'Review hooks'에서 명령을 먼저 본다). 화면을 지나쳤으면 `/hooks`를 입력하고 `t`를 누른다. Antigravity에서는 폴더를 열고 신뢰한 뒤(신뢰한 폴더에서만 hook이 돈다) `/start`를 입력한다. 처음 실행할 때는 ProjInit과 언어별 문법 패키지를 받느라 시간이 걸린다. 그다음부터는 캐시를 쓴다.
+그다음 `/start`를 입력한다(Codex는 `$start`). Codex는 사용자가 승인한 hook만 돌린다. 폴더를 신뢰한 뒤 'Hooks need review' 화면이 나오면 'Trust all and continue'를 고른다(ProjInit의 hook은 3개, 팀을 켜면 8개다. 남이 만든 저장소이거나 수가 다르면 'Review hooks'에서 명령을 먼저 본다). 화면을 지나쳤으면 `/hooks`를 입력하고 `t`를 누른다. Antigravity에서는 폴더를 열고 신뢰한 뒤(신뢰한 폴더에서만 hook이 돈다) `/start`를 입력한다. 처음 실행할 때는 ProjInit과 언어별 문법 패키지를 받느라 시간이 걸린다. 그다음부터는 캐시를 쓴다.
 
 쓸 만한 옵션: Codex도 쓰려면 `--agent claude --agent codex`(Antigravity는 `--agent antigravity`, 쓰는 에이전트를 모두 준다), 원격 저장소가 이미 있으면 `--repository <주소>`. 없으면 나중에 `projinit.toml`의 `template.repository`를 고치고 `projinit init --refresh-common`을 실행한다. 언어는 컴퓨터의 언어 설정을 따르고, 정하려면 `--language ko|en`을 준다.
 
@@ -75,7 +75,7 @@ claude
 | 작업 문서 | `knowledge/index.md`, `knowledge/prospective/Roadmap.md`, `knowledge/prospective/Issue.md`, `knowledge/episodic/Ongoing.md`, `knowledge/episodic/Done.md` |
 | 설정 | `projinit.toml` |
 | 자동 검사 | `.claude/settings.json`의 hook(Codex는 `.codex/hooks.json`, Antigravity는 `.agents/hooks.json`), `.githooks/pre-commit`, `.githooks/commit-msg`, `.github/workflows/verify.yml`, `.github/pull_request_template.md` |
-| skill | `.claude/skills/`의 `start`, `guide`, `workflow`, `review`, `facts`, `events`, `recall`, `feedback`(Codex와 Antigravity는 함께 쓰는 `.agents/skills/`), Claude Code에만 `team-setup` |
+| skill | `.claude/skills/`의 `start`, `guide`, `workflow`, `review`, `facts`, `events`, `recall`, `feedback`(Codex와 Antigravity는 함께 쓰는 `.agents/skills/`), `team-setup` |
 | 팀(켰을 때) | `.claude/agents/`의 평가자와 작업자 칸, 팀 hook, `team-assign`·`team-review` skill |
 
 지식 저장소 `knowledge/`는 네 폴더다: `procedural/`(규칙), `semantic/`(사실과 설계), `episodic/`(작업 기록과 사건), `prospective/`(로드맵, 이슈, 검토 대기).
@@ -232,13 +232,13 @@ Claude Code 웹과 모바일 앱의 클라우드 세션에서도 그대로 쓴�
 
 ## 팀으로 일하기
 
-> 기본은 꺼져 있으며 Claude Code에서만 쓴다. 혼자 할 때보다 비용이 약 2배 든다. 작고 순서가 정해진 일은 혼자가 낫다.
+> 기본은 꺼져 있다. 켜면 Claude Code, Codex, Antigravity 가운데 쓰는 에이전트 모두에서 돈다. 혼자 할 때보다 비용이 약 2배 든다. 작고 순서가 정해진 일은 혼자가 낫다.
 
-Claude Code 세션 하나(리드)가 일을 나눠 서브에이전트(작업자)에게 맡기고, 평가 서브에이전트(평가자)가 작업자의 보고를 검토한 뒤 리드가 받아들여 커밋한다. Codex와 Antigravity는 혼자 일한다.
+세션 하나(리드)가 일을 나눠 서브에이전트(작업자)에게 맡기고, 평가 서브에이전트(평가자)가 작업자의 보고를 검토한 뒤 리드가 받아들여 커밋한다.
 
 **큰 마일스톤에만 쓴다.** 혼자 몇 분에 끝나는 과제로 세 번 견줬더니 품질은 같고 비용은 팀이 1.9~2.6배였다([팀 설계](knowledge/semantic/design/Team.md) 11절).
 
-"팀으로 일하자"라고 하면 된다(`/team-setup`). 리드가 역할과 범위를 정해 팀을 켜고 무엇을 정했는지 알린다. **처음 켰을 때만 Claude Code 세션을 한 번 다시 연다.** 작업자 칸과 팀 hook은 세션을 시작할 때 읽히기 때문이다. 그다음 "M2 진행해 줘"라고 한다.
+"팀으로 일하자"라고 하면 된다(`/team-setup`). 리드가 역할과 범위를 정해 팀을 켜고 무엇을 정했는지 알린다. **처음 켰을 때만 세션을 한 번 다시 연다.** 작업자 칸과 팀 hook은 세션을 시작할 때 읽히기 때문이다. Codex에서는 팀 hook을 `/hooks`에서 한 번 승인한다. 그다음 "M2 진행해 줘"라고 한다.
 
 - 리드는 맡긴 일을 `knowledge/episodic/Board.md`에 적고, 쓰기 범위가 겹치지 않는 작업자를 함께 띄운다. 그래서 팀을 켜면 PR 단위가 `milestone`이 된다.
 - hook이 작업자를 역할의 범위 안에 두고 git 쓰기를 막는다. 커밋은 리드만 한다.
